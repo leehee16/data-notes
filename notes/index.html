@@ -1,0 +1,16 @@
+---
+layout: default
+title: 글 목록
+permalink: /notes/
+---
+<section class="article" aria-labelledby="notes-title">
+  <h1 id="notes-title">글 목록</h1>
+  <p class="lead">데이터를 정리하고 검증하는 과정에서 남긴 작업 노트입니다.</p>
+  {% for post in site.posts %}
+  <article class="card">
+    <span class="tag">{{ post.category | escape }}</span>
+    <h2><a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a></h2>
+    <p>{{ post.description | escape }}</p>
+  </article>
+  {% endfor %}
+</section>
