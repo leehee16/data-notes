@@ -1,8 +1,22 @@
-* { box-sizing: border-box }
-body { margin: 0; font: 1rem/1.6 system-ui,sans-serif; color: #192b35; background: #fafbf9 }
-main { width: min(100%, 50rem); padding: clamp(1rem,4vw,3rem); margin: auto }
-label { display: block; margin-block: 1rem }
-input,textarea { display:block; width:100%; padding:.65rem; font:inherit }
-button { min-height:44px; padding:.5rem 1rem; font:inherit; cursor:pointer }
-fieldset { margin:1rem 0; min-width:0 }
-article,li { overflow-wrap:anywhere } pre { overflow:auto }
+.admin-main { padding-block: clamp(2rem, 6vw, 4rem); }
+.admin-main h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
+.admin-main :is(form, #workspace) { max-width: 48rem; }
+.admin-main :is(#login, #recovery) { max-width: 29rem; padding: clamp(1.25rem, 3vw, 2rem); border-radius: var(--radius); background: var(--panel); }
+.admin-main label { display: block; margin-bottom: 1rem; font-weight: 650; }
+.admin-main :is(input, textarea, button) { min-height: 44px; border: 0; border-radius: .5rem; font: inherit; }
+.admin-main :is(input, textarea) { display: block; width: 100%; margin-top: .35rem; padding: .7rem .9rem; color: var(--ink); background: var(--control); }
+.admin-main button { padding: .55rem 1rem; color: var(--ink); background: var(--tint); cursor: pointer; }
+.admin-main form button { background: var(--ink); color: var(--paper); font-weight: 700; }
+#login button { width: 100%; }
+.admin-main fieldset { padding: 0; margin: 1rem 0; min-width: 0; border: 0; }
+.admin-main legend { font-weight: 700; }
+#recovery legend { position: absolute; clip-path: inset(50%); }
+#workspace ul { padding-inline-start: 1.5rem; }
+#workspace li { margin-block: .4rem; }
+#preview pre { overflow: auto; }
+#save-status { color: var(--quiet); }
+.manage-title, .reset-title { display: none; }
+body:has(#workspace:not([hidden])) :is(.manage-title, .nav-manage),
+body:has(#recovery:not([hidden])) .reset-title { display: inline; }
+body:has(#workspace:not([hidden])) :is(.auth-title, .nav-login),
+body:has(#recovery:not([hidden])) .auth-title { display: none; }

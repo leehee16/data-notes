@@ -27,9 +27,11 @@ permalink: /admin/
   }, { once: true });
 })();
 </script>
+<link rel="stylesheet" href="{{ '/assets/main.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/admin/editor.css' | relative_url }}">
 </head><body data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
-<main><a href="{{ '/' | relative_url }}">데이터 작업 노트</a><h1>임시글 관리</h1>
+{% include site-header.html %}
+<main class="wrap admin-main" id="home" tabindex="-1"><h1><span class="auth-title">로그인</span><span class="manage-title">임시글 관리</span><span class="reset-title">비밀번호 재설정</span></h1>
 <p id="status" role="status"></p>
 <form id="recovery" hidden><fieldset><legend>비밀번호 재설정</legend>
 <label>새 비밀번호<input id="new-password" type="password" autocomplete="new-password" required></label>
