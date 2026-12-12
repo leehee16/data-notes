@@ -17,6 +17,7 @@ let dirty = false;
 const { url, key } = document.body.dataset;
 
 function clearEditor() {
+  element('publish-status')?.replaceChildren();
   saveStatus.textContent = '';
   current = null;
   dirty = false;
@@ -25,6 +26,7 @@ function clearEditor() {
   element('preview').replaceChildren();
 }
 function showDraft(row) {
+  element('publish-status')?.replaceChildren();
   saveStatus.textContent = '';
   current = row;
   for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
@@ -134,4 +136,30 @@ if (!key.startsWith('sb_publishable_') || !url) {
     client = createClient(url, key, {auth:{storage: sessionStorage, storageKey:'data-notes-admin', detectSessionInUrl:false}});
     client.auth.onAuthStateChange((_event, session) => { setTimeout(() => sessionChanged(session), 0); });
   } catch { status('관리자 연결 설정을 확인해 주세요.'); }
+}
+
+// This control is rendered only by the Next.js preview with a separate project.
+const publishButton = element('publish');
+if (publishButton) {
+  publishButton.onclick = async () => {
+    const row = current;
+    const output = element('publish-status');
+    if (!owner || !row?.revision || dirty || saveButton.getAttribute('aria-disabled') === 'true') {
+      output.textContent = '먼저 현재 내용을 임시저장해 주세요.';
+      return;
+    }
+    if (!confirm('저장한 버전을 공개 글로 발행할까요?')) return;
+    publishButton.disabled = true;
+    try {
+      const {error} = await client.rpc('publish_blog_draft', {draft:row.id, expected_revision:row.revision});
+      if (error) throw error;
+      if (current !== row) return;
+      const link = document.createElement('a');
+      link.href = '../notes/published-' + row.id + '/';
+      link.textContent = '발행한 글 보기';
+      output.replaceChildren(link);
+    } catch {
+      if (current === row) output.textContent = '발행하지 못했습니다. 저장 버전을 확인해 주세요.';
+    } finally { publishButton.disabled = false; }
+  };
 }

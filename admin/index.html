@@ -29,7 +29,12 @@ permalink: /admin/
 </script>
 <link rel="stylesheet" href="{{ '/admin/editor.css' | relative_url }}">
 </head><body data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
+{% if site.next_app %}
+<a href="#content" class="skip">본문으로 건너뛰기</a><header><div class="bar wrap"><a class="brand" href="/data-notes/"><b>DN</b>데이터 작업 노트</a><nav aria-label="주 메뉴"><a href="/data-notes/">홈</a><a href="/data-notes/notes/">전체 글</a><a href="/data-notes/admin/" aria-current="page"><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></a></nav></div></header>
+<main class="wrap admin-main" id="content" tabindex="-1"><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1>
+{% else %}
 <main><a href="{{ '/' | relative_url }}">데이터 작업 노트</a><h1>임시글 관리</h1>
+{% endif %}
 <p id="status" role="status"></p>
 <form id="recovery" hidden><fieldset><legend>비밀번호 재설정</legend>
 <label>새 비밀번호<input id="new-password" type="password" autocomplete="new-password" required></label>
@@ -44,5 +49,5 @@ permalink: /admin/
 <label>제목<input name="title" maxlength="200" required></label><label>분류<input name="category"></label>
 <label>Markdown 본문<textarea rows="12" name="body"></textarea></label>
 <button id="save" type="submit">임시저장</button>
-<span id="save-status" role="status" aria-atomic="true"></span></fieldset><h2>미리보기</h2><article id="preview"></article></form></section></main>
+<span id="save-status" role="status" aria-atomic="true"></span>{% if site.preview_publication %}<button type="button" id="publish">저장한 버전 발행</button><span id="publish-status" role="status"></span>{% endif %}</fieldset><h2>미리보기</h2><article id="preview"></article></form></section></main>
 </body></html>
