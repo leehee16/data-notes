@@ -1,0 +1,20 @@
+---
+layout: null
+permalink: /admin/
+---
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>임시글 관리 · 데이터 작업 노트</title>
+<link rel="stylesheet" href="{{ '/admin/editor.css' | relative_url }}">
+</head><body data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
+<main><a href="{{ '/' | relative_url }}">데이터 작업 노트</a><h1>임시글 관리</h1>
+<p id="status" role="status"></p>
+<form id="login" hidden><label>이메일<input name="email" type="email" autocomplete="username" required></label>
+<label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label><button>로그인</button></form>
+<section id="workspace" hidden><button id="logout">로그아웃</button>
+<h2>내 임시글</h2><ul id="list"></ul><button id="fresh">새 글</button>
+<form id="editor" hidden><fieldset><legend>글 편집</legend>
+<label>제목<input name="title" maxlength="200" required></label><label>분류<input name="category"></label>
+<label>Markdown 본문<textarea rows="12" name="body"></textarea></label>
+<button>임시저장</button></fieldset><h2>미리보기</h2><article id="preview"></article></form></section></main>
+<script type="module" src="{{ '/admin/editor.js' | relative_url }}"></script></body></html>
