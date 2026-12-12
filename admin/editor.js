@@ -2,6 +2,8 @@ import { createClient, MarkdownIt } from './vendor/editor-deps.js';
 
 const element = id => document.getElementById(id);
 const editor = element('editor');
+const saveButton = element('save');
+const saveStatus = element('save-status');
 const login = element('login');
 const status = message => { element('status').textContent = message; };
 const markdown = new MarkdownIt({ html: false });
@@ -15,6 +17,7 @@ let dirty = false;
 const { url, key } = document.body.dataset;
 
 function clearEditor() {
+  saveStatus.textContent = '';
   current = null;
   dirty = false;
   editor.reset();
@@ -22,6 +25,7 @@ function clearEditor() {
   element('preview').replaceChildren();
 }
 function showDraft(row) {
+  saveStatus.textContent = '';
   current = row;
   for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
   element('preview').innerHTML = markdown.render(row.body);
@@ -34,6 +38,7 @@ window.addEventListener('beforeunload', event => {
   if (dirty) { event.preventDefault(); event.returnValue = ''; }
 });
 editor.oninput = () => {
+  if (!dirty) saveStatus.textContent = '저장하지 않은 변경사항';
   dirty = true;
   element('preview').innerHTML = markdown.render(editor.elements.body.value);
 };
@@ -91,11 +96,12 @@ editor.onsubmit = async event => {
   event.preventDefault();
   const row = current;
   const account = owner;
-  if (!row || !account) return;
+  if (!row || !account || saveButton.getAttribute('aria-disabled') === 'true') return;
   const fields = {title: editor.elements.title.value.trim(), category: editor.elements.category.value, body: editor.elements.body.value};
-  if (!fields.title) { status('제목을 입력해 주세요.'); return; }
-  const workspace = element('workspace');
-  workspace.inert = true;
+  if (!fields.title) { saveStatus.textContent = '제목을 입력해 주세요.'; return; }
+  saveButton.setAttribute('aria-disabled', 'true');
+  saveStatus.textContent = '저장 중…';
+  const submittedTitle = editor.elements.title.value;
   try {
     const drafts = client.from('blog_drafts');
     const query = row.revision
@@ -104,12 +110,22 @@ editor.onsubmit = async event => {
     const {data, error} = await query.select('id,title,category,body,revision').single();
     if (owner !== account) return;
     if (error) throw error;
-    showDraft(data);
-    status('임시저장했습니다.');
+    if (current === row) {
+      current = data;
+      dirty = editor.elements.title.value !== submittedTitle ||
+        editor.elements.category.value !== fields.category || editor.elements.body.value !== fields.body;
+      if (!dirty) editor.elements.title.value = data.title;
+      saveStatus.textContent = dirty ? '이전 내용 저장 완료 · 새 변경사항은 임시저장해 주세요.' : '임시저장 완료';
+    }
     try { await loadList(); }
-    catch { status('저장했습니다. 목록은 새로고침해 확인해 주세요.'); }
-  } catch { status('저장을 확인하지 못했습니다. 입력 내용을 보관한 뒤 목록에서 최신 버전을 확인해 주세요.'); }
-  finally { workspace.inert = false; }
+    catch {
+      if (owner === account && current === data) saveStatus.textContent += ' 목록은 새로고침해 확인해 주세요.';
+    }
+  } catch {
+    if (owner === account && current === row) {
+      saveStatus.textContent = '임시저장을 확인하지 못했습니다. 입력 내용은 편집기에 남아 있습니다.';
+    }
+  } finally { saveButton.removeAttribute('aria-disabled'); }
 };
 if (!key.startsWith('sb_publishable_') || !url) {
   status('관리자 연결 설정이 필요합니다.');
