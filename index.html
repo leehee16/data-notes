@@ -1,4 +1,22 @@
 ---
 layout: default
 ---
-<section class="hero"><span class="tag">DATA NOTES / 01</span><h1>데이터를 의심하고,<br>근거를 남깁니다.</h1><p class="lead">흩어진 데이터를 정리하고, 오류를 찾아내고, 분석을 실제 판단까지 연결하는 과정입니다.</p><a class="btn" href="{{ '/notes/' | relative_url }}">글 목록 보기 →</a></section><section id="notes" aria-labelledby="recent-notes"><h2 id="recent-notes">최신 글</h2>{% for post in site.posts limit:3 %}<article class="card"><span class="tag">{{ post.category | escape }} · 예시 글</span><h3><a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a></h3><p>{{ post.description | escape }}</p></article>{% endfor %}</section>
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">DATA NOTES</p>
+    <h1>데이터를 의심하고,<br>근거를 남깁니다.</h1>
+    <p class="lead">흩어진 데이터를 정리하고, 오류를 찾아내고, 분석을 실제 판단까지 연결하는 과정입니다.</p>
+    <a class="btn" href="{{ '/notes/' | relative_url }}">글 목록 보기 <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="hero-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</section>
+<section id="notes" aria-labelledby="recent-notes" class="home-notes">
+  <div class="section-head"><div><p class="eyebrow">RECENT</p><h2 id="recent-notes">최신 글</h2></div><a href="{{ '/notes/' | relative_url }}">전체 보기</a></div>
+  <div class="cards">
+    {% for post in site.posts limit:3 %}
+    {% include note-card.html post=post home=true heading='h3' %}
+    {% else %}
+    <p>아직 게시된 글이 없습니다.</p>
+    {% endfor %}
+  </div>
+</section>

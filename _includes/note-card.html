@@ -1,0 +1,5 @@
+<article class="card" data-note data-category="{{ include.post.category | escape }}" data-date="{{ include.post.date | date: '%Y-%m-%d' }}">
+  <div class="meta"><span class="tag">{{ include.post.category | escape }}{% if include.home and include.post.slug == 'duplicate-events' %} · 예시 글{% endif %}</span><time datetime="{{ include.post.date | date: '%Y-%m-%d' }}">{{ include.post.date | date: '%Y.%m.%d' }}</time></div>
+  <{{ include.heading }} class="card-title"><a data-title href="{{ include.post.url | relative_url }}">{{ include.post.title | escape }}</a></{{ include.heading }}>
+  <p data-summary>{{ include.post.description | escape }}</p>
+</article>
