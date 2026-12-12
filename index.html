@@ -37,11 +37,11 @@ home_layout: true
     {% if topic.name and topic.name != '' %}
     <a class="vh-banner vh-theme-{{ forloop.index0 | modulo: 4 }}" data-banner="{{ topic.name | escape }}" href="{{ archive_url }}?topic={{ topic.name | url_encode }}"{% unless topic.name == first_topic %} hidden{% endunless %}>
       <div class="vh-banner-copy">
-        <p class="vh-overline">주제 탐색</p>
-        <h2>{{ topic.name | escape }}</h2>
+        <p class="vh-overline">{{ topic.name | escape }}</p>
+        <h2>{{ topic.items.first.title | escape }}</h2>
         {% assign first_entry = topic.items.first %}
         {% if first_entry.description %}<p class="vh-banner-summary">{{ first_entry.description | escape }}</p>{% endif %}
-        <span class="vh-banner-cta">글 {{ topic.size }}개 보기 <span aria-hidden="true">↗</span></span>
+        <span class="vh-banner-cta">{{ topic.name | escape }} 글 {{ topic.size }}개 보기 <span aria-hidden="true">↗</span></span>
       </div>
       <div class="vh-banner-art" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
     </a>
@@ -50,7 +50,7 @@ home_layout: true
   </div>
 
   <section id="notes" class="vh-topics" aria-labelledby="topic-heading">
-    <div class="vh-section-head"><h2 id="topic-heading">주제별 보기</h2><a href="{{ archive_url }}">모든 글</a></div>
+    <div class="vh-section-head"><h2 id="topic-heading">주제별 보기</h2><a href="{{ archive_url }}">전체 글</a></div>
     <div class="vh-grid">
       {% for topic in home_topics %}
     {% if topic.name and topic.name != '' %}
@@ -69,6 +69,6 @@ home_layout: true
   </section>
   <script src="{{ '/assets/home.js' | relative_url }}" defer></script>
   {% else %}
-  <p class="vh-empty" id="notes">아직 등록된 주제가 없습니다. <a href="{{ archive_url }}">전체 글 보기</a></p>
+  <p class="vh-empty" id="notes">아직 등록된 주제가 없습니다. <a href="{{ archive_url }}">전체 글</a></p>
   {% endif %}
 </section>

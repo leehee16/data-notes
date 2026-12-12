@@ -1,0 +1,11 @@
+<a class="skip" href="#home">본문으로 건너뛰기</a>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="{{ '/' | relative_url }}"><span aria-hidden="true">DN</span>{{ site.title | escape }}</a>
+      <nav aria-label="주 메뉴">
+        <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>홈</a>
+        <a href="{{ '/notes/' | relative_url }}"{% if page.url == '/notes/' %} aria-current="page"{% endif %}>전체 글</a>
+        <a href="{{ '/admin/' | relative_url }}"{% if page.url == '/admin/' %} aria-current="page"{% endif %}><span class="nav-login">로그인</span>{% if page.url == '/admin/' %}<span class="nav-manage">임시글 관리</span>{% endif %}</a>
+      </nav>
+    </div>
+  </header>

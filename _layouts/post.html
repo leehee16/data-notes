@@ -1,7 +1,7 @@
 ---
 layout: default
 ---
-<nav class="crumbs" aria-label="현재 위치"><a href="{{ '/' | relative_url }}">홈</a><span aria-hidden="true">/</span><a href="{{ '/notes/' | relative_url }}">글 목록</a><span aria-hidden="true">/</span><span aria-current="page">본문</span></nav>
+<nav class="crumbs" aria-label="현재 위치"><a href="{{ '/' | relative_url }}">홈</a><span aria-hidden="true">/</span><a href="{{ '/notes/' | relative_url }}">전체 글</a><span aria-hidden="true">/</span><span aria-current="page">본문</span></nav>
 <article class="article" aria-labelledby="article-title">
   <header class="article-head">
     <div class="meta"><span class="tag">{{ page.category | escape }}{% if page.slug == 'duplicate-events' %} · 예시{% endif %}</span><time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%Y.%m.%d' }}</time></div>
@@ -12,6 +12,6 @@ layout: default
   <nav class="article-nav" aria-label="다른 글">
     {% if page.previous %}<a href="{{ page.previous.url | relative_url }}"><span>이전 글</span>{{ page.previous.title | escape }}</a>{% endif %}
     {% if page.next %}<a href="{{ page.next.url | relative_url }}"><span>다음 글</span>{{ page.next.title | escape }}</a>{% endif %}
-    <a href="{{ '/notes/' | relative_url }}"><span>아카이브</span>글 목록으로</a>
+    <a href="{{ '/notes/' | relative_url }}">전체 글</a>
   </nav>
 </article>
