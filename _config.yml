@@ -6,5 +6,5 @@ exclude: [README.md, Gemfile, Gemfile.lock]
 
 # Public Supabase settings for /admin/. Use a project publishable key.
 blog_admin:
-  url: ""
-  publishable_key: ""
+  url: "https://wdbkbzholdoenplilwni.supabase.co"
+  publishable_key: "sb_publishable_6OTKTwtN1Ml1IF2w9iXQsA_CSaI5AG6"
