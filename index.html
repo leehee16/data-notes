@@ -2,8 +2,14 @@
 layout: default
 home_layout: true
 ---
-{% assign home_topics = site.posts | where_exp: 'entry', 'entry.category and entry.category != ""' | group_by: 'category' | sort: 'name' %}
-{% assign first_topic = home_topics.first %}
+{% assign home_topics = site.posts | group_by: 'category' | sort: 'name' %}
+{% assign first_topic = '' %}
+{% for topic in home_topics %}
+  {% if topic.name and topic.name != '' %}
+    {% assign first_topic = topic.name %}
+    {% break %}
+  {% endif %}
+{% endfor %}
 {% assign archive_url = '/notes/' | relative_url %}
 <section class="video-home" aria-label="데이터 작업 노트 탐색">
   <h1 class="vh-sr">{{ site.title | escape }}</h1>
@@ -16,17 +22,20 @@ home_layout: true
     </button>
   </form>
 
-  {% if first_topic %}
+  {% if first_topic != '' %}
   <div class="vh-chips" role="group" aria-label="주제 선택" hidden>
     <button type="button" aria-pressed="true" data-topic="" aria-controls="home-banner notes">전체</button>
     {% for topic in home_topics %}
+    {% if topic.name and topic.name != '' %}
     <button type="button" aria-pressed="false" data-topic="{{ topic.name | escape }}" aria-controls="home-banner notes">{{ topic.name | escape }}</button>
+    {% endif %}
     {% endfor %}
   </div>
 
   <div id="home-banner">
     {% for topic in home_topics %}
-    <a class="vh-banner vh-theme-{{ forloop.index0 | modulo: 4 }}" data-banner="{{ topic.name | escape }}" href="{{ archive_url }}?topic={{ topic.name | url_encode }}"{% unless forloop.first %} hidden{% endunless %}>
+    {% if topic.name and topic.name != '' %}
+    <a class="vh-banner vh-theme-{{ forloop.index0 | modulo: 4 }}" data-banner="{{ topic.name | escape }}" href="{{ archive_url }}?topic={{ topic.name | url_encode }}"{% unless topic.name == first_topic %} hidden{% endunless %}>
       <div class="vh-banner-copy">
         <p class="vh-overline">주제 탐색</p>
         <h2>{{ topic.name | escape }}</h2>
@@ -36,6 +45,7 @@ home_layout: true
       </div>
       <div class="vh-banner-art" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
     </a>
+    {% endif %}
     {% endfor %}
   </div>
 
@@ -43,6 +53,7 @@ home_layout: true
     <div class="vh-section-head"><h2 id="topic-heading">주제별 보기</h2><a href="{{ archive_url }}">모든 글</a></div>
     <div class="vh-grid">
       {% for topic in home_topics %}
+    {% if topic.name and topic.name != '' %}
       <a class="vh-card vh-theme-{{ forloop.index0 | modulo: 4 }}" data-topic-card="{{ topic.name | escape }}" href="{{ archive_url }}?topic={{ topic.name | url_encode }}">
         <div class="vh-thumbnail" aria-hidden="true">
           <span class="vh-tile"></span><span class="vh-tile"></span><span class="vh-tile"></span>
@@ -52,6 +63,7 @@ home_layout: true
         <h3>{{ topic.name | escape }}</h3>
         <p>글 {{ topic.size }}개</p>
       </a>
+      {% endif %}
       {% endfor %}
     </div>
   </section>
