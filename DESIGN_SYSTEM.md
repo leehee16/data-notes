@@ -40,3 +40,20 @@
 ```
 
 [375px 실제 화면](_review/system-375.webp) · [1440px 실제 화면](_review/system-1440.webp)
+
+## ㅇㅎㅈ 심볼과 모션
+
+[SVG 렌더러](app/design/brand-symbol.js)가 원본 네 획을 그린다. 기본값은 정적·장식용이며 너비 32px다. React에서는 같은 렌더러를 사용하는 컴포넌트를 가져온다.
+
+```jsx
+import BrandSymbol from './design/BrandSymbol';
+
+<BrandSymbol size={48} motion="blink" />
+<BrandSymbol size={32} label="ㅇㅎㅈ" />
+```
+
+서버에서 HTML이나 Liquid를 렌더할 때는 같은 옵션으로 `brandSymbol({size: 48, motion: 'blink'})`의 반환값을 템플릿에 넣는다. 두 방식 모두 사이트 테마 CSS를 로드한다. 크기는 너비(px)로 지정하며 높이는 원본 비율을 따른다. 위치와 여백은 부모 레이아웃이 정한다. 주변 제목과 의미가 겹치면 label을 생략하고, 독립적인 이미지일 때만 이름을 준다.
+
+`motion="blink"`는 나타난 뒤 1초 후 200ms 동안 두 눈만 한 번 감았다 뜬다. 반복·호버 재생은 없다. 동작 시간과 이징은 [토큰](app/design/tokens.css), 움직임은 [모션 CSS](app/design/motion.css)에서 관리한다. 모션 줄이기를 선택한 기기에서는 정지한다. 로그인 화면에서만 사용을 시작한다.
+
+[브라우저에서 촬영한 깜빡임](_review/brand-blink.gif)

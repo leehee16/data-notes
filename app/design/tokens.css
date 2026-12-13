@@ -1,4 +1,7 @@
 :root {
+  --motion-entry-delay: 1s;
+  --motion-blink-duration: 200ms;
+  --motion-gentle-ease: ease-in-out;
   color-scheme: dark;
   --bg: #080807;
   --panel: #191917;
