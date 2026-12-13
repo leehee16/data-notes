@@ -80,25 +80,33 @@ code, pre { font-family: var(--mono); }
   gap: 3rem;
   margin-block: clamp(2rem, 5vw, 4.5rem);
 }
-.record-overview h2, .playground h2 { margin: 0 0 1.4rem; font-size: var(--type-section); }
+.playground h2 { margin: 0 0 1.4rem; font-size: var(--type-section); }
 .recent-records { grid-column: 1; grid-row: 1; min-width: 0; }
 .recent-records ol { list-style: none; margin: 0; padding: 0; }
-.recent-records a {
-  display: flex; align-items: center; min-height: 3.25rem; text-decoration: none;
+.recent-records li {
+  display: flex; align-items: center; height: 2.5rem;
 }
 .recent-records time {
   flex: none; white-space: nowrap; color: var(--quiet); font: .84rem var(--mono); padding-right: 1rem;
   border-right: 1px solid var(--hover); margin-right: 1rem;
 }
-.recent-records span, .playground-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.recent-records a:hover span { color: var(--accent); }
+.playground-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay-bar { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+.replay-bar span, .record-summary dt { font: 500 .78rem/1.4 var(--mono); letter-spacing: .04em; }
+.replay-bar span, .record-summary dt span { color: var(--accent); }
+.replay-bar button { background: none; border: none; color: var(--quiet); cursor: pointer; min-height: 44px; padding: 0 .5rem; }
+.replay-bar button:hover { color: var(--ink); }
+.replay-window { height: 12.5rem; overflow: hidden; mask-image: linear-gradient(black 55%, transparent); }
+.record-summary { align-self: center; }
+.record-summary dt span { display: block; }
+.record-summary dt { min-height: 2.8em; }
 .record-summary dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
 .record-summary dt, .record-summary p, .playground-card p { color: var(--quiet); }
 .record-summary dd {
   font: 500 clamp(2.5rem, 4vw, 3.6rem)/1.15 var(--sans); letter-spacing: -.05em;
   margin: .25rem 0 0; font-variant-numeric: tabular-nums;
 }
-.record-summary small { font-size: 1rem; margin-left: .35rem; }
+
 .record-summary p { margin: 1rem 0 0; font-size: .82rem; }
 .playground-card {
   display: flex; flex-direction: column; position: relative; min-width: 0;
@@ -127,16 +135,17 @@ a.playground-card small { color: var(--accent); }
 a.playground-card:hover { background: var(--field); }
 .playground-card > span { position: absolute; top: 1.2rem; right: 1.5rem; font-size: 1.45rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .recent-records li { animation: record-slide .32s ease-out; }
+  .recent-records li { animation: record-slide .30s ease-out; }
   .recent-records li:first-child { animation-name: record-arrive; }
 }
-@keyframes record-slide { from { transform: translateY(-3.25rem); } }
+@keyframes record-slide { from { transform: translateY(-2.5rem); } }
 @keyframes record-arrive { from { opacity: 0; transform: translateY(-.8rem); filter: blur(3px); } }
 @media (max-width: 54rem) {
   .record-overview, .playground-grid { grid-template-columns: minmax(0, 1fr); }
   .record-overview { gap: 2rem; margin-block: 1.6rem 2rem; }
   .recent-records { grid-row: auto; }
-  .record-overview h2, .playground h2 { margin-bottom: 1rem; font-size: 1.25rem; }
+  .playground h2 { margin-bottom: 1rem; font-size: 1.25rem; }
+  .record-summary dt { font-size: clamp(.61rem, 2.7vw, .75rem); letter-spacing: 0; }
   .recent-records time { font-size: .75rem; margin-right: .65rem; padding-right: .65rem; }
   .playground-card h3 { margin-top: .75rem; }
   .playground-card p { margin-bottom: .85rem; }

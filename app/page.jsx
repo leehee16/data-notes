@@ -1,5 +1,6 @@
 import {Shell} from './Shell';
-import {RecentRecords, RecordSummary, PlaygroundCard} from './HomeSections';
+import RecordReplay from './RecordReplay';
+import {RecordSummary, PlaygroundCard} from './HomeSections';
 import {getPosts} from '../lib/posts';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,7 @@ export default async function Home() {
     <h1 className="sr">홈</h1>
     <div className="record-overview">
       <RecordSummary posts={posts}/>
-      <RecentRecords posts={posts.slice(0, 5)}/>
+      <RecordReplay/>
     </div>
     <section className="playground">
       <h2>둘러보기</h2>
