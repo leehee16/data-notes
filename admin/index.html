@@ -30,7 +30,7 @@ permalink: /admin/
 <link rel="stylesheet" href="{{ '/admin/editor.css' | relative_url }}">
 </head><body data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
 {% if site.next_app %}
-<a href="#content" class="skip">본문으로 건너뛰기</a><header><div class="bar wrap"><a class="brand" href="/data-notes/"><b>DN</b>데이터 작업 노트</a><nav aria-label="주 메뉴"><a href="/data-notes/">홈</a><a href="/data-notes/notes/">전체 글</a><a href="/data-notes/admin/" aria-current="page"><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></a></nav></div></header>
+{{ site.header_html }}
 <main class="wrap admin-main" id="content" tabindex="-1"><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1>
 {% else %}
 <main><a href="{{ '/' | relative_url }}">데이터 작업 노트</a><h1>임시글 관리</h1>
