@@ -19,7 +19,7 @@ export default function RecordReplay() {
 
   useEffect(() => {
     if (paused || reduced !== false || finished) return;
-    const timer = setInterval(() => setCount(value => Math.min(value + 1, samples.length)), 1000);
+    const timer = setInterval(() => setCount(value => Math.min(value + 1, samples.length)), 10_000);
     return () => clearInterval(timer);
   }, [paused, reduced, finished]);
 
