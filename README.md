@@ -21,3 +21,24 @@ Root Directory는 저장소 루트, Framework는 Next.js이다. 새 도메인의
 별도 프로젝트에 두 SQL 마이그레이션을 순서대로 적용하고 `BLOG_PREVIEW_PUBLISH=1`을
 지정한 경우에만 발행 버튼과 공개 스냅샷 조회가 활성화된다. 저장한 리비전을 명시적으로
 발행하면 다음 페이지 요청이 스냅샷을 읽는다. 도메인 및 인증 복구 허용 주소는 별도 전환 작업이다.
+
+## 관리자 Google 로그인
+
+기존 관리자의 Supabase 사용자 UUID를 기준으로 초안 소유권과 RLS가 적용된다. Google에서
+검증된 이메일은 기존 관리자의 확인된 이메일과 일치해야 한다. 같은 이메일의 기존 계정에
+Google identity가 연결되었는지와 UUID가 기존 값과 일치하는지 최초 로그인 후 확인한다.
+다른 UUID에 관리자 권한을 복사하거나 초안 작성자를 변경하지 않는다.
+
+1. Supabase Auth에서 신규 사용자 가입을 끈 상태로 유지한다. Google 공급자를 활성화하고
+   OAuth 클라이언트 정보를 Supabase Dashboard에만 입력한다.
+2. Google Cloud 웹 클라이언트의 승인된 리디렉션 URI에는 Supabase의
+   `https://wdbkbzholdoenplilwni.supabase.co/auth/v1/callback`을 등록한다.
+3. Supabase Auth의 추가 Redirect URLs에는
+   `https://data-notes-peach.vercel.app/data-notes/admin/google/callback/`을 정확히 등록한다.
+   기존 비밀번호 복구용 Site URL과 허용 주소는 유지한다.
+4. Vercel의 `BLOG_GOOGLE_CALLBACK_URL`에 3번의 전체 URL을 지정한다. 공급자 비활성,
+   신규 가입 허용, 설정 조회 실패, 다른 배포 도메인에서는 버튼이 표시되지 않는다.
+
+OAuth는 같은 탭의 sessionStorage에 저장된 PKCE verifier로 코드를 교환한다. 이메일·비밀번호와
+암시적 비밀번호 복구는 기존 경로를 사용한다. Google Client Secret이나 서비스 역할 키를
+프런트엔드 또는 저장소에 넣지 않는다.

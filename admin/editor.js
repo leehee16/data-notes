@@ -133,7 +133,26 @@ if (!key.startsWith('sb_publishable_') || !url) {
   status('관리자 연결 설정이 필요합니다.');
 } else {
   try {
-    client = createClient(url, key, {auth:{storage: sessionStorage, storageKey:'data-notes-admin', detectSessionInUrl:false}});
+    client = createClient(url, key, {auth:{storage: sessionStorage, storageKey:'data-notes-admin', flowType:'pkce', detectSessionInUrl:false}});
+    const google = element('google-login');
+    if (google) {
+      google.onclick = async () => {
+        if (google.disabled) return;
+        google.disabled = true;
+        try {
+          const redirectTo = google.dataset.callback;
+          if (redirectTo !== location.origin + '/data-notes/admin/google/callback/') throw new Error();
+          sessionStorage.setItem('data-notes-google-start', String(Date.now()));
+          const result = await client.auth.signInWithOAuth({provider:'google', options:{redirectTo}});
+          if (result.error) throw result.error;
+        } catch {
+          sessionStorage.removeItem('data-notes-google-start');
+          status('Google 로그인을 시작하지 못했습니다. 이메일 로그인을 이용해 주세요.');
+          google.disabled = false;
+        }
+      };
+      window.addEventListener('pageshow', () => { google.disabled = false; });
+    }
     client.auth.onAuthStateChange((_event, session) => { setTimeout(() => sessionChanged(session), 0); });
   } catch { status('관리자 연결 설정을 확인해 주세요.'); }
 }

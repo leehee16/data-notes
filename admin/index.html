@@ -42,7 +42,8 @@ permalink: /admin/
 <button>비밀번호 변경</button></fieldset></form>
 <a id="back" hidden href="{{ '/admin/' | relative_url }}">로그인 화면으로</a>
 <form id="login" hidden><label>이메일<input name="email" type="email" autocomplete="username" required></label>
-<label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label><button>로그인</button></form>
+<label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label><button>로그인</button>
+{% if site.google_callback %}<button type="button" id="google-login" data-callback="{{ site.google_callback | escape }}">Google로 로그인</button>{% endif %}</form>
 <section id="workspace" hidden><button id="logout">로그아웃</button>
 <h2>내 임시글</h2><ul id="list"></ul><button id="fresh">새 글</button>
 <form id="editor" hidden><fieldset><legend>글 편집</legend>
