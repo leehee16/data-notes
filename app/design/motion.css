@@ -1,0 +1,13 @@
+.brand-symbol-slot { display: inline-flex; vertical-align: middle; }
+.brand-symbol { display: block; flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-symbol[data-motion="blink"] [data-part="eye"] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: brand-eye-blink var(--motion-blink-duration) var(--motion-gentle-ease) var(--motion-entry-delay) 1;
+  }
+}
+@keyframes brand-eye-blink {
+  0%, 100% { transform: scaleY(1); }
+  45%, 55% { transform: scaleY(.09); }
+}
