@@ -10,7 +10,7 @@ a { color: inherit; text-underline-offset: .25em; }
 .bar { min-height: 5rem; justify-content: space-between; }
 .brand, .bar nav a, .chips a, .feature, .topic, .post a { text-decoration: none; }
 .brand { font-size: 1.12rem; font-weight: 760; letter-spacing: -.055em; }
-.brand b { display: grid; place-items: center; width: 2.6rem; height: 2.55rem; border-radius: .6rem; background: var(--ink); color: var(--bg); font: italic bold 1.8rem/1 Georgia,serif; letter-spacing: -.14em; padding-right: .2rem; }
+
 .bar nav { gap: .2rem; }
 .search { display: flex; width: min(32vw, 24rem); background: var(--panel); border-radius: var(--radius-pill); padding: .2rem; }
 .search input { background: transparent; border-radius: var(--radius-pill); } .search button { flex: none; border-radius: var(--radius-pill); }
@@ -60,7 +60,7 @@ footer { margin-top: clamp(2rem,5vw,4rem); padding-bottom: 1.5rem; font-size: .8
 .signed-in,body:has(#workspace:not([hidden])) .signed-out { display:none; }body:has(#workspace:not([hidden])) .signed-in { display:inline; }
 @media(max-width:53.99rem) {
  .bar { display:grid; grid-template-columns:1fr auto; gap:.55rem; padding-block:.75rem; }
- .brand { gap:.45rem; font-size:1rem; }.brand b { width:2rem; height:2rem; font-size:1.45rem; }
+ .brand { gap:.45rem; font-size:1rem; }
  .bar nav { grid-column:2; grid-row:1; gap:0; }.bar nav a { display:inline-flex; align-items:center; padding:.35rem .5rem; font-size:.88rem; }
  .search { grid-column:1/-1; width:100%; }.chips { margin:.4rem 0 .8rem; }
  .feature { display:block; min-height:0; padding:1.35rem; }.feature h2 { font-size:1.95rem; max-width:16ch; }
@@ -91,6 +91,3 @@ code, pre { font-family: var(--mono); }
 #login:has(.google-signin) #email-login { background: var(--field); color: var(--ink); }
 @media (min-width:54rem) { .admin-main:has(#login:not([hidden])) { margin-top: clamp(1rem, 6vh, 4rem); } }
 @media (max-width:53.99rem) { .admin-main:has(#login:not([hidden])) .login-intro { margin-bottom: var(--space-lg); } }
-
-.login-symbol { display: none; }
-.admin-main:has(#login:not([hidden])) .login-symbol { display: block; width: fit-content; margin-bottom: var(--space-md); }
