@@ -8,6 +8,10 @@ import { googleAvailable, callbackForRequest } from '../../lib/google-login';
 export const dynamic='force-dynamic';
 export async function GET(request){
   const site={blog_admin:await publicSettings(), next_app:true, header_html:siteHeader('로그인'), preview_publication:Boolean(await publicationSettings())};
+  // This project already accepts its Pages admin URL and serves the implicit recovery handler there.
+  if (site.blog_admin.url === 'https://wdbkbzholdoenplilwni.supabase.co') {
+    site.recovery_redirect = 'https://leehee16.github.io/data-notes/admin/';
+  }
   const callback = callbackForRequest(request);
   if (callback && await googleAvailable(site.blog_admin)) {
     site.google_callback = callback;

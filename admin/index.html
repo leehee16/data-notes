@@ -31,7 +31,7 @@ permalink: /admin/
 </head><body data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
 {% if site.next_app %}
 {{ site.header_html }}
-<main class="wrap admin-main" id="content" tabindex="-1"><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1>
+<main class="wrap admin-main" id="content" tabindex="-1"><div class="login-intro"><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1><p class="login-caption">데이터 작업 노트 관리자 전용</p></div>
 {% else %}
 <main><a href="{{ '/' | relative_url }}">데이터 작업 노트</a><h1>임시글 관리</h1>
 {% endif %}
@@ -41,9 +41,17 @@ permalink: /admin/
 <label class="field">새 비밀번호 확인<input class="control" id="confirm-password" type="password" autocomplete="new-password" required></label>
 <button class="button button-primary">비밀번호 변경</button></fieldset></form>
 <a class="button" id="back" hidden href="{{ '/admin/' | relative_url }}">로그인 화면으로</a>
-<form class="surface" id="login" hidden><label class="field">이메일<input class="control" name="email" type="email" autocomplete="username" required></label>
-<label class="field">비밀번호<input class="control" name="password" type="password" autocomplete="current-password" required></label><button class="button button-primary">로그인</button>
-{% if site.google_callback %}<button class="button" type="button" id="google-login" data-callback="{{ site.google_callback | escape }}">Google로 로그인</button>{% endif %}</form>
+<form class="surface" id="login" hidden>
+{% if site.google_callback %}
+<button class="button google-signin" type="button" id="google-login" data-callback="{{ site.google_callback | escape }}"><span class="google-icon"><img width="20" height="20" src="{{ '/sign-in/google-g.png' | relative_url }}" alt=""></span>Google로 로그인</button>
+<p class="login-method">또는 이메일로 로그인</p>
+{% endif %}
+<label class="field">이메일<input class="control" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+<label class="field">비밀번호<input class="control" name="password" type="password" autocomplete="current-password" required></label>
+<button class="button button-primary" id="email-login" type="submit">이메일로 로그인</button>
+{% if site.recovery_redirect %}<button class="button recover-request" type="button" id="recover-request" data-redirect="{{ site.recovery_redirect | escape }}">비밀번호 재설정 메일 요청</button>{% endif %}
+<p class="status login-feedback" id="login-feedback" role="status" aria-atomic="true"></p>
+</form>
 <section id="workspace" hidden><button class="button" id="logout">로그아웃</button>
 <h2>내 임시글</h2><ul id="list"></ul><button class="button" id="fresh">새 글</button>
 <form class="surface" id="editor" hidden><fieldset><legend>글 편집</legend>
