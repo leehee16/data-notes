@@ -15,6 +15,7 @@ export function brandSymbol({size = 32, motion = 'static', trackPointer = false,
   const name = String(label).trim().replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const semantics = name ? `role="img" aria-label="${name}"` : 'aria-hidden="true"';
   const mode = ['blink', 'repeat'].includes(motion) ? motion : 'static';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="brand-symbol" viewBox="106 520 49 38" width="${width}" height="${width * 38 / 49}" fill="#fff" focusable="false" ${semantics} data-motion="${mode}"${trackPointer === true ? ' data-gaze="pointer"' : ''}>${paths}</svg>`;
+  const face = trackPointer === true ? `<g class="brand-face">${paths}</g>` : paths;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="brand-symbol" viewBox="106 520 49 38" width="${width}" height="${width * 38 / 49}" fill="#fff" focusable="false" ${semantics} data-motion="${mode}"${trackPointer === true ? ' data-gaze="pointer"' : ''}>${face}</svg>`;
   return trackPointer === true ? `<span class="brand-stage">${svg}</span>` : svg;
 }

@@ -1,11 +1,16 @@
-const enabled = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 48rem) and (prefers-reduced-motion: no-preference)');
+const enabled = matchMedia('(prefers-reduced-motion: no-preference)');
 const poses = new WeakMap();
 let pointer = null;
 let frame = 0;
 let previous = 0;
 
 function aim(event) {
-  pointer = event?.pointerType === 'mouse' ? event : null;
+  if (event && event.pointerType !== 'mouse') {
+    if (pointer) reset();
+    return;
+  }
+  if (!event && !pointer) return;
+  pointer = event || null;
   if (!frame) {
     previous = performance.now();
     frame = requestAnimationFrame(paint);
@@ -37,6 +42,7 @@ function paint(now) {
     }
     poses.set(stage, pose);
     const units = .4 * stage.firstElementChild.viewBox.baseVal.width / box.width;
+    stage.toggleAttribute('data-turned', Boolean(pose.x || pose.y));
     stage.style.setProperty('--yaw', pose.x * 8 + 'deg');
     stage.style.setProperty('--pitch', -pose.y * 4 + 'deg');
     stage.style.setProperty('--gaze-x', pose.x * units + 'px');
@@ -50,24 +56,31 @@ function reset() {
   pointer = null;
   for (const stage of document.querySelectorAll('.brand-stage')) {
     poses.delete(stage);
+    stage.removeAttribute('data-turned');
     for (const property of ['--yaw', '--pitch', '--gaze-x', '--gaze-y']) {
       stage.style.removeProperty(property);
     }
   }
 }
 
+function handleContact(event) {
+  if (event.pointerType !== 'mouse') reset();
+}
+
 function leave(event) {
-  if (!event.relatedTarget) aim(null);
+  if (!event.relatedTarget && event.pointerType !== 'touch') aim(null);
 }
 
 function configure() {
   reset();
   if (enabled.matches) {
     window.addEventListener('pointermove', aim, {passive:true});
+    window.addEventListener('pointerdown', handleContact, {passive:true});
     window.addEventListener('pointerout', leave);
     window.addEventListener('blur', leave);
   } else {
     window.removeEventListener('pointermove', aim);
+    window.removeEventListener('pointerdown', handleContact);
     window.removeEventListener('pointerout', leave);
     window.removeEventListener('blur', leave);
   }
