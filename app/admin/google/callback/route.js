@@ -8,7 +8,7 @@ export async function GET(request) {
   const settings = callback ? await publicSettings() : null;
   const config = JSON.stringify(settings).replace(/</g, '\\u003c');
   // Strip the code before importing modules or rendering links; keep it in this closure only.
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Google 로그인 · 데이터 작업 노트</title>
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Google 로그인</title>
 <script>
 (() => {
   const params = new URLSearchParams(location.search);
