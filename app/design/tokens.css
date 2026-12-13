@@ -1,4 +1,5 @@
 :root {
+  --motion-blink-cycle: 6s;
   --motion-entry-delay: 1s;
   --motion-blink-duration: 200ms;
   --motion-gentle-ease: ease-in-out;
