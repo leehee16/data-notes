@@ -19,3 +19,11 @@ export function brandSymbol({size = 32, motion = 'static', trackPointer = false,
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="brand-symbol" viewBox="106 520 49 38" width="${width}" height="${width * 38 / 49}" fill="#fff" focusable="false" ${semantics} data-motion="${mode}"${trackPointer === true ? ' data-gaze="pointer"' : ''}>${face}</svg>`;
   return trackPointer === true ? `<span class="brand-stage">${svg}</span>` : svg;
 }
+
+export function brandFavicon() {
+  const drawing = strokes.map(([, d]) => `<path d="${d}"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="104 513 53 53" width="32" height="32">
+    <rect x="104" y="513" width="53" height="53" rx="11" fill="#10100f"/>
+    <g fill="#fff">${drawing}</g>
+  </svg>`;
+}
