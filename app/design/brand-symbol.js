@@ -11,5 +11,8 @@ export function brandSymbol({size = 32, motion = 'static', label = ''} = {}) {
   const width = Number.isFinite(size) && size > 0 ? size : 32;
   const name = String(label).trim().replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const semantics = name ? `role="img" aria-label="${name}"` : 'aria-hidden="true"';
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="brand-symbol" viewBox="106 520 49 38" width="${width}" height="${width * 38 / 49}" fill="#fff" focusable="false" ${semantics} data-motion="${motion === 'blink' ? 'blink' : 'static'}">${paths}</svg>`;
+  const mode = ['blink', 'repeat'].includes(motion) ? motion : 'static';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="brand-symbol" viewBox="106 520 49 38" width="${width}" height="${width * 38 / 49}" fill="#fff" focusable="false" ${semantics} data-motion="${mode}">${paths}</svg>`;
+  if (mode !== 'repeat') return svg;
+  return `<span class="brand-motion">${svg}<label class="brand-motion-control"><input type="checkbox" checked>로고 움직임</label></span>`;
 }

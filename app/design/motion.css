@@ -1,13 +1,33 @@
 .brand-symbol-slot { display: inline-flex; vertical-align: middle; }
 .brand-symbol { display: block; flex: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .brand-symbol[data-motion="blink"] [data-part="eye"] {
+  .brand-symbol:is([data-motion="blink"], [data-motion="repeat"]) [data-part="eye"] {
     transform-box: fill-box;
     transform-origin: center;
+  }
+  .brand-symbol[data-motion="blink"] [data-part="eye"] {
     animation: brand-eye-blink var(--motion-blink-duration) var(--motion-gentle-ease) var(--motion-entry-delay) 1;
   }
 }
 @keyframes brand-eye-blink {
   0%, 100% { transform: scaleY(1); }
   45%, 55% { transform: scaleY(.09); }
+}
+
+.brand-motion { display: inline-flex; align-items: center; gap: var(--space-md); }
+.brand-motion-control { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-motion-control {
+    display: inline-flex; align-items: center; gap: var(--space-xs);
+    min-height: var(--control-height); color: var(--quiet); font-size: var(--type-meta); cursor: pointer;
+  }
+  .brand-motion-control input { width: 1rem; min-height: 0; height: 1rem; margin: 0; accent-color: var(--accent); }
+  .brand-motion:has(.brand-motion-control input:checked) .brand-symbol[data-motion="repeat"] [data-part="eye"] {
+    animation: brand-eye-cycle var(--motion-blink-cycle) var(--motion-gentle-ease) var(--motion-entry-delay) infinite;
+  }
+}
+/* First 200ms of each six-second cycle; the remaining time is fully open. */
+@keyframes brand-eye-cycle {
+  0%, 3.333333%, 100% { transform: scaleY(1); }
+  1.5%, 1.833333% { transform: scaleY(.09); }
 }
