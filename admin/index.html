@@ -4,7 +4,7 @@ permalink: /admin/
 ---
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>임시글 관리 · 데이터 작업 노트</title>
+<title>임시글 관리</title>
 <meta name="referrer" content="no-referrer">
 <script>
 (() => {
@@ -32,9 +32,9 @@ permalink: /admin/
 {% if site.next_app %}
 <script type="module" src="{{ '/brand-gaze.js' | relative_url }}"></script>
 {{ site.header_html }}
-<main class="wrap admin-main" id="content" tabindex="-1"><div class="login-intro"><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1><p class="login-caption">데이터 작업 노트 관리자 전용</p></div>
+<main class="wrap admin-main" id="content" tabindex="-1"><div class="login-intro"><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1><p class="login-caption">관리자 전용</p></div>
 {% else %}
-<main><a href="{{ '/' | relative_url }}">데이터 작업 노트</a><h1>임시글 관리</h1>
+<main><a href="{{ '/' | relative_url }}">홈</a><h1>임시글 관리</h1>
 {% endif %}
 <p id="status" class="status" role="status"></p>
 <form class="surface" id="recovery" hidden><fieldset><legend>비밀번호 재설정</legend>
