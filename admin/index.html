@@ -30,8 +30,9 @@ permalink: /admin/
 <link rel="stylesheet" href="{{ '/admin/editor.css' | relative_url }}">
 </head><body data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
 {% if site.next_app %}
+<script type="module" src="{{ '/brand-gaze.js' | relative_url }}"></script>
 {{ site.header_html }}
-<main class="wrap admin-main" id="content" tabindex="-1"><div class="login-intro"><span class="login-symbol">{{ site.login_symbol }}</span><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1><p class="login-caption">데이터 작업 노트 관리자 전용</p></div>
+<main class="wrap admin-main" id="content" tabindex="-1"><div class="login-intro"><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1><p class="login-caption">데이터 작업 노트 관리자 전용</p></div>
 {% else %}
 <main><a href="{{ '/' | relative_url }}">데이터 작업 노트</a><h1>임시글 관리</h1>
 {% endif %}
