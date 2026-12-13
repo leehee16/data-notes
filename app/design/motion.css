@@ -26,16 +26,28 @@
 }
 
 .brand-stage { display: inline-flex; flex: none; }
-@media (hover: hover) and (pointer: fine) and (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
-  .brand-stage { perspective: 140px; }
-  .brand-stage > .brand-symbol {
-    transform: rotateY(var(--yaw, 0deg)) rotateX(var(--pitch, 0deg));
-    pointer-events: none;
+@media (prefers-reduced-motion: no-preference) {
+  .brand-stage > svg { overflow: visible; pointer-events: none; }
+  /* Project a face rotating about a point behind the drawing in SVG space. */
+  .brand-stage[data-turned] .brand-face {
+    transform-origin: center;
+    transform-box: fill-box;
+    transform: translate(calc(14px * sin(var(--yaw))), calc(-14px * sin(var(--pitch))))
+      scale(cos(var(--yaw)), cos(var(--pitch)))
+      skewY(calc(var(--yaw) * -.17));
   }
-  .brand-stage [data-part="upper"] {
+  .brand-stage[data-turned] :is([data-part="upper"], .brand-eye-position) {
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: calc(1 - .48 * sin(var(--yaw)));
+  }
+  .brand-stage[data-turned] .brand-eye-position:first-of-type {
+    scale: calc(1 + .48 * sin(var(--yaw)));
+  }
+  .brand-stage[data-turned] [data-part="upper"] {
     transform: translate(calc(var(--gaze-x, 0px) * .5), calc(var(--gaze-y, 0px) * .5));
   }
-  .brand-stage .brand-eye-position {
+  .brand-stage[data-turned] .brand-eye-position {
     transform: translate(var(--gaze-x, 0px), var(--gaze-y, 0px));
   }
 }
