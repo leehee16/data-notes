@@ -1,31 +1,26 @@
-import Link from 'next/link';
-import {TopicFilter, FeaturedBanner, TopicCards} from './HomeSections';
 import {Shell} from './Shell';
-import {getPosts,topicsOf} from '../lib/posts';
-const introduction = {
-  title: '숫자가 바뀐 이유를 기록합니다.',
-  description: '데이터를 모으고, 틀린 값을 찾고, 그 결과로 내린 판단을 남깁니다.',
-  action: '전체 글 보기'
-};
+import {RecentRecords, RecordSummary, PlaygroundCard} from './HomeSections';
+import {getPosts} from '../lib/posts';
 
-export const metadata = {title: introduction.title, description: introduction.description};
+export const dynamic = 'force-dynamic';
+export const metadata = {title: '홈', description: '최근 공개 기록과 블로그, 쿼리 실험실, 클립보드를 둘러보세요.'};
 
-export default async function Home({searchParams}) {
-  const posts=await getPosts(), topics=topicsOf(posts), query=await searchParams;
-  const topic=topics.includes(query.topic)?query.topic:'';
-  const featured=topic && posts.find(post => post.category === topic);
+export default async function Home() {
+  const posts = await getPosts();
   return <Shell active="홈">
-    <TopicFilter topics={topics} selected={topic}/>
-    {featured ? <>
-      <h1 className="sr">{topic}</h1>
-      <FeaturedBanner post={featured}/>
-    </> : <section className="feature intro">
-      <div>
-        <h1>{introduction.title}</h1>
-        <p>{introduction.description}</p>
-        <Link href="/notes/"><strong>{introduction.action} <span aria-hidden="true">↗</span></strong></Link>
+    <h1 className="sr">홈</h1>
+    <div className="record-overview">
+      <RecordSummary posts={posts}/>
+      <RecentRecords posts={posts.slice(0, 5)}/>
+    </div>
+    <section className="playground">
+      <h2>둘러보기</h2>
+      <div className="playground-grid">
+        <PlaygroundCard title="블로그" description="데이터를 살펴보고 판단한 과정" href="/notes/"
+          meta={posts[0]?.title} symbol="journal"/>
+        <PlaygroundCard title="쿼리 실험실" description="SQL을 실행하고 결과를 비교하는 곳" symbol="terminal"/>
+        <PlaygroundCard title="클립보드" description="기기 사이에 텍스트를 옮기는 곳" symbol="copy"/>
       </div>
-    </section>}
-    <TopicCards topics={topics.filter(t => !topic || t === topic)} posts={posts}/>
+    </section>
   </Shell>;
 }
