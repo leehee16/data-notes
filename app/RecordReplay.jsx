@@ -2,17 +2,33 @@
 
 import {useEffect, useState} from 'react';
 
-const types = [
-  '기상','기상','기상','게임','일상','게임','앱 사용','식사','일상','일상',
-  '일상','일상','일상','일상','식사','일상','일상','일상','일상','운동',
-  '일상','수면','기상','일상','일상','일상','일상','식사','일상','요리',
-  '일상','기상','일상','일상','기상','일상','기상','일상','일상','일상',
-  '운동','일상','일상','일상','일상','일상','일상','일상','일상','운동',
-  '일상','기상','일상','일상','일상','일상','일상','식사','기상','일상',
-  '식사','일상','식사','식사','일상','일상','일상','일상','운동','일상',
-  '일상','수면','기상','일상','일상','일상','일상','글쓰기','일상','일상',
-  '기상','일상','일상','일상','일상','일상','일상','식사','식사','일상',
-  '일상','기상','일상','일상','일상','운동','식사','기상','일상','일상'
+// Only category and coarse length are available to the replay.
+const samples = [
+  ["일상/기상",1], ["일상/기상",1], ["일상/기상",2], ["일상/게임",3],
+  ["일상/기록",2], ["일상/게임",1], ["일상/앱",2], ["일상/식사",2],
+  ["일상/휴식",2], ["취미/키보드",2], ["일상/인터넷",2], ["일상/휴식",2],
+  ["일상/인터넷",1], ["취미/키보드",3], ["일상/식사",1], ["취미/키보드",1],
+  ["관계",3], ["취미/키보드",2], ["취미/키보드",2], ["운동",1],
+  ["문화/음악",2], ["일상/수면",2], ["일상/기상",1], ["취미/키보드",3],
+  ["여행",2], ["여행",2], ["여행",2], ["일상/식사",2],
+  ["문화/영화",1], ["일상/요리",2], ["일상/기록",2], ["일상/기상",1],
+  ["여행",2], ["취미/키보드",3], ["일상/기상",1], ["일상/쇼핑",2],
+  ["일상/기상",1], ["취미/키보드",2], ["거주/재계약",2], ["취업/지원",2],
+  ["운동",2], ["일상/구독",2], ["문화/영화",2], ["문화/영화",3],
+  ["문화/영화",2], ["문화/영화",1], ["일상/쇼핑",1], ["문화/영화",1],
+  ["일상/생활",2], ["운동",2], ["일상/옵시디언",1], ["일상/기상",2],
+  ["취미/키보드",3], ["관계/친구",1], ["일상/택배",1], ["취미/키보드",3],
+  ["취미/키보드",1], ["일상/식사",2], ["일상/기상",1], ["취미/키보드",3],
+  ["일상/식사",1], ["문화/영화",2], ["일상/식사",2], ["일상/식사",2],
+  ["일상/옵시디언",2], ["취미/키보드",3], ["일상/택배",2], ["취미/키보드",2],
+  ["운동",3], ["취미/키보드",2], ["문화/영화",2], ["일상/수면",1],
+  ["일상/기상",1], ["취미/키보드",3], ["문화/영화",3], ["문화/영화",1],
+  ["일상/옵시디언",2], ["일상/글쓰기",3], ["문화/영화",2], ["문화/영화",1],
+  ["일상/기상",1], ["취미/키보드",3], ["일상/생활",1], ["취미/키보드",1],
+  ["취미/키보드",2], ["취미/키보드",2], ["문화/영화",2], ["일상/식사",2],
+  ["일상/식사",1], ["관계/친구",1], ["일상/외출",1], ["일상/기상",3],
+  ["취미/키보드",3], ["문화/영화",1], ["문화/영화",1], ["운동",1],
+  ["일상/식사",2], ["일상/기상",1], ["취미/키보드",2], ["일상/기록",1],
 ];
 
 function elapsed(seconds) {
@@ -23,7 +39,7 @@ export default function RecordReplay() {
   const [count, setCount] = useState(1);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(null);
-  const finished = count === types.length;
+  const finished = count === samples.length;
 
   useEffect(() => {
     const preference = matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,7 +51,7 @@ export default function RecordReplay() {
 
   useEffect(() => {
     if (paused || reduced !== false || finished) return;
-    const timer = setInterval(() => setCount(value => Math.min(value + 1, types.length)), 1000);
+    const timer = setInterval(() => setCount(value => Math.min(value + 1, samples.length)), 1000);
     return () => clearInterval(timer);
   }, [paused, reduced, finished]);
 
@@ -49,7 +65,7 @@ export default function RecordReplay() {
   }
 
   const end = reduced ? 5 : count;
-  const rows = types.slice(Math.max(0, end - 5), end).reverse();
+  const rows = samples.slice(Math.max(0, end - 5), end).reverse();
   return <section className="recent-records" aria-label="최근 기록 재생">
     <div className="replay-bar">
       <span>REPLAY</span>
@@ -59,9 +75,10 @@ export default function RecordReplay() {
     </div>
     <div className="replay-window">
       <ol key={end} aria-live="off">
-        {rows.map((type, index) => <li key={end - index}>
+        {rows.map(([category, length], index) => <li key={end - index}>
           <time dateTime={`PT${end - index}S`}>{elapsed(end - index)}</time>
-          {type} 기록
+          <span className="replay-category">{category}</span>
+          <span aria-hidden="true" className="replay-silhouette" data-size={length}/>
         </li>)}
       </ol>
     </div>

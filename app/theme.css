@@ -96,6 +96,15 @@ code, pre { font-family: var(--mono); }
 .replay-bar span, .record-summary dt span { color: var(--accent); }
 .replay-bar button { background: none; border: none; color: var(--quiet); cursor: pointer; min-height: 44px; padding: 0 .5rem; }
 .replay-bar button:hover { color: var(--ink); }
+.replay-category { flex: none; color: var(--ink); font-weight: 550; }
+.replay-silhouette {
+  height: .72rem; width: 20%; margin-inline: 1rem .5rem;
+  background: repeating-linear-gradient(90deg, #aca89f 0 7px, transparent 7px 10px,
+    #d7d2c8 10px 19px, transparent 19px 25px, #b5b1ac 25px 38px, transparent 38px 46px);
+  opacity: .54; filter: blur(3px);
+}
+.replay-silhouette[data-size="2"] { width: 36%; }
+.replay-silhouette[data-size="3"] { width: 57%; }
 .replay-window { height: 12.5rem; overflow: hidden; mask-image: linear-gradient(black 55%, transparent); }
 .record-summary { align-self: center; }
 .record-summary dt span { display: block; }
