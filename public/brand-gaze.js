@@ -1,45 +1,77 @@
-// One passive listener and at most one pending frame for every enabled symbol.
 const enabled = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 48rem) and (prefers-reduced-motion: no-preference)');
-const symbols = () => document.querySelectorAll('.brand-symbol[data-gaze="pointer"]');
+const poses = new WeakMap();
+let pointer = null;
 let frame = 0;
-let x, y;
+let previous = 0;
+
+function aim(event) {
+  pointer = event?.pointerType === 'mouse' ? event : null;
+  if (!frame) {
+    previous = performance.now();
+    frame = requestAnimationFrame(paint);
+  }
+}
+
+function paint(now) {
+  // Approach 95% in 200 ms. Cap long frames to avoid jumps after a stall.
+  const weight = 1 - Math.exp(-Math.min(32, Math.max(0, now - previous)) / 66);
+  previous = now;
+  frame = 0;
+  for (const stage of document.querySelectorAll('.brand-stage')) {
+    const box = stage.getBoundingClientRect();
+    if (!box.width) continue;
+    const dx = pointer ? pointer.clientX - box.left - box.width / 2 : 0;
+    const dy = pointer ? pointer.clientY - box.top - box.height / 2 : 0;
+    const distance = Math.hypot(dx, dy);
+    const strength = Math.min(1, Math.max(0, distance - 8) / 150);
+    const x = strength * dx / (distance || 1);
+    const y = strength * dy / (distance || 1);
+    const pose = poses.get(stage) || {x: 0, y: 0};
+    if (Math.hypot(x - pose.x, y - pose.y) < .002) {
+      pose.x = x;
+      pose.y = y;
+    } else {
+      pose.x += (x - pose.x) * weight;
+      pose.y += (y - pose.y) * weight;
+      if (!frame) frame = requestAnimationFrame(paint);
+    }
+    poses.set(stage, pose);
+    const units = .4 * stage.firstElementChild.viewBox.baseVal.width / box.width;
+    stage.style.setProperty('--yaw', pose.x * 8 + 'deg');
+    stage.style.setProperty('--pitch', -pose.y * 4 + 'deg');
+    stage.style.setProperty('--gaze-x', pose.x * units + 'px');
+    stage.style.setProperty('--gaze-y', pose.y * units + 'px');
+  }
+}
 
 function reset() {
   cancelAnimationFrame(frame);
   frame = 0;
-  for (const svg of symbols()) {
-    svg.style.removeProperty('--gaze-x');
-    svg.style.removeProperty('--gaze-y');
+  pointer = null;
+  for (const stage of document.querySelectorAll('.brand-stage')) {
+    poses.delete(stage);
+    for (const property of ['--yaw', '--pitch', '--gaze-x', '--gaze-y']) {
+      stage.style.removeProperty(property);
+    }
   }
 }
 
-function paint() {
-  frame = 0;
-  for (const svg of symbols()) {
-    const box = svg.getBoundingClientRect();
-    if (!box.width) continue;
-    const dx = x - box.left - box.width / 2;
-    const dy = y - box.top - box.height / 2;
-    const scale = 1.5 * svg.viewBox.baseVal.width / box.width / Math.max(40, Math.hypot(dx, dy));
-    svg.style.setProperty('--gaze-x', dx * scale + 'px');
-    svg.style.setProperty('--gaze-y', dy * scale + 'px');
-  }
-}
-
-function move(event) {
-  if (event.pointerType !== 'mouse') return reset();
-  x = event.clientX;
-  y = event.clientY;
-  if (!frame) frame = requestAnimationFrame(paint);
+function leave(event) {
+  if (!event.relatedTarget) aim(null);
 }
 
 function configure() {
   reset();
-  if (enabled.matches) window.addEventListener('pointermove', move, {passive:true});
-  else window.removeEventListener('pointermove', move);
+  if (enabled.matches) {
+    window.addEventListener('pointermove', aim, {passive:true});
+    window.addEventListener('pointerout', leave);
+    window.addEventListener('blur', leave);
+  } else {
+    window.removeEventListener('pointermove', aim);
+    window.removeEventListener('pointerout', leave);
+    window.removeEventListener('blur', leave);
+  }
 }
-window.addEventListener('pointerout', event => { if (!event.relatedTarget) reset(); });
-window.addEventListener('blur', reset);
 window.addEventListener('pagehide', reset);
 enabled.addEventListener('change', configure);
 configure();

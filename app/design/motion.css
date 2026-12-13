@@ -25,8 +25,17 @@
   1.5%, 1.833333% { transform: scaleY(.09); }
 }
 
+.brand-stage { display: inline-flex; flex: none; }
 @media (hover: hover) and (pointer: fine) and (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
-  .brand-symbol[data-gaze="pointer"] .brand-eye-position {
+  .brand-stage { perspective: 140px; }
+  .brand-stage > .brand-symbol {
+    transform: rotateY(var(--yaw, 0deg)) rotateX(var(--pitch, 0deg));
+    pointer-events: none;
+  }
+  .brand-stage [data-part="upper"] {
+    transform: translate(calc(var(--gaze-x, 0px) * .5), calc(var(--gaze-y, 0px) * .5));
+  }
+  .brand-stage .brand-eye-position {
     transform: translate(var(--gaze-x, 0px), var(--gaze-y, 0px));
   }
 }
