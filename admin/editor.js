@@ -83,17 +83,56 @@ async function sessionChanged(session) {
     catch { status('목록을 불러오지 못했습니다. 새로고침해 주세요.'); }
   }
 }
+const feedback = element('login-feedback');
+let loginBusy = false;
+function loginState(message, state = '') {
+  feedback.textContent = message;
+  feedback.dataset.state = state;
+}
+function lockLogin(button, message) {
+  if (loginBusy) return false;
+  loginBusy = true;
+  for (const control of login.querySelectorAll('button')) control.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  loginState(message, 'loading');
+  return true;
+}
+function unlockLogin() {
+  loginBusy = false;
+  for (const control of login.querySelectorAll('button')) {
+    control.disabled = false;
+    control.removeAttribute('aria-busy');
+  }
+}
 login.onsubmit = async event => {
   event.preventDefault();
-  const button = login.querySelector('button');
-  button.disabled = true;
+  if (!lockLogin(element('email-login'), '로그인 중…')) return;
   try {
-    const {error} = await client.auth.signInWithPassword({email: login.email.value, password: login.password.value});
+    const {error} = await client.auth.signInWithPassword({email: login.email.value.trim(), password: login.password.value});
     if (error) throw error;
     login.reset();
-  } catch { status('로그인하지 못했습니다. 계정과 연결 상태를 확인해 주세요.'); }
-  finally { button.disabled = false; }
+    loginState('');
+  } catch {
+    loginState('로그인하지 못했습니다. 이메일과 비밀번호를 확인한 뒤 다시 시도해 주세요.', 'error');
+  } finally { unlockLogin(); }
 };
+
+const recoverRequest = element('recover-request');
+if (recoverRequest) {
+  recoverRequest.onclick = async () => {
+    if (!login.email.reportValidity() || !lockLogin(recoverRequest, '재설정 안내를 요청하고 있습니다…')) return;
+    try {
+      // The registered recovery page accepts implicit links; the Google PKCE client stays separate.
+      const {auth} = createClient(url, key, {auth:{storageKey:'data-notes-reset-request',
+        flowType:'implicit', persistSession:false, detectSessionInUrl:false, autoRefreshToken:false}});
+      const {error} = await auth.resetPasswordForEmail(login.email.value.trim(), {redirectTo:recoverRequest.dataset.redirect});
+      if (error && (!error.status || error.status >= 500)) throw error;
+      loginState('등록된 이메일이라면 재설정 안내가 도착합니다. 받은편지함과 스팸함을 확인해 주세요.');
+    } catch {
+      loginState('지금은 요청을 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.', 'error');
+    } finally { unlockLogin(); }
+  };
+}
 element('logout').onclick = async () => {
   if (canLeave()) {
     const {error} = await client.auth.signOut({scope:'local'});
@@ -147,8 +186,7 @@ if (!key.startsWith('sb_publishable_') || !url) {
     const google = element('google-login');
     if (google) {
       google.onclick = async () => {
-        if (google.disabled) return;
-        google.disabled = true;
+        if (!lockLogin(google, 'Google로 이동하고 있습니다…')) return;
         try {
           const redirectTo = google.dataset.callback;
           if (redirectTo !== location.origin + '/data-notes/admin/google/callback/') throw new Error();
@@ -157,11 +195,11 @@ if (!key.startsWith('sb_publishable_') || !url) {
           if (result.error) throw result.error;
         } catch {
           sessionStorage.removeItem('data-notes-google-start');
-          status('Google 로그인을 시작하지 못했습니다. 이메일 로그인을 이용해 주세요.');
-          google.disabled = false;
+          loginState('Google 연결을 시작하지 못했습니다. 다시 시도하거나 이메일로 로그인해 주세요.', 'error');
+          unlockLogin();
         }
       };
-      window.addEventListener('pageshow', () => { google.disabled = false; });
+      window.addEventListener('pageshow', event => { if (event.persisted) { unlockLogin(); loginState(''); } });
     }
     client.auth.onAuthStateChange((_event, session) => { setTimeout(() => sessionChanged(session), 0); });
   } catch { status('관리자 연결 설정을 확인해 주세요.'); }
