@@ -42,3 +42,5 @@ Google identity가 연결되었는지와 UUID가 기존 값과 일치하는지 �
 OAuth는 같은 탭의 sessionStorage에 저장된 PKCE verifier로 코드를 교환한다. 이메일·비밀번호와
 암시적 비밀번호 복구는 기존 경로를 사용한다. Google Client Secret이나 서비스 역할 키를
 프런트엔드 또는 저장소에 넣지 않는다.
+
+공개·관리자 화면의 토큰, 부품과 사용 예시는 [디자인 시스템](DESIGN_SYSTEM.md)에 정리한다.

@@ -21,11 +21,12 @@ export async function GET(request) {
       await finishGoogleLogin(code, ${config});
       location.replace('/data-notes/admin/');
     } catch {
+      document.querySelector('[role=status]').dataset.state = 'error';
       document.querySelector('[role=status]').textContent = 'Google 로그인을 완료하지 못했습니다. 관리자 계정으로 다시 로그인해 주세요.';
     }
   }, {once:true});
 })();
 </script><link rel="stylesheet" href="/data-notes/admin-assets/editor.css"></head>
-<body><main class="wrap"><h1>Google 로그인</h1><p role="status">로그인을 확인하고 있습니다.</p><a href="/data-notes/admin/">로그인 화면으로</a></main></body></html>`;
+<body><main class="wrap"><h1>Google 로그인</h1><p class="status" data-state="loading" role="status">로그인을 확인하고 있습니다.</p><a class="button" href="/data-notes/admin/">로그인 화면으로</a></main></body></html>`;
   return new Response(html, {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}});
 }
