@@ -35,20 +35,20 @@ permalink: /admin/
 {% else %}
 <main><a href="{{ '/' | relative_url }}">데이터 작업 노트</a><h1>임시글 관리</h1>
 {% endif %}
-<p id="status" role="status"></p>
-<form id="recovery" hidden><fieldset><legend>비밀번호 재설정</legend>
-<label>새 비밀번호<input id="new-password" type="password" autocomplete="new-password" required></label>
-<label>새 비밀번호 확인<input id="confirm-password" type="password" autocomplete="new-password" required></label>
-<button>비밀번호 변경</button></fieldset></form>
-<a id="back" hidden href="{{ '/admin/' | relative_url }}">로그인 화면으로</a>
-<form id="login" hidden><label>이메일<input name="email" type="email" autocomplete="username" required></label>
-<label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label><button>로그인</button>
-{% if site.google_callback %}<button type="button" id="google-login" data-callback="{{ site.google_callback | escape }}">Google로 로그인</button>{% endif %}</form>
-<section id="workspace" hidden><button id="logout">로그아웃</button>
-<h2>내 임시글</h2><ul id="list"></ul><button id="fresh">새 글</button>
-<form id="editor" hidden><fieldset><legend>글 편집</legend>
-<label>제목<input name="title" maxlength="200" required></label><label>분류<input name="category"></label>
-<label>Markdown 본문<textarea rows="12" name="body"></textarea></label>
-<button id="save" type="submit">임시저장</button>
-<span id="save-status" role="status" aria-atomic="true"></span>{% if site.preview_publication %}<button type="button" id="publish">저장한 버전 발행</button><span id="publish-status" role="status"></span>{% endif %}</fieldset><h2>미리보기</h2><article id="preview"></article></form></section></main>
+<p id="status" class="status" role="status"></p>
+<form class="surface" id="recovery" hidden><fieldset><legend>비밀번호 재설정</legend>
+<label class="field">새 비밀번호<input class="control" id="new-password" type="password" autocomplete="new-password" required></label>
+<label class="field">새 비밀번호 확인<input class="control" id="confirm-password" type="password" autocomplete="new-password" required></label>
+<button class="button button-primary">비밀번호 변경</button></fieldset></form>
+<a class="button" id="back" hidden href="{{ '/admin/' | relative_url }}">로그인 화면으로</a>
+<form class="surface" id="login" hidden><label class="field">이메일<input class="control" name="email" type="email" autocomplete="username" required></label>
+<label class="field">비밀번호<input class="control" name="password" type="password" autocomplete="current-password" required></label><button class="button button-primary">로그인</button>
+{% if site.google_callback %}<button class="button" type="button" id="google-login" data-callback="{{ site.google_callback | escape }}">Google로 로그인</button>{% endif %}</form>
+<section id="workspace" hidden><button class="button" id="logout">로그아웃</button>
+<h2>내 임시글</h2><ul id="list"></ul><button class="button" id="fresh">새 글</button>
+<form class="surface" id="editor" hidden><fieldset><legend>글 편집</legend>
+<label class="field">제목<input class="control" name="title" maxlength="200" required></label><label class="field">분류<input class="control" name="category"></label>
+<label class="field">Markdown 본문<textarea class="control" rows="12" name="body"></textarea></label>
+<button class="button button-primary" id="save" type="submit">임시저장</button>
+<span id="save-status" class="status" role="status" aria-atomic="true"></span>{% if site.preview_publication %}<button class="button" type="button" id="publish">저장한 버전 발행</button><span id="publish-status" class="status" role="status"></span>{% endif %}</fieldset><h2>미리보기</h2><article id="preview"></article></form></section></main>
 </body></html>

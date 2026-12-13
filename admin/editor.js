@@ -18,6 +18,7 @@ const { url, key } = document.body.dataset;
 
 function clearEditor() {
   element('publish-status')?.replaceChildren();
+  delete saveStatus.dataset.state;
   saveStatus.textContent = '';
   current = null;
   dirty = false;
@@ -27,6 +28,7 @@ function clearEditor() {
 }
 function showDraft(row) {
   element('publish-status')?.replaceChildren();
+  delete saveStatus.dataset.state;
   saveStatus.textContent = '';
   current = row;
   for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
@@ -40,7 +42,10 @@ window.addEventListener('beforeunload', event => {
   if (dirty) { event.preventDefault(); event.returnValue = ''; }
 });
 editor.oninput = () => {
-  if (!dirty) saveStatus.textContent = '저장하지 않은 변경사항';
+  if (!dirty) {
+    delete saveStatus.dataset.state;
+    saveStatus.textContent = '저장하지 않은 변경사항';
+  }
   dirty = true;
   element('preview').innerHTML = markdown.render(editor.elements.body.value);
 };
@@ -55,6 +60,7 @@ async function loadList() {
   if (error) throw error;
   element('list').replaceChildren(...data.map(row => {
     const button = document.createElement('button');
+    button.className = 'button';
     button.textContent = row.title;
     button.onclick = () => { if (canLeave()) showDraft(row); };
     const item = document.createElement('li');
@@ -100,8 +106,10 @@ editor.onsubmit = async event => {
   const account = owner;
   if (!row || !account || saveButton.getAttribute('aria-disabled') === 'true') return;
   const fields = {title: editor.elements.title.value.trim(), category: editor.elements.category.value, body: editor.elements.body.value};
-  if (!fields.title) { saveStatus.textContent = '제목을 입력해 주세요.'; return; }
+  if (!fields.title) { saveStatus.dataset.state = 'error'; saveStatus.textContent = '제목을 입력해 주세요.'; return; }
   saveButton.setAttribute('aria-disabled', 'true');
+  saveButton.setAttribute('aria-busy', 'true');
+  saveStatus.dataset.state = 'loading';
   saveStatus.textContent = '저장 중…';
   const submittedTitle = editor.elements.title.value;
   try {
@@ -117,6 +125,7 @@ editor.onsubmit = async event => {
       dirty = editor.elements.title.value !== submittedTitle ||
         editor.elements.category.value !== fields.category || editor.elements.body.value !== fields.body;
       if (!dirty) editor.elements.title.value = data.title;
+      delete saveStatus.dataset.state;
       saveStatus.textContent = dirty ? '이전 내용 저장 완료 · 새 변경사항은 임시저장해 주세요.' : '임시저장 완료';
     }
     try { await loadList(); }
@@ -125,9 +134,10 @@ editor.onsubmit = async event => {
     }
   } catch {
     if (owner === account && current === row) {
+      saveStatus.dataset.state = 'error';
       saveStatus.textContent = '임시저장을 확인하지 못했습니다. 입력 내용은 편집기에 남아 있습니다.';
     }
-  } finally { saveButton.removeAttribute('aria-disabled'); }
+  } finally { saveButton.removeAttribute('aria-disabled'); saveButton.removeAttribute('aria-busy'); }
 };
 if (!key.startsWith('sb_publishable_') || !url) {
   status('관리자 연결 설정이 필요합니다.');

@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export function TopicFilter({topics, selected}) {
   return <nav className="chips" aria-label="주제 선택">
-    {['', ...topics].map(topic => <Link key={topic}
+    {['', ...topics].map(topic => <Link className="chip" key={topic}
       href={topic ? '/?topic=' + encodeURIComponent(topic) : '/'}
       aria-current={topic === selected ? 'true' : undefined}>{topic || '전체'}</Link>)}
   </nav>;
@@ -22,7 +22,7 @@ export function TopicCards({topics, posts}) {
   return <section><div className="section-title"><h2>주제별 보기</h2><Link href="/notes/">전체 글 ↗</Link></div>
     <div className="topics">{topics.map(topic => {
       const entries = posts.filter(post => post.category === topic);
-      return <Link className="topic" key={topic} href={'/notes/?topic=' + encodeURIComponent(topic)}>
+      return <Link className="surface topic" key={topic} href={'/notes/?topic=' + encodeURIComponent(topic)}>
         <span className="topic-mark" aria-hidden="true"/><span><b>{topic}</b><small>글 {entries.length}개</small></span>
         <span className="arrow" aria-hidden="true">↗</span>
       </Link>;

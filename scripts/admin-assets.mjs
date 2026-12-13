@@ -4,4 +4,5 @@ await mkdir(dest, {recursive: true});
 for (const name of ['editor.js', 'recovery.js', 'google-callback.js', 'vendor']) {
   await cp('admin/' + name, dest + '/' + name, {recursive: true});
 }
+await cp('app/design', dest + '/design', {recursive:true});
 await cp('app/theme.css', dest + '/editor.css');
