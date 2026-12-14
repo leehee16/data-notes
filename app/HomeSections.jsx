@@ -37,11 +37,10 @@ export function RecordSummary({posts}) {
   </section>;
 }
 
-export function PlaygroundCard({title, description, symbol, href, meta}) {
+export function PlaygroundCard({title, symbol, href, meta}) {
   const content = <>
     <div className={`card-symbol ${symbol}`} aria-hidden="true"/>
     <h3>{title}</h3>
-    <p>{description}</p>
     <small>{href ? meta : '준비 중 · 로그인 필요'}</small>
   </>;
   return href
