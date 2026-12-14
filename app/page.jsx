@@ -17,10 +17,10 @@ export default async function Home() {
     <section className="playground">
       <h2>둘러보기</h2>
       <div className="playground-grid">
-        <PlaygroundCard title="블로그" description="데이터를 살펴보고 판단한 과정" href="/notes/"
+        <PlaygroundCard title="블로그" href="/notes/"
           meta={posts[0]?.title} symbol="journal"/>
-        <PlaygroundCard title="쿼리 실험실" description="SQL을 실행하고 결과를 비교하는 곳" symbol="terminal"/>
-        <PlaygroundCard title="클립보드" description="기기 사이에 텍스트를 옮기는 곳" symbol="copy"/>
+        <PlaygroundCard title="쿼리 실험실" symbol="terminal"/>
+        <PlaygroundCard title="클립보드" symbol="copy"/>
       </div>
     </section>
   </Shell>;
