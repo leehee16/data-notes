@@ -1,0 +1,16 @@
+.personal-workspace { padding-block: clamp(1.5rem, 4vw, 4rem) 4rem; }
+.workspace-top,.workspace-section-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; }
+.workspace-top h1 { margin:0; font-size:clamp(2rem,6vw,4rem); }
+.workspace-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.workspace-actions .button { min-height:44px; }
+.workspace-section { margin-top:clamp(2rem,5vw,4rem); }
+.workspace-section h2 { font-size:1.18rem; margin:0; }
+.quota-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; margin-top:.85rem; }
+.quota-provider { min-width:0; padding:clamp(1rem, 3vw, 1.6rem); background:var(--panel); border-radius:var(--radius-card,1rem); }
+.quota-provider h3 { margin:0 0 .8rem; font-size:.9rem; }
+.quota-kicker,.quota-secondary,.quota-updated { margin:.4rem 0 0; color:var(--quiet); font-size:.85rem; }
+.quota-number { margin:.1rem 0; font-size:clamp(2.2rem,7vw,4.25rem); line-height:1.1; font-weight:650; letter-spacing:-.08em; font-variant-numeric:tabular-nums; }
+.quota-number[data-low] { color:#f2bb63; }
+.quota-stale { color:#f2bb63; }
+.workspace-note:empty { display:none; }
+@media (max-width: 42rem) { .quota-grid { grid-template-columns:minmax(0,1fr); } }

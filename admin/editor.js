@@ -14,7 +14,10 @@ markdown.validateLink = href => {
 };
 let client, owner, current;
 let dirty = false;
-const { url, key } = document.body.dataset;
+const { url, key, app } = document.body.dataset;
+const isNext = app === 'next';
+const destination = new URLSearchParams(location.search).get('view');
+const stayInEditor = destination === 'editor' || destination === 'new';
 
 function clearEditor() {
   element('publish-status')?.replaceChildren();
@@ -71,6 +74,10 @@ async function loadList() {
 async function sessionChanged(session) {
   const user = session?.user;
   const next = user?.app_metadata?.blog_admin === true ? user.id : null;
+  if (next && isNext && !stayInEditor) {
+    location.replace('/data-notes/workspace/');
+    return;
+  }
   if (owner === next && next) return;
   owner = next;
   clearEditor();
@@ -79,6 +86,7 @@ async function sessionChanged(session) {
   login.hidden = Boolean(owner);
   status(user && !owner ? '관리자 권한이 필요합니다.' : '');
   if (owner) {
+    if (isNext && destination === 'new') element('fresh').click();
     try { await loadList(); }
     catch { status('목록을 불러오지 못했습니다. 새로고침해 주세요.'); }
   }
@@ -182,7 +190,7 @@ if (!key.startsWith('sb_publishable_') || !url) {
   status('관리자 연결 설정이 필요합니다.');
 } else {
   try {
-    client = createClient(url, key, {auth:{storage: sessionStorage, storageKey:'data-notes-admin', flowType:'pkce', detectSessionInUrl:false}});
+    client = createClient(url, key, {auth:{storage: isNext ? localStorage : sessionStorage, storageKey:'data-notes-admin', flowType:'pkce', detectSessionInUrl:false}});
     const google = element('google-login');
     if (google) {
       google.onclick = async () => {

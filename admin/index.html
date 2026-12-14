@@ -16,6 +16,7 @@ permalink: /admin/
     try {
       if (callback) {
         sessionStorage.removeItem('data-notes-admin');
+        if (document.body.dataset.app === 'next') localStorage.removeItem('data-notes-admin');
         const { startRecovery } = await import("{{ '/admin/recovery.js' | relative_url }}");
         await startRecovery(params);
       } else {
@@ -29,11 +30,11 @@ permalink: /admin/
 })();
 </script>
 <link rel="stylesheet" href="{{ '/admin/editor.css' | relative_url }}">
-</head><body data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
+</head><body{% if site.next_app %} data-app="next"{% endif %} data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
 {% if site.next_app %}
 <script type="module" src="{{ '/brand-gaze.js' | relative_url }}"></script>
 {{ site.header_html }}
-<main class="wrap admin-main" id="content" tabindex="-1"><div class="login-intro"><h1><span class="signed-out">로그인</span><span class="signed-in">임시글 관리</span></h1><p class="login-caption">관리자 전용</p></div>
+<main class="wrap admin-main" id="content" tabindex="-1"><div class="login-intro"><h1><span class="signed-out">로그인</span><span class="signed-in">글 쓰기</span></h1><p class="login-caption signed-out">내 작업공간</p></div>
 {% else %}
 <main><a href="{{ '/' | relative_url }}">홈</a><h1>임시글 관리</h1>
 {% endif %}
@@ -54,7 +55,7 @@ permalink: /admin/
 {% if site.recovery_redirect %}<button class="button recover-request" type="button" id="recover-request" data-redirect="{{ site.recovery_redirect | escape }}">비밀번호 재설정 메일 요청</button>{% endif %}
 <p class="status login-feedback" id="login-feedback" role="status" aria-atomic="true"></p>
 </form>
-<section id="workspace" hidden><button class="button" id="logout">로그아웃</button>
+<section id="workspace" hidden>{% if site.next_app %}<a class="button" href="{{ '/workspace/' | relative_url }}">작업공간으로</a>{% endif %}<button class="button" id="logout">로그아웃</button>
 <h2>내 임시글</h2><ul id="list"></ul><button class="button" id="fresh">새 글</button>
 <form class="surface" id="editor" hidden><fieldset><legend>글 편집</legend>
 <label class="field">제목<input class="control" name="title" maxlength="200" required></label><label class="field">분류<input class="control" name="category"></label>

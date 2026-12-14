@@ -19,7 +19,7 @@ export async function GET(request) {
     try {
       const { finishGoogleLogin } = await import('/data-notes/admin-assets/google-callback.js');
       await finishGoogleLogin(code, ${config});
-      location.replace('/data-notes/admin/');
+      location.replace('/data-notes/workspace/');
     } catch {
       document.querySelector('[role=status]').dataset.state = 'error';
       document.querySelector('[role=status]').textContent = 'Google 로그인을 완료하지 못했습니다. Google로 다시 시도하거나 이메일로 로그인해 주세요.';

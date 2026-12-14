@@ -8,7 +8,7 @@ export async function finishGoogleLogin(code, settings) {
     throw new Error('Invalid sign-in attempt');
   }
   const {auth} = createClient(settings.url, settings.publishable_key, {auth:{
-    storage:sessionStorage, storageKey:'data-notes-admin', flowType:'pkce', detectSessionInUrl:false
+    storage:localStorage, storageKey:'data-notes-admin', flowType:'pkce', detectSessionInUrl:false
   }});
   const exchange = await auth.exchangeCodeForSession(code);
   if (exchange.error || !exchange.data.session) throw new Error('Exchange failed');
@@ -22,7 +22,7 @@ export async function finishGoogleLogin(code, settings) {
     }
   } catch (error) {
     try { await auth.signOut({scope:'local'}); }
-    finally { sessionStorage.removeItem('data-notes-admin'); }
+    finally { localStorage.removeItem('data-notes-admin'); }
     throw error;
   }
 }
