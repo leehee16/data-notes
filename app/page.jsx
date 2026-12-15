@@ -20,7 +20,7 @@ export default async function Home() {
         <PlaygroundCard title="블로그" href="/notes/"
           meta={posts[0]?.title} symbol="journal"/>
         <PlaygroundCard title="쿼리 실험실" symbol="terminal"/>
-        <PlaygroundCard title="클립보드" symbol="copy"/>
+        <PlaygroundCard title="클립보드" symbol="copy" href="/clipboard/" meta="로그인 필요"/>
       </div>
     </section>
   </Shell>;

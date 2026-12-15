@@ -38,3 +38,21 @@
 .quota-state { grid-column:2; }
 .quota-sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .workspace-note:empty { display:none; }
+
+.workspace-cards { display:flex; flex-wrap:wrap; align-items:flex-start; gap:1rem; margin-top:clamp(1.5rem,4vw,3rem); }
+.workspace-cards > .workspace-section { margin-top:0; }
+.workspace-cards > .clipboard-card { width:min(100%,30rem); }
+.clipboard-quick .workspace-cards { margin-top:1rem; }
+.clipboard-card h1 { margin:0; font-size:clamp(1.5rem,5vw,2.25rem); }
+.clipboard-connection,.clipboard-message,.clipboard-date,.clipboard-list-status { font-size:.78rem; color:var(--quiet); }
+.clipboard-connection[data-live]::before { content:''; display:inline-block; width:.45rem; height:.45rem; margin-inline-end:.35rem; vertical-align:.05rem; background:currentColor; border-radius:50%; }
+.clipboard-form { display:grid; gap:.5rem; margin-block:.8rem .5rem; }
+.clipboard-form .clipboard-input { width:100%; min-height:5.5rem; resize:vertical; padding:.65rem .75rem; line-height:1.45; font-size:1rem; color:var(--ink); }
+.clipboard-actions { display:flex; align-items:center; gap:.7rem; }
+.clipboard-actions > .button { flex:none; }
+.clipboard-list { list-style:none; margin:0; padding:0; }
+.clipboard-list-status { margin:.65rem 0; }
+.clipboard-list-status:empty { display:none; }
+.clipboard-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.6rem; align-items:start; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); padding:.6rem 0; }
+.clipboard-text { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; max-block-size:12rem; overflow:auto; font-size:.9rem; }
+.clipboard-row .button { padding-inline:.7rem; font-size:.8rem; }

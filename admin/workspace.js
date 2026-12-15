@@ -1,11 +1,16 @@
 import { createClient } from './vendor/editor-deps.js';
 import { createQuotaCard } from './quota-card.js';
+import { mountClipboard } from './clipboard.js';
 
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
 const { url, key } = document.body.dataset;
 const signIn = '/data-notes/admin/';
-let client, version = 0, quotaRequest, refreshing, freshnessTimer;
+const workspaceUrl = '/data-notes/workspace/';
+const quickUrl = '/data-notes/clipboard/';
+const quick = location.pathname.replace(/\/$/, '') === quickUrl.slice(0, -1);
+const returnKey = 'data-notes-return-to-clipboard';
+let clipboard, client, version = 0, quotaRequest, refreshing, freshnessTimer;
 
 function el(tag, content, className) {
   const result = document.createElement(tag);
@@ -26,11 +31,14 @@ function link(text, href, primary = false) {
 function clear() {
   version++;
   quotaRequest?.abort();
+  clipboard?.dispose();
+  clipboard = null;
   clearInterval(freshnessTimer);
   root.hidden = true;
   root.replaceChildren();
 }
 function requireLogin() {
+  if (quick) { try { sessionStorage.setItem(returnKey, '1'); } catch {} }
   clear();
   location.replace(signIn);
 }
@@ -56,11 +64,23 @@ async function showWorkspace() {
     return;
   }
 
+  try {
+    const returnToClipboard = sessionStorage.getItem(returnKey) === '1';
+    sessionStorage.removeItem(returnKey);
+    if (returnToClipboard && !quick) { location.replace(quickUrl); return; }
+  } catch {}
+
   const toolbar = el('div', null, 'workspace-top');
   const actions = el('div', null, 'workspace-actions');
   const out = button('로그아웃');
-  actions.append(link('새 글', '/data-notes/admin/?view=new', true), link('글 관리','/data-notes/admin/?view=editor'),out);
-  toolbar.append(el('h1','작업공간'), actions);
+  if (quick) {
+    actions.append(link('작업공간', workspaceUrl), out);
+    toolbar.append(actions);
+  } else {
+    actions.append(link('빠른 저장', quickUrl), link('새 글', '/data-notes/admin/?view=new', true),
+      link('글 관리','/data-notes/admin/?view=editor'), out);
+    toolbar.append(el('h1','작업공간'), actions);
+  }
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   out.onclick = async () => {
@@ -75,10 +95,17 @@ async function showWorkspace() {
     }
   };
 
-  const card = createQuotaCard();
-  root.replaceChildren(toolbar, note, card.element);
+  clipboard = mountClipboard(client, auth.user.id, {quick});
+  root.classList.toggle('clipboard-quick', quick);
+  const cards = el('div', null, 'workspace-cards');
+  cards.append(clipboard.element);
+  root.replaceChildren(toolbar, note, cards);
   access.replaceChildren();
   root.hidden = false;
+  if (quick) return;
+
+  const card = createQuotaCard();
+  cards.append(card.element);
   let rows = [];
   let loaded = false;
   let hadError = false;
