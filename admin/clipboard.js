@@ -11,6 +11,8 @@ const savedCardLimit = 3;
 const archiveColumns = 'id,content,created_at,archived_at,source,browser,os,kind';
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
+const itemColumns = 'id,content,created_at,source,browser,os';
+const itemCrudColumns = itemColumns + ',updated_at,deleted_at';
 const archiveTable = 'clipboard_archive';
 const archiveKinds = {link:'링크', long_text:'긴 글', text:'텍스트'};
 const aiLabels = {pending:'AI 정리 대기', processing:'AI 정리 중',
@@ -224,10 +226,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   const scroll = node('div', null, 'clipboard-scroll');
   scroll.append(listStatus, copyMessage, list, more);
   saved.append(copyHead);
-  let mode = 'all', savedCards, savedCardsStatus, savedCardsList, openArchive;
+  let mode = 'all', savedCards, savedCardsStatus, savedCardsList, openArchive, trashTab;
+  let crudAvailable = null;
   let shownCards = [];
   const detail = quick ? node('dialog', null, 'clipboard-detail') : null;
-  let detailText, detailTitle, detailResult, detailRequest;
+  let detailText, detailTitle, detailResult, detailRequest, detailActions, detailStatus, openRow, mutation;
   if (quick) {
     detailTitle = node('h2', '클립보드 원문');
     detailTitle.id = 'clipboard-detail-heading';
@@ -235,21 +238,33 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     detailText = node('pre');
     detailResult = node('section', null, 'clipboard-ai-result');
     detailResult.hidden = true;
-    detail.append(detailTitle, action('닫기', () => detail.close()), detailResult, detailText);
+    detailActions = node('div', null, 'clipboard-detail-actions');
+    detailStatus = node('p', null, 'clipboard-detail-status');
+    detailStatus.setAttribute('role', 'status');
+    detail.append(detailTitle, action('닫기', () => { if (!mutation) detail.close(); }), detailResult,
+      detailText, detailActions, detailStatus);
+    detail.addEventListener('cancel', event => { if (mutation) event.preventDefault(); });
     detail.addEventListener('close', () => {
       detailRequest?.abort();
+      openRow = null;
       detailText.textContent = '';
       detailResult.replaceChildren();
       detailResult.hidden = true;
+      detailActions.replaceChildren();
+      detailStatus.textContent = '';
+      detailStatus.removeAttribute('data-error');
     });
     const views = node('div', null, 'clipboard-views');
     views.setAttribute('role', 'group');
     views.setAttribute('aria-label', '클립보드 보기');
     const allTab = action('전체', () => changeView('all'));
     const archiveTab = action('보관함', () => changeView('archive'));
+    trashTab = action('휴지통', () => changeView('trash'));
+    trashTab.hidden = true;
     allTab.setAttribute('aria-pressed', 'true');
     archiveTab.setAttribute('aria-pressed', 'false');
-    views.append(allTab, archiveTab);
+    trashTab.setAttribute('aria-pressed', 'false');
+    views.append(allTab, archiveTab, trashTab);
     saved.append(views);
     const search = node('input', null, 'control clipboard-search');
     search.type = 'search';
@@ -268,7 +283,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       mode = next;
       allTab.setAttribute('aria-pressed', String(next === 'all'));
       archiveTab.setAttribute('aria-pressed', String(next === 'archive'));
-      search.placeholder = next === 'archive' ? '보관함 검색' : '전체 클립보드 검색';
+      trashTab.setAttribute('aria-pressed', String(next === 'trash'));
+      search.placeholder = next === 'archive' ? '보관함 검색' : next === 'trash' ? '휴지통 검색' : '전체 클립보드 검색';
       search.setAttribute('aria-label', search.placeholder);
       resetList();
       refresh();
@@ -326,7 +342,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     listStatus.textContent = '목록을 불러오는 중입니다.';
   }
   const sameRows = (rows) => rows.length === seen.length && rows.every((row, i) =>
-    row.id === seen[i].id && row.archived === seen[i].archived && row.ai_state === seen[i].ai_state);
+    row.id === seen[i].id && row.archived === seen[i].archived && row.ai_state === seen[i].ai_state &&
+    row.content === seen[i].content && row.updated_at === seen[i].updated_at && row.deleted_at === seen[i].deleted_at);
   function setArchiveButton(button, state) {
     const saved = state !== 'available' && state !== 'saving';
     const label = aiLabels[state] || (saved ? '원문 보관 완료' :
@@ -356,7 +373,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   }
   async function showDetail(row) {
     preview.reset();
+    openRow = row;
+    detailTitle.textContent = row.deleted_at ? '휴지통 항목' : '클립보드 원문';
     detailText.textContent = row.content;
+    detailText.hidden = false;
+    detailStatus.textContent = '';
+    detailStatus.removeAttribute('data-error');
+    showItemActions(row);
     detailResult.hidden = true;
     detailResult.replaceChildren();
     detail.showModal();
@@ -395,6 +418,93 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         detailResult.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
       }
     } finally { clearTimeout(timeout); }
+  }
+  function showItemActions(row) {
+    detailActions.replaceChildren();
+    detailText.hidden = false;
+    // Saved cards and the archive are independent snapshots, not editable temporary rows.
+    if (!crudAvailable || !row.updated_at || mode === 'archive') return;
+    if (row.deleted_at) {
+      detailActions.append(action('복원', () => void mutateItem(row, 'restore')));
+      return;
+    }
+    detailActions.append(action('수정', () => showItemEditor(row)),
+      action('휴지통으로 이동', () => {
+        detailActions.replaceChildren(
+          node('p', '휴지통으로 옮길까요? 이미 보관한 사본은 그대로 남습니다.'),
+          action('취소', () => showItemActions(row)),
+          action('이동', () => void mutateItem(row, 'trash'), true));
+        detailActions.querySelector('button').focus();
+      }));
+  }
+  function showItemEditor(row) {
+    const edit = node('form', null, 'clipboard-detail-edit');
+    const input = node('textarea', null, 'control clipboard-edit-input');
+    input.setAttribute('aria-label', '클립보드 내용 수정');
+    input.rows = 7;
+    input.value = row.content;
+    const submit = action('변경 저장', null, true);
+    submit.type = 'submit';
+    const buttons = node('div', null, 'clipboard-detail-actions');
+    buttons.append(action('취소', () => showItemActions(row)), submit);
+    edit.append(input, buttons);
+    edit.addEventListener('submit', event => {
+      event.preventDefault();
+      const content = input.value;
+      if (!content.trim() || bytes.encode(content).length > maxSize) {
+        detailStatus.setAttribute('data-error', '');
+        detailStatus.textContent = '빈 내용은 저장할 수 없으며, 최대 32KB까지 저장할 수 있습니다.';
+        return;
+      }
+      if (content === row.content) { showItemActions(row); return; }
+      void mutateItem(row, 'edit', content);
+    });
+    detailText.hidden = true;
+    detailActions.replaceChildren(edit);
+    input.focus();
+  }
+  async function mutateItem(row, operation, content) {
+    if (disposed || mutation || openRow !== row || !crudAvailable || !row.updated_at) return;
+    const controller = mutation = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const controls = [...detail.querySelectorAll('button,textarea')];
+    controls.forEach(control => { control.disabled = true; });
+    detailStatus.removeAttribute('data-error');
+    detailStatus.textContent = '저장 중입니다.';
+    const patch = operation === 'edit' ? {content} :
+      {deleted_at:operation === 'trash' ? new Date().toISOString() : null};
+    try {
+      let query = client.from(table).update(patch).eq('user_id', owner)
+        .eq('id', row.id).eq('updated_at', row.updated_at);
+      query = operation === 'restore' ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
+      const {data, error} = await query.select('id').abortSignal(controller.signal);
+      if (disposed) return;
+      if (error) throw error;
+      if (!data?.length) {
+        detailStatus.setAttribute('data-error', '');
+        detailStatus.textContent = '다른 기기에서 이 항목이 바뀌었습니다. 창을 닫고 다시 열어 주세요.';
+        // Never retry a stale edit against newer content.
+        detailActions.replaceChildren();
+        refresh();
+        return;
+      }
+      detail.close();
+      message.dataset.kind = 'success';
+      message.textContent = {edit:'수정했습니다.',trash:'휴지통으로 옮겼습니다.',restore:'복원했습니다.'}[operation];
+      if (trashTab && operation === 'restore') trashTab.focus({preventScroll:true});
+      if (operation !== 'restore') refreshButton.element.focus({preventScroll:true});
+      refresh();
+    } catch {
+      if (!disposed) {
+        detailStatus.setAttribute('data-error', '');
+        detailStatus.textContent = '변경을 확인하지 못했습니다. 목록을 새로고침한 뒤 다시 확인해 주세요.';
+        refresh();
+      }
+    } finally {
+      clearTimeout(timeout);
+      controls.forEach(control => { control.disabled = false; });
+      mutation = null;
+    }
   }
   async function archive(row, button) {
     if (disposed || archiveStates.has(row.id) || saving.has(row.id)) return;
@@ -476,7 +586,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         const source = [row.browser, row.os].filter(Boolean).join(' · ') ||
           (row.source && Object.hasOwn(sourceLabels, row.source) ? sourceLabels[row.source] : '');
         if (source || !quick) meta.append(node('span', source || '—', 'clipboard-source'));
-        if (mode === 'archive') {
+        if (mode === 'trash') {
+          const removed = node('time', '삭제 ' + time.format(new Date(row.deleted_at)), 'clipboard-source');
+          removed.dateTime = row.deleted_at;
+          meta.append(removed);
+        } else if (mode === 'archive') {
           const classification = [archiveKinds[row.kind],
             aiLabels[row.ai_state] || 'AI 미처리'].filter(Boolean);
           meta.append(node('span', classification.join(' · '), 'clipboard-source'));
@@ -489,8 +603,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         if (quick) {
           const expand = action(null, () => void showDetail(row));
           expand.classList.add('clipboard-archive-action');
-          expand.title = '원문 보기';
-          expand.setAttribute('aria-label', '원문 보기');
+          expand.title = mode === 'trash' ? '휴지통 항목 보기' : '원문 보기';
+          expand.setAttribute('aria-label', expand.title);
           expand.append(iconPath('clipboard-archive-icon', 'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4'));
           entry.append(expand);
         }
@@ -503,7 +617,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         return entry;
       }));
     }
-    listStatus.textContent = recent.length ? '' : term ? '검색 결과가 없습니다.' : (mode === 'archive' ? '아직 보관한 항목이 없습니다.' : '아직 저장한 항목이 없습니다.');
+    listStatus.textContent = recent.length ? '' : term ? '검색 결과가 없습니다.' :
+      mode === 'trash' ? '휴지통이 비어 있습니다.' :
+      mode === 'archive' ? '아직 보관한 항목이 없습니다.' : '아직 저장한 항목이 없습니다.';
     more.hidden = !quick || rows.length <= limit;
   }
 
@@ -574,18 +690,31 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           const offset = rows.length;
           const count = Math.min(wanted - offset, 300);
           const archived = activeMode === 'archive';
-          let query = client.from(archived ? archiveTable : table)
-            .select(archived ? archiveColumns : 'id,content,created_at,source,browser,os')
-            .eq('user_id', owner).order(archived ? 'archived_at' : 'created_at', {ascending:false})
-            .order('id', {ascending:false});
-          if (pattern) query = query.filter('content', 'imatch', pattern);
-          const {data, error} = await query.range(offset, offset + count - 1).abortSignal(controller.signal);
+          const orderColumn = archived ? 'archived_at' : activeMode === 'trash' ? 'deleted_at' : 'created_at';
+          const fetchPage = withCrud => {
+            let query = client.from(archived ? archiveTable : table)
+              .select(archived ? archiveColumns : withCrud ? itemCrudColumns : itemColumns)
+              .eq('user_id', owner).order(orderColumn, {ascending:false}).order('id', {ascending:false});
+            if (withCrud) query = activeMode === 'trash' ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
+            if (pattern) query = query.filter('content', 'imatch', pattern);
+            return query.range(offset, offset + count - 1).abortSignal(controller.signal);
+          };
+          let {data, error} = await fetchPage(!archived && crudAvailable !== false);
+          if (!archived && activeMode === 'all' && crudAvailable === null &&
+              error?.code === '42703' && /(?:deleted_at|updated_at)/.test(error.message)) {
+            ({data, error} = await fetchPage(false));
+            if (!error) crudAvailable = false;
+          }
           if (error) throw error;
           if (disposed || current !== revision) break;
+          if (!archived && crudAvailable === null) {
+            crudAvailable = true;
+            if (trashTab) trashTab.hidden = false;
+          }
           rows.push(...(data ?? []));
           if ((data?.length ?? 0) < count) break;
         }
-        if (rows.length && !disposed && current === revision) {
+        if (rows.length && activeMode !== 'trash' && !disposed && current === revision) {
           const displayed = rows.slice(0, limit);
           const byArchive = activeMode === 'archive';
           for (let i = 0; i < displayed.length; i += 150) {
@@ -711,6 +840,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     archiveRequests.clear();
     archiveStates.clear();
     detailRequest?.abort();
+    mutation?.abort();
     clearTimeout(searchTimer);
     for (const timeout of rowTimers.values()) clearTimeout(timeout);
     rowTimers.clear();

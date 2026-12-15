@@ -310,3 +310,14 @@ button.draft-row-title:hover { text-decoration:underline; }
 }
 .clipboard-saved-card-meta { display:flex; flex-wrap:wrap; gap:.2rem .45rem; font-size:.72rem; color:var(--quiet); }
 @media (max-width:650px) { .clipboard-saved-grid { grid-template-columns:1fr; } }
+
+.clipboard-views { flex-wrap:wrap; }
+.clipboard-views [hidden] { display:none; }
+.clipboard-detail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.clipboard-detail-actions:not(:empty) { margin-top:.85rem; }
+.clipboard-detail-actions > p { flex-basis:100%; margin:0; }
+.clipboard-detail-edit { flex:1 1 100%; min-width:0; }
+.clipboard-edit-input { box-sizing:border-box; display:block; width:100%; min-height:7rem; resize:vertical; }
+.clipboard-detail-status { font-size:.85rem; margin:.6rem 0 0; }
+.clipboard-detail-status:empty { display:none; }
+.clipboard-detail-status[data-error] { color:var(--ink); }
