@@ -155,3 +155,22 @@
 @media (prefers-reduced-motion: reduce) {
   .clipboard-copy-label,.clipboard-copy-check { transition:none; }
 }
+
+
+/* Keep dashboard rows stable independently of content and source lengths. */
+.workspace-tile .clipboard-copy { padding-block:.22rem; }
+.workspace-tile .clipboard-text,.workspace-tile .clipboard-date,.workspace-tile .clipboard-source {
+  display:block; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+.workspace-tile .clipboard-text { line-height:1.125rem; }
+.workspace-tile .clipboard-date,.workspace-tile .clipboard-source { line-height:.9rem; }
+.workspace-tile .clipboard-row-meta { display:block; margin:0; }
+.workspace-tile .clipboard-source::before { content:none; }
+.clipboard-hover-preview {
+  position:fixed; z-index:1000; box-sizing:border-box; margin:0; padding:.65rem .8rem;
+  inline-size:max-content; max-inline-size:min(30rem, calc(100vw - 16px)); overflow:auto;
+  color:var(--ink); background:var(--panel); border:1px solid var(--quiet); border-radius:.6rem;
+  box-shadow:0 .45rem 1.5rem #0005; font-size:.9rem; line-height:1.4;
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.clipboard-hover-preview[hidden] { display:none; }

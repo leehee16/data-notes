@@ -69,6 +69,100 @@ function iconPath(className, d) {
   return icon;
 }
 
+function createRowPreview() {
+  const popup = node('div', null, 'clipboard-hover-preview');
+  popup.id = 'clipboard-hover-preview';
+  popup.setAttribute('role', 'tooltip');
+  popup.hidden = true;
+  document.body.append(popup);
+  let anchor, hovered, focused, dismissed, timer;
+  function close() {
+    anchor?.removeAttribute('aria-describedby');
+    anchor = null;
+    popup.hidden = true;
+    popup.textContent = '';
+  }
+  function place() {
+    if (!anchor?.isConnected) { close(); return; }
+    const r = anchor.getBoundingClientRect();
+    const scroller = anchor.closest('.clipboard-scroll').getBoundingClientRect();
+    const pad = 8, gap = 6;
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
+    if (r.bottom <= Math.max(0, scroller.top) || r.top >= Math.min(height, scroller.bottom)) { close(); return; }
+    const above = Math.max(0, r.top - pad - gap);
+    const below = Math.max(0, height - r.bottom - pad - gap);
+    const preferBelow = below >= Math.min(popup.scrollHeight + 2, 180) || below >= above;
+    popup.style.maxHeight = Math.max(0, Math.min(320, preferBelow ? below : above)) + 'px';
+    popup.style.left = Math.min(Math.max(pad, r.left), width - popup.offsetWidth - pad) + 'px';
+    popup.style.top = (preferBelow ? r.bottom + gap : r.top - popup.offsetHeight - gap) + 'px';
+  }
+  function open(button, value) {
+    clearTimeout(timer);
+    if (button === dismissed) return;
+    if (anchor && anchor !== button) close();
+    anchor = button;
+    popup.textContent = value;
+    popup.hidden = false;
+    button.setAttribute('aria-describedby', popup.id);
+    place();
+  }
+  function scheduleClose() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (anchor && !popup.matches(':hover') && anchor !== hovered && anchor !== focused) close();
+    }, 150);
+  }
+  popup.addEventListener('pointerenter', () => clearTimeout(timer));
+  popup.addEventListener('pointerleave', scheduleClose);
+  function escape(event) {
+    if (event.key === 'Escape' && anchor) {
+      dismissed = anchor;
+      close();
+      event.preventDefault();
+    }
+  }
+  document.addEventListener('keydown', escape);
+  window.addEventListener('resize', place);
+  window.addEventListener('scroll', place, true);
+  return {
+    bind(button, value) {
+      button.addEventListener('pointerenter', event => {
+        if (event.pointerType === 'touch') return;
+        hovered = button;
+        open(button, value);
+      });
+      button.addEventListener('pointerleave', () => {
+        if (hovered === button) hovered = null;
+        if (dismissed === button && focused !== button) dismissed = null;
+        scheduleClose();
+      });
+      button.addEventListener('focus', () => {
+        if (!button.matches(':focus-visible')) return;
+        focused = button;
+        open(button, value);
+      });
+      button.addEventListener('blur', () => {
+        if (focused === button) focused = null;
+        if (dismissed === button && hovered !== button) dismissed = null;
+        scheduleClose();
+      });
+    },
+    reset() {
+      clearTimeout(timer);
+      hovered = focused = dismissed = null;
+      close();
+    },
+    dispose() {
+      this.reset();
+      popup.remove();
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    },
+  };
+}
+
 export function mountClipboard(client, owner, {quick = false, historyUrl = '/data-notes/clipboard/'} = {}) {
   const element = node('section', null, 'workspace-section clipboard-card');
   element.id = 'clipboard';
@@ -161,11 +255,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   let writing = false, limit = quick ? historyPageSize : dashboardPageSize;
   let request, write, channel, seen = [], term = '', revision = 0, searchTimer;
   const rowTimers = new Map();
+  const preview = quick ? null : createRowPreview();
   const sameRows = (rows) => rows.length === seen.length && rows.every((row, i) => row.id === seen[i].id);
   function render(rows) {
     const recent = rows.slice(0, limit);
     if (!sameRows(recent)) {
       seen = recent;
+      preview?.reset();
       for (const timer of rowTimers.values()) clearTimeout(timer);
       rowTimers.clear();
       copyMessage.textContent = '';
@@ -211,10 +307,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         meta.append(stamp);
         const source = [row.browser, row.os].filter(Boolean).join(' · ') ||
           (row.source && Object.hasOwn(sourceLabels, row.source) ? sourceLabels[row.source] : '');
-        if (source) meta.append(node('span', source, 'clipboard-source'));
+        if (source || !quick) meta.append(node('span', source || '—', 'clipboard-source'));
         body.append(text, meta);
         copy.setAttribute('aria-label', '항목 복사');
         copy.append(body, feedback);
+        preview?.bind(copy, row.content);
         entry.append(copy);
         return entry;
       }));
@@ -343,6 +440,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
 
   return {element, dispose() {
     disposed = true;
+    preview?.dispose();
     request?.abort();
     write?.abort();
     clearTimeout(searchTimer);
