@@ -5,6 +5,7 @@ const access = document.querySelector('#access-status');
 const { url, key } = document.body.dataset;
 const signIn = '/data-notes/admin/';
 const staleAfter = 60 * 60 * 1000;
+const svgNS = 'http://www.w3.org/2000/svg';
 const formatTime = new Intl.DateTimeFormat('ko-KR', {
   month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'Asia/Seoul',
 });
@@ -41,23 +42,64 @@ function requireLogin() {
   clear();
   location.replace(signIn);
 }
+function percentage(row) {
+  const value = row?.remaining_pct;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
+    ? value : null;
+}
+function isStale(row) {
+  const checked = row?.checked_at ? Date.parse(row.checked_at) : NaN;
+  return !!row && (!Number.isFinite(checked) || Date.now() - checked >= staleAfter);
+}
+function quotaRing(value) {
+  const ring = el('div', null, 'quota-ring');
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 60 60');
+  svg.setAttribute('aria-hidden', 'true');
+  const circle = className => {
+    const node = document.createElementNS(svgNS, 'circle');
+    for (const [attr, val] of Object.entries({cx:30, cy:30, r:26, fill:'none', pathLength:100, class:className})) {
+      node.setAttribute(attr, val);
+    }
+    svg.append(node);
+    return node;
+  };
+  circle('quota-track');
+  if (value > 0) {
+    const arc = circle('quota-arc');
+    arc.setAttribute('stroke-dasharray', value === 100 ? '100 0' : `${value} 100`);
+    arc.setAttribute('transform', 'rotate(-90 30 30)');
+  }
+  const label = el('span', value === null ? '—' : `${value}%`, 'quota-value');
+  label.setAttribute('aria-hidden', 'true');
+  ring.append(svg, label);
+  return ring;
+}
 function quotaProvider(provider, rows, emptyMessage) {
   const box = el('article', null, 'quota-provider');
   const name = provider === 'openai' ? 'OpenAI' : 'Claude';
   const weekly = rows.find(r => r.provider === provider && r.window_minutes === 10080);
   const short = rows.find(r => r.provider === provider && r.window_minutes === 300);
-  const number = el('p', weekly ? `${weekly.remaining_pct}%` : '—', 'quota-number');
-  if (weekly && Number(weekly.remaining_pct) <= 20) number.dataset.low = '';
-  const report = el('p', weekly ? `리셋 ${date(weekly.resets_at)}` : emptyMessage, 'quota-secondary');
-  const shortLine = el('p', short ? `5시간 ${short.remaining_pct}% 남음 · 리셋 ${date(short.resets_at)}` : '5시간 · 값 없음', 'quota-secondary');
-  box.append(el('h3', name), el('p','주간 잔량','quota-kicker'), number, report, shortLine);
-  for (const [label, row] of [['주간',weekly],['5시간',short]]) {
-    if (!row) continue;
-    const time = Date.parse(row.checked_at);
-    if (Date.now() - time >= staleAfter) {
-      box.append(el('p', `${label} 갱신 지연 · 마지막 확인 ${date(row.checked_at)}`, 'quota-updated quota-stale'));
-    }
+  const current = percentage(short);
+  const week = percentage(weekly);
+  const mainStale = isStale(short);
+  const details = el('div', null, 'quota-details');
+  const shortLine = el('p', current === null ? `5시간 · ${emptyMessage}` : '5시간 남음', 'quota-kicker');
+  if (current !== null) shortLine.prepend(el('span', `${current}% `, 'quota-sr-only'));
+  details.append(el('h3', name), shortLine);
+  if (current !== null && !mainStale && short.resets_at) {
+    details.append(el('p', `재설정 ${date(short.resets_at)}`, 'quota-reset'));
   }
+  const weeklyLine = week === null ? '주간 —' : `주간 ${week}% 남음${isStale(weekly) && !mainStale ? ' · 갱신 지연' : ''}`;
+  details.append(el('p', weeklyLine, 'quota-secondary'));
+  box.append(quotaRing(current), details);
+  if (mainStale) {
+    box.append(el('p', `5시간 갱신 지연 · 마지막 확인 ${date(short.checked_at)}`, 'quota-state'));
+  } else if (current !== null && current <= 20) {
+    box.dataset.low = '';
+    box.append(el('p', '5시간 한도 부족', 'quota-state quota-sr-only'));
+  }
+  if (mainStale) box.dataset.stale = '';
   return box;
 }
 async function showWorkspace() {
@@ -107,17 +149,18 @@ async function showWorkspace() {
   const title = el('h2','모델 한도');
   title.id = 'quota-title';
   const refresh = button('새로고침');
+  refresh.classList.add('quota-refresh');
   const feedback = el('p',null,'workspace-note');
   feedback.setAttribute('role','status');
   const grid = el('div',null,'quota-grid');
   head.append(title,refresh);
-  section.append(head,feedback,grid);
+  section.append(head,grid,feedback);
   root.replaceChildren(toolbar,note,section);
   access.replaceChildren();
   root.hidden = false;
   let rows = [];
   let loaded = false;
-  const render = () => grid.replaceChildren(...['openai','anthropic'].map(p => quotaProvider(p,rows,loaded ? '첫 조회 대기' : '아직 확인되지 않음')));
+  const render = () => grid.replaceChildren(...['openai','anthropic'].map(p => quotaProvider(p,rows,loaded ? '값 없음' : refresh.disabled ? '확인 중' : '확인 실패')));
   const load = async () => {
     if (refreshing === current) return;
     refreshing = current;
@@ -125,6 +168,7 @@ async function showWorkspace() {
     quotaRequest = new AbortController();
     refresh.disabled = true;
     feedback.textContent = '저장된 한도를 읽고 있습니다.';
+    if (!loaded) render();
     try {
       const {data, error: readError} = await client.from('model_quota_latest')
         .select('provider,window_minutes,remaining_pct,resets_at,checked_at').abortSignal(quotaRequest.signal);
