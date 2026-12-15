@@ -12,7 +12,6 @@
   border-radius:var(--radius-card,1rem);
 }
 .workspace-section h2 { font-size:1rem; margin:0; }
-.workspace-section .quota-refresh { min-height:44px; padding:.3rem .55rem; font-size:.78rem; }
 .quota-grid { display:grid; }
 .quota-provider {
   display:grid;

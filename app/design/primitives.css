@@ -22,3 +22,19 @@
 .nav-link[aria-current],.nav-link:hover { color: var(--ink); background: var(--field); }
 .status[data-state="error"] { color: var(--error); }
 .status[data-state="loading"] { color: var(--accent); }
+
+/* Icon actions share the same keyboard focus styles as other buttons. */
+.button.button-icon { inline-size:44px; block-size:44px; min-inline-size:44px; padding:0; }
+.button.button-refresh[data-busy] { cursor:progress; }
+.button-refresh-icon {
+  display:block;
+  inline-size:1.15rem;
+  block-size:1.15rem;
+  background:currentColor;
+  mask:url("./icons/refresh-cw.svg") center / contain no-repeat;
+}
+.button-refresh[data-busy] .button-refresh-icon { animation:button-refresh-spin .85s linear infinite; }
+@keyframes button-refresh-spin { to { transform:rotate(1turn); } }
+@media (prefers-reduced-motion:reduce) {
+  .button-refresh[data-busy] .button-refresh-icon { animation:none; opacity:.55; }
+}
