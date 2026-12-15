@@ -9,6 +9,12 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
   const saveStatus = element('save-status');
   let current, manager, back;
   let dirty = false;
+  const warning = '저장하지 않은 변경사항이 사라집니다. 이 페이지를 나갈까요?';
+  const unsavedNote = document.createElement('p');
+  unsavedNote.className = 'draft-unsaved-note';
+  unsavedNote.textContent = '저장하지 않고 나가면 변경사항이 사라집니다.';
+  unsavedNote.hidden = true;
+  if (view === 'new') saveButton.parentNode.insertBefore(unsavedNote,saveButton);
   const markdown = new MarkdownIt({ html: false });
   markdown.disable('image');
   markdown.validateLink = href => {
@@ -40,7 +46,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     delete saveStatus.dataset.state;
     saveStatus.textContent = '';
     current = null;
-    dirty = false;
+    setDirty(false);
     markdownControl?.destroy();
     markdownControl = null;
     markdownLoading = null;
@@ -56,23 +62,33 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
     editor.elements.tags.value = (row.topics ?? []).join(', ');
     element('preview').innerHTML = markdown.render(row.body);
-    dirty = false;
+    setDirty(false);
     editor.hidden = false;
     if (editor.isConnected) editor.elements.title.focus();
     void enhanceMarkdown();
   }
   const canLeave = () => !dirty || confirm('저장하지 않은 변경을 닫을까요?');
-  const beforeUnload = event => {
+  function beforeUnload(event) {
     if (dirty) { event.preventDefault(); event.returnValue = ''; }
-  };
-  window.addEventListener('beforeunload', beforeUnload);
+  }
+  function setDirty(value) {
+    dirty = value;
+    unsavedNote.hidden = !value;
+    if (value) window.addEventListener('beforeunload',beforeUnload);
+    else window.removeEventListener('beforeunload',beforeUnload);
+  }
   editor.oninput = () => {
-    if (!dirty) {
+    if (!current) return;
+    const inputs = editor.elements;
+    const nextDirty = inputs.title.value !== current.title || inputs.category.value !== current.category ||
+      inputs.body.value !== current.body ||
+      JSON.stringify(parseTags(inputs.tags.value)) !== JSON.stringify(current.topics ?? []);
+    if (nextDirty !== dirty && saveButton.getAttribute('aria-busy') !== 'true') {
       delete saveStatus.dataset.state;
-      saveStatus.textContent = '저장하지 않은 변경사항';
+      saveStatus.textContent = nextDirty ? '저장하지 않은 변경사항' : '';
     }
-    dirty = true;
-    element('preview').innerHTML = markdown.render(editor.elements.body.value);
+    setDirty(nextDirty);
+    element('preview').innerHTML = markdown.render(inputs.body.value);
   };
   element('fresh').onclick = () => {
     if (canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category: '', body: '', revision: 0 });
@@ -132,9 +148,9 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
       }
       if (current === row) {
         current = data;
-        dirty = editor.elements.title.value !== submittedTitle ||
+        setDirty(editor.elements.title.value !== submittedTitle ||
           editor.elements.category.value !== submittedCategory || editor.elements.tags.value !== submittedTags ||
-          editor.elements.body.value !== fields.body;
+          editor.elements.body.value !== fields.body);
         if (!dirty) {
           editor.elements.title.value = data.title;
           editor.elements.category.value = data.category;
@@ -180,6 +196,11 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),
     leave: () => manager?.leave(),
+    confirmExit() {
+      if (dirty && !window.confirm(warning)) return false;
+      window.removeEventListener('beforeunload',beforeUnload);
+      return true;
+    },
     dispose() {
       owner = null;
       window.removeEventListener('beforeunload', beforeUnload);

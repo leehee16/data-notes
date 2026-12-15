@@ -11,7 +11,6 @@ const quickUrl = '/data-notes/clipboard/';
 const views = new Map([
   ['dashboard', ['대시보드', workspaceUrl]],
   ['clipboard', ['클립보드', quickUrl]],
-  ['new', ['새 글', '/data-notes/admin/?view=new']],
   ['editor', ['글 관리', '/data-notes/admin/?view=editor']],
 ]);
 const returnKey = 'data-notes-return-to-workspace-view';
@@ -21,7 +20,7 @@ function locationView(url = new URL(location.href)) {
   if (path === workspaceUrl) return 'dashboard';
   if (path === quickUrl) return 'clipboard';
   const view = url.searchParams.get('view');
-  if (path === signIn && (view === 'new' || view === 'editor')) return view;
+  if (path === signIn && view === 'editor') return view;
   return null;
 }
 let clipboard, client, owner, activeView, version = 0, quotaRequest, refreshing, freshnessTimer;
@@ -129,6 +128,10 @@ async function showWorkspace() {
     const oldClipboard = sessionStorage.getItem('data-notes-return-to-clipboard') === '1';
     sessionStorage.removeItem(returnKey);
     sessionStorage.removeItem('data-notes-return-to-clipboard');
+    if (initial === 'dashboard' && returnTo === 'new') {
+      location.replace('/data-notes/admin/?view=new');
+      return;
+    }
     if (initial === 'dashboard' && views.has(returnTo || (oldClipboard ? 'clipboard' : ''))) {
       initial = returnTo || 'clipboard';
       history.replaceState(history.state, '', views.get(initial)[1]);
@@ -194,7 +197,7 @@ function showView(view) {
     if (item.dataset.workspaceView === view) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
-  if (view === 'new' || view === 'editor') showDraftView(view);
+  if (view === 'editor') showDraftView(view);
   else showCards(view === 'clipboard');
   if (focusWasInView) menu.find(item => item.dataset.workspaceView === view)?.focus({preventScroll:true});
 }
@@ -210,7 +213,7 @@ function showDraftView(view) {
     draftPanels.set(view, panel);
     import('./draft-editor.js').then(({mountDraftEditor}) => {
       if (owner !== account || draftPanels.get(view) !== panel) return;
-      panel.controller = mountDraftEditor(element, client, account, view, () => { if (view === 'new') editorListDirty = true; });
+      panel.controller = mountDraftEditor(element, client, account, view, () => { editorListDirty = true; });
       if (view === 'editor') refreshDraftList(panel);
     }).catch(() => {
       if (draftPanels.get(view) !== panel) return;

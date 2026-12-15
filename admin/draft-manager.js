@@ -51,7 +51,13 @@ export function mountDraftManager(client, owner, openDraft) {
   tabs.append(activeTab, trashTab);
   const reload = button('다시 불러오기');
   reload.onclick = () => void refresh();
-  toolbar.append(tabs, reload);
+  const create = el('a','+','button button-primary draft-create');
+  create.href = '/data-notes/admin/?view=new';
+  create.setAttribute('aria-label','새 글');
+  create.title = '새 글';
+  const toolbarActions = el('div',null,'draft-manager-actions');
+  toolbarActions.append(reload,create);
+  toolbar.append(tabs,toolbarActions);
 
   const filters = el('div', null, 'draft-manager-filters');
   const search = el('input', null, 'control');
