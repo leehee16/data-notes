@@ -76,13 +76,13 @@ async function showWorkspace() {
   const nav = el('nav', null, 'workspace-nav');
   nav.setAttribute('aria-label', '작업공간 메뉴');
   const dashboard = link('대시보드', workspaceUrl);
-  const clipboardShortcut = link('빠른 저장', quickUrl);
+  const clipboardShortcut = link('클립보드', quickUrl);
   (quick ? clipboardShortcut : dashboard).setAttribute('aria-current', 'page');
   nav.append(dashboard, clipboardShortcut, link('새 글', '/data-notes/admin/?view=new'),
     link('글 관리', '/data-notes/admin/?view=editor'));
   actions.append(nav, out);
   toolbar.append(actions);
-  if (!quick) toolbar.append(el('h1', '작업공간'));
+  if (!quick) toolbar.append(el('h1', '대시보드', 'quota-sr-only'));
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   out.onclick = async () => {
@@ -97,7 +97,7 @@ async function showWorkspace() {
     }
   };
 
-  clipboard = mountClipboard(client, auth.user.id, {quick});
+  clipboard = mountClipboard(client, auth.user.id, {quick, historyUrl:quickUrl});
   root.classList.toggle('clipboard-quick', quick);
   const cards = el('div', null, 'workspace-cards');
   cards.append(clipboard.element);

@@ -5,7 +5,8 @@ const time = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'sh
 const updatedTime = new Intl.DateTimeFormat('ko-KR', {
   hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZone:'Asia/Seoul',
 });
-const pageSize = 20;
+const historyPageSize = 30;
+const dashboardPageSize = 3;
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
 const sourceLabels = {
@@ -68,7 +69,7 @@ function iconPath(className, d) {
   return icon;
 }
 
-export function mountClipboard(client, owner, {quick = false} = {}) {
+export function mountClipboard(client, owner, {quick = false, historyUrl = '/data-notes/clipboard/'} = {}) {
   const element = node('section', null, 'workspace-section clipboard-card');
   element.id = 'clipboard';
   element.setAttribute('aria-labelledby', 'clipboard-heading');
@@ -101,9 +102,9 @@ export function mountClipboard(client, owner, {quick = false} = {}) {
   const list = node('ul', null, 'clipboard-list');
   const listStatus = node('p', '저장한 항목을 불러오는 중입니다.', 'clipboard-list-status');
   listStatus.setAttribute('role', 'status');
-  const more = action('더 보기', () => { limit += pageSize; refresh(); });
+  const more = action('더 보기', () => { limit = seen.length + historyPageSize; refresh(); });
   more.hidden = true;
-  const copyTitle = node(quick ? 'h2' : 'h3', '복사 목록', 'clipboard-pane-title');
+  const copyTitle = node(quick ? 'h2' : 'h3', quick ? '복사 목록' : '최근 항목', 'clipboard-pane-title');
   copyTitle.id = 'clipboard-copy-heading';
   const copyHead = node('div', null, 'clipboard-pane-head');
   const copyActions = node('div', null, 'workspace-actions');
@@ -115,11 +116,44 @@ export function mountClipboard(client, owner, {quick = false} = {}) {
   saved.setAttribute('aria-labelledby', copyTitle.id);
   const scroll = node('div', null, 'clipboard-scroll');
   scroll.append(listStatus, copyMessage, list, more);
-  saved.append(copyHead, scroll);
+  saved.append(copyHead);
+  if (quick) {
+    const search = node('input', null, 'control clipboard-search');
+    search.type = 'search';
+    search.placeholder = '전체 클립보드 검색';
+    search.setAttribute('aria-label', '전체 클립보드 검색');
+    search.maxLength = 200;
+    search.addEventListener('input', () => {
+      const next = search.value.trim();
+      if (next === term) return;
+      term = next;
+      revision++;
+      request?.abort();
+      limit = historyPageSize;
+      more.hidden = true;
+      list.replaceChildren();
+      seen = [];
+      for (const timer of rowTimers.values()) clearTimeout(timer);
+      rowTimers.clear();
+      copyMessage.removeAttribute('data-error');
+      copyMessage.textContent = '';
+      listStatus.textContent = '목록을 불러오는 중입니다.';
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { searchTimer = null; refresh(); }, 240);
+    });
+    saved.append(search);
+  }
+  saved.append(scroll);
+  if (!quick) {
+    const all = node('a', '전체 보기', 'clipboard-all');
+    all.href = historyUrl;
+    saved.append(all);
+  }
   element.append(head, message, saved);
 
   let disposed = false, joined = false, running = false, pending = false;
-  let writing = false, limit = pageSize, request, write, channel, seen = [];
+  let writing = false, limit = quick ? historyPageSize : dashboardPageSize;
+  let request, write, channel, seen = [], term = '', revision = 0, searchTimer;
   const rowTimers = new Map();
   const sameRows = (rows) => rows.length === seen.length && rows.every((row, i) => row.id === seen[i].id);
   function render(rows) {
@@ -179,39 +213,56 @@ export function mountClipboard(client, owner, {quick = false} = {}) {
         return entry;
       }));
     }
-    listStatus.textContent = recent.length ? '' : '아직 저장한 항목이 없습니다.';
-    more.hidden = rows.length <= limit;
+    listStatus.textContent = recent.length ? '' : term ? '검색 결과가 없습니다.' : '아직 저장한 항목이 없습니다.';
+    more.hidden = !quick || rows.length <= limit;
   }
 
   async function refresh() {
-    if (disposed) return;
+    if (disposed || searchTimer) return;
     if (running) { pending = true; return; }
     running = true;
+    more.disabled = true;
     refreshButton.setBusy(true);
     do {
       pending = false;
-      request = new AbortController();
-      const timeout = setTimeout(() => request.abort(), 10000);
+      const current = revision;
+      const controller = request = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
       try {
-        const {data, error} = await client.from(table).select('id,content,created_at,source,browser,os')
-          .eq('user_id', owner).order('created_at', {ascending:false}).order('id', {ascending:false})
-          .limit(limit + 1).abortSignal(request.signal);
-        if (error) throw error;
-        if (!disposed) {
-          render(data ?? []);
+        const rows = [];
+        const wanted = limit + 1;
+        // Escape PostgreSQL regex operators so punctuation is searched literally.
+        const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        while (rows.length < wanted) {
+          const offset = rows.length;
+          const count = Math.min(wanted - offset, 300);
+          let query = client.from(table).select('id,content,created_at,source,browser,os')
+            .eq('user_id', owner).order('created_at', {ascending:false}).order('id', {ascending:false});
+          if (pattern) query = query.filter('content', 'imatch', pattern);
+          const {data, error} = await query.range(offset, offset + count - 1).abortSignal(controller.signal);
+          if (error) throw error;
+          if (disposed || current !== revision) break;
+          rows.push(...(data ?? []));
+          if ((data?.length ?? 0) < count) break;
+        }
+        if (!disposed && current === revision) {
+          render(rows);
           const now = new Date();
           updatedValue.dateTime = now.toISOString();
           updatedValue.textContent = updatedTime.format(now);
           updatedValue.title = time.format(now) + ' KST';
         }
       } catch {
-        if (!disposed) listStatus.textContent = '목록을 불러오지 못했습니다.';
+        if (!disposed && current === revision) listStatus.textContent = '목록을 불러오지 못했습니다.';
       } finally {
         clearTimeout(timeout);
       }
-    } while (pending && !disposed);
+    } while (pending && !disposed && !searchTimer);
     running = false;
-    if (!disposed) refreshButton.setBusy(false);
+    if (!disposed) {
+      more.disabled = false;
+      refreshButton.setBusy(false);
+    }
   }
 
   form.addEventListener('submit', async (event) => {
@@ -288,6 +339,7 @@ export function mountClipboard(client, owner, {quick = false} = {}) {
     disposed = true;
     request?.abort();
     write?.abort();
+    clearTimeout(searchTimer);
     clearInterval(timer);
     for (const timeout of rowTimers.values()) clearTimeout(timeout);
     rowTimers.clear();
