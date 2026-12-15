@@ -1,3 +1,4 @@
+html { scrollbar-gutter:stable; scrollbar-width:thin; }
 .personal-workspace { padding-block: clamp(1.5rem, 4vw, 4rem) 4rem; }
 .workspace-top,.workspace-section-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.75rem; }
 .workspace-top h1 { margin:0; font-size:clamp(2rem,6vw,4rem); }
@@ -70,7 +71,7 @@
 .workspace-tile .clipboard-card > .workspace-section-head { grid-template-columns:minmax(0,1fr) auto; gap:.45rem; }
 .workspace-tile .clipboard-saved { display:flex; flex:1; min-height:0; flex-direction:column; }
 .workspace-tile .clipboard-pane-head,.workspace-tile .clipboard-all { flex:none; }
-.workspace-tile .clipboard-scroll { flex:1; min-height:0; max-block-size:none; }
+.workspace-tile .clipboard-scroll { flex:1; min-height:0; max-block-size:none; overflow:clip; }
 .workspace-tile .clipboard-row + .clipboard-row {
   border-top:1px solid color-mix(in srgb, var(--quiet) 24%, transparent);
   margin-top:.15rem; padding-top:.15rem;
@@ -114,7 +115,7 @@
 .clipboard-pane-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 .4rem; }
 .clipboard-updated { font-size:.72rem; color:var(--quiet); white-space:nowrap; font-variant-numeric:tabular-nums; }
 .clipboard-scroll { min-width:0; max-block-size:12rem; overflow:auto; scrollbar-width:thin; }
-.clipboard-quick .clipboard-scroll { max-block-size:min(62vh,34rem); }
+.clipboard-quick .clipboard-scroll { max-block-size:none; overflow:visible; }
 .clipboard-search { width:100%; margin:.3rem 0 .55rem; box-sizing:border-box; }
 .clipboard-all { display:inline-flex; align-items:center; min-height:44px; margin-inline:.6rem; font-size:.8rem; color:var(--quiet); }
 .clipboard-all:hover,.clipboard-all:focus-visible { color:var(--ink); }
@@ -253,12 +254,25 @@ button.draft-row-title:hover { text-decoration:underline; }
 }
 .clipboard-archive-icon { width:17px; height:17px; }
 .clipboard-archive-keep .clipboard-archive-icon {
-  box-sizing:content-box; padding:3px; border:1px solid currentColor; border-radius:50%;
+  grid-area:1/1; opacity:0; transform:scale(.83);
+  transition:opacity .18s ease, transform .22s ease;
 }
+.clipboard-archive-keep[data-glyph="plus"] .clipboard-glyph-plus,
+.clipboard-archive-keep[data-glyph="check"] .clipboard-glyph-check,
+.clipboard-archive-keep[data-glyph="ring"] .clipboard-glyph-ring,
+.clipboard-archive-keep[data-glyph="cross"] .clipboard-glyph-cross { opacity:1; transform:scale(1); }
 .clipboard-archive-action:hover,.clipboard-archive-action:focus-visible,
-.clipboard-archive-keep[data-state="saved"] { color:var(--ink); }
+.clipboard-archive-keep[data-glyph="check"] { color:var(--ink); }
+.clipboard-archive-keep[data-glyph="ring"] { color:#62ce91; }
+.clipboard-archive-keep[data-glyph="cross"] { color:#f2bb63; }
 .clipboard-archive-keep[aria-disabled="true"] { cursor:default; }
 .clipboard-archive-keep[data-state="saving"] { opacity:.55; }
+.clipboard-ai-result:not([hidden]) { margin:.6rem 0; padding:.5rem .7rem; border-inline-start:2px solid var(--quiet); }
+.clipboard-ai-result :is(h3,p) { margin:.25rem 0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.clipboard-ai-label { color:var(--quiet); font-size:.82rem; }
+@media (prefers-reduced-motion: reduce) {
+  .clipboard-archive-keep .clipboard-archive-icon { transition:none; }
+}
 .clipboard-hover-preview { pointer-events:none; overflow:hidden; }
 .clipboard-detail {
   box-sizing:border-box; width:min(42rem, calc(100vw - 2rem)); max-height:80dvh;
@@ -268,3 +282,9 @@ button.draft-row-title:hover { text-decoration:underline; }
 .clipboard-detail::backdrop { background:#0009; }
 .clipboard-detail h2 { font-size:1rem; display:inline-block; margin:0 .8rem .6rem 0; }
 .clipboard-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; margin-bottom:0; }
+
+/* Three readable rows fit even in the smallest square, without an inner scrollbar. */
+.workspace-tile .clipboard-copy { padding-block:1px; }
+.workspace-tile .clipboard-text { line-height:1.05rem; }
+.workspace-tile .clipboard-date,.workspace-tile .clipboard-source { line-height:.83rem; }
+.workspace-tile .clipboard-list { padding-block:.05rem .15rem; }
