@@ -60,15 +60,19 @@ function quotaProvider(provider, rows, emptyMessage) {
   const shortLine = el('p', current === null ? `5시간 · ${emptyMessage}` : '5시간 한도', 'quota-kicker');
   if (current !== null) shortLine.prepend(el('span', `${current}% `, 'quota-sr-only'));
   details.append(el('h3', name), shortLine);
-  if (current !== null && !mainStale && short.resets_at) {
-    details.append(el('p', `재설정 ${date(short.resets_at)}`, 'quota-reset'));
+  const resetTime = current !== null && short.resets_at ? date(short.resets_at) : null;
+  const reset = el('p', mainStale ? '갱신 지연' : resetTime ? `재설정 ${resetTime}` : '—', 'quota-reset');
+  if (mainStale) {
+    reset.classList.add('quota-reset-stale');
+    reset.setAttribute('title', `마지막 확인 ${date(short.checked_at)}`);
+  } else if (!resetTime) {
+    reset.setAttribute('aria-hidden', 'true');
+    reset.dataset.empty = '';
   }
   const weeklyLine = week === null ? '주간 —' : `주간 ${week}% 남음${isStale(weekly) && !mainStale ? ' · 갱신 지연' : ''}`;
-  details.append(el('p', weeklyLine, 'quota-secondary'));
+  details.append(reset, el('p', weeklyLine, 'quota-secondary'));
   box.append(quotaRing(current), details);
-  if (mainStale) {
-    box.append(el('p', `5시간 갱신 지연 · 마지막 확인 ${date(short.checked_at)}`, 'quota-state'));
-  } else if (current !== null && current <= 20) {
+  if (!mainStale && current !== null && current <= 20) {
     box.dataset.low = '';
     box.append(el('p', '5시간 한도 부족', 'quota-state quota-sr-only'));
   }
@@ -76,7 +80,7 @@ function quotaProvider(provider, rows, emptyMessage) {
   return box;
 }
 export function createQuotaCard() {
-  const element = el('section', null, 'workspace-section');
+  const element = el('section', null, 'workspace-section quota-card');
   element.setAttribute('aria-labelledby', 'quota-title');
   const head = el('div', null, 'workspace-section-head');
   const title = el('h2', '모델 한도');
