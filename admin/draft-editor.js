@@ -1,3 +1,4 @@
+import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
 import { MarkdownIt } from './vendor/editor-deps.js';
 
@@ -53,6 +54,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     saveStatus.textContent = '';
     current = row;
     for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
+    editor.elements.tags.value = (row.topics ?? []).join(', ');
     element('preview').innerHTML = markdown.render(row.body);
     dirty = false;
     editor.hidden = false;
@@ -103,8 +105,13 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     const row = current;
     const account = owner;
     if (!row || !account || saveButton.getAttribute('aria-disabled') === 'true') return;
-    const fields = {title: editor.elements.title.value.trim(), category: editor.elements.category.value, body: editor.elements.body.value};
+    const submittedTags = editor.elements.tags.value;
+    const submittedCategory = editor.elements.category.value;
+    const topics = parseTags(submittedTags);
+    const fields = {title: editor.elements.title.value.trim(), category: submittedCategory.trim(),
+      body: editor.elements.body.value, topics};
     if (!fields.title) { saveStatus.dataset.state = 'error'; saveStatus.textContent = '제목을 입력해 주세요.'; return; }
+    if (!validTags(topics)) { saveStatus.dataset.state = 'error'; saveStatus.textContent = tagLimitMessage; return; }
     saveButton.setAttribute('aria-disabled', 'true');
     saveButton.setAttribute('aria-busy', 'true');
     saveStatus.dataset.state = 'loading';
@@ -115,7 +122,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
       const query = row.revision
         ? drafts.update({...fields, revision: row.revision + 1}).eq('author_id', account).eq('id', row.id).eq('revision', row.revision)
         : drafts.insert({...fields, id: row.id});
-      const {data, error} = await query.select('id,title,category,body,revision').maybeSingle();
+      const {data, error} = await query.select('id,title,category,body,topics,revision').maybeSingle();
       if (owner !== account) return;
       if (error) throw error;
       if (!data) {
@@ -126,8 +133,13 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
       if (current === row) {
         current = data;
         dirty = editor.elements.title.value !== submittedTitle ||
-          editor.elements.category.value !== fields.category || editor.elements.body.value !== fields.body;
-        if (!dirty) editor.elements.title.value = data.title;
+          editor.elements.category.value !== submittedCategory || editor.elements.tags.value !== submittedTags ||
+          editor.elements.body.value !== fields.body;
+        if (!dirty) {
+          editor.elements.title.value = data.title;
+          editor.elements.category.value = data.category;
+          editor.elements.tags.value = (data.topics ?? []).join(', ');
+        }
         delete saveStatus.dataset.state;
         saveStatus.textContent = dirty ? '이전 내용 저장 완료 · 새 변경사항은 임시저장해 주세요.' : '임시저장 완료';
       }

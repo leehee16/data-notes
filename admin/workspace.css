@@ -76,7 +76,7 @@
   margin-top:.15rem; padding-top:.15rem;
 }
 .clipboard-quick .workspace-cards { grid-template-columns:minmax(0,1fr); max-width:58rem; margin-top:1rem; }
-.clipboard-card h1 { margin:0; font-size:clamp(1.25rem,4vw,1.9rem); }
+.clipboard-quick .clipboard-card > .workspace-section-head { grid-template-columns:minmax(0,1fr); }
 .clipboard-card > .workspace-section-head {
   display:grid; grid-template-columns:max-content minmax(0,1fr); gap:clamp(.6rem,2vw,1.1rem);
 }
@@ -228,3 +228,7 @@ button.draft-row-title:hover { text-decoration:underline; }
 @media (pointer:coarse) {
   .draft-row-actions .button,.draft-chip,.draft-row-title:is(button) { min-height:44px; }
 }
+
+.draft-taxonomy-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:.75rem; }
+.draft-taxonomy-fields .field { min-width:0; margin-bottom:0; }
+@media (max-width:42rem) { .draft-taxonomy-fields { grid-template-columns:minmax(0,1fr); } }

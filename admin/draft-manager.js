@@ -1,7 +1,8 @@
+import { normalizeSearch, parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
+
 const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at';
 const pageSize = 24;
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
-const normalize = value => value.normalize('NFKC').trim().toLocaleLowerCase('ko-KR');
 
 function el(tag, content, className) {
   const node = document.createElement(tag);
@@ -55,12 +56,12 @@ export function mountDraftManager(client, owner, openDraft) {
   const filters = el('div', null, 'draft-manager-filters');
   const search = el('input', null, 'control');
   search.type = 'search';
-  search.placeholder = '제목, 분류, 주제 검색';
+  search.placeholder = '제목, 주제, 태그 검색';
   const category = select();
   const topic = select();
   const sort = select();
   sort.append(option('최근 수정순','updated'), option('최근 작성순','created'), option('제목순','title'));
-  filters.append(field('검색',search), field('분류',category), field('주제',topic), field('정렬',sort));
+  filters.append(field('검색',search), field('주제',category), field('태그',topic), field('정렬',sort));
 
   const status = el('p',null,'status draft-manager-status');
   status.setAttribute('role','status');
@@ -73,17 +74,17 @@ export function mountDraftManager(client, owner, openDraft) {
 
   const dialog = el('dialog',null,'draft-meta');
   const form = el('form');
-  const dialogTitle = el('h2','분류·주제 편집');
+  const dialogTitle = el('h2','주제·태그 편집');
   dialogTitle.id = 'draft-meta-title';
   dialog.setAttribute('aria-labelledby',dialogTitle.id);
   const context = el('p',null,'draft-meta-context');
   const categoryInput = el('input',null,'control');
   categoryInput.maxLength = 160;
-  categoryInput.placeholder = '예: 개발';
+  categoryInput.placeholder = '예: 홈서버';
   const topicsInput = el('input',null,'control');
   topicsInput.maxLength = 600;
-  topicsInput.placeholder = '예: 홈 서버, Supabase';
-  const guide = el('p','주제를 쉼표로 나누세요. 최대 10개까지 연결할 수 있어요.','draft-meta-hint');
+  topicsInput.placeholder = '예: 서피스, Ubuntu, Docker';
+  const guide = el('p','태그는 쉼표로 구분하세요. 최대 10개까지 붙일 수 있어요.','draft-meta-hint');
   guide.id = 'draft-topics-hint';
   topicsInput.setAttribute('aria-describedby',guide.id);
   const metaStatus = el('p',null,'status');
@@ -94,7 +95,7 @@ export function mountDraftManager(client, owner, openDraft) {
   const save = button('저장','button button-primary');
   save.type = 'submit';
   actions.append(cancel,save);
-  form.append(dialogTitle,context,field('분류',categoryInput),field('연결할 주제',topicsInput),guide,metaStatus,actions);
+  form.append(dialogTitle,context,field('주제',categoryInput),field('태그',topicsInput),guide,metaStatus,actions);
   dialog.append(form);
   root.append(toolbar,filters,status,summary,empty,rows,more,dialog);
 
@@ -114,15 +115,9 @@ export function mountDraftManager(client, owner, openDraft) {
   dialog.addEventListener('close', () => { if (focusAfter?.isConnected) focusAfter.focus(); });
   form.onsubmit = async event => {
     event.preventDefault();
-    const seen = new Set();
-    const topics = topicsInput.value.split(/[,，]/).map(s => s.trim()).filter(value => {
-      const key = normalize(value);
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    if (topics.length > 10 || topics.some(value => [...value].length > 40)) {
-      metaStatus.textContent = '주제는 10개, 한 주제당 40자까지 입력할 수 있습니다.';
+    const topics = parseTags(topicsInput.value);
+    if (!validTags(topics)) {
+      metaStatus.textContent = tagLimitMessage;
       return;
     }
     const row = selected;
@@ -132,7 +127,7 @@ export function mountDraftManager(client, owner, openDraft) {
       return;
     }
     save.disabled = cancel.disabled = true;
-    const ok = await update(row,{category:name,topics},metaStatus,'분류와 주제를 저장했습니다.');
+    const ok = await update(row,{category:name,topics},metaStatus,'주제와 태그를 저장했습니다.');
     save.disabled = cancel.disabled = false;
     if (ok && dialog.open) {
       dialog.close();
@@ -176,7 +171,7 @@ export function mountDraftManager(client, owner, openDraft) {
     control.disabled = true;
     status.textContent = '글을 열고 있습니다…';
     try {
-      const {data,error} = await client.from('blog_drafts').select('id,title,category,body,revision')
+      const {data,error} = await client.from('blog_drafts').select('id,title,category,body,topics,revision')
         .eq('author_id',owner).eq('id',row.id).is('trashed_at',null).maybeSingle();
       if (disposed || token !== opening) return;
       status.textContent = '';
@@ -203,7 +198,7 @@ export function mountDraftManager(client, owner, openDraft) {
       return b;
     };
     if (row.category) labels.append(label(row.category, category));
-    else labels.append(el('span','미분류','draft-unclassified'));
+    else labels.append(el('span','주제 없음','draft-unclassified'));
     for (const value of row.topics ?? []) labels.append(label(value, topic));
     main.append(labels);
 
@@ -215,8 +210,8 @@ export function mountDraftManager(client, owner, openDraft) {
     right.append(time);
     const controls = el('div',null,'draft-row-actions');
     if (!row.trashed_at) {
-      const edit = button('분류·주제');
-      edit.setAttribute('aria-label',row.title + ' 분류·주제 편집');
+      const edit = button('주제·태그');
+      edit.setAttribute('aria-label',row.title + ' 주제·태그 편집');
       edit.onclick = () => editMeta(row, edit);
       controls.append(edit);
     }
@@ -240,11 +235,11 @@ export function mountDraftManager(client, owner, openDraft) {
     activeTab.setAttribute('aria-pressed', String(!trash));
     trashTab.setAttribute('aria-pressed', String(trash));
     const group = items.filter(item => Boolean(item.trashed_at) === trash);
-    setChoices(category,'모든 분류',group.map(item=>item.category));
-    setChoices(topic,'모든 주제',group.flatMap(item=>item.topics ?? []));
-    const words = normalize(search.value).split(/\s+/).filter(Boolean);
+    setChoices(category,'모든 주제',group.map(item=>item.category));
+    setChoices(topic,'모든 태그',group.flatMap(item=>item.topics ?? []));
+    const words = normalizeSearch(search.value).split(/\s+/).filter(Boolean);
     const filtered = group.filter(item => {
-      const haystack = normalize([item.title,item.category,...(item.topics ?? [])].join(' '));
+      const haystack = normalizeSearch([item.title,item.category,...(item.topics ?? [])].join(' '));
       return words.every(word => haystack.includes(word)) &&
         (!category.value || item.category === category.value) && (!topic.value || item.topics?.includes(topic.value));
     });

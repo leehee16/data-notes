@@ -167,7 +167,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   const element = node('section', null, 'workspace-section clipboard-card');
   element.id = 'clipboard';
   element.setAttribute('aria-labelledby', 'clipboard-heading');
-  const title = node(quick ? 'h1' : 'h2', '클립보드');
+  const title = node(quick ? 'h1' : 'h2', '클립보드', quick ? 'quota-sr-only' : undefined);
   title.id = 'clipboard-heading';
   const head = node('div', null, 'workspace-section-head');
   const updated = node('span', null, 'clipboard-updated');

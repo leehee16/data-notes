@@ -204,7 +204,7 @@ function showDraftView(view) {
   if (!panel) {
     const element = el('section', null, 'workspace-draft');
     element.dataset.editorView = view;
-    element.append(el('h1', views.get(view)[0]), document.querySelector('#draft-panel-template').content.cloneNode(true));
+    element.append(el('h1', views.get(view)[0], 'quota-sr-only'), document.querySelector('#draft-panel-template').content.cloneNode(true));
     const account = owner;
     panel = {element, controller:null};
     draftPanels.set(view, panel);
