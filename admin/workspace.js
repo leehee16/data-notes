@@ -84,7 +84,7 @@ function quotaProvider(provider, rows, emptyMessage) {
   const week = percentage(weekly);
   const mainStale = isStale(short);
   const details = el('div', null, 'quota-details');
-  const shortLine = el('p', current === null ? `5시간 · ${emptyMessage}` : '5시간 남음', 'quota-kicker');
+  const shortLine = el('p', current === null ? `5시간 · ${emptyMessage}` : '5시간 한도', 'quota-kicker');
   if (current !== null) shortLine.prepend(el('span', `${current}% `, 'quota-sr-only'));
   details.append(el('h3', name), shortLine);
   if (current !== null && !mainStale && short.resets_at) {
