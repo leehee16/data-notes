@@ -29,3 +29,10 @@ body[data-editor-view="new"] #fresh { display:none; }
 .markdown-compose-editor .cm-scroller { font:1rem/1.6 var(--mono); }
 .markdown-compose-editor .cm-gutters { background:var(--panel); color:var(--quiet); }
 .markdown-compose-editor .cm-editor.cm-focused { outline:2px solid var(--focus); outline-offset:2px; }
+
+.workspace-draft { margin-top:clamp(1.5rem,4vw,3rem); }
+.workspace-draft h1 { margin:0 0 .75rem; }
+.workspace-draft fieldset { min-width:0; border:0; padding:0; }
+.workspace-draft [role="status"]:empty { display:none; }
+.workspace-draft[data-editor-view="new"] :is(#draft-list-title,#list,#fresh),
+.workspace-draft[data-editor-view="editor"] #fresh { display:none; }

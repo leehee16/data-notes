@@ -1,3 +1,4 @@
+import { renderWorkspace } from '../../lib/workspace-shell';
 import { siteHeader } from '../../lib/site-header';
 import { readFile } from 'node:fs/promises';
 import { Liquid } from 'liquidjs';
@@ -7,6 +8,8 @@ import { googleAvailable, callbackForRequest } from '../../lib/google-login';
 
 export const dynamic='force-dynamic';
 export async function GET(request){
+  const view = new URL(request.url).searchParams.get('view');
+  if (view === 'new' || view === 'editor') return renderWorkspace(view === 'new' ? '새 글' : '글 관리');
   const site={blog_admin:await publicSettings(), next_app:true, header_html:siteHeader('로그인'), preview_publication:Boolean(await publicationSettings())};
   // This project already accepts its Pages admin URL and serves the implicit recovery handler there.
   if (site.blog_admin.url === 'https://wdbkbzholdoenplilwni.supabase.co') {

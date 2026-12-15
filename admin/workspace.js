@@ -8,9 +8,42 @@ const { url, key } = document.body.dataset;
 const signIn = '/data-notes/admin/';
 const workspaceUrl = '/data-notes/workspace/';
 const quickUrl = '/data-notes/clipboard/';
-const quick = location.pathname.replace(/\/$/, '') === quickUrl.slice(0, -1);
-const returnKey = 'data-notes-return-to-clipboard';
-let clipboard, client, version = 0, quotaRequest, refreshing, freshnessTimer;
+const views = new Map([
+  ['dashboard', ['대시보드', workspaceUrl]],
+  ['clipboard', ['클립보드', quickUrl]],
+  ['new', ['새 글', '/data-notes/admin/?view=new']],
+  ['editor', ['글 관리', '/data-notes/admin/?view=editor']],
+]);
+const returnKey = 'data-notes-return-to-workspace-view';
+function locationView(url = new URL(location.href)) {
+  if (url.origin !== location.origin) return null;
+  const path = url.pathname.replace(/\/$/, '') + '/';
+  if (path === workspaceUrl) return 'dashboard';
+  if (path === quickUrl) return 'clipboard';
+  const view = url.searchParams.get('view');
+  if (path === signIn && (view === 'new' || view === 'editor')) return view;
+  return null;
+}
+let clipboard, client, owner, activeView, version = 0, quotaRequest, refreshing, freshnessTimer;
+let viewRoot, cardPanel, cardView, menu, navHandler, historyHandler, editorListDirty = true, closed = false;
+const draftPanels = new Map();
+let clipboardChannel, clipboardConnection;
+const clipboardWatchers = new Set();
+
+function watchClipboard(refresh, connectionChanged) {
+  const watcher = {refresh, connectionChanged};
+  clipboardWatchers.add(watcher);
+  if (!clipboardChannel) {
+    clipboardChannel = client.channel('clipboard:' + owner, {config:{private:true}});
+    clipboardChannel.on('broadcast', {event:'changed'}, () => {
+      for (const listener of clipboardWatchers) listener.refresh();
+    }).subscribe(state => {
+      clipboardConnection = state;
+      for (const listener of clipboardWatchers) listener.connectionChanged(state);
+    });
+  } else if (clipboardConnection) connectionChanged(clipboardConnection);
+  return () => { clipboardWatchers.delete(watcher); };
+}
 
 function el(tag, content, className) {
   const result = document.createElement(tag);
@@ -35,29 +68,49 @@ function dashboardTile(section) {
   tile.append(section, heading);
   return tile;
 }
-function clear() {
+function disposeCards() {
   version++;
   quotaRequest?.abort();
   clipboard?.dispose();
   clipboard = null;
   clearInterval(freshnessTimer);
+  cardPanel = null;
+}
+function clear() {
+  disposeCards();
+  if (clipboardChannel) {
+    const channel = clipboardChannel;
+    clipboardChannel = clipboardConnection = null;
+    void client.removeChannel(channel).catch(() => {});
+  }
+  clipboardWatchers.clear();
+  owner = null;
+  activeView = null;
   root.hidden = true;
+  root.removeEventListener('click', navHandler);
+  window.removeEventListener('popstate', historyHandler);
+  for (const panel of draftPanels.values()) panel.controller?.dispose();
+  draftPanels.clear();
   root.replaceChildren();
 }
-function requireLogin() {
-  if (quick) { try { sessionStorage.setItem(returnKey, '1'); } catch {} }
+function requireLogin(remember = true) {
+  if (closed) return;
+  closed = true;
+  try {
+    if (remember) sessionStorage.setItem(returnKey, locationView() || 'dashboard');
+    else sessionStorage.removeItem(returnKey);
+  } catch {}
   clear();
   location.replace(signIn);
 }
 async function showWorkspace() {
-  const current = ++version;
   const { data: auth, error } = await client.auth.getUser();
-  if (current !== version) return;
+  if (closed) return;
   if (error && ![401,403].includes(error.status) && error.name !== 'AuthSessionMissingError') {
     access.replaceChildren('로그인 상태를 확인하지 못했습니다. ', link('로그인 화면', signIn));
     return;
   }
-  if (!auth.user) { requireLogin(); return; }
+  if (!auth?.user) { requireLogin(); return; }
   if (auth.user.app_metadata?.blog_admin !== true) {
     clear();
     access.replaceChildren('이 계정에는 작업공간 권한이 없습니다.');
@@ -65,16 +118,21 @@ async function showWorkspace() {
     other.addEventListener('click', async () => {
       const result = await client.auth.signOut({scope:'local'});
       if (result.error) access.firstChild.textContent = '로그아웃에 실패했습니다. 다시 시도해 주세요. ';
-      else requireLogin();
     });
     access.append(' ',other);
     return;
   }
-
+  owner = auth.user.id;
+  let initial = locationView() || 'dashboard';
   try {
-    const returnToClipboard = sessionStorage.getItem(returnKey) === '1';
+    const returnTo = sessionStorage.getItem(returnKey);
+    const oldClipboard = sessionStorage.getItem('data-notes-return-to-clipboard') === '1';
     sessionStorage.removeItem(returnKey);
-    if (returnToClipboard && !quick) { location.replace(quickUrl); return; }
+    sessionStorage.removeItem('data-notes-return-to-clipboard');
+    if (initial === 'dashboard' && views.has(returnTo || (oldClipboard ? 'clipboard' : ''))) {
+      initial = returnTo || 'clipboard';
+      history.replaceState(history.state, '', views.get(initial)[1]);
+    }
   } catch {}
 
   const toolbar = el('div', null, 'workspace-top');
@@ -82,14 +140,14 @@ async function showWorkspace() {
   const out = button('로그아웃');
   const nav = el('nav', null, 'workspace-nav');
   nav.setAttribute('aria-label', '작업공간 메뉴');
-  const dashboard = link('대시보드', workspaceUrl);
-  const clipboardShortcut = link('클립보드', quickUrl);
-  (quick ? clipboardShortcut : dashboard).setAttribute('aria-current', 'page');
-  nav.append(dashboard, clipboardShortcut, link('새 글', '/data-notes/admin/?view=new'),
-    link('글 관리', '/data-notes/admin/?view=editor'));
+  menu = [...views].map(([name, [label, url]]) => {
+    const item = link(label, url);
+    item.dataset.workspaceView = name;
+    return item;
+  });
+  nav.append(...menu);
   actions.append(nav, out);
   toolbar.append(actions);
-  if (!quick) toolbar.append(el('h1', '대시보드', 'quota-sr-only'));
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   out.onclick = async () => {
@@ -97,20 +155,91 @@ async function showWorkspace() {
     try {
       const {error: signOutError} = await client.auth.signOut({scope:'local'});
       if (signOutError) throw signOutError;
-      requireLogin();
     } catch {
       note.textContent = '로그아웃에 실패했습니다. 다시 시도해 주세요.';
       out.disabled = false;
     }
   };
 
-  clipboard = mountClipboard(client, auth.user.id, {quick, historyUrl:quickUrl});
-  root.classList.toggle('clipboard-quick', quick);
+  viewRoot = el('div', null, 'workspace-view');
+  root.replaceChildren(toolbar, note, viewRoot);
+  access.replaceChildren();
+  access.hidden = true;
+  root.hidden = false;
+  navHandler = event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target.closest('a[href]');
+    if (!anchor || anchor.target || anchor.hasAttribute('download')) return;
+    const view = !anchor.hash && locationView(new URL(anchor.href));
+    if (!view) return;
+    event.preventDefault();
+    if (view === activeView) return;
+    history.pushState(null, '', views.get(view)[1]);
+    showView(view);
+  };
+  historyHandler = () => { const view = locationView(); if (view) showView(view); };
+  root.addEventListener('click', navHandler);
+  window.addEventListener('popstate', historyHandler);
+  showView(initial);
+}
+
+function showView(view) {
+  if (!owner || activeView === view) return;
+  const focusWasInView = viewRoot.contains(document.activeElement);
+  activeView = view;
+  const [label] = views.get(view);
+  document.title = label;
+  for (const item of menu) {
+    if (item.dataset.workspaceView === view) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+  if (view === 'new' || view === 'editor') showDraftView(view);
+  else showCards(view === 'clipboard');
+  if (focusWasInView) menu.find(item => item.dataset.workspaceView === view)?.focus({preventScroll:true});
+}
+
+function showDraftView(view) {
+  let panel = draftPanels.get(view);
+  if (!panel) {
+    const element = el('section', null, 'workspace-draft');
+    element.dataset.editorView = view;
+    element.append(el('h1', views.get(view)[0]), document.querySelector('#draft-panel-template').content.cloneNode(true));
+    const account = owner;
+    panel = {element, controller:null};
+    draftPanels.set(view, panel);
+    import('./draft-editor.js').then(({mountDraftEditor}) => {
+      if (owner !== account || draftPanels.get(view) !== panel) return;
+      panel.controller = mountDraftEditor(element, client, account, view, () => { if (view === 'new') editorListDirty = true; });
+      if (view === 'editor') refreshDraftList(panel);
+    }).catch(() => {
+      if (draftPanels.get(view) !== panel) return;
+      element.querySelector('#draft-status').textContent = '편집기를 열지 못했습니다. 메뉴를 다시 열어 주세요.';
+      draftPanels.delete(view);
+      activeView = null;
+    });
+  }
+  viewRoot.replaceChildren(panel.element);
+  if (view === 'editor' && editorListDirty && panel.controller) refreshDraftList(panel);
+}
+function refreshDraftList(panel) {
+  editorListDirty = false;
+  void panel.controller.refresh().then(ok => { if (!ok) editorListDirty = true; });
+}
+async function showCards(quick) {
+  if (cardPanel && cardView === quick) {
+    viewRoot.replaceChildren(cardPanel);
+    return;
+  }
+  disposeCards();
+  const current = version;
+  cardView = quick;
+  cardPanel = el('div', null, quick ? 'clipboard-quick' : '');
+
+  clipboard = mountClipboard(client, owner, {quick, historyUrl:quickUrl, watchChanges:watchClipboard});
   const cards = el('div', null, 'workspace-cards');
   cards.append(quick ? clipboard.element : dashboardTile(clipboard.element));
-  root.replaceChildren(toolbar, note, cards);
-  access.replaceChildren();
-  root.hidden = false;
+  cardPanel.append(cards);
+  viewRoot.replaceChildren(cardPanel);
   if (quick) return;
 
   const card = createQuotaCard();
@@ -152,7 +281,7 @@ async function showWorkspace() {
   await load();
 }
 
-window.addEventListener('pagehide',clear);
+window.addEventListener('pagehide', () => { closed = true; clear(); });
 window.addEventListener('pageshow',event => { if (event.persisted) location.reload(); });
 if (!url || !key?.startsWith('sb_publishable_')) {
   access.textContent = '작업공간 연결 설정을 확인해 주세요.';
@@ -161,8 +290,13 @@ if (!url || !key?.startsWith('sb_publishable_')) {
     auth:{storage:localStorage,storageKey:'data-notes-admin',flowType:'pkce',detectSessionInUrl:false},
     global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})},
   });
-  client.auth.onAuthStateChange(event => {
-    if (event === 'SIGNED_OUT') requireLogin();
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') requireLogin(false);
+    else if (owner && (session?.user?.id !== owner || session.user.app_metadata?.blog_admin !== true)) {
+      closed = true;
+      clear();
+      location.reload();
+    }
   });
   showWorkspace().catch(() => {
     clear();

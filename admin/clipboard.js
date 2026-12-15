@@ -163,7 +163,7 @@ function createRowPreview() {
   };
 }
 
-export function mountClipboard(client, owner, {quick = false, historyUrl = '/data-notes/clipboard/'} = {}) {
+export function mountClipboard(client, owner, {quick = false, historyUrl = '/data-notes/clipboard/', watchChanges} = {}) {
   const element = node('section', null, 'workspace-section clipboard-card');
   element.id = 'clipboard';
   element.setAttribute('aria-labelledby', 'clipboard-heading');
@@ -419,14 +419,19 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   });
 
   function resume() { if (document.visibilityState === 'visible') refresh(); }
+  let stopWatching;
+  function connectionChanged(state) {
+    if (disposed) return;
+    joined = state === 'SUBSCRIBED';
+    if (joined) refresh();
+  }
   function connect() {
     try {
-      channel = client.channel('clipboard:' + owner, {config:{private:true}});
-      channel.on('broadcast', {event:'changed'}, refresh).subscribe(state => {
-        if (disposed) return;
-        joined = state === 'SUBSCRIBED';
-        if (joined) refresh();
-      });
+      if (watchChanges) stopWatching = watchChanges(refresh, connectionChanged);
+      else {
+        channel = client.channel('clipboard:' + owner, {config:{private:true}});
+        channel.on('broadcast', {event:'changed'}, refresh).subscribe(connectionChanged);
+      }
     } catch {
       joined = false;
     }
@@ -450,6 +455,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     document.removeEventListener('visibilitychange', resume);
     window.removeEventListener('online', resume);
     window.removeEventListener('focus', resume);
+    stopWatching?.();
     if (channel) void client.removeChannel(channel).catch(() => {});
   }};
 }
