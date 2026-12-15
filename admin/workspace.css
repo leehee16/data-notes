@@ -44,8 +44,7 @@
 .workspace-cards > .clipboard-card { width:min(100%,30rem); }
 .clipboard-quick .workspace-cards { margin-top:1rem; }
 .clipboard-card h1 { margin:0; font-size:clamp(1.5rem,5vw,2.25rem); }
-.clipboard-connection,.clipboard-message,.clipboard-date,.clipboard-list-status { font-size:.78rem; color:var(--quiet); }
-.clipboard-connection[data-live]::before { content:''; display:inline-block; width:.45rem; height:.45rem; margin-inline-end:.35rem; vertical-align:.05rem; background:currentColor; border-radius:50%; }
+.clipboard-message,.clipboard-date,.clipboard-list-status { font-size:.78rem; color:var(--quiet); }
 .clipboard-form { display:grid; gap:.5rem; margin-block:.8rem .5rem; }
 .clipboard-form .clipboard-input { width:100%; min-height:5.5rem; resize:vertical; padding:.65rem .75rem; line-height:1.45; font-size:1rem; color:var(--ink); }
 .clipboard-actions { display:flex; align-items:center; gap:.7rem; }
@@ -56,3 +55,42 @@
 .clipboard-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.6rem; align-items:start; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); padding:.6rem 0; }
 .clipboard-text { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; max-block-size:12rem; overflow:auto; font-size:.9rem; }
 .clipboard-row .button { padding-inline:.7rem; font-size:.8rem; }
+
+.workspace-top { flex-direction:column; align-items:stretch; gap:clamp(1rem,3vw,2rem); }
+.workspace-top > .workspace-actions { justify-content:space-between; align-items:start; }
+.workspace-top > .workspace-actions > .button { font-size:.8rem; }
+.workspace-nav { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem; }
+.workspace-nav .button { padding-inline:.85rem; }
+.workspace-nav .button[aria-current="page"] { background:var(--ink); color:var(--bg); }
+.workspace-cards { display:grid; grid-template-columns:minmax(0,19rem) minmax(0,1fr); }
+.workspace-cards > .workspace-section { width:100%; }
+.workspace-cards > .clipboard-card { width:100%; min-width:0; }
+.clipboard-quick .workspace-cards { grid-template-columns:minmax(0,1fr); max-width:58rem; }
+.clipboard-card { container-type:inline-size; }
+.clipboard-panes { display:grid; gap:1rem; margin-top:.75rem; }
+.clipboard-pane-title,.clipboard-card .clipboard-pane-title { margin:0; font-size:.84rem; }
+.clipboard-form { margin:0; align-content:start; padding:.75rem; background:var(--bg); border-radius:calc(var(--radius-card,1rem) * .6); }
+.clipboard-saved { min-width:0; padding:.65rem .75rem; background:var(--bg); border-radius:calc(var(--radius-card,1rem) * .6); }
+.clipboard-pane-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 .4rem; }
+.clipboard-updated { font-size:.72rem; color:var(--quiet); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.clipboard-copy-message { min-height:0; margin:.35rem 0; font-size:.78rem; color:var(--quiet); }
+.clipboard-copy-message:not([data-error]) { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.clipboard-copy-message:empty { margin:0; }
+.clipboard-row .clipboard-copy { display:inline-grid; place-items:center; min-width:3.35rem; min-height:44px; }
+.clipboard-copy-label,.clipboard-copy-check { grid-area:1/1; transition:opacity .16s ease, transform .2s ease; }
+.clipboard-copy-check { width:1.125rem; height:1.125rem; opacity:0; transform:scale(.6); }
+.clipboard-copy[data-copied] .clipboard-copy-check { opacity:1; transform:scale(1); }
+.clipboard-copy[data-copied] .clipboard-copy-label { opacity:0; transform:scale(.8); }
+@container (min-width: 38rem) {
+  .clipboard-panes { grid-template-columns:minmax(0,2fr) minmax(0,3fr); align-items:start; }
+}
+@media (max-width: 640px) {
+  .workspace-cards { grid-template-columns:minmax(0,1fr); }
+  .workspace-nav .button { padding-inline:.6rem; font-size:.8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clipboard-copy-label,.clipboard-copy-check { transition:none; }
+}
+.clipboard-row-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:.12rem .55rem; margin-top:.2rem; }
+.clipboard-source { font-size:.75rem; color:var(--quiet); }
+.clipboard-source::before { content:'·'; margin-inline-end:.55rem; }
