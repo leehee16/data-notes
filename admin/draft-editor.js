@@ -1,3 +1,4 @@
+import { mountDraftManager } from './draft-manager.js';
 import { MarkdownIt } from './vendor/editor-deps.js';
 
 export function mountDraftEditor(panel, client, owner, view, onSaved) {
@@ -5,8 +6,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
   const editor = element('editor');
   const saveButton = element('save');
   const saveStatus = element('save-status');
-  const status = message => { element('draft-status').textContent = message; };
-  let current, listRequest = 0;
+  let current, manager, back;
   let dirty = false;
   const markdown = new MarkdownIt({ html: false });
   markdown.disable('image');
@@ -75,23 +75,28 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
   element('fresh').onclick = () => {
     if (canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category: '', body: '', revision: 0 });
   };
-  async function loadList() {
-    const account = owner;
-    if (!account || view === 'new') return;
-    const request = ++listRequest;
-    const { data, error } = await client.from('blog_drafts').select('id,title,category,body,revision')
-      .eq('author_id', account).order('created_at', { ascending: false });
-    if (owner !== account || request !== listRequest) return;
-    if (error) throw error;
-    element('list').replaceChildren(...data.map(row => {
-      const button = document.createElement('button');
-      button.className = 'button';
-      button.textContent = row.title;
-      button.onclick = () => { if (canLeave()) showDraft(row); };
-      const item = document.createElement('li');
-      item.append(button);
-      return item;
-    }));
+  if (view === 'editor') {
+    element('draft-list-title').hidden = true;
+    element('list').hidden = true;
+    manager = mountDraftManager(client, owner, row => {
+      manager.element.hidden = true;
+      back.hidden = false;
+      showDraft(row);
+    });
+    back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'button draft-back';
+    back.textContent = '목록으로';
+    back.hidden = true;
+    back.onclick = () => {
+      if (saveButton.getAttribute('aria-busy') === 'true' || !canLeave()) return;
+      clearEditor();
+      back.hidden = true;
+      manager.element.hidden = false;
+      manager.element.querySelector('input[type="search"]').focus();
+      void manager.refresh();
+    };
+    editor.before(manager.element, back);
   }
   editor.onsubmit = async event => {
     event.preventDefault();
@@ -108,11 +113,16 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     try {
       const drafts = client.from('blog_drafts');
       const query = row.revision
-        ? drafts.update({...fields, revision: row.revision + 1}).eq('id', row.id).eq('revision', row.revision)
+        ? drafts.update({...fields, revision: row.revision + 1}).eq('author_id', account).eq('id', row.id).eq('revision', row.revision)
         : drafts.insert({...fields, id: row.id});
-      const {data, error} = await query.select('id,title,category,body,revision').single();
+      const {data, error} = await query.select('id,title,category,body,revision').maybeSingle();
       if (owner !== account) return;
       if (error) throw error;
+      if (!data) {
+        saveStatus.dataset.state = 'error';
+        saveStatus.textContent = '다른 곳에서 변경된 글입니다. 현재 입력은 그대로 남아 있어요.';
+        return;
+      }
       if (current === row) {
         current = data;
         dirty = editor.elements.title.value !== submittedTitle ||
@@ -122,10 +132,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
         saveStatus.textContent = dirty ? '이전 내용 저장 완료 · 새 변경사항은 임시저장해 주세요.' : '임시저장 완료';
       }
       onSaved();
-      try { await loadList(); }
-      catch {
-        if (owner === account && current === data) saveStatus.textContent += ' 목록은 새로고침해 확인해 주세요.';
-      }
     } catch {
       if (owner === account && current === row) {
         saveStatus.dataset.state = 'error';
@@ -160,17 +166,13 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
   }
   if (view === 'new') element('fresh').click();
   return {
-    refresh() {
-      return loadList().then(() => { status(''); return true; }).catch(() => {
-        if (owner) status('목록을 불러오지 못했습니다. 다시 열어 주세요.');
-      return false;
-      });
-    },
+    refresh: () => manager?.refresh() ?? Promise.resolve(true),
+    leave: () => manager?.leave(),
     dispose() {
       owner = null;
       window.removeEventListener('beforeunload', beforeUnload);
       clearEditor();
-      element('list').replaceChildren();
+      manager?.dispose();
     },
   };
 }

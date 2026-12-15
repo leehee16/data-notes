@@ -186,6 +186,7 @@ async function showWorkspace() {
 function showView(view) {
   if (!owner || activeView === view) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
+  draftPanels.get(activeView)?.controller?.leave();
   activeView = view;
   const [label] = views.get(view);
   document.title = label;
