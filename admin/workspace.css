@@ -51,7 +51,7 @@
 .workspace-nav .button[aria-current="page"] { background:var(--ink); color:var(--bg); }
 
 .workspace-cards {
-  display:grid; grid-template-columns:minmax(0,19rem) minmax(0,1fr);
+  display:grid; grid-template-columns:minmax(0,19rem) minmax(0,26rem);
   gap:1rem; margin-top:clamp(1.5rem,4vw,3rem);
 }
 .workspace-cards > .workspace-section { width:100%; min-width:0; margin-top:0; }
