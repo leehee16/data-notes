@@ -291,3 +291,7 @@ button.draft-row-title:hover { text-decoration:underline; }
 @media (max-width:350px) {
   .workspace-tile .clipboard-card { padding-block:.38rem .5rem; }
 }
+
+.clipboard-ai-history { margin-top:.6rem; }
+.clipboard-ai-history summary { cursor:pointer; font-size:.85rem; }
+.clipboard-ai-version { margin-top:.5rem; padding-top:.5rem; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }

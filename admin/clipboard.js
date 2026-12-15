@@ -322,6 +322,18 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       }
     }
   }
+  function appendResult(container, entry) {
+    const {output, completed_at} = entry;
+    if (completed_at && !Number.isNaN(Date.parse(completed_at))) {
+      const stamp = node('time', time.format(new Date(completed_at)), 'clipboard-ai-label');
+      stamp.dateTime = completed_at;
+      container.append(stamp);
+    }
+    if (typeof output.title === 'string' && output.title) container.append(node('h3', output.title));
+    if (typeof output.summary === 'string' && output.summary) container.append(node('p', output.summary));
+    const tags = Array.isArray(output.tags) ? output.tags.filter(tag => typeof tag === 'string').slice(0,12) : [];
+    if (tags.length) container.append(node('p', tags.map(tag => '#' + tag).join(' '), 'clipboard-ai-label'));
+  }
   async function showDetail(row) {
     preview.reset();
     detailText.textContent = row.content;
@@ -335,22 +347,29 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     const controller = detailRequest = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
-      const {data, error} = await client.from('clipboard_ai_runs').select('result')
-        .eq('archive_id', row.archiveId).eq('job_kind', 'organize').eq('status', 'complete')
-        .order('created_at', {ascending:false}).order('id', {ascending:false})
-        .limit(1).abortSignal(controller.signal);
+      const {data, error} = await client.rpc('clipboard_ai_result_history', {
+        p_archive_id:row.archiveId,
+      }).abortSignal(controller.signal);
       if (disposed || controller.signal.aborted || detailRequest !== controller || !detail.open) return;
       if (error) {
         detailResult.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
         return;
       }
-      const result = data?.[0]?.result;
-      if (!result || typeof result !== 'object') return;
-      if (row.ai_state !== 'complete') detailResult.append(node('p', '이전 정리 결과', 'clipboard-ai-label'));
-      if (typeof result.title === 'string' && result.title) detailResult.append(node('h3', result.title));
-      if (typeof result.summary === 'string' && result.summary) detailResult.append(node('p', result.summary));
-      const tags = Array.isArray(result.tags) ? result.tags.filter(tag => typeof tag === 'string').slice(0,12) : [];
-      if (tags.length) detailResult.append(node('p', tags.map(tag => '#' + tag).join(' '), 'clipboard-ai-label'));
+      const results = (data ?? []).filter(item => item.output && typeof item.output === 'object');
+      if (!results.length) return;
+      const [latest, ...previous] = results;
+      if (row.ai_state !== 'complete') detailResult.append(node('p', '최근 성공 결과', 'clipboard-ai-label'));
+      appendResult(detailResult, latest);
+      if (previous.length) {
+        const history = node('details', null, 'clipboard-ai-history');
+        history.append(node('summary', '이전 정리 결과 (' + previous.length + ')'));
+        for (const result of previous) {
+          const version = node('div', null, 'clipboard-ai-version');
+          appendResult(version, result);
+          history.append(version);
+        }
+        detailResult.append(history);
+      }
     } catch {
       if (!disposed && !controller.signal.aborted && detailRequest === controller && detail.open) {
         detailResult.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
