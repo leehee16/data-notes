@@ -7,6 +7,8 @@ const updatedTime = new Intl.DateTimeFormat('ko-KR', {
 });
 const historyPageSize = 30;
 const dashboardPageSize = 3;
+const savedCardLimit = 3;
+const archiveColumns = 'id,content,created_at,archived_at,source,browser,os,kind';
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
 const archiveTable = 'clipboard_archive';
@@ -222,7 +224,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   const scroll = node('div', null, 'clipboard-scroll');
   scroll.append(listStatus, copyMessage, list, more);
   saved.append(copyHead);
-  let mode = 'all';
+  let mode = 'all', savedCards, savedCardsStatus, savedCardsList, openArchive;
+  let shownCards = [];
   const detail = quick ? node('dialog', null, 'clipboard-detail') : null;
   let detailText, detailTitle, detailResult, detailRequest;
   if (quick) {
@@ -271,6 +274,22 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       refresh();
     }
     saved.append(search);
+    savedCards = node('section', null, 'clipboard-saved-cards');
+    const savedTitle = node('h3', '보관한 항목', 'clipboard-pane-title');
+    savedTitle.id = 'clipboard-saved-cards-heading';
+    savedCards.setAttribute('aria-labelledby', savedTitle.id);
+    const savedCardsHead = node('div', null, 'clipboard-pane-head');
+    openArchive = action('보관함 전체 보기', () => {
+      changeView('archive');
+      search.focus({preventScroll:true});
+    });
+    savedCardsHead.append(savedTitle, openArchive);
+    savedCardsStatus = node('p', '보관한 항목을 불러오는 중입니다.', 'clipboard-list-status');
+    savedCardsStatus.setAttribute('role', 'status');
+    savedCardsList = node('ul', null, 'clipboard-saved-grid');
+    openArchive.hidden = true;
+    savedCards.append(savedCardsHead, savedCardsStatus, savedCardsList);
+    saved.append(savedCards);
   }
   saved.append(scroll);
   if (!quick) {
@@ -290,6 +309,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   const saving = new Set();
   const archiveRequests = new Set();
   function resetList() {
+    if (savedCards) savedCards.hidden = mode !== 'all' || Boolean(term);
     revision++;
     request?.abort();
     clearTimeout(searchTimer);
@@ -487,6 +507,45 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     more.hidden = !quick || rows.length <= limit;
   }
 
+  async function loadSavedCards(current, signal) {
+    try {
+      const {data, error} = await client.from(archiveTable).select(archiveColumns)
+        .eq('user_id', owner).order('archived_at', {ascending:false}).order('id', {ascending:false})
+        .range(0, savedCardLimit - 1).abortSignal(signal);
+      if (error) throw error;
+      if (disposed || current !== revision) return;
+      const rows = data ?? [];
+      const states = new Map();
+      if (rows.length) {
+        const {data:statuses} = await client.rpc('clipboard_archive_states', {
+          source_ids:[], archive_ids:rows.map(row => row.id),
+        }).abortSignal(signal);
+        for (const entry of statuses ?? []) states.set(entry.archive_id, entry.status);
+      }
+      if (disposed || current !== revision) return;
+      const cards = rows.map(row => ({...row, archiveId:row.id, ai_state:states.get(row.id) ?? null}));
+      savedCardsStatus.textContent = cards.length ? '' : '아직 보관한 항목이 없습니다.';
+      openArchive.hidden = !cards.length;
+      if (cards.length === shownCards.length && cards.every((row, i) =>
+        row.id === shownCards[i].id && row.ai_state === shownCards[i].ai_state)) return;
+      shownCards = cards;
+      savedCardsList.replaceChildren(...cards.map(row => {
+        const item = node('li');
+        const button = action(null, () => void showDetail(row));
+        button.classList.add('clipboard-saved-card');
+        const stamp = node('time', time.format(new Date(row.archived_at)));
+        stamp.dateTime = row.archived_at;
+        const meta = node('span', null, 'clipboard-saved-card-meta');
+        meta.append(node('span', archiveKinds[row.kind] || '텍스트'), stamp);
+        button.append(node('span', row.content, 'clipboard-saved-card-text'), meta);
+        item.append(button);
+        return item;
+      }));
+    } catch {
+      if (!disposed && current === revision) savedCardsStatus.textContent = '보관한 항목을 불러오지 못했습니다.';
+    }
+  }
+
   async function refresh(manual = false) {
     if (disposed) return;
     if (searchTimer) {
@@ -504,6 +563,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       const activeMode = mode;
       const controller = request = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10000);
+      const cardsTask = savedCards && activeMode === 'all' && !term
+        ? loadSavedCards(current, controller.signal) : null;
       try {
         const rows = [];
         const wanted = limit + 1;
@@ -514,7 +575,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           const count = Math.min(wanted - offset, 300);
           const archived = activeMode === 'archive';
           let query = client.from(archived ? archiveTable : table)
-            .select(archived ? 'id,content,created_at,source,browser,os,kind' : 'id,content,created_at,source,browser,os')
+            .select(archived ? archiveColumns : 'id,content,created_at,source,browser,os')
             .eq('user_id', owner).order(archived ? 'archived_at' : 'created_at', {ascending:false})
             .order('id', {ascending:false});
           if (pattern) query = query.filter('content', 'imatch', pattern);
@@ -559,6 +620,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       } catch {
         if (!disposed && current === revision) listStatus.textContent = '목록을 불러오지 못했습니다.';
       } finally {
+        if (cardsTask) await cardsTask;
         clearTimeout(timeout);
       }
     } while (pending && !disposed && !searchTimer);

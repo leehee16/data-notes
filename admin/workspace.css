@@ -295,3 +295,18 @@ button.draft-row-title:hover { text-decoration:underline; }
 .clipboard-ai-history { margin-top:.6rem; }
 .clipboard-ai-history summary { cursor:pointer; font-size:.85rem; }
 .clipboard-ai-version { margin-top:.5rem; padding-top:.5rem; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+
+.clipboard-saved-cards:not([hidden]) { margin:.8rem 0 1rem; min-width:0; }
+.clipboard-saved-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.55rem; list-style:none; margin:.35rem 0 0; padding:0; }
+.clipboard-saved-grid:empty { display:none; }
+.clipboard-saved-grid > li { min-width:0; }
+.clipboard-saved-grid .clipboard-saved-card {
+  display:grid; align-content:space-between; gap:.5rem; width:100%; height:100%;
+  min-height:5.3rem; min-width:0; padding:.65rem .75rem; text-align:left; white-space:normal;
+}
+.clipboard-saved-card-text {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  overflow:hidden; overflow-wrap:anywhere; line-height:1.35;
+}
+.clipboard-saved-card-meta { display:flex; flex-wrap:wrap; gap:.2rem .45rem; font-size:.72rem; color:var(--quiet); }
+@media (max-width:650px) { .clipboard-saved-grid { grid-template-columns:1fr; } }
