@@ -18,6 +18,12 @@ const { url, key, app } = document.body.dataset;
 const isNext = app === 'next';
 const destination = new URLSearchParams(location.search).get('view');
 const stayInEditor = destination === 'editor' || destination === 'new';
+ 
+// A history restore can bring back editor HTML rendered before another tab logged out.
+if (isNext && stayInEditor) {
+  window.addEventListener('pagehide', () => { element('workspace').style.visibility = 'hidden'; });
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+}
 
 function clearEditor() {
   element('publish-status')?.replaceChildren();
