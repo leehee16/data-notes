@@ -1,4 +1,5 @@
-import { cp, mkdir } from 'node:fs/promises';
+import { appendFile, cp, mkdir, readFile } from 'node:fs/promises';
+import { build } from 'esbuild';
 const dest = 'public/admin-assets';
 await mkdir(dest, {recursive: true});
 for (const name of ['editor.js', 'recovery.js', 'google-callback.js', 'workspace.js', 'workspace.css', 'quota-card.js', 'clipboard.js', 'vendor']) {
@@ -6,3 +7,6 @@ for (const name of ['editor.js', 'recovery.js', 'google-callback.js', 'workspace
 }
 await cp('app/design', dest + '/design', {recursive:true});
 await cp('app/theme.css', dest + '/editor.css');
+
+await appendFile(dest + '/editor.css', '\n' + await readFile('admin/markdown-editor.css','utf8'));
+await build({entryPoints:['admin/markdown-editor.js'],outfile:dest+'/markdown-editor.js',bundle:true,format:'esm',minify:true,target:'es2020',legalComments:'eof'});

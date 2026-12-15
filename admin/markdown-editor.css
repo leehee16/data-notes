@@ -1,0 +1,31 @@
+#editor label[hidden] { display:none; }
+.markdown-compose { min-width:0; margin:12px 0 16px; }
+.markdown-compose-tabs { display:none; }
+.markdown-compose-panes { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:12px; }
+.markdown-compose-source,.markdown-compose-preview { min-width:0; border:1px solid var(--field); border-radius:10px; background:var(--panel); }
+.markdown-compose-source { display:flex; flex-direction:column; }
+.markdown-compose-tools { display:flex; flex-wrap:wrap; gap:4px; padding:7px; border-bottom:1px solid var(--field); }
+.markdown-compose-tools .button,.markdown-compose-tabs .button { min-height:32px; padding:5px 8px; font-size:.82rem; }
+.markdown-compose-editor { flex:1; min-width:0; display:flex; }
+.markdown-compose-editor .cm-editor { width:100%; min-height:24rem; max-height:34rem; background:transparent; border-radius:0 0 10px 10px; }
+.markdown-compose-editor .cm-scroller { min-width:0; }
+.markdown-compose-editor .cm-content { padding-block:10px; }
+.markdown-compose-preview { padding:12px; max-height:38rem; overflow:auto; overflow-wrap:anywhere; }
+.markdown-compose-preview > h2 { font-size:.9rem; margin:0 0 .7rem; }
+.markdown-compose-preview pre { overflow:auto; }
+@media (max-width: 760px) {
+  .markdown-compose-tabs { display:flex; gap:6px; margin-bottom:8px; }
+  .markdown-compose-tabs [aria-pressed="true"] { background:var(--hover); border-color:currentColor; }
+  .markdown-compose-panes { grid-template-columns:minmax(0,1fr); }
+  .markdown-compose[data-mode="write"] .markdown-compose-preview,
+  .markdown-compose[data-mode="preview"] .markdown-compose-source { display:none; }
+  .markdown-compose-editor .cm-editor,.markdown-compose-preview { min-height:18rem; }
+}
+
+#workspace:has(.markdown-compose) { max-width:var(--shell-width); }
+body[data-editor-view="new"] #draft-list-title,
+body[data-editor-view="new"] #list,
+body[data-editor-view="new"] #fresh { display:none; }
+.markdown-compose-editor .cm-scroller { font:1rem/1.6 var(--mono); }
+.markdown-compose-editor .cm-gutters { background:var(--panel); color:var(--quiet); }
+.markdown-compose-editor .cm-editor.cm-focused { outline:2px solid var(--focus); outline-offset:2px; }

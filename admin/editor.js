@@ -18,7 +18,28 @@ const { url, key, app } = document.body.dataset;
 const isNext = app === 'next';
 const destination = new URLSearchParams(location.search).get('view');
 const stayInEditor = destination === 'editor' || destination === 'new';
+if (isNext && stayInEditor) document.body.dataset.editorView = destination;
  
+let markdownControl, markdownLoading;
+async function enhanceMarkdown() {
+  if (!isNext || !stayInEditor || !owner || !current) return;
+  if (markdownControl) {
+    markdownControl.setBody(editor.elements.body.value);
+    return;
+  }
+  if (markdownLoading) return;
+  const account = owner;
+  const pending = import('./markdown-editor.js');
+  markdownLoading = pending;
+  try {
+    const { mountMarkdownEditor } = await pending;
+    if (owner === account && current && markdownLoading === pending) {
+      markdownControl = mountMarkdownEditor(editor);
+    }
+  } catch { /* The existing textarea and preview remain usable. */ }
+  finally { if (markdownLoading === pending) markdownLoading = null; }
+}
+
 // A history restore can bring back editor HTML rendered before another tab logged out.
 if (isNext && stayInEditor) {
   window.addEventListener('pagehide', () => { element('workspace').style.visibility = 'hidden'; });
@@ -31,6 +52,9 @@ function clearEditor() {
   saveStatus.textContent = '';
   current = null;
   dirty = false;
+  markdownControl?.destroy();
+  markdownControl = null;
+  markdownLoading = null;
   editor.reset();
   editor.hidden = true;
   element('preview').replaceChildren();
@@ -45,6 +69,7 @@ function showDraft(row) {
   dirty = false;
   editor.hidden = false;
   editor.elements.title.focus();
+  void enhanceMarkdown();
 }
 const canLeave = () => !dirty || confirm('저장하지 않은 변경을 닫을까요?');
 window.addEventListener('beforeunload', event => {

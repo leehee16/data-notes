@@ -56,7 +56,7 @@ permalink: /admin/
 <p class="status login-feedback" id="login-feedback" role="status" aria-atomic="true"></p>
 </form>
 <section id="workspace" hidden>{% if site.next_app %}<a class="button" href="{{ '/workspace/' | relative_url }}">작업공간으로</a>{% endif %}<button class="button" id="logout">로그아웃</button>
-<h2>내 임시글</h2><ul id="list"></ul><button class="button" id="fresh">새 글</button>
+<h2 id="draft-list-title">내 임시글</h2><ul id="list"></ul><button class="button" id="fresh">새 글</button>
 <form class="surface" id="editor" hidden><fieldset><legend>글 편집</legend>
 <label class="field">제목<input class="control" name="title" maxlength="200" required></label><label class="field">분류<input class="control" name="category"></label>
 <label class="field">Markdown 본문<textarea class="control" rows="12" name="body"></textarea></label>
