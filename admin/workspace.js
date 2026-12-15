@@ -28,6 +28,13 @@ function link(text, href, primary = false) {
   a.href = href;
   return a;
 }
+function dashboardTile(section) {
+  const tile = el('div', null, 'workspace-tile');
+  const heading = section.querySelector('h2');
+  heading.classList.add('workspace-tile-label');
+  tile.append(section, heading);
+  return tile;
+}
 function clear() {
   version++;
   quotaRequest?.abort();
@@ -100,14 +107,14 @@ async function showWorkspace() {
   clipboard = mountClipboard(client, auth.user.id, {quick, historyUrl:quickUrl});
   root.classList.toggle('clipboard-quick', quick);
   const cards = el('div', null, 'workspace-cards');
-  cards.append(clipboard.element);
+  cards.append(quick ? clipboard.element : dashboardTile(clipboard.element));
   root.replaceChildren(toolbar, note, cards);
   access.replaceChildren();
   root.hidden = false;
   if (quick) return;
 
   const card = createQuotaCard();
-  cards.prepend(card.element);
+  cards.prepend(dashboardTile(card.element));
   let rows = [];
   let loaded = false;
   let hadError = false;

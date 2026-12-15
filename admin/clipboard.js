@@ -98,6 +98,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   message.setAttribute('role', 'status');
   form.append(field, send);
   head.append(title, form);
+  if (!quick) head.append(refreshButton.element);
 
   const list = node('ul', null, 'clipboard-list');
   const listStatus = node('p', '저장한 항목을 불러오는 중입니다.', 'clipboard-list-status');
@@ -108,8 +109,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   copyTitle.id = 'clipboard-copy-heading';
   const copyHead = node('div', null, 'clipboard-pane-head');
   const copyActions = node('div', null, 'workspace-actions');
-  copyActions.append(updated, refreshButton.element);
-  copyHead.append(copyTitle, copyActions);
+  if (quick) {
+    copyActions.append(updated, refreshButton.element);
+    copyHead.append(copyTitle, copyActions);
+  } else {
+    copyTitle.classList.add('quota-sr-only');
+    copyHead.append(copyTitle);
+  }
   const copyMessage = node('p', null, 'clipboard-copy-message');
   copyMessage.setAttribute('role', 'status');
   const saved = node('section', null, 'clipboard-saved');
@@ -198,8 +204,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         copy.setAttribute('aria-label', '항목 복사');
         const feedback = node('span', null, 'clipboard-copy-feedback');
         feedback.setAttribute('aria-hidden', 'true');
-        feedback.append(node('span', '복사', 'clipboard-copy-label'),
-          iconPath('clipboard-copy-check', 'm20 6-11 11-5-5'));
+        if (quick) feedback.append(node('span', '복사', 'clipboard-copy-label'));
+        feedback.append(iconPath('clipboard-copy-check', 'm20 6-11 11-5-5'));
         const body = node('span', null, 'clipboard-row-body');
         const meta = node('span', null, 'clipboard-row-meta');
         meta.append(stamp);
