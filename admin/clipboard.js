@@ -1,3 +1,5 @@
+import { createRefreshButton } from './design/refresh-button.js';
+
 const bytes = new TextEncoder();
 const time = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Seoul'});
 const pageSize = 20;
@@ -26,7 +28,11 @@ export function mountClipboard(client, owner, {quick = false} = {}) {
   title.id = 'clipboard-heading';
   const head = node('div', null, 'workspace-section-head');
   const connection = node('span', '연결 중', 'clipboard-connection');
-  head.append(title, connection);
+  const refreshButton = createRefreshButton('클립보드 새로고침');
+  refreshButton.element.addEventListener('click', refresh);
+  const headActions = node('div', null, 'workspace-actions');
+  headActions.append(connection, refreshButton.element);
+  head.append(title, headActions);
   const form = node('form', null, 'clipboard-form');
   const field = node('textarea', null, 'control clipboard-input');
   field.rows = 3;
@@ -81,6 +87,7 @@ export function mountClipboard(client, owner, {quick = false} = {}) {
     if (disposed) return;
     if (running) { pending = true; return; }
     running = true;
+    refreshButton.setBusy(true);
     do {
       pending = false;
       request = new AbortController();
@@ -98,6 +105,7 @@ export function mountClipboard(client, owner, {quick = false} = {}) {
       }
     } while (pending && !disposed);
     running = false;
+    if (!disposed) refreshButton.setBusy(false);
   }
 
   form.addEventListener('submit', async (event) => {
