@@ -288,3 +288,6 @@ button.draft-row-title:hover { text-decoration:underline; }
 .workspace-tile .clipboard-text { line-height:1.05rem; }
 .workspace-tile .clipboard-date,.workspace-tile .clipboard-source { line-height:.83rem; }
 .workspace-tile .clipboard-list { padding-block:.05rem .15rem; }
+@media (max-width:350px) {
+  .workspace-tile .clipboard-card { padding-block:.38rem .5rem; }
+}
