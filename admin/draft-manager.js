@@ -1,7 +1,8 @@
+import { createListPager, listPageSize, revealPageTop } from './design/list-pager.js';
 import { normalizeSearch, parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 
 const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at';
-const pageSize = 24;
+
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
 function el(tag, content, className) {
@@ -39,7 +40,7 @@ function setChoices(control, label, values) {
 
 export function mountDraftManager(client, owner, openDraft) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
-  let trash = false, limit = pageSize, mutation = false, focusAfter = null;
+  let trash = false, page = 0, mutation = false, focusAfter = null;
   const root = el('section', null, 'draft-manager');
   root.setAttribute('aria-label','임시글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
@@ -74,8 +75,13 @@ export function mountDraftManager(client, owner, openDraft) {
   const summary = el('p',null,'draft-count');
   summary.setAttribute('aria-live','polite');
   const rows = el('ul',null,'draft-rows');
-  const more = button('더 보기');
-  more.onclick = () => { limit += pageSize; render(); };
+  const pager = createListPager(rows, '글 목록 페이지', direction => {
+    if (disposed || mutation) return;
+    const fromButton = pager.element.contains(document.activeElement);
+    page += direction;
+    render();
+    revealPageTop(rows, fromButton);
+  });
   const empty = el('p',null,'draft-empty');
 
   const dialog = el('dialog',null,'draft-meta');
@@ -103,7 +109,7 @@ export function mountDraftManager(client, owner, openDraft) {
   actions.append(cancel,save);
   form.append(dialogTitle,context,field('주제',categoryInput),field('태그',topicsInput),guide,metaStatus,actions);
   dialog.append(form);
-  root.append(toolbar,filters,status,summary,empty,rows,more,dialog);
+  root.append(toolbar,filters,status,summary,empty,rows,pager.element,dialog);
 
   let selected;
   function editMeta(row, control) {
@@ -256,10 +262,13 @@ export function mountDraftManager(client, owner, openDraft) {
     summary.textContent = loaded ? filtered.length + '개' : '';
     empty.hidden = !loaded || filtered.length > 0;
     empty.textContent = group.length ? '조건에 맞는 글이 없습니다.' : trash ? '휴지통이 비어 있습니다.' : '아직 저장한 임시글이 없습니다.';
-    rows.replaceChildren(...filtered.slice(0,limit).map(rowElement));
-    more.hidden = filtered.length <= limit;
+    const count = Math.max(1, Math.ceil(filtered.length / listPageSize));
+    page = Math.min(page, count - 1);
+    const offset = page * listPageSize;
+    rows.replaceChildren(...filtered.slice(offset, offset + listPageSize).map(rowElement));
+    pager.update(page, page + 1 < count, count);
   }
-  function reset() { limit = pageSize; render(); }
+  function reset() { page = 0; render(); }
   function switchTo(next) {
     if (next === trash) return;
     opening++;

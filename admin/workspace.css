@@ -321,3 +321,13 @@ button.draft-row-title:hover { text-decoration:underline; }
 .clipboard-detail-status { font-size:.85rem; margin:.6rem 0 0; }
 .clipboard-detail-status:empty { display:none; }
 .clipboard-detail-status[data-error] { color:var(--ink); }
+
+.list-pager {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  gap:.65rem; margin:1rem 0 .35rem;
+}
+.list-pager[hidden] { display:none; }
+.list-pager .button { min-height:44px; }
+.list-pager .button[aria-disabled=true] { opacity:.45; cursor:default; }
+.list-pager [role=status] { color:var(--quiet); font-size:.85rem; }
+.swipe-page-list { touch-action:pan-y pinch-zoom; scroll-margin-top:1rem; }

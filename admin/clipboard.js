@@ -1,3 +1,4 @@
+import { createListPager, listPageSize, revealPageTop } from './design/list-pager.js';
 import { createRefreshButton } from './design/refresh-button.js';
 
 const bytes = new TextEncoder();
@@ -5,7 +6,6 @@ const time = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'sh
 const updatedTime = new Intl.DateTimeFormat('ko-KR', {
   hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZone:'Asia/Seoul',
 });
-const historyPageSize = 30;
 const dashboardPageSize = 3;
 const savedCardLimit = 3;
 const archiveColumns = 'id,content,created_at,archived_at,source,browser,os,kind';
@@ -206,8 +206,12 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   const list = node('ul', null, 'clipboard-list');
   const listStatus = node('p', '저장한 항목을 불러오는 중입니다.', 'clipboard-list-status');
   listStatus.setAttribute('role', 'status');
-  const more = action('더 보기', () => { limit = seen.length + historyPageSize; refresh(); });
-  more.hidden = true;
+  const pager = quick ? createListPager(list, '클립보드 목록 페이지', direction => {
+    if (disposed || running) return;
+    revealOnRender = pager.element.contains(document.activeElement) ? 'button' : 'swipe';
+    page += direction;
+    void refresh();
+  }) : null;
   const copyTitle = node(quick ? 'h2' : 'h3', quick ? '복사 목록' : '최근 항목', 'clipboard-pane-title');
   copyTitle.id = 'clipboard-copy-heading';
   const copyHead = node('div', null, 'clipboard-pane-head');
@@ -224,7 +228,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   const saved = node('section', null, 'clipboard-saved');
   saved.setAttribute('aria-labelledby', copyTitle.id);
   const scroll = node('div', null, 'clipboard-scroll');
-  scroll.append(listStatus, copyMessage, list, more);
+  scroll.append(listStatus, copyMessage, list);
+  if (pager) scroll.append(pager.element);
   saved.append(copyHead);
   let mode = 'all', savedCards, savedCardsStatus, savedCardsList, openArchive, trashTab;
   let crudAvailable = null;
@@ -317,7 +322,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   if (detail) element.append(detail);
 
   let disposed = false, running = false, pending = false;
-  let writing = false, limit = quick ? historyPageSize : dashboardPageSize;
+  let writing = false, page = 0, shownPage = 0, revealOnRender;
+  const limit = quick ? listPageSize : dashboardPageSize;
   let request, write, channel, seen = [], term = '', revision = 0, searchTimer;
   const rowTimers = new Map();
   const preview = createRowPreview();
@@ -330,8 +336,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     request?.abort();
     clearTimeout(searchTimer);
     searchTimer = null;
-    limit = historyPageSize;
-    more.hidden = true;
+    page = shownPage = 0;
+    revealOnRender = null;
+    pager?.update(0, false);
     list.replaceChildren();
     preview.reset();
     seen = [];
@@ -620,7 +627,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     listStatus.textContent = recent.length ? '' : term ? '검색 결과가 없습니다.' :
       mode === 'trash' ? '휴지통이 비어 있습니다.' :
       mode === 'archive' ? '아직 보관한 항목이 없습니다.' : '아직 저장한 항목이 없습니다.';
-    more.hidden = !quick || rows.length <= limit;
+    pager?.update(page, rows.length > limit);
   }
 
   async function loadSavedCards(current, signal) {
@@ -672,7 +679,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     if (manual) refreshButton.setBusy(true);
     if (running) { pending = true; return; }
     running = true;
-    more.disabled = true;
+    pager?.setBusy(true);
     do {
       pending = false;
       const current = revision;
@@ -686,9 +693,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         const wanted = limit + 1;
         // Escape PostgreSQL regex operators so punctuation is searched literally.
         const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        while (rows.length < wanted) {
-          const offset = rows.length;
-          const count = Math.min(wanted - offset, 300);
+        while (true) {
+          const offset = page * limit;
+          const count = wanted;
           const archived = activeMode === 'archive';
           const orderColumn = archived ? 'archived_at' : activeMode === 'trash' ? 'deleted_at' : 'created_at';
           const fetchPage = withCrud => {
@@ -711,8 +718,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
             crudAvailable = true;
             if (trashTab) trashTab.hidden = false;
           }
+          if (!data?.length && page > 0) { page--; continue; }
           rows.push(...(data ?? []));
-          if ((data?.length ?? 0) < count) break;
+          break;
         }
         if (rows.length && activeMode !== 'trash' && !disposed && current === revision) {
           const displayed = rows.slice(0, limit);
@@ -740,14 +748,21 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           if (sameRows(rows.slice(0, limit))) {
             for (const [i,row] of rows.slice(0, limit).entries()) Object.assign(seen[i], row);
           }
+          shownPage = page;
           render(rows);
+          if (revealOnRender && rows.length) revealPageTop(list, revealOnRender === 'button');
+          revealOnRender = null;
           const now = new Date();
           updatedValue.dateTime = now.toISOString();
           updatedValue.textContent = updatedTime.format(now);
           updatedValue.title = time.format(now) + ' KST';
         }
       } catch {
-        if (!disposed && current === revision) listStatus.textContent = '목록을 불러오지 못했습니다.';
+        if (!disposed && current === revision) {
+          page = shownPage;
+          revealOnRender = null;
+          listStatus.textContent = '목록을 불러오지 못했습니다.';
+        }
       } finally {
         if (cardsTask) await cardsTask;
         clearTimeout(timeout);
@@ -755,7 +770,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     } while (pending && !disposed && !searchTimer);
     running = false;
     if (!disposed) {
-      more.disabled = false;
+      pager?.setBusy(false);
       refreshButton.setBusy(false);
     }
   }
@@ -781,6 +796,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         if (field.value === content) field.value = '';
         message.dataset.kind = 'success';
         message.textContent = field.value ? '저장했습니다. 남은 입력은 Enter로 저장하세요.' : '저장했습니다.';
+        if (page) resetList();
         refresh();
       }
     } catch {
