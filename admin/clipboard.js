@@ -1,3 +1,4 @@
+import { createClipboardMemo } from './clipboard-memo.js';
 import { createListPager, listPageSize, revealPageTop } from './design/list-pager.js';
 import { createRefreshButton } from './design/refresh-button.js';
 
@@ -7,7 +8,7 @@ const updatedTime = new Intl.DateTimeFormat('ko-KR', {
   hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZone:'Asia/Seoul',
 });
 const dashboardPageSize = 3;
-const archiveColumns = 'id,content,created_at,archived_at,source,browser,os,kind';
+const archiveColumns = 'id,clipboard_item_id,content,created_at,archived_at,source,browser,os,kind';
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
 const itemColumns = 'id,content,created_at,source,browser,os';
@@ -233,7 +234,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   let mode = 'all', trashTab;
   let crudAvailable = null;
   const detail = quick ? node('dialog', null, 'clipboard-detail') : null;
-  let detailText, detailTitle, detailResult, detailRequest, detailActions, detailStatus, openRow, mutation;
+  let detailText, detailTitle, detailResult, detailAiBody, detailMemo, detailRequest, detailActions, detailStatus, openRow, mutation;
   let detailField, detailCopyStatus, detailCopyTimer;
   if (quick) {
     detailTitle = node('h2', '클립보드 원문');
@@ -246,21 +247,28 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     detailField.append(detailText, copyFeedback(true));
     detailCopyStatus = node('p', null, 'clipboard-copy-message');
     detailCopyStatus.setAttribute('role', 'status');
-    detailResult = node('section', null, 'clipboard-ai-result');
-    detailResult.hidden = true;
+    detailMemo = createClipboardMemo(client, owner);
+    detailResult = node('section', null, 'clipboard-note-panel');
+    const aiHeading = node('h3', 'AI 메모');
+    aiHeading.id = 'clipboard-ai-memo-heading';
+    detailResult.setAttribute('aria-labelledby', aiHeading.id);
+    detailAiBody = node('div', null, 'clipboard-ai-result');
+    detailResult.append(aiHeading, detailAiBody);
+    const memos = node('div', null, 'clipboard-memo-grid');
+    memos.append(detailMemo.element, detailResult);
     detailActions = node('div', null, 'clipboard-detail-actions');
     detailStatus = node('p', null, 'clipboard-detail-status');
     detailStatus.setAttribute('role', 'status');
     detail.append(detailTitle, action('닫기', () => { if (!mutation) detail.close(); }), detailField, detailCopyStatus,
-      detailResult, detailActions, detailStatus);
+      memos, detailActions, detailStatus);
     detail.addEventListener('cancel', event => { if (mutation) event.preventDefault(); });
     detail.addEventListener('close', () => {
       detailRequest?.abort();
       openRow = null;
       detailText.textContent = '';
       resetDetailCopy();
-      detailResult.replaceChildren();
-      detailResult.hidden = true;
+      detailMemo.close();
+      detailAiBody.replaceChildren();
       detailActions.replaceChildren();
       detailStatus.textContent = '';
       detailStatus.removeAttribute('data-error');
@@ -378,12 +386,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     detailStatus.textContent = '';
     detailStatus.removeAttribute('data-error');
     showItemActions(row);
-    detailResult.hidden = true;
-    detailResult.replaceChildren();
+    detailAiBody.replaceChildren();
     detail.showModal();
+    void detailMemo.open(row.clipboard_item_id || row.id, Boolean(row.deleted_at));
+    detailAiBody.append(node('p', aiLabels[row.ai_state] || '아직 AI 정리 결과가 없습니다.', 'clipboard-ai-label'));
     if (!row.archiveId) return;
-    detailResult.hidden = false;
-    detailResult.append(node('p', aiLabels[row.ai_state] || 'AI 미처리', 'clipboard-ai-label'));
     if (!row.ai_state) return;
     const controller = detailRequest = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
@@ -393,14 +400,14 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       }).abortSignal(controller.signal);
       if (disposed || controller.signal.aborted || detailRequest !== controller || !detail.open) return;
       if (error) {
-        detailResult.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
+        detailAiBody.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
         return;
       }
       const results = (data ?? []).filter(item => item.output && typeof item.output === 'object');
       if (!results.length) return;
       const [latest, ...previous] = results;
-      if (row.ai_state !== 'complete') detailResult.append(node('p', '최근 성공 결과', 'clipboard-ai-label'));
-      appendResult(detailResult, latest);
+      if (row.ai_state !== 'complete') detailAiBody.append(node('p', '최근 성공 결과', 'clipboard-ai-label'));
+      appendResult(detailAiBody, latest);
       if (previous.length) {
         const history = node('details', null, 'clipboard-ai-history');
         history.append(node('summary', '이전 정리 결과 (' + previous.length + ')'));
@@ -409,11 +416,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           appendResult(version, result);
           history.append(version);
         }
-        detailResult.append(history);
+        detailAiBody.append(history);
       }
     } catch {
       if (!disposed && !controller.signal.aborted && detailRequest === controller && detail.open) {
-        detailResult.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
+        detailAiBody.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
       }
     } finally { clearTimeout(timeout); }
   }
@@ -832,6 +839,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     archiveRequests.clear();
     archiveStates.clear();
     detailRequest?.abort();
+    detailMemo?.close();
     mutation?.abort();
     clearTimeout(detailCopyTimer);
     clearTimeout(searchTimer);
