@@ -7,7 +7,6 @@ const updatedTime = new Intl.DateTimeFormat('ko-KR', {
   hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZone:'Asia/Seoul',
 });
 const dashboardPageSize = 3;
-const savedCardLimit = 3;
 const archiveColumns = 'id,content,created_at,archived_at,source,browser,os,kind';
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
@@ -231,28 +230,35 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   scroll.append(listStatus, copyMessage, list);
   if (pager) scroll.append(pager.element);
   saved.append(copyHead);
-  let mode = 'all', savedCards, savedCardsStatus, savedCardsList, openArchive, trashTab;
+  let mode = 'all', trashTab;
   let crudAvailable = null;
-  let shownCards = [];
   const detail = quick ? node('dialog', null, 'clipboard-detail') : null;
   let detailText, detailTitle, detailResult, detailRequest, detailActions, detailStatus, openRow, mutation;
+  let detailField, detailCopyStatus, detailCopyTimer;
   if (quick) {
     detailTitle = node('h2', '클립보드 원문');
     detailTitle.id = 'clipboard-detail-heading';
     detail.setAttribute('aria-labelledby', detailTitle.id);
-    detailText = node('pre');
+    detailText = node('span', null, 'clipboard-detail-original');
+    detailField = action(null, () => { if (openRow) void copyDetail(openRow); });
+    detailField.classList.add('clipboard-copy', 'clipboard-detail-field');
+    detailField.setAttribute('aria-label', '원문 복사');
+    detailField.append(detailText, copyFeedback(true));
+    detailCopyStatus = node('p', null, 'clipboard-copy-message');
+    detailCopyStatus.setAttribute('role', 'status');
     detailResult = node('section', null, 'clipboard-ai-result');
     detailResult.hidden = true;
     detailActions = node('div', null, 'clipboard-detail-actions');
     detailStatus = node('p', null, 'clipboard-detail-status');
     detailStatus.setAttribute('role', 'status');
-    detail.append(detailTitle, action('닫기', () => { if (!mutation) detail.close(); }), detailResult,
-      detailText, detailActions, detailStatus);
+    detail.append(detailTitle, action('닫기', () => { if (!mutation) detail.close(); }), detailField, detailCopyStatus,
+      detailResult, detailActions, detailStatus);
     detail.addEventListener('cancel', event => { if (mutation) event.preventDefault(); });
     detail.addEventListener('close', () => {
       detailRequest?.abort();
       openRow = null;
       detailText.textContent = '';
+      resetDetailCopy();
       detailResult.replaceChildren();
       detailResult.hidden = true;
       detailActions.replaceChildren();
@@ -295,22 +301,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       refresh();
     }
     saved.append(search);
-    savedCards = node('section', null, 'clipboard-saved-cards');
-    const savedTitle = node('h3', '보관한 항목', 'clipboard-pane-title');
-    savedTitle.id = 'clipboard-saved-cards-heading';
-    savedCards.setAttribute('aria-labelledby', savedTitle.id);
-    const savedCardsHead = node('div', null, 'clipboard-pane-head');
-    openArchive = action('보관함 전체 보기', () => {
-      changeView('archive');
-      search.focus({preventScroll:true});
-    });
-    savedCardsHead.append(savedTitle, openArchive);
-    savedCardsStatus = node('p', '보관한 항목을 불러오는 중입니다.', 'clipboard-list-status');
-    savedCardsStatus.setAttribute('role', 'status');
-    savedCardsList = node('ul', null, 'clipboard-saved-grid');
-    openArchive.hidden = true;
-    savedCards.append(savedCardsHead, savedCardsStatus, savedCardsList);
-    saved.append(savedCards);
+
   }
   saved.append(scroll);
   if (!quick) {
@@ -331,7 +322,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   const saving = new Set();
   const archiveRequests = new Set();
   function resetList() {
-    if (savedCards) savedCards.hidden = mode !== 'all' || Boolean(term);
     revision++;
     request?.abort();
     clearTimeout(searchTimer);
@@ -381,9 +371,10 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   async function showDetail(row) {
     preview.reset();
     openRow = row;
+    resetDetailCopy();
     detailTitle.textContent = row.deleted_at ? '휴지통 항목' : '클립보드 원문';
     detailText.textContent = row.content;
-    detailText.hidden = false;
+    detailField.hidden = false;
     detailStatus.textContent = '';
     detailStatus.removeAttribute('data-error');
     showItemActions(row);
@@ -426,9 +417,39 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       }
     } finally { clearTimeout(timeout); }
   }
+  function copyFeedback(showIcon) {
+    const feedback = node('span', null, 'clipboard-copy-feedback');
+    feedback.setAttribute('aria-hidden', 'true');
+    if (showIcon) feedback.append(iconPath('clipboard-copy-icon', 'M8 8h12v12H8zM16 8V4H4v12h4'));
+    feedback.append(iconPath('clipboard-copy-check', 'm20 6-11 11-5-5'));
+    return feedback;
+  }
+  function resetDetailCopy() {
+    clearTimeout(detailCopyTimer);
+    detailField?.removeAttribute('data-copied');
+    if (detailCopyStatus) {
+      detailCopyStatus.textContent = '';
+      detailCopyStatus.removeAttribute('data-error');
+    }
+  }
+  async function copyDetail(row) {
+    try {
+      await navigator.clipboard.writeText(row.content);
+      if (disposed || !detail.open || openRow !== row) return;
+      resetDetailCopy();
+      detailField.setAttribute('data-copied', '');
+      detailCopyStatus.textContent = '원문을 복사했습니다.';
+      detailCopyTimer = setTimeout(resetDetailCopy, 1500);
+    } catch {
+      if (disposed || !detail.open || openRow !== row) return;
+      resetDetailCopy();
+      detailCopyStatus.setAttribute('data-error', '');
+      detailCopyStatus.textContent = '클립보드에 쓰지 못했습니다. 브라우저 권한을 확인해 주세요.';
+    }
+  }
   function showItemActions(row) {
     detailActions.replaceChildren();
-    detailText.hidden = false;
+    detailField.hidden = false;
     // Saved cards and the archive are independent snapshots, not editable temporary rows.
     if (!crudAvailable || !row.updated_at || mode === 'archive') return;
     if (row.deleted_at) {
@@ -466,7 +487,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       if (content === row.content) { showItemActions(row); return; }
       void mutateItem(row, 'edit', content);
     });
-    detailText.hidden = true;
+    detailField.hidden = true;
     detailActions.replaceChildren(edit);
     input.focus();
   }
@@ -575,7 +596,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           } catch {
             if (!disposed && copy.isConnected) {
               copyMessage.setAttribute('data-error', '');
-              copyMessage.textContent = '복사하지 못했습니다. 텍스트를 선택해 복사해 주세요.';
+              copyMessage.textContent = '클립보드에 쓰지 못했습니다. 브라우저 권한을 확인해 주세요.';
             }
           } finally {
             copy.removeAttribute('data-copy-pending');
@@ -583,10 +604,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         });
         copy.classList.add('clipboard-copy');
         copy.setAttribute('aria-label', '항목 복사');
-        const feedback = node('span', null, 'clipboard-copy-feedback');
-        feedback.setAttribute('aria-hidden', 'true');
-        if (quick) feedback.append(node('span', '복사', 'clipboard-copy-label'));
-        feedback.append(iconPath('clipboard-copy-check', 'm20 6-11 11-5-5'));
+        const feedback = copyFeedback(quick);
         const body = node('span', null, 'clipboard-row-body');
         const meta = node('span', null, 'clipboard-row-meta');
         meta.append(stamp);
@@ -630,45 +648,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     pager?.update(page, rows.length > limit);
   }
 
-  async function loadSavedCards(current, signal) {
-    try {
-      const {data, error} = await client.from(archiveTable).select(archiveColumns)
-        .eq('user_id', owner).order('archived_at', {ascending:false}).order('id', {ascending:false})
-        .range(0, savedCardLimit - 1).abortSignal(signal);
-      if (error) throw error;
-      if (disposed || current !== revision) return;
-      const rows = data ?? [];
-      const states = new Map();
-      if (rows.length) {
-        const {data:statuses} = await client.rpc('clipboard_archive_states', {
-          source_ids:[], archive_ids:rows.map(row => row.id),
-        }).abortSignal(signal);
-        for (const entry of statuses ?? []) states.set(entry.archive_id, entry.status);
-      }
-      if (disposed || current !== revision) return;
-      const cards = rows.map(row => ({...row, archiveId:row.id, ai_state:states.get(row.id) ?? null}));
-      savedCardsStatus.textContent = cards.length ? '' : '아직 보관한 항목이 없습니다.';
-      openArchive.hidden = !cards.length;
-      if (cards.length === shownCards.length && cards.every((row, i) =>
-        row.id === shownCards[i].id && row.ai_state === shownCards[i].ai_state)) return;
-      shownCards = cards;
-      savedCardsList.replaceChildren(...cards.map(row => {
-        const item = node('li');
-        const button = action(null, () => void showDetail(row));
-        button.classList.add('clipboard-saved-card');
-        const stamp = node('time', time.format(new Date(row.archived_at)));
-        stamp.dateTime = row.archived_at;
-        const meta = node('span', null, 'clipboard-saved-card-meta');
-        meta.append(node('span', archiveKinds[row.kind] || '텍스트'), stamp);
-        button.append(node('span', row.content, 'clipboard-saved-card-text'), meta);
-        item.append(button);
-        return item;
-      }));
-    } catch {
-      if (!disposed && current === revision) savedCardsStatus.textContent = '보관한 항목을 불러오지 못했습니다.';
-    }
-  }
-
   async function refresh(manual = false) {
     if (disposed) return;
     if (searchTimer) {
@@ -686,8 +665,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       const activeMode = mode;
       const controller = request = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10000);
-      const cardsTask = savedCards && activeMode === 'all' && !term
-        ? loadSavedCards(current, controller.signal) : null;
       try {
         const rows = [];
         const wanted = limit + 1;
@@ -764,7 +741,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           listStatus.textContent = '목록을 불러오지 못했습니다.';
         }
       } finally {
-        if (cardsTask) await cardsTask;
         clearTimeout(timeout);
       }
     } while (pending && !disposed && !searchTimer);
@@ -857,6 +833,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     archiveStates.clear();
     detailRequest?.abort();
     mutation?.abort();
+    clearTimeout(detailCopyTimer);
     clearTimeout(searchTimer);
     for (const timeout of rowTimers.values()) clearTimeout(timeout);
     rowTimers.clear();
