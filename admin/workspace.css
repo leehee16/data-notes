@@ -70,7 +70,7 @@ html { scrollbar-gutter:stable; scrollbar-width:thin; }
 }
 .workspace-tile .clipboard-card > .workspace-section-head { grid-template-columns:minmax(0,1fr) auto; gap:.45rem; }
 .workspace-tile .clipboard-saved { display:flex; flex:1; min-height:0; flex-direction:column; }
-.workspace-tile .clipboard-pane-head,.workspace-tile .clipboard-all { flex:none; }
+.workspace-tile .clipboard-all { flex:none; }
 .workspace-tile .clipboard-scroll { flex:1; min-height:0; max-block-size:none; overflow:clip; }
 .workspace-tile .clipboard-row + .clipboard-row {
   border-top:1px solid color-mix(in srgb, var(--quiet) 24%, transparent);
@@ -111,11 +111,29 @@ html { scrollbar-gutter:stable; scrollbar-width:thin; }
 }
 .clipboard-message[data-kind="error"], .clipboard-copy-message[data-error] { color:#f2bb63; }
 .clipboard-saved { min-width:0; }
-.clipboard-card .clipboard-pane-title { margin:0; font-size:.83rem; }
-.clipboard-pane-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 .4rem; }
 .clipboard-updated { font-size:.72rem; color:var(--quiet); white-space:nowrap; font-variant-numeric:tabular-nums; }
 .clipboard-scroll { min-width:0; max-block-size:12rem; overflow:auto; scrollbar-width:thin; }
-.clipboard-quick .clipboard-scroll { max-block-size:none; overflow:visible; }
+/* The toolbar stays fixed in place while tabs swap equally sized list cards. */
+.clipboard-viewbar,.clipboard-view-controls { display:flex; align-items:center; }
+.clipboard-viewbar { justify-content:space-between; gap:.25rem; margin:.25rem 0 .5rem; }
+.clipboard-view-controls { gap:.2rem; margin-inline-start:auto; }
+.clipboard-viewbar .clipboard-views { flex-wrap:nowrap; gap:.2rem; margin:0; }
+.clipboard-viewbar .clipboard-views .button { min-height:44px; padding-inline:clamp(.43rem,1.6vw,.85rem); white-space:nowrap; }
+.clipboard-quick .workspace-cards > .clipboard-card {
+  padding:0; background:none;
+}
+.clipboard-quick .clipboard-panels > .clipboard-saved {
+  display:grid; grid-template-rows:auto minmax(0,1fr) 3.4rem;
+  block-size:clamp(25rem,62svh,37rem); box-sizing:border-box;
+  padding:.55rem clamp(.4rem,1.6vw,1rem); border-radius:var(--radius-card,1rem);
+  background:var(--panel);
+}
+.clipboard-quick .clipboard-panels > [hidden] { display:none; }
+.clipboard-quick .clipboard-scroll { max-block-size:none; overflow:auto; scrollbar-gutter:stable; }
+.clipboard-quick .list-pager { margin:.45rem 0 0; align-self:end; }
+@media (max-width:420px) {
+  .clipboard-updated-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+}
 .clipboard-search { width:100%; margin:.3rem 0 .55rem; box-sizing:border-box; }
 .clipboard-all { display:inline-flex; align-items:center; min-height:44px; margin-inline:.6rem; font-size:.8rem; color:var(--quiet); }
 .clipboard-all:hover,.clipboard-all:focus-visible { color:var(--ink); }
@@ -127,7 +145,7 @@ html { scrollbar-gutter:stable; scrollbar-width:thin; }
 .clipboard-row + .clipboard-row { margin-top:.2rem; }
 .clipboard-row .clipboard-copy {
   display:grid; box-sizing:border-box; width:100%; min-width:0; min-height:44px;
-  grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.55rem;
+  grid-template-columns:minmax(0,1fr); align-items:center;
   padding:.48rem .6rem; border:0; border-radius:.625rem; background:transparent;
   text-align:start; white-space:normal; justify-content:stretch; cursor:pointer;
 }
@@ -142,22 +160,12 @@ html { scrollbar-gutter:stable; scrollbar-width:thin; }
 }
 .clipboard-row-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:.12rem .45rem; margin-top:.12rem; }
 .clipboard-source::before { content:'·'; margin-inline-end:.45rem; }
-.clipboard-copy-feedback { display:grid; place-items:center; min-width:2.1rem; min-height:1.25rem; font-size:.75rem; }
-.clipboard-copy-icon,.clipboard-copy-check { grid-area:1/1; transition:opacity .16s ease, transform .2s ease; }
-.clipboard-copy-icon { width:1rem; height:1rem; opacity:.65; }
-.clipboard-copy:hover .clipboard-copy-icon,.clipboard-copy:focus-visible .clipboard-copy-icon { opacity:1; }
-.clipboard-copy-check { width:1.125rem; height:1.125rem; opacity:0; transform:scale(.6); }
-.clipboard-copy[data-copied] .clipboard-copy-check { opacity:1; transform:scale(1); }
-.clipboard-copy[data-copied] .clipboard-copy-icon { opacity:0; transform:scale(.8); }
 @media (max-width: 740px) {
   .workspace-cards { grid-template-columns:minmax(0,19.5rem); }
   .workspace-nav .button { padding-inline:.6rem; font-size:.8rem; }
 }
 @media (max-width: 540px) {
   .workspace-cards { grid-template-columns:minmax(0,1fr); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .clipboard-copy-icon,.clipboard-copy-check { transition:none; }
 }
 
 
@@ -283,12 +291,21 @@ button.draft-row-title:hover { text-decoration:underline; }
   border-radius:.8rem;
 }
 .clipboard-detail::backdrop { background:#0009; }
-.clipboard-detail h2 { font-size:1rem; display:inline-block; margin:0 .8rem .6rem 0; }
+.clipboard-detail-header { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.clipboard-detail h2 { font-size:1rem; margin:0; }
+.clipboard-detail-header .clipboard-detail-close {
+  width:44px; min-width:44px; height:44px; display:grid; place-items:center;
+  padding:0; border:0; background:transparent; color:var(--quiet); border-radius:50%;
+}
+.clipboard-detail-header .clipboard-detail-close:hover,.clipboard-detail-header .clipboard-detail-close:focus-visible {
+  color:var(--ink); background:color-mix(in srgb,var(--ink) 9%,var(--panel));
+}
 
 .clipboard-detail .clipboard-detail-field {
-  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; column-gap:.75rem;
+  display:grid; grid-template-columns:minmax(0,1fr); align-items:start;
   width:100%; min-height:44px; margin-top:.65rem; padding:.75rem; text-align:left; white-space:normal;
 }
+.clipboard-detail .clipboard-detail-field[data-copied] { background:color-mix(in srgb,var(--ink) 12%,var(--panel)); }
 .clipboard-detail .clipboard-detail-field[hidden] { display:none; }
 .clipboard-detail-original { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; font-weight:400; }
 

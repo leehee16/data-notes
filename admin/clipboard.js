@@ -181,7 +181,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
   const head = node('div', null, 'workspace-section-head');
   const updated = node('span', null, 'clipboard-updated');
   const updatedValue = node('time', '—');
-  updated.append('마지막 갱신 ', updatedValue);
+  updated.append(node('span', '마지막 갱신 ', 'clipboard-updated-label'), updatedValue);
   const refreshButton = createRefreshButton('클립보드 새로고침');
   refreshButton.element.addEventListener('click', () => refresh(true));
   const form = node('form', null, 'clipboard-form');
@@ -212,25 +212,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     page += direction;
     void refresh();
   }) : null;
-  const copyTitle = node(quick ? 'h2' : 'h3', quick ? '복사 목록' : '최근 항목', 'clipboard-pane-title');
-  copyTitle.id = 'clipboard-copy-heading';
-  const copyHead = node('div', null, 'clipboard-pane-head');
-  const copyActions = node('div', null, 'workspace-actions');
-  if (quick) {
-    copyActions.append(updated, refreshButton.element);
-    copyHead.append(copyTitle, copyActions);
-  } else {
-    copyTitle.classList.add('quota-sr-only');
-    copyHead.append(copyTitle);
-  }
   const copyMessage = node('p', null, 'clipboard-copy-message');
   copyMessage.setAttribute('role', 'status');
   const saved = node('section', null, 'clipboard-saved');
-  saved.setAttribute('aria-labelledby', copyTitle.id);
   const scroll = node('div', null, 'clipboard-scroll');
   scroll.append(listStatus, copyMessage, list);
-  if (pager) scroll.append(pager.element);
-  saved.append(copyHead);
   let mode = 'all', trashTab;
   let crudAvailable = null;
   const detail = quick ? node('dialog', null, 'clipboard-detail') : null;
@@ -244,7 +230,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     detailField = action(null, () => { if (openRow) void copyDetail(openRow); });
     detailField.classList.add('clipboard-copy', 'clipboard-detail-field');
     detailField.setAttribute('aria-label', '원문 복사');
-    detailField.append(detailText, copyFeedback(true));
+    detailField.append(detailText);
     detailCopyStatus = node('p', null, 'clipboard-copy-message');
     detailCopyStatus.setAttribute('role', 'status');
     detailMemo = createClipboardMemo(client, owner);
@@ -259,8 +245,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     detailActions = node('div', null, 'clipboard-detail-actions');
     detailStatus = node('p', null, 'clipboard-detail-status');
     detailStatus.setAttribute('role', 'status');
-    detail.append(detailTitle, action('닫기', () => { if (!mutation) detail.close(); }), detailField, detailCopyStatus,
-      memos, detailActions, detailStatus);
+    const detailHeader = node('header', null, 'clipboard-detail-header');
+    const close = action(null, () => { if (!mutation) detail.close(); });
+    close.classList.add('clipboard-detail-close');
+    close.setAttribute('aria-label', '닫기');
+    close.append(iconPath('clipboard-archive-icon', archiveGlyphs.cross));
+    detailHeader.append(detailTitle, close);
+    detail.append(detailHeader, detailField, detailCopyStatus, memos, detailActions, detailStatus);
     detail.addEventListener('cancel', event => { if (mutation) event.preventDefault(); });
     detail.addEventListener('close', () => {
       detailRequest?.abort();
@@ -284,7 +275,25 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     archiveTab.setAttribute('aria-pressed', 'false');
     trashTab.setAttribute('aria-pressed', 'false');
     views.append(allTab, archiveTab, trashTab);
-    saved.append(views);
+    const viewbar = node('div', null, 'clipboard-viewbar');
+    const controls = node('div', null, 'clipboard-view-controls');
+    controls.append(updated, refreshButton.element);
+    viewbar.append(views, controls);
+    const panels = node('div', null, 'clipboard-panels');
+    const cards = new Map([
+      ['all', saved],
+      ['archive', node('section', null, 'clipboard-saved')],
+      ['trash', node('section', null, 'clipboard-saved')],
+    ]);
+    for (const [name, card] of cards) {
+      card.id = 'clipboard-panel-' + name;
+      card.setAttribute('aria-label', {all:'클립보드', archive:'보관함', trash:'휴지통'}[name]);
+      card.hidden = name !== mode;
+      panels.append(card);
+    }
+    for (const [name, tab] of [['all', allTab], ['archive', archiveTab], ['trash', trashTab]]) {
+      tab.setAttribute('aria-controls', cards.get(name).id);
+    }
     const search = node('input', null, 'control clipboard-search');
     search.type = 'search';
     search.placeholder = '전체 클립보드 검색';
@@ -306,19 +315,23 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       search.placeholder = next === 'archive' ? '보관함 검색' : next === 'trash' ? '휴지통 검색' : '전체 클립보드 검색';
       search.setAttribute('aria-label', search.placeholder);
       resetList();
+      mountListCard();
       refresh();
     }
-    saved.append(search);
-
-  }
-  saved.append(scroll);
-  if (!quick) {
+    function mountListCard() {
+      for (const [name, card] of cards) card.hidden = name !== mode;
+      cards.get(mode).append(search, scroll, pager.element);
+    }
+    mountListCard();
+    element.append(head, message, viewbar, panels, detail);
+  } else {
+    saved.setAttribute('aria-label', '최근 항목');
+    saved.append(scroll);
     const all = node('a', '전체 보기', 'clipboard-all');
     all.href = historyUrl;
     saved.append(all);
+    element.append(head, message, saved);
   }
-  element.append(head, message, saved);
-  if (detail) element.append(detail);
 
   let disposed = false, running = false, pending = false;
   let writing = false, page = 0, shownPage = 0, revealOnRender;
@@ -338,6 +351,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
     revealOnRender = null;
     pager?.update(0, false);
     list.replaceChildren();
+    scroll.scrollTop = 0;
     preview.reset();
     seen = [];
     for (const timer of rowTimers.values()) clearTimeout(timer);
@@ -423,13 +437,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         detailAiBody.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
       }
     } finally { clearTimeout(timeout); }
-  }
-  function copyFeedback(showIcon) {
-    const feedback = node('span', null, 'clipboard-copy-feedback');
-    feedback.setAttribute('aria-hidden', 'true');
-    if (showIcon) feedback.append(iconPath('clipboard-copy-icon', 'M8 8h12v12H8zM16 8V4H4v12h4'));
-    feedback.append(iconPath('clipboard-copy-check', 'm20 6-11 11-5-5'));
-    return feedback;
   }
   function resetDetailCopy() {
     clearTimeout(detailCopyTimer);
@@ -611,7 +618,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
         });
         copy.classList.add('clipboard-copy');
         copy.setAttribute('aria-label', '항목 복사');
-        const feedback = copyFeedback(quick);
         const body = node('span', null, 'clipboard-row-body');
         const meta = node('span', null, 'clipboard-row-meta');
         meta.append(stamp);
@@ -628,8 +634,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           meta.append(node('span', classification.join(' · '), 'clipboard-source'));
         }
         body.append(text, meta);
-        copy.setAttribute('aria-label', '항목 복사');
-        copy.append(body, feedback);
+        copy.append(body);
         preview?.bind(copy, row.content);
         entry.append(copy);
         if (quick) {
@@ -734,7 +739,10 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           }
           shownPage = page;
           render(rows);
-          if (revealOnRender && rows.length) revealPageTop(list, revealOnRender === 'button');
+          if (revealOnRender && rows.length) {
+            scroll.scrollTop = 0;
+            if (revealOnRender === 'swipe') revealPageTop(list, false);
+          }
           revealOnRender = null;
           const now = new Date();
           updatedValue.dateTime = now.toISOString();
