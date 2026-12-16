@@ -153,6 +153,9 @@ html { scrollbar-gutter:stable; scrollbar-width:thin; }
   .workspace-cards { grid-template-columns:minmax(0,19.5rem); }
   .workspace-nav .button { padding-inline:.6rem; font-size:.8rem; }
 }
+@media (max-width: 540px) {
+  .workspace-cards { grid-template-columns:minmax(0,1fr); }
+}
 @media (prefers-reduced-motion: reduce) {
   .clipboard-copy-icon,.clipboard-copy-check { transition:none; }
 }
