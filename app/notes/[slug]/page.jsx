@@ -12,6 +12,23 @@ export default async function Article({params}){
   const {slug}=await params, posts=await getPosts(), index=posts.findIndex(p=>p.slug===slug);
   if(index<0)notFound();
   const p=posts[index];
-  return <Shell><article className="reading"><Link href="/notes/">전체 글</Link><p><small>{p.category} · <time dateTime={p.date}>{p.date}</time></small></p><h1>{p.title}</h1><p>{p.description}</p><div dangerouslySetInnerHTML={{__html:await articleHtml(p)}}/>
-  <nav aria-label="다른 글">{[[posts[index+1],'이전 글'],[posts[index-1],'다음 글']].filter(([post])=>post).map(([post,label])=><Link key={label} href={'/notes/'+post.slug+'/'}>{label} · {post.title}</Link>)}</nav></article></Shell>;
+  const adjacent = [[posts[index+1], '이전 글'], [posts[index-1], '다음 글']]
+    .filter(([post]) => post);
+  return (
+    <Shell>
+      <article className="reading">
+        <p><small>{p.category} · <time dateTime={p.date}>{p.date}</time></small></p>
+        <h1>{p.title}</h1>
+        <p>{p.description}</p>
+        <div dangerouslySetInnerHTML={{__html:await articleHtml(p)}}/>
+        {adjacent.length > 0 && (
+          <nav aria-label="다른 글">
+            {adjacent.map(([post, label]) => (
+              <Link key={label} href={'/notes/' + post.slug + '/'}>{label} · {post.title}</Link>
+            ))}
+          </nav>
+        )}
+      </article>
+    </Shell>
+  );
 }

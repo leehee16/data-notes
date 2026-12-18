@@ -8,7 +8,7 @@ function HourlyDistribution() {
   }
   const total = counts.reduce((sum, count) => sum + count, 0);
   const peak = Math.max(...counts);
-  const summary = `시각이 있는 기록 ${total}건의 시간대별 분포. ${counts.indexOf(peak)}시가 ${peak}건으로 가장 많습니다.`;
+  const summary = `시각이 있는 재생 기록 ${total}건의 시간대별 분포. ${counts.indexOf(peak)}시가 ${peak}건으로 가장 많습니다.`;
   return <div className="hourly-chart" role="img" aria-label={summary}>
     {counts.map((count, hour) => <div key={hour} title={`${hour}시 · ${count}건`}>
       <i style={{height: `${count / (peak || 1) * 100}%`}}/>
@@ -19,21 +19,24 @@ function HourlyDistribution() {
 }
 
 export function RecordSummary({posts}) {
-  const recordCount = process.env.VERCEL_ENV === 'preview' ? '43.5k' : posts.length;
+  const latest = posts[0];
   const today = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Seoul'}).format(new Date());
   const start = new Date(today + 'T00:00:00Z');
   start.setUTCDate(start.getUTCDate() - 6);
   const first = start.toISOString().slice(0, 10);
   const week = posts.filter(({date}) => date >= first && date <= today);
 
-
-  return <section className="record-summary" aria-label="기록 요약">
+  return <section className="record-summary" aria-label="재생 기록과 공개 글 요약">
+    <p className="chart-caption">재생 기록의 시간대별 분포</p>
     <HourlyDistribution/>
     <dl>
-      <div><dt>RECORD COUNT</dt><dd>{recordCount}</dd></div>
-      <div><dt>NEW RECORDS <span>7D</span></dt><dd>{week.length}</dd></div>
+      <div><dt>전체 공개 글</dt><dd>{posts.length}</dd></div>
+      <div><dt>공개 글 <span>최근 7일</span></dt><dd>{week.length}</dd></div>
     </dl>
-    <p>7D · 오늘 포함 최근 7일간 공개 글 기준</p>
+    {latest && <p className="latest-note">
+      <span>최근 공개 글</span>
+      <Link href={'/notes/' + latest.slug + '/'}>{latest.title}</Link>
+    </p>}
   </section>;
 }
 
