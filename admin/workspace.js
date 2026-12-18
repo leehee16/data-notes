@@ -2,6 +2,7 @@ import { mountDashboardLayout } from './dashboard-layout.js';
 import { mountParcelTracker } from './parcel-tracker.js';
 import { mountActivityTracker } from './activity-tracker.js';
 import { createClient } from './vendor/editor-deps.js';
+import { mountPipelineMonitor } from './pipeline-monitor.js';
 import { createCollectionMonitor } from './collection-monitor.js';
 import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
@@ -82,6 +83,8 @@ function dashboardTile(section) {
   return tile;
 }
 function disposeCards() {
+  pipelinePanel?.dispose();
+  pipelinePanel = null;
   trackerView?.dispose();
   trackerView = null;
   version++;
@@ -274,11 +277,13 @@ async function readModelQuota({statusOnly = false} = {}) {
   }
 }
 
+let pipelinePanel;
 function showCollection() {
   disposeCards();
   const current = version;
   const monitor = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST'});
-  viewRoot.replaceChildren(monitor.element);
+  pipelinePanel = mountPipelineMonitor(client, owner, () => current === version);
+  viewRoot.replaceChildren(pipelinePanel.element, monitor.element);
   let rows = [];
   let loaded = false;
   let failed = false;
