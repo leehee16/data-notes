@@ -407,3 +407,5 @@ button.draft-row-title:hover { text-decoration:underline; }
 @media (pointer:coarse){.dashboard-layout-handle{display:none}.dashboard-layout-controls button{min-height:44px;min-width:44px}}
 
 .dashboard-tracker-dots span[data-future=true]{opacity:.25}
+
+.pipeline-monitor{min-width:0;padding:1.25rem;margin-bottom:1rem;border:1px solid var(--line,#333);border-radius:12px;overflow-wrap:anywhere}.pipeline-controls{display:flex;flex-wrap:wrap;gap:.5rem}.pipeline-controls select{font:inherit;background:inherit;color:inherit}.pipeline-workflows,.pipeline-runs,.pipeline-monitor details ul{padding-inline-start:1.2rem}.pipeline-workflows li,.pipeline-runs li{margin-block:.4rem}.pipeline-workflows button{margin-inline-end:.5rem;max-width:100%;white-space:normal;text-align:start}.pipeline-monitor summary{cursor:pointer}.pipeline-monitor h3{margin-top:1.5rem}
