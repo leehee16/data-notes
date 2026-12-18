@@ -1,3 +1,4 @@
+import { mountDashboardLayout } from './dashboard-layout.js';
 import { mountActivityTracker } from './activity-tracker.js';
 import { createClient } from './vendor/editor-deps.js';
 import { createCollectionMonitor } from './collection-monitor.js';
@@ -32,7 +33,7 @@ function locationView(url = new URL(location.href)) {
   if (path === signIn && view === 'editor') return view;
   return null;
 }
-let trackerView, clipboard, client, owner, activeView, version = 0, quotaRequest, refreshing, freshnessTimer;
+let trackerView, clipboard, client, owner, activeView, version = 0, quotaRequest, dashboardRequest, refreshing, freshnessTimer;
 let viewRoot, cardPanel, cardView, menu, navHandler, historyHandler, editorListDirty = true, closed = false;
 const draftPanels = new Map();
 let clipboardChannel, clipboardConnection;
@@ -81,6 +82,8 @@ function disposeCards() {
   trackerView = null;
   version++;
   quotaRequest?.abort();
+  dashboardRequest?.abort();
+  dashboardRequest = null;
   clipboard?.dispose();
   clipboard = null;
   clearInterval(freshnessTimer);
@@ -188,7 +191,7 @@ async function showWorkspace() {
     if (!view) return;
     event.preventDefault();
     if (view === activeView) return;
-    history.pushState(null, '', views.get(view)[1]);
+    history.pushState(null, '', anchor.pathname + anchor.search);
     showView(view);
   };
   historyHandler = () => { const view = locationView(); if (view) showView(view); };
@@ -212,7 +215,7 @@ function showView(view) {
   if (view === 'editor') showDraftView(view);
   else if (view === 'tracker') {
     disposeCards();
-    trackerView = mountActivityTracker(client);
+    trackerView = mountActivityTracker(client, new URL(location.href).searchParams.get('tracker'));
     viewRoot.replaceChildren(trackerView.element);
   }
   else if (view === 'collection') showCollection();
@@ -311,15 +314,22 @@ async function showCards(quick) {
 
   clipboard = mountClipboard(client, owner, {quick, historyUrl:quickUrl, watchChanges:watchClipboard});
   const cards = el('div', null, 'workspace-cards');
-  cards.append(quick ? clipboard.element : dashboardTile(clipboard.element));
-  cardPanel.append(cards);
-  viewRoot.replaceChildren(cardPanel);
-  if (quick) return;
+  if (quick) {
+    cards.append(clipboard.element);
+    cardPanel.append(cards);
+    viewRoot.replaceChildren(cardPanel);
+    return;
+  }
 
   const card = createQuotaCard();
   const summary = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST', href:collectionUrl});
-  cardPanel.append(summary.element);
-  cards.prepend(dashboardTile(card.element));
+  dashboardRequest = new AbortController();
+  cardPanel.append(mountDashboardLayout({client,owner,trackerUrl,signal:dashboardRequest.signal,widgets:[
+    ['quota',{name:'모델 한도',element:dashboardTile(card.element)}],
+    ['clipboard',{name:'클립보드',element:dashboardTile(clipboard.element)}],
+    ['collection',{name:'데이터 수집 관제',element:summary.element,wide:true}],
+  ]}));
+  viewRoot.replaceChildren(cardPanel);
   let rows = [];
   let loaded = false;
   let hadError = false;

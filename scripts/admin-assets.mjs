@@ -2,7 +2,7 @@ import { appendFile, cp, mkdir, readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 const dest = 'public/admin-assets';
 await mkdir(dest, {recursive: true});
-for (const name of ['editor.js', 'recovery.js', 'google-callback.js', 'workspace.js', 'compose.js', 'draft-editor.js', 'draft-manager.js', 'draft-taxonomy.js', 'workspace.css', 'quota-card.js', 'collection-monitor.js', 'activity-tracker.js', 'model-collection-source.js', 'clipboard.js', 'clipboard-memo.js', 'vendor']) {
+for (const name of ['editor.js', 'recovery.js', 'google-callback.js', 'workspace.js', 'dashboard-layout.js', 'compose.js', 'draft-editor.js', 'draft-manager.js', 'draft-taxonomy.js', 'workspace.css', 'quota-card.js', 'collection-monitor.js', 'activity-tracker.js', 'model-collection-source.js', 'clipboard.js', 'clipboard-memo.js', 'vendor']) {
   await cp('admin/' + name, dest + '/' + name, {recursive: true});
 }
 await cp('app/design', dest + '/design', {recursive:true});

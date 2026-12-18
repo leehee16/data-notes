@@ -10,7 +10,7 @@ const make=(tag,text)=>{const x=document.createElement(tag);if(text)x.textConten
 const button=(label,type='button')=>{const b=make('button',label);b.className='button';b.type=type;return b;};
 const label=(name,control)=>{const x=make('label',name+' ');x.append(control);return x;};
 
-export function mountActivityTracker(client){
+export function mountActivityTracker(client,initialTracker){
  const element=make('section');element.className='tracker-view workspace-section';
  const title=make('h1','기록 잔디'), feedback=make('p');feedback.setAttribute('role','status');
  const desc=make('p','최근 12주에 남긴 기록입니다. 표시가 없는 날은 기록이 없다는 뜻입니다.');
@@ -42,7 +42,7 @@ export function mountActivityTracker(client){
  async function refreshTrackers(signal){
    tracks=check(await client.from('trackers').select('id,name,parent_tracker_id,description').order('name').order('id').abortSignal(signal));
    if(disposed)return;
-   if(!tracks.some(t=>t.id===selected))selected=tracks.find(t=>!t.parent_tracker_id)?.id??'';
+   if(!tracks.some(t=>t.id===selected))selected=(tracks.find(t=>t.id===initialTracker&&!t.parent_tracker_id)??tracks.find(t=>!t.parent_tracker_id))?.id??'';
    options();
  }
  function entriesQuery(signal){
