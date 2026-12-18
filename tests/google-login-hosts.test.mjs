@@ -1,0 +1,13 @@
+import {googleCallbackUrl, googleCallbackUrls, callbackForRequest} from '../lib/google-login.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const p='/data-notes/admin/google/callback/';
+const old='https://old.vercel.app'+p;
+const www='https://www.example.test'+p;
+const env={BLOG_GOOGLE_CALLBACK_URL:old,BLOG_GOOGLE_ADDITIONAL_CALLBACK_URLS:JSON.stringify([www,www])};
+const request=(host, forwarded)=>new Request('https://internal.invalid'+p,{headers:{host,...(forwarded?{'x-forwarded-host':forwarded}:{})}});
+test('legacy URL stays first and old host still matches',()=>{assert.equal(googleCallbackUrl(env),old);assert.equal(callbackForRequest(request('old.vercel.app'),env),old);});
+test('www matches only if explicitly configured; duplicates are folded',()=>{assert.deepEqual(googleCallbackUrls(env),[old,www]);assert.equal(callbackForRequest(request('www.example.test'),env),www);assert.equal(callbackForRequest(request('www.example.test'),{BLOG_GOOGLE_CALLBACK_URL:old}),'');});
+test('unknown, apex, forwarded spoof and bad host ports are denied',()=>{for(const host of ['unknown.test','example.test','www.example.test:443','www.example.test:444','www.example.test, attacker.test']) assert.equal(callbackForRequest(request(host,'www.example.test'),env),'');});
+test('malformed config does not remove legacy, unsafe entries are filtered',()=>{for(const bad of ['{',JSON.stringify({callback:www})]) assert.deepEqual(googleCallbackUrls({...env,BLOG_GOOGLE_ADDITIONAL_CALLBACK_URLS:bad}),[old]);const vals=['http://www.example.test'+p,'https://www.example.test:443'+p,'https://www.example.test:444'+p,'https://user@www.example.test'+p,www+'?next=https://unknown.test',www+'#code','https://www.example.test/other',www.slice(0,-1),null,42];assert.deepEqual(googleCallbackUrls({...env,BLOG_GOOGLE_ADDITIONAL_CALLBACK_URLS:JSON.stringify(vals)}),[old]);});
+test('no configured origin returns no callback',()=>assert.equal(callbackForRequest(request('www.example.test'),{}),''));
