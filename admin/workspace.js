@@ -1,4 +1,5 @@
 import { createClient } from './vendor/editor-deps.js';
+import { createCollectionMonitor } from './collection-monitor.js';
 import { createQuotaCard } from './quota-card.js';
 import { mountClipboard } from './clipboard.js';
 
@@ -247,11 +248,17 @@ async function showCards(quick) {
   if (quick) return;
 
   const card = createQuotaCard();
+  const monitor = createCollectionMonitor();
+  cardPanel.append(monitor.element);
   cards.prepend(dashboardTile(card.element));
   let rows = [];
   let loaded = false;
   let hadError = false;
-  const render = () => card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
+  let busy = true;
+  const render = () => {
+    card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
+    monitor.render(rows, {loaded, busy, failed:hadError});
+  };
   render();
   const load = async () => {
     if (refreshing === current) return;
@@ -259,6 +266,8 @@ async function showCards(quick) {
     quotaRequest?.abort();
     quotaRequest = new AbortController();
     card.setBusy(true);
+    busy = true;
+    render();
     let feedback = '한도를 불러오지 못했습니다.';
     try {
       const {data, error: readError} = await client.from('model_quota_latest')
@@ -273,6 +282,7 @@ async function showCards(quick) {
     } finally {
       if (current === version) {
         hadError = !!feedback;
+        busy = false;
         card.setBusy(false);
         card.setResult(feedback);
         render();
@@ -281,6 +291,7 @@ async function showCards(quick) {
     }
   };
   card.onRefresh(load);
+  monitor.onRefresh(load);
   freshnessTimer = setInterval(render, 60000);
   await load();
 }
