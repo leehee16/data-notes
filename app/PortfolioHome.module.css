@@ -1,0 +1,19 @@
+.hero {
+  padding-block: clamp(2.4rem, 8vw, 6rem) clamp(2rem, 6vw, 4.25rem);
+  border-bottom: 1px solid var(--line, #27272a);
+}
+.eyebrow, .type { color: var(--muted, #a1a1aa); font-size: .82rem; font-weight: 600; }
+.hero h1 { margin: .45rem 0 .75rem; font-size: clamp(2.65rem, 7vw, 5.25rem); }
+.hero h1 span { display: block; }
+.hero p { max-width: 32rem; margin: 0; }
+.selected { margin-block: clamp(1.65rem, 5vw, 3.5rem) clamp(2.5rem, 6vw, 5rem); }
+.heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.heading h2 { margin: 0; }
+.heading a { display: inline-flex; align-items: center; min-height: 44px; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card { display: flex; flex-direction: column; min-width: 0; padding: clamp(1.15rem, 3vw, 1.7rem); text-decoration: none; }
+.card:hover h3, .card:focus-visible h3 { text-decoration: underline; }
+.card h3 { font-size: clamp(1.16rem, 2.7vw, 1.48rem); line-height: 1.3; margin: .45rem 0; }
+.card p { margin: 0; }
+.card .action { margin-top: auto; padding-top: 1rem; font-size: .9rem; }
+@media (max-width: 660px) { .grid { grid-template-columns: minmax(0, 1fr); } }
