@@ -1,3 +1,4 @@
+import { mountActivityTracker } from './activity-tracker.js';
 import { createClient } from './vendor/editor-deps.js';
 import { createCollectionMonitor } from './collection-monitor.js';
 import { modelCollectionSources } from './model-collection-source.js';
@@ -10,9 +11,11 @@ const { url, key } = document.body.dataset;
 const signIn = '/data-notes/admin/';
 const workspaceUrl = '/data-notes/workspace/';
 const quickUrl = '/data-notes/clipboard/';
+const trackerUrl = '/data-notes/trackers/';
 const collectionUrl = '/data-notes/collection/';
 const views = new Map([
   ['dashboard', ['대시보드', workspaceUrl]],
+  ['tracker', ['기록 잔디', trackerUrl]],
   ['collection', ['데이터 수집 관제', collectionUrl]],
   ['clipboard', ['클립보드', quickUrl]],
   ['editor', ['글 관리', '/data-notes/admin/?view=editor']],
@@ -23,12 +26,13 @@ function locationView(url = new URL(location.href)) {
   const path = url.pathname.replace(/\/$/, '') + '/';
   if (path === workspaceUrl) return 'dashboard';
   if (path === quickUrl) return 'clipboard';
+  if (path === trackerUrl) return 'tracker';
   if (path === collectionUrl) return 'collection';
   const view = url.searchParams.get('view');
   if (path === signIn && view === 'editor') return view;
   return null;
 }
-let clipboard, client, owner, activeView, version = 0, quotaRequest, refreshing, freshnessTimer;
+let trackerView, clipboard, client, owner, activeView, version = 0, quotaRequest, refreshing, freshnessTimer;
 let viewRoot, cardPanel, cardView, menu, navHandler, historyHandler, editorListDirty = true, closed = false;
 const draftPanels = new Map();
 let clipboardChannel, clipboardConnection;
@@ -73,6 +77,8 @@ function dashboardTile(section) {
   return tile;
 }
 function disposeCards() {
+  trackerView?.dispose();
+  trackerView = null;
   version++;
   quotaRequest?.abort();
   clipboard?.dispose();
@@ -195,7 +201,7 @@ function showView(view) {
   if (!owner || activeView === view) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
   draftPanels.get(activeView)?.controller?.leave();
-  if (activeView === 'collection') disposeCards();
+  if (activeView === 'collection' || activeView === 'tracker') disposeCards();
   activeView = view;
   const [label] = views.get(view);
   document.title = label;
@@ -204,6 +210,11 @@ function showView(view) {
     else item.removeAttribute('aria-current');
   }
   if (view === 'editor') showDraftView(view);
+  else if (view === 'tracker') {
+    disposeCards();
+    trackerView = mountActivityTracker(client);
+    viewRoot.replaceChildren(trackerView.element);
+  }
   else if (view === 'collection') showCollection();
   else showCards(view === 'clipboard');
   if (focusWasInView) menu.find(item => item.dataset.workspaceView === view)?.focus({preventScroll:true});
