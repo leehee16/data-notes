@@ -69,6 +69,12 @@ permalink: /admin/
 {% else %}<label class="field">분류<input class="control" name="category"></label>{% endif %}
 <label class="field">Markdown 본문<textarea class="control" rows="12" name="body"></textarea></label>
 <button class="button button-primary" id="save" type="submit">임시저장</button>
-<span id="save-status" class="status" role="status" aria-atomic="true"></span>{% if site.preview_publication %}<button class="button" type="button" id="publish">저장한 버전 발행</button><span id="publish-status" class="status" role="status"></span>{% endif %}</fieldset><h2>미리보기</h2><article id="preview"></article></form>
+<span id="save-status" class="status" role="status" aria-atomic="true"></span>{% if site.preview_publication %}<fieldset id="publication-metadata" hidden>
+<legend>발행 정보</legend>
+<p>임시글의 본문과 별도로, 발행하는 버전에 기록됩니다.</p>
+<label class="field">글 유형<select class="control" id="publication-kind"><option value="data">데이터 글</option><option value="note">노트</option><option value="essay">에세이</option><option value="memo">메모</option></select></label>
+<label class="field" id="publication-date-field">데이터 기준일<input class="control" id="publication-date" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" aria-describedby="publish-status"></label>
+<label class="field" id="publication-sources-field">출처<textarea class="control" id="publication-sources" rows="3" placeholder="한 줄에 하나씩" aria-describedby="publish-status"></textarea></label>
+</fieldset><button class="button" type="button" id="publish" disabled>저장한 버전 발행</button><span id="publish-status" class="status" role="status" aria-live="polite"></span>{% endif %}</fieldset><h2>미리보기</h2><article id="preview"></article></form>
 <!--draft-panel-end--></section></main>
 </body></html>

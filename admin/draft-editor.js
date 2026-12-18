@@ -1,5 +1,6 @@
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
+import { mountPublicationForm } from './publication-form.js';
 import { MarkdownIt } from './vendor/editor-deps.js';
 
 export function mountDraftEditor(panel, client, owner, view, onSaved) {
@@ -9,6 +10,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
   const saveStatus = element('save-status');
   let current, manager, back;
   let dirty = false;
+  const publication = mountPublicationForm(panel,client,() => current,
+    () => !!owner && !dirty && saveButton.getAttribute('aria-disabled') !== 'true');
   const warning = '저장하지 않은 변경사항이 사라집니다. 이 페이지를 나갈까요?';
   const unsavedNote = document.createElement('p');
   unsavedNote.className = 'draft-unsaved-note';
@@ -46,6 +49,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     delete saveStatus.dataset.state;
     saveStatus.textContent = '';
     current = null;
+    void publication.loadDraft(null);
     setDirty(false);
     markdownControl?.destroy();
     markdownControl = null;
@@ -59,6 +63,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     delete saveStatus.dataset.state;
     saveStatus.textContent = '';
     current = row;
+    void publication.loadDraft(row);
     for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
     editor.elements.tags.value = (row.topics ?? []).join(', ');
     element('preview').innerHTML = markdown.render(row.body);
@@ -167,31 +172,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
       }
     } finally { if (owner === account) { saveButton.removeAttribute('aria-disabled'); saveButton.removeAttribute('aria-busy'); } }
   };
-  // This control is rendered only by the Next.js preview with a separate project.
-  const publishButton = element('publish');
-  if (publishButton) {
-    publishButton.onclick = async () => {
-      const row = current;
-      const output = element('publish-status');
-      if (!owner || !row?.revision || dirty || saveButton.getAttribute('aria-disabled') === 'true') {
-        output.textContent = '먼저 현재 내용을 임시저장해 주세요.';
-        return;
-      }
-      if (!confirm('저장한 버전을 공개 글로 발행할까요?')) return;
-      publishButton.disabled = true;
-      try {
-        const {error} = await client.rpc('publish_blog_draft', {draft:row.id, expected_revision:row.revision});
-        if (error) throw error;
-        if (current !== row) return;
-        const link = document.createElement('a');
-        link.href = new URL('/data-notes/notes/published-' + row.id + '/', location.origin);
-        link.textContent = '발행한 글 보기';
-        output.replaceChildren(link);
-      } catch {
-        if (current === row) output.textContent = '발행하지 못했습니다. 저장 버전을 확인해 주세요.';
-      } finally { publishButton.disabled = false; }
-    };
-  }
   if (view === 'new') element('fresh').click();
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),
@@ -203,6 +183,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     },
     dispose() {
       owner = null;
+      publication.dispose();
       window.removeEventListener('beforeunload', beforeUnload);
       clearEditor();
       manager?.dispose();

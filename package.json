@@ -6,7 +6,8 @@
     "dev": "next dev",
     "prebuild": "node scripts/admin-assets.mjs",
     "build": "next build --webpack",
-    "start": "next start"
+    "start": "next start",
+    "check:posts": "node scripts/check-posts.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
