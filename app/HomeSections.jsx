@@ -1,21 +1,12 @@
 import Link from 'next/link';
-import {samples} from './replay-data';
 
-function HourlyDistribution() {
-  const counts = Array(24).fill(0);
-  for (const [time] of samples) {
-    if (time) counts[Number(time.slice(0, 2))]++;
-  }
-  const total = counts.reduce((sum, count) => sum + count, 0);
-  const peak = Math.max(...counts);
-  const summary = `시각이 있는 재생 기록 ${total}건의 시간대별 분포. ${counts.indexOf(peak)}시가 ${peak}건으로 가장 많습니다.`;
-  return <div className="hourly-chart" role="img" aria-label={summary}>
-    {counts.map((count, hour) => <div key={hour} title={`${hour}시 · ${count}건`}>
-      <i style={{height: `${count / (peak || 1) * 100}%`}}/>
-      {[0, 6, 12, 18, 23].includes(hour) &&
-        <span>{String(hour).padStart(2, '0')}시</span>}
-    </div>)}
-  </div>;
+export function WorkspaceEntry() {
+  return <section className="surface home-workspace" aria-labelledby="home-workspace-title">
+    <h2 id="home-workspace-title">작업공간</h2>
+    <p>대시보드, 클립보드, 글 관리</p>
+    <a className="button button-primary" href="/data-notes/workspace/">작업공간 열기 <span aria-hidden="true">↗</span></a>
+    <small>Google 로그인 필요</small>
+  </section>;
 }
 
 export function RecordSummary({posts}) {
@@ -26,9 +17,7 @@ export function RecordSummary({posts}) {
   const first = start.toISOString().slice(0, 10);
   const week = posts.filter(({date}) => date >= first && date <= today);
 
-  return <section className="record-summary" aria-label="재생 기록과 공개 글 요약">
-    <p className="chart-caption">재생 기록의 시간대별 분포</p>
-    <HourlyDistribution/>
+  return <section className="record-summary" aria-label="공개 글 요약">
     <dl>
       <div><dt>전체 공개 글</dt><dd>{posts.length}</dd></div>
       <div><dt>공개 글 <span>최근 7일</span></dt><dd>{week.length}</dd></div>
