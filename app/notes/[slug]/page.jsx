@@ -2,6 +2,9 @@ import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {getPosts,articleHtml} from '../../../lib/posts';
 import {Shell} from '../../Shell';
+import {articlePublicUrl} from '../../../lib/public-url';
+import CopyArticleLink from './CopyArticleLink';
+import styles from './CopyArticleLink.module.css';
 export const dynamic='force-dynamic';
 export async function generateMetadata({params}) {
   const {slug}=await params, post=(await getPosts()).find(p=>p.slug===slug);
@@ -17,7 +20,10 @@ export default async function Article({params}){
   return (
     <Shell>
       <article className="reading">
-        <p><small>{p.category} · <time dateTime={p.date}>{p.date}</time></small></p>
+        <p className={styles.meta}>
+          <small>{p.category} · <time dateTime={p.date}>{p.date}</time></small>
+          <CopyArticleLink url={articlePublicUrl(p.slug)}/>
+        </p>
         <h1>{p.title}</h1>
         <p>{p.description}</p>
         <div dangerouslySetInnerHTML={{__html:await articleHtml(p)}}/>
