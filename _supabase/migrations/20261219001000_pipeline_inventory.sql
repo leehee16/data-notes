@@ -33,10 +33,27 @@ create policy pipeline_inventory_owner on public.pipeline_inventory for select t
 create policy pipeline_run_history_owner on public.pipeline_run_history for select to authenticated
  using(owner_id=(select auth.uid()) and ((select auth.jwt())->'app_metadata'->'blog_admin')='true'::jsonb);
 
+create table public.pipeline_sync_sources (
+ owner_id uuid not null references auth.users(id) on delete cascade,
+ source_id text not null,
+ last_seen_at timestamptz not null,
+ last_full_scan_at timestamptz,
+ primary key(owner_id,source_id)
+);
+alter table public.pipeline_sync_sources enable row level security;
+revoke all on public.pipeline_sync_sources from public,anon,authenticated;
+grant select on public.pipeline_sync_sources to authenticated;
+grant select,insert,update on public.pipeline_sync_sources to service_role;
+create policy pipeline_sync_source_owner on public.pipeline_sync_sources for select to authenticated
+ using(owner_id=(select auth.uid()) and ((select auth.jwt())->'app_metadata'->'blog_admin')='true'::jsonb);
 create function public.pipeline_ingest(p_account uuid,p_source text,p_inventory jsonb,p_runs jsonb,p_inventory_complete boolean,p_observed_at timestamptz)
 returns void language plpgsql security invoker set search_path='' as $$
 begin
  if pg_catalog.jsonb_typeof(p_inventory) is distinct from 'array' or pg_catalog.jsonb_typeof(p_runs) is distinct from 'array' or p_observed_at is null or length(p_source) not between 1 and 120 then raise exception 'invalid ingestion'; end if;
+ insert into public.pipeline_sync_sources(owner_id,source_id,last_seen_at,last_full_scan_at)
+ values(p_account,p_source,p_observed_at,case when p_inventory_complete then p_observed_at end)
+ on conflict(owner_id,source_id) do update set last_seen_at=greatest(public.pipeline_sync_sources.last_seen_at,excluded.last_seen_at),
+ last_full_scan_at=greatest(public.pipeline_sync_sources.last_full_scan_at,excluded.last_full_scan_at);
  insert into public.pipeline_inventory(owner_id,source_id,workflow_id,name,active,nodes,edges,synced_at,present)
  select p_account,p_source,i.workflow_id,i.name,i.active,coalesce(i.nodes,'[]'),coalesce(i.edges,'[]'),p_observed_at,true
  from pg_catalog.jsonb_to_recordset(p_inventory) i(workflow_id text,name text,active boolean,nodes jsonb,edges jsonb)
