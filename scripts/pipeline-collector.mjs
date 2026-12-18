@@ -1,5 +1,4 @@
 import { pathToFileURL } from 'node:url';
-import { spawn } from 'node:child_process';
 
 const id = x => /^[\w.:~-]{1,150}$/.test(String(x ?? '')) ? String(x) : null;
 const label = x => String(x ?? '').replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,120);
@@ -82,29 +81,12 @@ async function pages(fetcher,base,kind,headers,deadline,limit,params={}){
   }
   return {rows,complete:false};
 }
-async function writePsql(env,body,deadline){
-  for(const key of ['PGHOST','PGDATABASE','PGUSER','PGPASSFILE']) if(!env[key])throw new Error('missing '+key+' for PostgreSQL writer');
-  const timeout=deadline-Date.now();
-  if(timeout<=0)throw new Error('collector deadline exceeded');
-  const data=Buffer.from(JSON.stringify(body)).toString('base64');
-  const sql="set statement_timeout='20s'; select public.pipeline_ingest("+
-    "(v->>'p_account')::uuid,v->>'p_source',v->'p_inventory',v->'p_runs',(v->>'p_inventory_complete')::boolean,(v->>'p_observed_at')::timestamptz) "+
-    "from (select convert_from(decode('"+data+"','base64'),'UTF8')::jsonb v) d;";
-  await new Promise((resolve,reject)=>{
-    const pgEnv={PATH:env.PATH??process.env.PATH,HOME:env.HOME??process.env.HOME,PGHOST:env.PGHOST,PGPORT:env.PGPORT??'5432',PGDATABASE:env.PGDATABASE,PGUSER:env.PGUSER,PGPASSFILE:env.PGPASSFILE,PGSSLMODE:'verify-full',PGSSLROOTCERT:env.PGSSLROOTCERT,PGCONNECT_TIMEOUT:'8'};
-    const proc=spawn('psql',['-Xwq','-v','ON_ERROR_STOP=1'],{env:Object.fromEntries(Object.entries(pgEnv).filter(([,v])=>v!=null)),stdio:['pipe','ignore','ignore'],timeout});
-    proc.once('error',()=>reject(new Error('PostgreSQL writer could not start')));
-    proc.once('close',code=>code===0?resolve():reject(new Error('PostgreSQL writer rejected sync; check connection and EXECUTE grant')));
-    proc.stdin.on('error',()=>{});proc.stdin.end(sql);
-  });
-}
 export async function collect(env=process.env,fetcher=fetch){
   const {N8N_API_KEY,SUPABASE_WRITER_KEY,PIPELINE_OWNER_ID,PIPELINE_SOURCE_ID}=env;
-  const psql=env.PIPELINE_WRITER==='psql';
-  if(!N8N_API_KEY||(!psql&&!SUPABASE_WRITER_KEY))throw new Error('missing server credentials');
+  if(!N8N_API_KEY||!SUPABASE_WRITER_KEY)throw new Error('missing server credentials');
   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(PIPELINE_OWNER_ID??'')||!id(PIPELINE_SOURCE_ID))throw new Error('invalid owner/source configuration');
   const n8n=apiBase(env.N8N_URL??'http://127.0.0.1:5678','N8N_URL',true);
-  const db=psql?null:apiBase(env.SUPABASE_URL,'SUPABASE_URL',false);
+  const db=apiBase(env.SUPABASE_URL,'SUPABASE_URL',false);
   const deadline=Date.now()+90000, observed=new Date().toISOString();
   const headers={'X-N8N-API-KEY':N8N_API_KEY};
   const [inventory,runs]=await Promise.allSettled([
@@ -120,11 +102,8 @@ export async function collect(env=process.env,fetcher=fetch){
   const body={p_account:PIPELINE_OWNER_ID,p_source:PIPELINE_SOURCE_ID,p_inventory:[...seenW.values()],p_runs:[...seenR.values()],p_inventory_complete:inventory.value.complete,p_observed_at:observed};
   const encoded=JSON.stringify(body);
   if(Buffer.byteLength(encoded)>5000000)throw new Error('collector payload exceeded 5 MB; existing inventory preserved');
-  if(psql) await writePsql(env,body,deadline);
-  else {
     const token=SUPABASE_WRITER_KEY.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+SUPABASE_WRITER_KEY};
     await json(fetcher,db+'/rest/v1/rpc/pipeline_ingest',{method:'POST',headers:{...token,apikey:SUPABASE_WRITER_KEY,'Content-Type':'application/json'},body:encoded},deadline,1000000);
-  }
   return {workflows:seenW.size,runs:seenR.size,inventoryComplete:inventory.value.complete,executionReadOk:runs.status==='fulfilled',executionWindowCapped:runs.status==='fulfilled'&&!runs.value.complete};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
