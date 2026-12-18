@@ -405,3 +405,5 @@ button.draft-row-title:hover { text-decoration:underline; }
 .dashboard-tracker-dots span{aspect-ratio:1;min-width:0;border-radius:2px;background:color-mix(in srgb,currentColor 12%,transparent)}
 .dashboard-tracker-dots span[data-recorded=true]{background:#4da972}
 @media (pointer:coarse){.dashboard-layout-handle{display:none}.dashboard-layout-controls button{min-height:44px;min-width:44px}}
+
+.dashboard-tracker-dots span[data-future=true]{opacity:.25}
