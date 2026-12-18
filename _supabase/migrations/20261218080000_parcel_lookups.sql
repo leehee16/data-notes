@@ -6,7 +6,7 @@ create table public.parcel_lookups (
  auto_track boolean not null default false,
  candidates jsonb not null default '[]', selected_key text,
  attempts integer not null default 0, next_at timestamptz not null default now(),
- lease uuid, lease_until timestamptz, last_error text,
+ lease uuid, lease_until timestamptz, last_error text default 'awaiting_worker',
  created_at timestamptz not null default now(),
  unique(user_id,number)
 );

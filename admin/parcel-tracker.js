@@ -17,7 +17,8 @@ export function mountParcelTracker(client){
  }
  function render(row){
   const box=el('article');box.className='workspace-card';box.append(el('h2',row.number),el('p',states[row.state]));
-  if(row.last_error&&row.state==='searching')box.append(el('p','조회 경로 응답을 기다리고 있습니다.'));
+  if(row.last_error==='awaiting_worker'&&row.state==='searching')box.append(el('p','서버 조회 연결 대기 중입니다.'));
+  else if(row.last_error==='provider_incomplete'&&row.state==='searching')box.append(el('p','일부 조회 경로가 응답하지 않아 재확인합니다.'));
   async function choose(key){try{await run(client.rpc('parcel_choose',{p_id:row.id,p_key:key}).abortSignal(controller.signal));await load();}catch{}}
   if(row.state==='choose')for(const hit of row.candidates){const b=el('button',hit.label);b.className='button';b.onclick=()=>choose(hit.key);box.append(b);}
   const selected=row.candidates.find(x=>x.key===row.selected_key);
