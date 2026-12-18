@@ -15,14 +15,7 @@ Node.js 20 이상에서 사용합니다. 마이그레이션을 적용한 뒤 작
 
 `PIPELINE_SOURCE_ID`는 n8n 서버 한 대의 고정 이름입니다. 여러 서버는 서로 다른 ID를 사용합니다. n8n HTTP는 루프백만 허용하고 그 외 주소는 HTTPS가 필요합니다.
 
-### 서버 전용 쓰기 권한 (권장)
-
-`psql`이 설치되어 있으면 `PIPELINE_WRITER=psql`을 지정하고 DB의 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSFILE` 및 필요시 `PGSSLROOTCERT`를 환경 파일에 지정합니다. 연결 대상은 Supabase의 직접 연결 또는 세션 풀러를 사용하고, 서버 인증서 검증(`verify-full`)은 강제됩니다. 암호 파일 권한은 0600으로 설정합니다. 운영자가 전용 LOGIN 역할을 먼저 만들고 해당 역할에는 아래 두 권한만 부여합니다. 앱 사용자·브라우저 역할에는 부여하지 않습니다.
-
-    GRANT USAGE ON SCHEMA public TO pipeline_ingest_worker;
-    GRANT EXECUTE ON FUNCTION public.pipeline_ingest(uuid,text,jsonb,jsonb,boolean,timestamptz) TO pipeline_ingest_worker;
-
-이 전용 역할에는 테이블 직접 권한을 주지 않습니다. RPC 실행 권한 자체는 신뢰하는 수집기 서버에만 부여합니다. 서비스 키 방식은 REST 대안입니다. 역할 생성과 암호 배포는 호스트 연결 작업이며 코드에 포함하지 않습니다.
+현재 마이그레이션의 쓰기 함수는 호출 역할의 권한으로 실행되므로 `EXECUTE`만 받은 개별 로그인 역할로는 수집할 수 없습니다. 최소 권한 계정이 필요한 환경에서는 소유자·소스를 고정하는 별도 쓰기 함수가 준비될 때까지 쓰기를 연결하지 마세요.
 
 한 번 실행:
 
