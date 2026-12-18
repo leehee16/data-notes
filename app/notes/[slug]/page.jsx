@@ -3,13 +3,14 @@ import {notFound} from 'next/navigation';
 import {getPosts,articleHtml} from '../../../lib/posts';
 import {Shell} from '../../Shell';
 import {articlePublicUrl} from '../../../lib/public-url';
+import {publicArticleMetadata} from '../../../lib/public-metadata';
 import CopyArticleLink from './CopyArticleLink';
 import styles from './CopyArticleLink.module.css';
 export const dynamic='force-dynamic';
 export async function generateMetadata({params}) {
   const {slug}=await params, post=(await getPosts()).find(p=>p.slug===slug);
   if (!post) notFound();
-  return {title:post.title,description:post.description,openGraph:{type:'article',title:post.title,description:post.description}};
+  return publicArticleMetadata(post);
 }
 export default async function Article({params}){
   const {slug}=await params, posts=await getPosts(), index=posts.findIndex(p=>p.slug===slug);
