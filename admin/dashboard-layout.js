@@ -72,7 +72,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
     const {data,error}=await client.rpc('tracker_v2_day_counts',{p_tracker_id:row.id,p_category_id:null,p_from:days[0],p_to:date}).abortSignal(signal);
     if(error)throw error;
     const counts=new Set((data??[]).map(x=>x.record_date));summary.textContent='최근 12주 · '+counts.size+'일 기록';
-    for(const day of days){const dot=node('span');dot.dataset.recorded=String(counts.has(day));dot.title=day;dots.append(dot);}
+    for(const day of days){const dot=node('span');dot.dataset.recorded=String(counts.has(day));dot.dataset.future=String(day>date);dot.title=day;dots.append(dot);}
    }catch{if(!signal?.aborted)summary.textContent='최근 기록을 읽지 못했습니다.';}
   };
  }
@@ -93,7 +93,6 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
   if(r.status==='fulfilled'&&!r.value.error)for(const row of (r.value.data??[]))tasks.set('tracker:'+row.id,addTracker(row));
   if(p.status==='fulfilled'&&!p.value.error){
    saved=normalizeLayout(p.value.data?.layout?.version===1?p.value.data.layout.items:null);
-   if(r.status==='fulfilled'&&!r.value.error)saved=saved.filter(k=>options.has(k));
    ready=true;
   }else status.textContent='저장된 배치를 읽지 못해 기본 배치를 표시합니다.';
   render();if(!ready)bar.append(btn('다시 읽기',init));
