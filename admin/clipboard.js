@@ -675,8 +675,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
       try {
         const rows = [];
         const wanted = limit + 1;
-        // Escape PostgreSQL regex operators so punctuation is searched literally.
-        const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const searchTerm = term;
         while (true) {
           const offset = page * limit;
           const count = wanted;
@@ -687,11 +686,15 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
               .select(archived ? archiveColumns : withCrud ? itemCrudColumns : itemColumns)
               .eq('user_id', owner).order(orderColumn, {ascending:false}).order('id', {ascending:false});
             if (withCrud) query = activeMode === 'trash' ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
-            if (pattern) query = query.filter('content', 'imatch', pattern);
             return query.range(offset, offset + count - 1).abortSignal(controller.signal);
           };
-          let {data, error} = await fetchPage(!archived && crudAvailable !== false);
-          if (!archived && activeMode === 'all' && crudAvailable === null &&
+          let {data, error} = searchTerm
+            ? await client.rpc('search_clipboard_items', {
+                p_view: activeMode, p_term: searchTerm, p_offset: offset, p_limit: count,
+              }).abortSignal(controller.signal)
+            : await fetchPage(!archived && crudAvailable !== false);
+          if (searchTerm && !error) data = (data ?? []).map(row => row.item);
+          if (!searchTerm && !archived && activeMode === 'all' && crudAvailable === null &&
               error?.code === '42703' && /(?:deleted_at|updated_at)/.test(error.message)) {
             ({data, error} = await fetchPage(false));
             if (!error) crudAvailable = false;
@@ -741,11 +744,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/dat
           updatedValue.textContent = updatedTime.format(now);
           updatedValue.title = time.format(now) + ' KST';
         }
-      } catch {
+      } catch (error) {
         if (!disposed && current === revision) {
           page = shownPage;
           revealOnRender = null;
-          listStatus.textContent = '목록을 불러오지 못했습니다.';
+          listStatus.textContent = error?.code === 'PGRST202' || error?.code === '42883'
+            ? '메모 검색을 아직 사용할 수 없습니다.'
+            : '목록을 불러오지 못했습니다.';
         }
       } finally {
         clearTimeout(timeout);
