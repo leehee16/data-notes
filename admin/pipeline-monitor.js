@@ -6,10 +6,11 @@ function option(parent,value,text){const item=el('option',text);item.value=value
 export function mountPipelineMonitor(client, owner, active) {
  const box=el('section');box.className='pipeline-monitor';
  const heading=el('h2','n8n 파이프라인'), health=el('p'), list=el('div'), detail=el('div'), filter=el('select'), prev=el('button','이전'), next=el('button','다음'), refresh=el('button','다시 읽기');
+ const sourceState=el('p');sourceState.setAttribute('role','status');
  const controls=el('div');controls.className='pipeline-controls';filter.setAttribute('aria-label','워크플로 상태');health.setAttribute('role','status');detail.setAttribute('aria-live','polite');
  for(const [v,t] of [['all','전체'],['on','활성'],['off','비활성']])option(filter,v,t);
  for(const b of [prev,next,refresh]){b.type='button';b.className='button';}
- controls.append(filter,prev,next,refresh);box.append(heading,controls,health,list,detail);
+ controls.append(filter,prev,next,refresh);box.append(heading,sourceState,controls,health,list,detail);
  let page=0, listSeq=0, detailSeq=0, selected=null, listAbort, detailAbort;
  const size=20;
  function unique(row){return JSON.stringify([row.source_id,row.workflow_id]);}
@@ -21,8 +22,19 @@ export function mountPipelineMonitor(client, owner, active) {
   try{
    let query=client.from('pipeline_inventory').select('source_id,workflow_id,name,active,synced_at').eq('owner_id',owner).eq('present',true);
    if(filter.value!=='all')query=query.eq('active',filter.value==='on');
-   const {data,error}=await query.order('name').order('source_id').order('workflow_id').range(page*size,(page+1)*size).abortSignal(signal);
-   if(seq!==listSeq||!active())return;if(error)throw error;
+   const [{data,error},sources]=await Promise.all([
+    query.order('name').order('source_id').order('workflow_id').range(page*size,(page+1)*size).abortSignal(signal),
+    client.from('pipeline_sync_sources').select('source_id,last_seen_at,last_full_scan_at').eq('owner_id',owner).order('source_id').limit(100).abortSignal(signal)
+   ]);
+   if(seq!==listSeq||!active())return;
+   if(sources.error)sourceState.textContent='수집기 상태 확인 실패';
+   else if(!sources.data?.length)sourceState.textContent='수집기 첫 연결 대기: 아직 동기화 기록이 없습니다.';
+   else {
+    const stale=sources.data.filter(s=>Date.now()-Date.parse(s.last_seen_at)>30*60000).length;
+    const last=sources.data.reduce((a,s)=>!a||Date.parse(s.last_seen_at)>Date.parse(a)?s.last_seen_at:a,null);
+    sourceState.textContent='연결 '+sources.data.length+'개 · 마지막 수집 '+stamp(last)+(stale?' · 수집 지연(30분 초과) '+stale+'개':'');
+   }
+   if(error)throw error;
    const rows=data??[];
    list.replaceChildren();prev.disabled=page===0;next.disabled=rows.length<=size;
    if(!rows.length){health.textContent=page===0?'이 범위에 동기화된 워크플로가 없습니다.':'이 페이지에 워크플로가 없습니다.';return;}
