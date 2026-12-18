@@ -127,6 +127,10 @@ code, pre { font-family: var(--mono); }
 }
 
 .record-summary p { margin: 1rem 0 0; font-size: .82rem; }
+.record-summary .chart-caption { margin: 0 0 .7rem; }
+.latest-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; }
+.latest-note a { color: var(--ink); display: inline-flex; align-items: center; min-height: var(--touch-height); }
+.latest-note a:hover { color: var(--accent); }
 .playground-card {
   display: flex; flex-direction: column; position: relative; min-width: 0;
   padding: clamp(1.25rem, 2.2vw, 2rem); text-decoration: none;

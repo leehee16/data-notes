@@ -34,9 +34,9 @@ export default function RecordReplay() {
 
   const end = reduced ? 5 : count;
   const rows = samples.slice(Math.max(0, end - 5), end).reverse();
-  return <section className="recent-records" aria-label="최근 기록 재생">
+  return <section className="recent-records" aria-label="기록 재생">
     <div className="replay-bar">
-      <span>REPLAY</span>
+      <span>기록 재생</span>
       {reduced === false && <button type="button" onClick={toggle}>
         {finished ? '다시 재생' : paused ? '재개' : '일시정지'}
       </button>}
