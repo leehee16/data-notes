@@ -45,15 +45,15 @@ export function createCollectionMonitor({description, href}) {
       if (source.checkedAt !== null) {
         const time = el('time', date.format(source.checkedAt));
         time.dateTime = new Date(source.checkedAt).toISOString();
-        last.append('마지막 수집 ', time);
+        last.append('마지막 확인 ', time);
       } else {
-        last.textContent = '마지막 수집 —';
+        last.textContent = '마지막 확인 —';
       }
       item.append(name, state, last);
       return item;
     }));
     const feedback = busy ? '수집 상태를 조회하고 있습니다.'
-      : failed ? loaded ? '새 기록을 읽지 못해 이전 수집 시각을 표시합니다.'
+      : failed ? loaded ? '새 기록을 읽지 못해 저장된 기록의 마지막 확인 시각을 표시합니다.'
         : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : '';
     if (status.textContent !== feedback) status.textContent = feedback;
     refresh.setBusy(busy);

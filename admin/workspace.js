@@ -237,9 +237,18 @@ function refreshDraftList(panel) {
   void panel.controller.refresh().then(ok => { if (!ok) editorListDirty = true; });
 }
 
-async function readModelQuota(signal) {
-  return client.from('model_quota_latest')
-    .select('provider,window_minutes,remaining_pct,resets_at,checked_at').abortSignal(signal);
+async function readModelQuota({statusOnly = false} = {}) {
+  quotaRequest?.abort();
+  const request = quotaRequest = new AbortController();
+  const timeout = setTimeout(() => request.abort(), 10000);
+  try {
+    return await client.from('model_quota_latest')
+      .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at')
+      .abortSignal(request.signal);
+  } finally {
+    clearTimeout(timeout);
+    if (quotaRequest === request) quotaRequest = null;
+  }
 }
 
 function showCollection() {
@@ -255,13 +264,10 @@ function showCollection() {
   const load = async () => {
     if (refreshing === current) return;
     refreshing = current;
-    quotaRequest?.abort();
-    const request = quotaRequest = new AbortController();
-    const timeout = setTimeout(() => request.abort(), 10000);
     busy = true;
     render();
     try {
-      const {data, error} = await readModelQuota(request.signal);
+      const {data, error} = await readModelQuota({statusOnly:true});
       if (current !== version) return;
       if (error) throw error;
       rows = data ?? [];
@@ -270,7 +276,6 @@ function showCollection() {
     } catch {
       if (current === version) failed = true;
     } finally {
-      clearTimeout(timeout);
       if (refreshing === current) refreshing = null;
       if (current === version) {
         busy = false;
@@ -316,14 +321,12 @@ async function showCards(quick) {
   const load = async () => {
     if (refreshing === current) return;
     refreshing = current;
-    quotaRequest?.abort();
-    quotaRequest = new AbortController();
     card.setBusy(true);
     busy = true;
     render();
     let feedback = '한도를 불러오지 못했습니다.';
     try {
-      const {data, error: readError} = await readModelQuota(quotaRequest.signal);
+      const {data, error: readError} = await readModelQuota();
       if (current !== version) return;
       if (readError) throw readError;
       rows = data ?? [];
