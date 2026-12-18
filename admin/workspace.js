@@ -1,6 +1,7 @@
 import { createClient } from './vendor/editor-deps.js';
 import { createQuotaCard } from './quota-card.js';
 import { mountClipboard } from './clipboard.js';
+import { mountWorkLedger } from './work-ledger.js';
 
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
@@ -23,7 +24,7 @@ function locationView(url = new URL(location.href)) {
   if (path === signIn && view === 'editor') return view;
   return null;
 }
-let clipboard, client, owner, activeView, version = 0, quotaRequest, refreshing, freshnessTimer;
+let clipboard, workLedger, client, owner, activeView, version = 0, quotaRequest, refreshing, freshnessTimer;
 let viewRoot, cardPanel, cardView, menu, navHandler, historyHandler, editorListDirty = true, closed = false;
 const draftPanels = new Map();
 let clipboardChannel, clipboardConnection;
@@ -71,6 +72,8 @@ function disposeCards() {
   version++;
   quotaRequest?.abort();
   clipboard?.dispose();
+  workLedger?.dispose();
+  workLedger = null;
   clipboard = null;
   clearInterval(freshnessTimer);
   cardPanel = null;
@@ -246,6 +249,8 @@ async function showCards(quick) {
   viewRoot.replaceChildren(cardPanel);
   if (quick) return;
 
+  workLedger = mountWorkLedger(client);
+  cards.append(workLedger.element);
   const card = createQuotaCard();
   cards.prepend(dashboardTile(card.element));
   let rows = [];
