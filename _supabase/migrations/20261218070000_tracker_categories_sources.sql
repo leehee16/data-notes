@@ -14,6 +14,20 @@ create table public.tracker_categories (
 insert into public.tracker_categories (id,user_id,tracker_id,name)
  select id,user_id,parent_tracker_id,name from public.trackers where parent_tracker_id is not null;
 
+-- The v1 preview still creates child trackers directly. Mirror only legacy child inserts.
+create function public.mirror_legacy_tracker_category() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  insert into public.tracker_categories(id,user_id,tracker_id,name)
+  values(new.id,new.user_id,new.parent_tracker_id,new.name);
+  return new;
+end;
+$$;
+revoke all on function public.mirror_legacy_tracker_category() from public,anon,authenticated,service_role;
+create trigger mirror_legacy_tracker_category after insert on public.trackers
+ for each row when (new.parent_tracker_id is not null)
+ execute function public.mirror_legacy_tracker_category();
+
 create index tracker_categories_parent_idx on public.tracker_categories(user_id,tracker_id,parent_category_id);
 
 create table public.tracker_sources (
