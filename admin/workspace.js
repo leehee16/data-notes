@@ -1,5 +1,6 @@
 import { createClient } from './vendor/editor-deps.js';
 import { createCollectionMonitor } from './collection-monitor.js';
+import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
 import { mountClipboard } from './clipboard.js';
 
@@ -248,7 +249,7 @@ async function showCards(quick) {
   if (quick) return;
 
   const card = createQuotaCard();
-  const monitor = createCollectionMonitor();
+  const monitor = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST'});
   cardPanel.append(monitor.element);
   cards.prepend(dashboardTile(card.element));
   let rows = [];
@@ -257,7 +258,7 @@ async function showCards(quick) {
   let busy = true;
   const render = () => {
     card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
-    monitor.render(rows, {loaded, busy, failed:hadError});
+    monitor.render(modelCollectionSources(rows, loaded, busy), {loaded, busy, failed:hadError});
   };
   render();
   const load = async () => {

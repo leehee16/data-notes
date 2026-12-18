@@ -1,43 +1,13 @@
 import { createRefreshButton } from './design/refresh-button.js';
 
-const minute = 60000;
 const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone:'Asia/Seoul', month:'numeric', day:'numeric',
   hour:'2-digit', minute:'2-digit', hourCycle:'h23',
 });
-const modelUsageSources = [
-  {id:'openai', name:'OpenAI', cadence:30},
-  {id:'anthropic', name:'Claude', cadence:30},
-];
 const names = {
   loading:'조회 중', unknown:'확인 못함', missing:'저장된 최신값 없음',
   fresh:'최근 수집', delayed:'수집 지연', stale:'장시간 미갱신',
 };
-
-// One provider can produce several quota windows. Only the newest valid
-// timestamp represents the provider; this adapter never reads quota values.
-export function modelCollectionSources(rows, loaded, busy, now = Date.now()) {
-  const newest = new Map();
-  const providersWithRows = new Set();
-  for (const row of rows) {
-    providersWithRows.add(row.provider);
-    const ts = typeof row.checked_at === 'string' ? Date.parse(row.checked_at) : NaN;
-    if (Number.isFinite(ts) && ts <= now && (!newest.has(row.provider) || ts > newest.get(row.provider))) {
-      newest.set(row.provider, ts);
-    }
-  }
-  return modelUsageSources.map(source => {
-    const ts = newest.get(source.id) ?? null;
-    let state;
-    if (ts === null) state = !loaded ? (busy ? 'loading' : 'unknown')
-      : providersWithRows.has(source.id) ? 'unknown' : 'missing';
-    else {
-      const age = (now - ts) / minute;
-      state = age <= source.cadence * 1.5 ? 'fresh' : age <= source.cadence * 3 ? 'delayed' : 'stale';
-    }
-    return {name:source.name, checkedAt:ts, state};
-  });
-}
 
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -46,13 +16,13 @@ function el(tag, text, cls) {
   return node;
 }
 
-export function createCollectionMonitor() {
+export function createCollectionMonitor({description}) {
   const element = el('section', null, 'workspace-section collection-monitor');
   const title = el('h2', '데이터 수집 관제');
   title.id = 'collection-monitor-title';
   element.setAttribute('aria-labelledby', title.id);
   const head = el('header', null, 'workspace-section-head collection-monitor-head');
-  const subtitle = el('p', 'AI 사용량 · 30분 수집 기준 · KST', 'collection-monitor-subtitle');
+  const subtitle = el('p', description, 'collection-monitor-subtitle');
   const refresh = createRefreshButton('수집 상태 새로고침');
   head.append(title, refresh.element);
   const sources = el('ul', null, 'collection-monitor-sources');
@@ -60,8 +30,8 @@ export function createCollectionMonitor() {
   status.setAttribute('role', 'status');
   element.append(head, subtitle, sources, status);
 
-  function render(rows, {loaded, busy, failed}, now = Date.now()) {
-    sources.replaceChildren(...modelCollectionSources(rows, loaded, busy, now).map(source => {
+  function render(sourceRows, {loaded, busy, failed}) {
+    sources.replaceChildren(...sourceRows.map(source => {
       const item = el('li', null, 'collection-monitor-source');
       const name = el('strong', source.name, 'collection-monitor-provider');
       const state = el('span', names[source.state], 'collection-monitor-state');
