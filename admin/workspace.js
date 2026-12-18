@@ -191,7 +191,7 @@ async function showWorkspace() {
     if (!view) return;
     event.preventDefault();
     if (view === activeView) return;
-    history.pushState(null, '', views.get(view)[1]);
+    history.pushState(null, '', anchor.pathname + anchor.search);
     showView(view);
   };
   historyHandler = () => { const view = locationView(); if (view) showView(view); };
