@@ -342,7 +342,10 @@ button.draft-row-title:hover { text-decoration:underline; }
   margin-top:1rem; padding:clamp(.75rem,3vw,1.05rem);
 }
 .collection-monitor-head { justify-content:space-between; align-items:center; }
-.collection-monitor-head h2 { margin:0; font-size:1rem; }
+.collection-monitor-head :is(h1,h2) { margin:0; }
+.collection-monitor-head h1 { font-size:clamp(1.2rem,2.5vw,1.55rem); }
+.collection-monitor-head h2 { font-size:1rem; }
+.collection-monitor-head h2 a { text-underline-offset:.2em; }
 .collection-monitor-subtitle,.collection-monitor-last,.collection-monitor-feedback {
   margin:0; color:var(--quiet); font-size:.79rem; line-height:1.45;
 }

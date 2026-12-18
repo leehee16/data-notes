@@ -16,9 +16,14 @@ function el(tag, text, cls) {
   return node;
 }
 
-export function createCollectionMonitor({description}) {
+export function createCollectionMonitor({description, href}) {
   const element = el('section', null, 'workspace-section collection-monitor');
-  const title = el('h2', '데이터 수집 관제');
+  const title = el(href ? 'h2' : 'h1', href ? '' : '데이터 수집 관제');
+  if (href) {
+    const link = el('a', '데이터 수집 관제');
+    link.href = href;
+    title.append(link);
+  }
   title.id = 'collection-monitor-title';
   element.setAttribute('aria-labelledby', title.id);
   const head = el('header', null, 'workspace-section-head collection-monitor-head');

@@ -10,8 +10,10 @@ const { url, key } = document.body.dataset;
 const signIn = '/data-notes/admin/';
 const workspaceUrl = '/data-notes/workspace/';
 const quickUrl = '/data-notes/clipboard/';
+const collectionUrl = '/data-notes/collection/';
 const views = new Map([
   ['dashboard', ['대시보드', workspaceUrl]],
+  ['collection', ['데이터 수집 관제', collectionUrl]],
   ['clipboard', ['클립보드', quickUrl]],
   ['editor', ['글 관리', '/data-notes/admin/?view=editor']],
 ]);
@@ -21,6 +23,7 @@ function locationView(url = new URL(location.href)) {
   const path = url.pathname.replace(/\/$/, '') + '/';
   if (path === workspaceUrl) return 'dashboard';
   if (path === quickUrl) return 'clipboard';
+  if (path === collectionUrl) return 'collection';
   const view = url.searchParams.get('view');
   if (path === signIn && view === 'editor') return view;
   return null;
@@ -192,6 +195,7 @@ function showView(view) {
   if (!owner || activeView === view) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
   draftPanels.get(activeView)?.controller?.leave();
+  if (activeView === 'collection') disposeCards();
   activeView = view;
   const [label] = views.get(view);
   document.title = label;
@@ -200,6 +204,7 @@ function showView(view) {
     else item.removeAttribute('aria-current');
   }
   if (view === 'editor') showDraftView(view);
+  else if (view === 'collection') showCollection();
   else showCards(view === 'clipboard');
   if (focusWasInView) menu.find(item => item.dataset.workspaceView === view)?.focus({preventScroll:true});
 }
@@ -231,6 +236,53 @@ function refreshDraftList(panel) {
   editorListDirty = false;
   void panel.controller.refresh().then(ok => { if (!ok) editorListDirty = true; });
 }
+
+async function readModelQuota(signal) {
+  return client.from('model_quota_latest')
+    .select('provider,window_minutes,remaining_pct,resets_at,checked_at').abortSignal(signal);
+}
+
+function showCollection() {
+  disposeCards();
+  const current = version;
+  const monitor = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST'});
+  viewRoot.replaceChildren(monitor.element);
+  let rows = [];
+  let loaded = false;
+  let failed = false;
+  let busy = true;
+  const render = () => monitor.render(modelCollectionSources(rows, loaded, busy), {loaded, busy, failed});
+  const load = async () => {
+    if (refreshing === current) return;
+    refreshing = current;
+    quotaRequest?.abort();
+    const request = quotaRequest = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 10000);
+    busy = true;
+    render();
+    try {
+      const {data, error} = await readModelQuota(request.signal);
+      if (current !== version) return;
+      if (error) throw error;
+      rows = data ?? [];
+      loaded = true;
+      failed = false;
+    } catch {
+      if (current === version) failed = true;
+    } finally {
+      clearTimeout(timeout);
+      if (refreshing === current) refreshing = null;
+      if (current === version) {
+        busy = false;
+        render();
+      }
+    }
+  };
+  monitor.onRefresh(load);
+  freshnessTimer = setInterval(render, 60000);
+  void load();
+}
+
 async function showCards(quick) {
   if (cardPanel && cardView === quick) {
     viewRoot.replaceChildren(cardPanel);
@@ -249,8 +301,8 @@ async function showCards(quick) {
   if (quick) return;
 
   const card = createQuotaCard();
-  const monitor = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST'});
-  cardPanel.append(monitor.element);
+  const summary = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST', href:collectionUrl});
+  cardPanel.append(summary.element);
   cards.prepend(dashboardTile(card.element));
   let rows = [];
   let loaded = false;
@@ -258,7 +310,7 @@ async function showCards(quick) {
   let busy = true;
   const render = () => {
     card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
-    monitor.render(modelCollectionSources(rows, loaded, busy), {loaded, busy, failed:hadError});
+    summary.render(modelCollectionSources(rows, loaded, busy), {loaded, busy, failed:hadError});
   };
   render();
   const load = async () => {
@@ -271,8 +323,7 @@ async function showCards(quick) {
     render();
     let feedback = '한도를 불러오지 못했습니다.';
     try {
-      const {data, error: readError} = await client.from('model_quota_latest')
-        .select('provider,window_minutes,remaining_pct,resets_at,checked_at').abortSignal(quotaRequest.signal);
+      const {data, error: readError} = await readModelQuota(quotaRequest.signal);
       if (current !== version) return;
       if (readError) throw readError;
       rows = data ?? [];
@@ -292,7 +343,7 @@ async function showCards(quick) {
     }
   };
   card.onRefresh(load);
-  monitor.onRefresh(load);
+  summary.onRefresh(load);
   freshnessTimer = setInterval(render, 60000);
   await load();
 }
