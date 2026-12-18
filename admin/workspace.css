@@ -380,3 +380,10 @@ button.draft-row-title:hover { text-decoration:underline; }
 .tracker-day:focus-visible { outline:2px solid #f2bb63; outline-offset:-2px; }
 .tracker-entries { margin:.5rem 0; padding:0; list-style:none; }
 .tracker-entries li { display:flex; gap:.4rem; justify-content:space-between; align-items:center; min-height:44px; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+
+.tracker-management { display:grid; gap:.4rem; margin:.75rem 0; }
+.tracker-management details { padding:.3rem .7rem; border-top:1px solid color-mix(in srgb,var(--quiet) 28%,transparent); }
+.tracker-management summary { cursor:pointer; padding:.45rem 0; }
+.tracker-management :is(input,select,button) { max-width:100%; }
+.tracker-management input[type=checkbox] { min-height:auto; }
+.tracker-management form + form { border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); padding-top:.35rem; }
