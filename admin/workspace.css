@@ -335,3 +335,18 @@ button.draft-row-title:hover { text-decoration:underline; }
 .clipboard-memo-status { color:var(--quiet); margin:.35rem 0 0; font-size:.8rem; }
 .clipboard-memo-status:empty,.clipboard-note-panel [hidden] { display:none; }
 @media(max-width:550px) { .clipboard-memo-grid { grid-template-columns:minmax(0,1fr); } }
+
+/* Follow-up groups share a row without changing the square cards above. */
+.workspace-cards > .work-ledger { grid-column:1 / -1; }
+.work-ledger-heading { display:flex; align-items:center; justify-content:space-between; }
+.work-ledger-heading h2 { margin:0; }
+.work-ledger-status { margin:.65rem 0 0; color:var(--quiet); font-size:.84rem; }
+.work-ledger-status:empty { margin:0; }
+.work-ledger-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.work-ledger-groups h3 { margin:.55rem 0; font-size:.98rem; }
+.work-ledger-groups ul { list-style:none; padding:0; margin:0; }
+.work-ledger-entry { padding:.65rem 0; min-width:0; overflow-wrap:anywhere; }
+.work-ledger-entry + .work-ledger-entry { border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+.work-ledger-meta,.work-ledger-links { display:flex; flex-wrap:wrap; column-gap:.7rem; color:var(--quiet); font-size:.83rem; }
+.work-ledger-links a { display:inline-flex; align-items:center; min-height:44px; }
+@media (max-width:40rem) { .work-ledger-groups { grid-template-columns:minmax(0,1fr); gap:.5rem; } }
