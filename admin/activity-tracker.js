@@ -1,7 +1,11 @@
 const DAY=86400000;
 const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'});
 const dateAt=n=>new Date(n).toISOString().slice(0,10);
-export const recentDays=today=>Array.from({length:84},(_,i)=>dateAt(Date.parse(today)+(i-83)*DAY));
+export function recentDays(today){
+ const ts=Date.parse(today);
+ const weekStart=ts-((new Date(ts).getUTCDay()+6)%7)*DAY;
+ return Array.from({length:84},(_,i)=>dateAt(weekStart+(i-77)*DAY));
+}
 const make=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x;};
 const button=(label,type='button')=>{const b=make('button',label);b.className='button';b.type=type;return b;};
 const label=(name,control)=>{const x=make('label',name+' ');x.append(control);return x;};
@@ -22,8 +26,9 @@ export function mountActivityTracker(client){
  entry.append(label('기록 날짜',date),today,save);
  element.append(title,desc,feedback,creation,selectLabel,grid,entry,details);
  let tracks=[], busy=false, disposed=false, ctrl, selected='';
- const days=recentDays(fmt.format(new Date()));
- date.min=days[0];date.max=days.at(-1);date.value=date.max;
+ const todayDate=fmt.format(new Date());
+ const days=recentDays(todayDate);
+ date.min=days[0];date.max=todayDate;date.value=date.max;
  function check(result){if(result.error)throw result.error;return result.data??[];}
  function sync(){
    for(const x of [name,parent,tracker,date,today,save,...grid.querySelectorAll('button'),...details.querySelectorAll('button')])x.disabled=busy;
@@ -46,13 +51,14 @@ export function mountActivityTracker(client){
  async function refreshEntries(signal){
    if(!selected){grid.replaceChildren();details.replaceChildren();return;}
    const [g,rows]=await Promise.all([
-     client.rpc('tracker_day_counts',{p_tracker_id:selected,p_from:days[0],p_to:days.at(-1)}).abortSignal(signal),
+     client.rpc('tracker_day_counts',{p_tracker_id:selected,p_from:days[0],p_to:todayDate}).abortSignal(signal),
      client.from('tracker_entries').select('id,created_at').eq('tracker_id',selected).eq('record_date',date.value).order('created_at').order('id').limit(30).abortSignal(signal),
    ]);
    if(disposed)return;
    const counts=new Map(check(g).map(r=>[r.record_date,Number(r.entry_count)]));
    const entries=check(rows);
    grid.replaceChildren(...days.map(day=>{
+     if(day>todayDate){const blank=make('span');blank.setAttribute('aria-hidden','true');return blank;}
      const b=button('');const n=counts.get(day)??0;b.className='tracker-day';b.dataset.recorded=String(n>0);
      b.setAttribute('aria-label',day+(n?' 기록 '+n+'건':' 기록 없음'));b.setAttribute('aria-pressed',String(day===date.value));
      b.title=b.getAttribute('aria-label');b.onclick=()=>{date.value=day;void run(refreshEntries);};return b;
@@ -80,7 +86,7 @@ export function mountActivityTracker(client){
     selected=row.id;name.value='';await refreshTrackers(signal);await refreshEntries(signal);
  },'기록 항목을 추가했습니다.');};
  tracker.onchange=()=>{selected=tracker.value;void run(refreshEntries);};
- today.onclick=()=>{date.value=days.at(-1);void run(refreshEntries);};
+ today.onclick=()=>{date.value=todayDate;void run(refreshEntries);};
  date.onchange=()=>{if(date.reportValidity())void run(refreshEntries);};
  entry.onsubmit=e=>{e.preventDefault();if(!selected||!date.reportValidity())return;void run(async signal=>{
    check(await client.from('tracker_entries').insert({tracker_id:selected,record_date:date.value}).abortSignal(signal));await refreshEntries(signal);
