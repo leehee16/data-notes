@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {Shell} from './Shell';
-import {getPosts} from '../lib/posts';
+import {getCuratedPost} from '../lib/posts';
 import styles from './PortfolioHome.module.css';
 
 // The front page is curated independently of the archive and private workspace.
@@ -13,7 +13,7 @@ export const metadata = {
 };
 
 export default async function Home() {
-  const featured = (await getPosts()).find(({slug}) => slug === featuredPostSlug);
+  const featured = await getCuratedPost(featuredPostSlug);
   return <Shell active="홈">
     <section className={styles.hero} aria-labelledby="portfolio-title">
       <span className={styles.eyebrow}>포트폴리오</span>
