@@ -30,3 +30,5 @@ export function brandFavicon() {
     ${drawing}
   </svg>`;
 }
+
+export const brandPathData = () => strokes.map(([, d]) => d);
