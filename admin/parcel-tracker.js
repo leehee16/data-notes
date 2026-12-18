@@ -2,8 +2,9 @@ function el(tag,text){const n=document.createElement(tag);if(text!=null)n.textCo
 const states={searching:'탐색 중',choose:'택배사 확인 필요',confirmed:'확인됨',tracking:'추적 중',delivered:'배송 완료',unresolved:'미확인'};
 export function mountParcelTracker(client){
  const controller=new AbortController(),root=el('section'),form=el('form'), list=el('div'), status=el('p');
- root.className='parcel-tracker'; root.style.maxWidth='48rem'; form.style.cssText='display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:1rem 0'; input.style.cssText='flex:1 1 13rem; min-width:0'; list.style.cssText='display:grid; gap:1rem; overflow-wrap:anywhere'; status.setAttribute('role','status');
+ root.className='parcel-tracker'; root.style.maxWidth='48rem'; form.style.cssText='display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:1rem 0'; list.style.cssText='display:grid; gap:1rem; overflow-wrap:anywhere'; status.setAttribute('role','status');
  const input=el('input'), check=el('input'), label=el('label'), submit=el('button','번호 등록'), refresh=el('button','새로고침');
+ input.style.cssText='flex:1 1 13rem; min-width:0';
  input.setAttribute('aria-label','송장·화물 번호');input.placeholder='송장번호 또는 직구 화물 번호';input.className='control';input.required=true;input.maxLength=56;
  check.type='checkbox';label.append(check,' 찾으면 추적 시작');submit.className='button';refresh.className='button';refresh.type='button';
  form.append(input,submit,label,refresh);root.append(el('h1','택배 추적'),form,status,list);
