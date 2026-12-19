@@ -53,7 +53,7 @@ export function mountDraftManager(client, owner, openDraft) {
   const reload = button('다시 불러오기');
   reload.onclick = () => void refresh();
   const create = el('a','+','button button-primary draft-create');
-  create.href = '/data-notes/admin/?view=new';
+  create.href = '/admin/?view=new';
   create.setAttribute('aria-label','새 글');
   create.title = '새 글';
   const toolbarActions = el('div',null,'draft-manager-actions');

@@ -172,7 +172,7 @@ function createRowPreview() {
   };
 }
 
-export function mountClipboard(client, owner, {quick = false, historyUrl = '/data-notes/clipboard/', watchChanges} = {}) {
+export function mountClipboard(client, owner, {quick = false, historyUrl = '/clipboard/', watchChanges} = {}) {
   const element = node('section', null, 'workspace-section clipboard-card');
   element.id = 'clipboard';
   element.setAttribute('aria-labelledby', 'clipboard-heading');

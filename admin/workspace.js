@@ -12,19 +12,19 @@ import { mountClipboard } from './clipboard.js';
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
 const { url, key } = document.body.dataset;
-const signIn = '/data-notes/admin/';
-const workspaceUrl = '/data-notes/workspace/';
-const quickUrl = '/data-notes/clipboard/';
-const parcelUrl = '/data-notes/parcels/';
-const trackerUrl = '/data-notes/trackers/';
-const collectionUrl = '/data-notes/collection/';
+const signIn = '/admin/';
+const workspaceUrl = '/workspace/';
+const quickUrl = '/clipboard/';
+const parcelUrl = '/parcels/';
+const trackerUrl = '/trackers/';
+const collectionUrl = '/collection/';
 const views = new Map([
   ['dashboard', ['대시보드', workspaceUrl]],
   ['parcels', ['택배 추적', parcelUrl]],
   ['tracker', ['기록 잔디', trackerUrl]],
   ['collection', ['데이터 수집 관제', collectionUrl]],
   ['clipboard', ['클립보드', quickUrl]],
-  ['editor', ['글 관리', '/data-notes/admin/?view=editor']],
+  ['editor', ['글 관리', '/admin/?view=editor']],
 ]);
 const returnKey = 'data-notes-return-to-workspace-view';
 function locationView(url = new URL(location.href)) {
@@ -151,7 +151,7 @@ async function showWorkspace() {
     sessionStorage.removeItem(returnKey);
     sessionStorage.removeItem('data-notes-return-to-clipboard');
     if (initial === 'dashboard' && returnTo === 'new') {
-      location.replace('/data-notes/admin/?view=new');
+      location.replace('/admin/?view=new');
       return;
     }
     if (initial === 'dashboard' && views.has(returnTo || (oldClipboard ? 'clipboard' : ''))) {
