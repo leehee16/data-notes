@@ -283,7 +283,7 @@ function showCollection() {
   const current = version;
   const monitor = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST'});
   pipelinePanel = mountPipelineMonitor(client, owner, () => current === version);
-  viewRoot.replaceChildren(pipelinePanel.element, monitor.element);
+  viewRoot.replaceChildren(monitor.element, pipelinePanel.element);
   let rows = [];
   let loaded = false;
   let failed = false;

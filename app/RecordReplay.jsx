@@ -4,7 +4,7 @@ import {useEffect, useState} from 'react';
 import {samples} from './replay-data';
 
 export default function RecordReplay() {
-  const [count, setCount] = useState(1);
+  const [count, setCount] = useState(Math.min(5, samples.length));
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(null);
   const finished = count === samples.length;
@@ -25,7 +25,7 @@ export default function RecordReplay() {
 
   function toggle() {
     if (finished) {
-      setCount(1);
+      setCount(Math.min(5, samples.length));
       setPaused(false);
     } else {
       setPaused(value => !value);
