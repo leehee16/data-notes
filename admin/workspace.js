@@ -1,4 +1,10 @@
+import { mountDashboardLayout } from './dashboard-layout.js';
+import { mountParcelTracker } from './parcel-tracker.js';
+import { mountActivityTracker } from './activity-tracker.js';
 import { createClient } from './vendor/editor-deps.js';
+import { mountPipelineMonitor } from './pipeline-monitor.js';
+import { createCollectionMonitor } from './collection-monitor.js';
+import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
 import { mountClipboard } from './clipboard.js';
 
@@ -8,8 +14,14 @@ const { url, key } = document.body.dataset;
 const signIn = '/data-notes/admin/';
 const workspaceUrl = '/data-notes/workspace/';
 const quickUrl = '/data-notes/clipboard/';
+const parcelUrl = '/data-notes/parcels/';
+const trackerUrl = '/data-notes/trackers/';
+const collectionUrl = '/data-notes/collection/';
 const views = new Map([
   ['dashboard', ['대시보드', workspaceUrl]],
+  ['parcels', ['택배 추적', parcelUrl]],
+  ['tracker', ['기록 잔디', trackerUrl]],
+  ['collection', ['데이터 수집 관제', collectionUrl]],
   ['clipboard', ['클립보드', quickUrl]],
   ['editor', ['글 관리', '/data-notes/admin/?view=editor']],
 ]);
@@ -19,11 +31,14 @@ function locationView(url = new URL(location.href)) {
   const path = url.pathname.replace(/\/$/, '') + '/';
   if (path === workspaceUrl) return 'dashboard';
   if (path === quickUrl) return 'clipboard';
+  if (path === parcelUrl) return 'parcels';
+  if (path === trackerUrl) return 'tracker';
+  if (path === collectionUrl) return 'collection';
   const view = url.searchParams.get('view');
   if (path === signIn && view === 'editor') return view;
   return null;
 }
-let clipboard, client, owner, activeView, version = 0, quotaRequest, refreshing, freshnessTimer;
+let trackerView, clipboard, client, owner, activeView, version = 0, quotaRequest, dashboardRequest, refreshing, freshnessTimer;
 let viewRoot, cardPanel, cardView, menu, navHandler, historyHandler, editorListDirty = true, closed = false;
 const draftPanels = new Map();
 let clipboardChannel, clipboardConnection;
@@ -68,8 +83,14 @@ function dashboardTile(section) {
   return tile;
 }
 function disposeCards() {
+  pipelinePanel?.dispose();
+  pipelinePanel = null;
+  trackerView?.dispose();
+  trackerView = null;
   version++;
   quotaRequest?.abort();
+  dashboardRequest?.abort();
+  dashboardRequest = null;
   clipboard?.dispose();
   clipboard = null;
   clearInterval(freshnessTimer);
@@ -177,7 +198,7 @@ async function showWorkspace() {
     if (!view) return;
     event.preventDefault();
     if (view === activeView) return;
-    history.pushState(null, '', views.get(view)[1]);
+    history.pushState(null, '', anchor.pathname + anchor.search);
     showView(view);
   };
   historyHandler = () => { const view = locationView(); if (view) showView(view); };
@@ -190,6 +211,7 @@ function showView(view) {
   if (!owner || activeView === view) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
   draftPanels.get(activeView)?.controller?.leave();
+  if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels') disposeCards();
   activeView = view;
   const [label] = views.get(view);
   document.title = label;
@@ -198,6 +220,17 @@ function showView(view) {
     else item.removeAttribute('aria-current');
   }
   if (view === 'editor') showDraftView(view);
+  else if (view === 'parcels') {
+    disposeCards();
+    trackerView = mountParcelTracker(client);
+    viewRoot.replaceChildren(trackerView.element);
+  }
+  else if (view === 'tracker') {
+    disposeCards();
+    trackerView = mountActivityTracker(client, new URL(location.href).searchParams.get('tracker'));
+    viewRoot.replaceChildren(trackerView.element);
+  }
+  else if (view === 'collection') showCollection();
   else showCards(view === 'clipboard');
   if (focusWasInView) menu.find(item => item.dataset.workspaceView === view)?.focus({preventScroll:true});
 }
@@ -229,6 +262,60 @@ function refreshDraftList(panel) {
   editorListDirty = false;
   void panel.controller.refresh().then(ok => { if (!ok) editorListDirty = true; });
 }
+
+async function readModelQuota({statusOnly = false} = {}) {
+  quotaRequest?.abort();
+  const request = quotaRequest = new AbortController();
+  const timeout = setTimeout(() => request.abort(), 10000);
+  try {
+    return await client.from('model_quota_latest')
+      .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at')
+      .abortSignal(request.signal);
+  } finally {
+    clearTimeout(timeout);
+    if (quotaRequest === request) quotaRequest = null;
+  }
+}
+
+let pipelinePanel;
+function showCollection() {
+  disposeCards();
+  const current = version;
+  const monitor = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST'});
+  pipelinePanel = mountPipelineMonitor(client, owner, () => current === version);
+  viewRoot.replaceChildren(pipelinePanel.element, monitor.element);
+  let rows = [];
+  let loaded = false;
+  let failed = false;
+  let busy = true;
+  const render = () => monitor.render(modelCollectionSources(rows, loaded, busy), {loaded, busy, failed});
+  const load = async () => {
+    if (refreshing === current) return;
+    refreshing = current;
+    busy = true;
+    render();
+    try {
+      const {data, error} = await readModelQuota({statusOnly:true});
+      if (current !== version) return;
+      if (error) throw error;
+      rows = data ?? [];
+      loaded = true;
+      failed = false;
+    } catch {
+      if (current === version) failed = true;
+    } finally {
+      if (refreshing === current) refreshing = null;
+      if (current === version) {
+        busy = false;
+        render();
+      }
+    }
+  };
+  monitor.onRefresh(load);
+  freshnessTimer = setInterval(render, 60000);
+  void load();
+}
+
 async function showCards(quick) {
   if (cardPanel && cardView === quick) {
     viewRoot.replaceChildren(cardPanel);
@@ -241,28 +328,40 @@ async function showCards(quick) {
 
   clipboard = mountClipboard(client, owner, {quick, historyUrl:quickUrl, watchChanges:watchClipboard});
   const cards = el('div', null, 'workspace-cards');
-  cards.append(quick ? clipboard.element : dashboardTile(clipboard.element));
-  cardPanel.append(cards);
-  viewRoot.replaceChildren(cardPanel);
-  if (quick) return;
+  if (quick) {
+    cards.append(clipboard.element);
+    cardPanel.append(cards);
+    viewRoot.replaceChildren(cardPanel);
+    return;
+  }
 
   const card = createQuotaCard();
-  cards.prepend(dashboardTile(card.element));
+  const summary = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST', href:collectionUrl});
+  dashboardRequest = new AbortController();
+  cardPanel.append(mountDashboardLayout({client,owner,trackerUrl,signal:dashboardRequest.signal,widgets:[
+    ['quota',{name:'모델 한도',element:dashboardTile(card.element)}],
+    ['clipboard',{name:'클립보드',element:dashboardTile(clipboard.element)}],
+    ['collection',{name:'데이터 수집 관제',element:summary.element,wide:true}],
+  ]}));
+  viewRoot.replaceChildren(cardPanel);
   let rows = [];
   let loaded = false;
   let hadError = false;
-  const render = () => card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
+  let busy = true;
+  const render = () => {
+    card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
+    summary.render(modelCollectionSources(rows, loaded, busy), {loaded, busy, failed:hadError});
+  };
   render();
   const load = async () => {
     if (refreshing === current) return;
     refreshing = current;
-    quotaRequest?.abort();
-    quotaRequest = new AbortController();
     card.setBusy(true);
+    busy = true;
+    render();
     let feedback = '한도를 불러오지 못했습니다.';
     try {
-      const {data, error: readError} = await client.from('model_quota_latest')
-        .select('provider,window_minutes,remaining_pct,resets_at,checked_at').abortSignal(quotaRequest.signal);
+      const {data, error: readError} = await readModelQuota();
       if (current !== version) return;
       if (readError) throw readError;
       rows = data ?? [];
@@ -273,6 +372,7 @@ async function showCards(quick) {
     } finally {
       if (current === version) {
         hadError = !!feedback;
+        busy = false;
         card.setBusy(false);
         card.setResult(feedback);
         render();
@@ -281,6 +381,7 @@ async function showCards(quick) {
     }
   };
   card.onRefresh(load);
+  summary.onRefresh(load);
   freshnessTimer = setInterval(render, 60000);
   await load();
 }

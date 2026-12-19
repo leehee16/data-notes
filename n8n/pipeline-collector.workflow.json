@@ -1,0 +1,210 @@
+{
+  "name": "파이프라인 관제 수집",
+  "nodes": [
+    {
+      "id": "a1f0c3c2-0001-4c1e-9d10-000000000001",
+      "name": "5분마다",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a1f0c3c2-0001-4c1e-9d10-000000000002",
+      "name": "List workflows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "http://127.0.0.1:5678/api/v1/workflows",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "n8nApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "250"
+            },
+            {
+              "name": "excludePinnedData",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "cursor",
+                    "value": "={{ $response.body.nextCursor }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.nextCursor }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10
+            }
+          }
+        }
+      },
+      "credentials": {
+        "n8nApi": {
+          "id": "REPLACE_N8N_API_CREDENTIAL_ID",
+          "name": "n8n account"
+        }
+      }
+    },
+    {
+      "id": "a1f0c3c2-0001-4c1e-9d10-000000000003",
+      "name": "List executions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "url": "http://127.0.0.1:5678/api/v1/executions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "n8nApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "250"
+            },
+            {
+              "name": "includeData",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "n8nApi": {
+          "id": "REPLACE_N8N_API_CREDENTIAL_ID",
+          "name": "n8n account"
+        }
+      }
+    },
+    {
+      "id": "a1f0c3c2-0001-4c1e-9d10-000000000004",
+      "name": "Build payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// n8n Code node \"Build payload\" (Run Once for All Items).\n// Reads the two HTTP nodes and returns one item: { inventory, runs, complete, executionReadOk }.\nconst MAX_NODES = 150, MAX_EDGES = 400;\nconst STATUSES = new Set(['new', 'running', 'success', 'error', 'waiting', 'canceled', 'crashed', 'unknown']);\nconst MODES = new Set(['manual', 'trigger', 'webhook', 'retry', 'integrated', 'error', 'internal', 'cli', 'evaluation', 'chat']);\nconst SKIP_TYPES = new Set(['n8n-nodes-base.stickyNote']);\n\nconst id = x => /^[\\w.:~-]{1,150}$/.test(String(x ?? '')) ? String(x) : null;\nconst nodeType = x => /^[@\\w./:~-]{1,200}$/.test(String(x ?? '')) ? String(x) : null;\nconst label = x => String(x ?? '').replace(/[\\p{Cc}\\p{Cf}]/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, 120);\nconst iso = x => typeof x === 'string' && Number.isFinite(Date.parse(x)) ? new Date(x).toISOString() : null;\nconst coord = x => Number.isFinite(x) ? Math.max(-100000, Math.min(100000, Math.round(x))) : 0;\n\nfunction workflowRow(w) {\n  const workflow_id = id(w?.id);\n  if (!workflow_id || typeof w.active !== 'boolean') return null;\n  const nodes = [], edges = [], byName = new Map();\n  for (const n of Array.isArray(w.nodes) ? w.nodes : []) {\n    if (nodes.length >= MAX_NODES) break;\n    const key = id(n?.id), type = nodeType(n?.type), name = label(n?.name);\n    if (!key || !type || SKIP_TYPES.has(type) || byName.has(n.name) || nodes.some(x => x.id === key)) continue;\n    const [x, y] = Array.isArray(n.position) ? n.position : [];\n    byName.set(n.name, key);\n    nodes.push({ id: key, name: name || type, type, x: coord(x), y: coord(y), disabled: n.disabled === true });\n  }\n  const seen = new Set();\n  const connections = w.connections && typeof w.connections === 'object' ? w.connections : {};\n  outer: for (const [fromName, streams] of Object.entries(connections)) {\n    const from = byName.get(fromName);\n    if (!from || !streams || typeof streams !== 'object') continue;\n    for (const [kindRaw, outputs] of Object.entries(streams)) {\n      if (!Array.isArray(outputs)) continue;\n      const kind = id(kindRaw) ?? 'main';\n      for (const output of outputs) {\n        if (!Array.isArray(output)) continue;\n        for (const edge of output) {\n          const to = byName.get(edge?.node);\n          const key = from + '|' + to + '|' + kind;\n          if (!to || seen.has(key)) continue;\n          seen.add(key);\n          edges.push({ from, to, kind });\n          if (edges.length >= MAX_EDGES) break outer;\n        }\n      }\n    }\n  }\n  return { workflow_id, name: label(w.name) || 'Untitled workflow', active: w.active, nodes, edges };\n}\n\nfunction runRow(e) {\n  const execution_id = id(e?.id), workflow_id = id(e?.workflowId);\n  if (!execution_id || !workflow_id) return null;\n  return {\n    execution_id, workflow_id,\n    status: STATUSES.has(e.status) ? e.status : 'unknown',\n    started_at: iso(e.startedAt), stopped_at: iso(e.stoppedAt),\n    mode: MODES.has(e.mode) ? e.mode : null,\n  };\n}\n\n// Workflow pages: one item per page ({ data, nextCursor }). An error here stops the workflow,\n// so the existing inventory is never marked missing.\nconst pages = $('List workflows').all().map(i => i.json);\nif (!pages.length || pages.some(p => !Array.isArray(p?.data))) throw new Error('invalid n8n workflow list');\nconst complete = !pages[pages.length - 1].nextCursor;\nconst inventory = new Map();\nfor (const w of pages.flatMap(p => p.data)) {\n  if (w?.isArchived === true) continue;\n  const row = workflowRow(w);\n  if (row) inventory.set(row.workflow_id, row);\n}\n\n// Executions are optional: a failed read still updates the inventory.\nconst execBody = $('List executions').first()?.json;\nconst executionReadOk = Array.isArray(execBody?.data);\nconst runs = new Map();\nif (executionReadOk) for (const e of execBody.data) {\n  const row = runRow(e);\n  if (row && inventory.has(row.workflow_id)) runs.set(row.execution_id, row);\n}\n\nreturn [{ json: {\n  inventory: [...inventory.values()].slice(0, 1000),\n  runs: [...runs.values()].slice(0, 1000),\n  complete: complete && inventory.size <= 1000,\n  executionReadOk,\n} }];\n"
+      }
+    },
+    {
+      "id": "a1f0c3c2-0001-4c1e-9d10-000000000005",
+      "name": "Save to hojin-apps",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select public.pipeline_ingest_n8n($1::jsonb) as result",
+        "options": {
+          "queryReplacement": "={{ [ { inventory: $json.inventory, runs: $json.runs, complete: $json.complete } ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES_ACCOUNT_ID",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "5분마다": {
+      "main": [
+        [
+          {
+            "node": "List workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List workflows": {
+      "main": [
+        [
+          {
+            "node": "List executions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List executions": {
+      "main": [
+        [
+          {
+            "node": "Build payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build payload": {
+      "main": [
+        [
+          {
+            "node": "Save to hojin-apps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "timezone": "Asia/Seoul"
+  },
+  "active": false
+}
