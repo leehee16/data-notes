@@ -1,7 +1,9 @@
-const minute = 60000;
+import {cadenceState} from './collection-sources.js';
+
+// n8n writes both providers' quota every 30 minutes.
 const modelUsageSources = [
-  {id:'openai', name:'OpenAI', cadence:30},
-  {id:'anthropic', name:'Claude', cadence:30},
+  {id:'openai', name:'AI 사용량 · OpenAI', cadence:30},
+  {id:'anthropic', name:'AI 사용량 · Claude', cadence:30},
 ];
 // One provider can produce several quota windows. Only the newest valid
 // timestamp represents the provider; this adapter never reads quota values.
@@ -20,10 +22,7 @@ export function modelCollectionSources(rows, loaded, busy, now = Date.now()) {
     let state;
     if (ts === null) state = !loaded ? (busy ? 'loading' : 'unknown')
       : providersWithRows.has(source.id) ? 'unknown' : 'missing';
-    else {
-      const age = (now - ts) / minute;
-      state = age <= source.cadence * 1.5 ? 'fresh' : age <= source.cadence * 3 ? 'delayed' : 'stale';
-    }
-    return {name:source.name, checkedAt:ts, state};
+    else state = cadenceState(ts, source.cadence, now);
+    return {key:'model:' + source.id, name:source.name, source:'n8n', checkedAt:ts, state, every:source.cadence};
   });
 }

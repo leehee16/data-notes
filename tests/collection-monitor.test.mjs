@@ -25,3 +25,47 @@ test('loading, read failure, absent rows and invalid timestamps differ', () => {
   assert.deepEqual(state([]),['missing','missing']);
   assert.deepEqual(state([{provider:'openai',checked_at:'invalid'},row('anthropic',-1)]),['unknown','unknown']);
 });
+
+import {pipelineCollectionSources, orderCollectionRows} from '../admin/collection-sources.js';
+
+const ago = minutes => new Date(now - minutes * 60000).toISOString();
+const job = (source_id, workflow_id, extra = {}) => ({source_id, workflow_id, name:workflow_id, active:true, expected_every_minutes:null, ...extra});
+const runs = entries => new Map(entries.map(([source, workflow, run]) => [source + '\u0000' + workflow, run]));
+
+test('pipeline jobs from every source share one status model', () => {
+  const rows = pipelineCollectionSources({
+    inventory:[
+      job('home-systemd','ha-export',{expected_every_minutes:1440}),
+      job('home-systemd','late',{expected_every_minutes:1440}),
+      job('home-n8n','quota'),
+      job('home-n8n','broken'),
+      job('home-n8n','never'),
+      job('home-n8n','off',{active:false}),
+    ],
+    latest:runs([
+      ['home-systemd','ha-export',{status:'success',started_at:ago(61),stopped_at:ago(60)}],
+      ['home-systemd','late',{status:'success',started_at:ago(3000),stopped_at:ago(3000)}],
+      ['home-n8n','quota',{status:'success',started_at:ago(20),stopped_at:ago(20)}],
+      ['home-n8n','broken',{status:'error',started_at:ago(5),stopped_at:ago(5)}],
+    ]),
+    syncSources:[{source_id:'home-n8n',last_seen_at:ago(4)},{source_id:'home-systemd',last_seen_at:ago(60)}],
+  }, now);
+  assert.deepEqual(rows.map(r => [r.name, r.source, r.state]), [
+    ['ha-export','홈서버','fresh'], ['late','홈서버','delayed'], ['quota','n8n','ok'],
+    ['broken','n8n','failed'], ['never','n8n','missing'], ['off','n8n','inactive'],
+  ]);
+  assert.equal(rows[0].checkedAt, now - 60 * 60000);
+});
+
+test('a silent n8n collector marks its jobs as delayed, and problems sort first', () => {
+  const rows = pipelineCollectionSources({
+    inventory:[job('home-n8n','quota')],
+    latest:runs([['home-n8n','quota',{status:'success',started_at:ago(1),stopped_at:ago(1)}]]),
+    syncSources:[{source_id:'home-n8n',last_seen_at:ago(12)}],
+  }, now);
+  assert.equal(rows[0].state, 'delayed');
+  const order = orderCollectionRows([
+    {name:'b', state:'fresh'}, {name:'a', state:'ok'}, {name:'c', state:'failed'}, {name:'d', state:'stale'},
+  ]).map(r => r.name);
+  assert.deepEqual(order, ['c','d','b','a']);
+});

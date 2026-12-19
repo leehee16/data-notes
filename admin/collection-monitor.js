@@ -1,13 +1,10 @@
 import { createRefreshButton } from './design/refresh-button.js';
+import { stateNames, orderCollectionRows } from './collection-sources.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone:'Asia/Seoul', month:'numeric', day:'numeric',
   hour:'2-digit', minute:'2-digit', hourCycle:'h23',
 });
-const names = {
-  loading:'조회 중', unknown:'확인 못함', missing:'저장된 최신값 없음',
-  fresh:'최근 수집', delayed:'수집 지연', stale:'장시간 미갱신',
-};
 
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -16,7 +13,16 @@ function el(tag, text, cls) {
   return node;
 }
 
-export function createCollectionMonitor({description, href}) {
+function every(minutes) {
+  if (!minutes) return '';
+  if (minutes % 1440 === 0) return minutes === 1440 ? '하루 1번' : (minutes / 1440) + '일마다';
+  if (minutes % 60 === 0) return (minutes / 60) + '시간마다';
+  return minutes + '분마다';
+}
+
+// Every collected source in one list: AI usage written by n8n and every job in
+// pipeline_inventory, whatever its source. onSelect opens a job's detail.
+export function createCollectionMonitor({description, href, onSelect}) {
   const element = el('section', null, 'workspace-section collection-monitor');
   const title = el(href ? 'h2' : 'h1', href ? '' : '데이터 수집 관제');
   if (href) {
@@ -33,28 +39,47 @@ export function createCollectionMonitor({description, href}) {
   const sources = el('ul', null, 'collection-monitor-sources');
   const status = el('p', null, 'collection-monitor-feedback');
   status.setAttribute('role', 'status');
-  element.append(head, subtitle, sources, status);
+  const detail = el('div', null, 'collection-monitor-detail');
+  detail.setAttribute('aria-live', 'polite');
+  element.append(head, subtitle, sources, status, detail);
+  let selected = null;
 
-  function render(sourceRows, {loaded, busy, failed}) {
-    sources.replaceChildren(...sourceRows.map(source => {
+  function render(sourceRows, {loaded, busy, failed, note = ''}) {
+    sources.replaceChildren(...orderCollectionRows(sourceRows).map(source => {
       const item = el('li', null, 'collection-monitor-source');
-      const name = el('strong', source.name, 'collection-monitor-provider');
-      const state = el('span', names[source.state], 'collection-monitor-state');
+      const nameBox = el('span', null, 'collection-monitor-name');
+      const name = onSelect && source.pipeline
+        ? el('button', source.name, 'collection-monitor-provider collection-monitor-open')
+        : el('strong', source.name, 'collection-monitor-provider');
+      if (name.tagName === 'BUTTON') {
+        name.type = 'button';
+        name.setAttribute('aria-pressed', String(selected === source.key));
+        name.onclick = () => {
+          selected = source.key;
+          for (const b of sources.querySelectorAll('.collection-monitor-open')) b.setAttribute('aria-pressed', 'false');
+          name.setAttribute('aria-pressed', 'true');
+          onSelect(source.pipeline, detail);
+        };
+      }
+      nameBox.append(name);
+      if (source.source) nameBox.append(el('span', source.source, 'collection-monitor-tag'));
+      const state = el('span', stateNames[source.state] ?? stateNames.unknown, 'collection-monitor-state');
       state.dataset.state = source.state;
       const last = el('span', null, 'collection-monitor-last');
       if (source.checkedAt !== null) {
         const time = el('time', date.format(source.checkedAt));
         time.dateTime = new Date(source.checkedAt).toISOString();
-        last.append('마지막 확인 ', time);
+        last.append('마지막 ', time);
       } else {
-        last.textContent = '마지막 확인 —';
+        last.textContent = '마지막 —';
       }
-      item.append(name, state, last);
+      if (source.every) last.append(' · ' + every(source.every));
+      item.append(nameBox, state, last);
       return item;
     }));
     const feedback = busy ? '수집 상태를 조회하고 있습니다.'
-      : failed ? loaded ? '새 기록을 읽지 못해 저장된 기록의 마지막 확인 시각을 표시합니다.'
-        : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : '';
+      : failed ? loaded ? '새 기록을 읽지 못해 저장된 기록의 마지막 시각을 표시합니다.'
+        : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : note;
     if (status.textContent !== feedback) status.textContent = feedback;
     refresh.setBusy(busy);
   }

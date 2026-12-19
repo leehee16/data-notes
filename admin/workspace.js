@@ -2,7 +2,8 @@ import { mountDashboardLayout } from './dashboard-layout.js';
 import { mountParcelTracker } from './parcel-tracker.js';
 import { mountActivityTracker } from './activity-tracker.js';
 import { createClient } from './vendor/editor-deps.js';
-import { mountPipelineMonitor } from './pipeline-monitor.js';
+import { readPipelineStatus, openPipelineDetail } from './pipeline-monitor.js';
+import { pipelineCollectionSources } from './collection-sources.js';
 import { createCollectionMonitor } from './collection-monitor.js';
 import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
@@ -278,27 +279,50 @@ async function readModelQuota({statusOnly = false} = {}) {
 }
 
 let pipelinePanel;
+const collectionDescription = 'AI 사용량과 자동화 작업(n8n·홈서버) · KST';
+// Quota rows and pipeline jobs are read separately so one failing read keeps the other's rows.
+async function readPipelineRows(signal) {
+  try {
+    return {rows:pipelineCollectionSources(await readPipelineStatus(client, owner, signal)), failed:false};
+  } catch {
+    return {rows:null, failed:true};
+  }
+}
 function showCollection() {
   disposeCards();
   const current = version;
-  const monitor = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST'});
-  pipelinePanel = mountPipelineMonitor(client, owner, () => current === version);
-  viewRoot.replaceChildren(monitor.element, pipelinePanel.element);
-  let rows = [];
+  const request = new AbortController();
+  let closeDetail = () => {};
+  const monitor = createCollectionMonitor({description:collectionDescription, onSelect:(row, detail) => {
+    closeDetail();
+    closeDetail = openPipelineDetail(client, owner, row, detail, () => current === version);
+  }});
+  pipelinePanel = {dispose() { request.abort(); closeDetail(); }};
+  viewRoot.replaceChildren(monitor.element);
+  let quotaRows = [];
+  let pipelineRows = [];
   let loaded = false;
   let failed = false;
+  let pipelineFailed = false;
   let busy = true;
-  const render = () => monitor.render(modelCollectionSources(rows, loaded, busy), {loaded, busy, failed});
+  const render = () => monitor.render([...modelCollectionSources(quotaRows, loaded, busy), ...pipelineRows], {
+    loaded, busy, failed, note:pipelineFailed ? '자동화 작업 목록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : '',
+  });
   const load = async () => {
     if (refreshing === current) return;
     refreshing = current;
     busy = true;
     render();
     try {
-      const {data, error} = await readModelQuota({statusOnly:true});
+      const [quota, pipeline] = await Promise.all([
+        readModelQuota({statusOnly:true}).catch(() => ({error:true})),
+        readPipelineRows(request.signal),
+      ]);
       if (current !== version) return;
-      if (error) throw error;
-      rows = data ?? [];
+      if (!pipeline.failed) pipelineRows = pipeline.rows;
+      pipelineFailed = pipeline.failed;
+      if (quota.error) throw quota.error;
+      quotaRows = quota.data ?? [];
       loaded = true;
       failed = false;
     } catch {
@@ -336,7 +360,8 @@ async function showCards(quick) {
   }
 
   const card = createQuotaCard();
-  const summary = createCollectionMonitor({description:'AI 사용량 · 30분 수집 기준 · KST', href:collectionUrl});
+  const summary = createCollectionMonitor({description:collectionDescription, href:collectionUrl});
+  let pipelineRows = [];
   dashboardRequest = new AbortController();
   cardPanel.append(mountDashboardLayout({client,owner,trackerUrl,signal:dashboardRequest.signal,widgets:[
     ['quota',{name:'모델 한도',element:dashboardTile(card.element)}],
@@ -350,7 +375,7 @@ async function showCards(quick) {
   let busy = true;
   const render = () => {
     card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
-    summary.render(modelCollectionSources(rows, loaded, busy), {loaded, busy, failed:hadError});
+    summary.render([...modelCollectionSources(rows, loaded, busy), ...pipelineRows], {loaded, busy, failed:hadError});
   };
   render();
   const load = async () => {
@@ -361,8 +386,11 @@ async function showCards(quick) {
     render();
     let feedback = '한도를 불러오지 못했습니다.';
     try {
-      const {data, error: readError} = await readModelQuota();
+      const [{data, error: readError}, pipeline] = await Promise.all([
+        readModelQuota(), readPipelineRows(dashboardRequest?.signal),
+      ]);
       if (current !== version) return;
+      if (!pipeline.failed) pipelineRows = pipeline.rows;
       if (readError) throw readError;
       rows = data ?? [];
       loaded = true;
