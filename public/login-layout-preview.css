@@ -17,8 +17,36 @@
 .login-face { position: relative; width: 100%; color: var(--ink, #f7f3e9); }
 .login-face .brand-stage { display: block; width: 100%; pointer-events: none; }
 .login-face .brand-symbol { width: 100%; height: auto; fill: currentColor; overflow: visible; }
-.login-face .brand-face > .brand-eye-position:last-of-type > [data-part="eye"] { fill: #fff; }
-.login-preview[data-known-browser] .brand-face > .brand-eye-position:last-of-type > [data-part="eye"] { fill: #65e595; }
+.login-crease { opacity: 0; }
+.login-browser-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+  display: block; position: absolute; top: 44%; left: calc(100% + 8px); pointer-events: none;
+}
+.login-browser-dot[hidden] { display: none; }
+.login-face .brand-face [data-part="eye"] {
+  transform-box: fill-box; transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-face .brand-face [data-part="eye"] { animation: login-face-blink 4.2s ease-in-out .5s infinite; }
+  .login-crease { transition: opacity 100ms ease-out; }
+}
+@keyframes login-face-blink {
+  0%, 6%, 100% { transform: scaleY(1); }
+  2.5%, 3.5% { transform: scaleY(.09); }
+}
+/* Only the selected eye squints. The SVG as a whole never follows the cursor. */
+.login-face:has(.face-control--left:focus-visible) .brand-eye-position:first-of-type [data-part="eye"],
+.login-face:has(.face-control--right:focus-visible) .brand-eye-position:last-of-type [data-part="eye"] {
+  animation: none; transform: scaleY(.25);
+}
+.login-face:has(:is(.face-control--left,.face-control--right):focus-visible) .login-crease { opacity: 1; }
+@media (hover:hover) {
+  .login-face:has(.face-control--left:not(:disabled):hover) .brand-eye-position:first-of-type [data-part="eye"],
+  .login-face:has(.face-control--right:not(:disabled):hover) .brand-eye-position:last-of-type [data-part="eye"] {
+    animation: none; transform: scaleY(.25);
+  }
+  .login-face:has(:is(.face-control--left,.face-control--right):not(:disabled):hover) .login-crease { opacity: 1; }
+}
 .face-control {
   position: absolute; z-index: 1; transform: translate(-50%, -50%);
   width: max(44px, 25%); aspect-ratio: 1; padding: 0;
