@@ -19,13 +19,6 @@
 .login-face .brand-face [data-part="eye"] {
   transform-box: fill-box; transform-origin: center;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .login-face .brand-face [data-part="eye"] { animation: login-face-blink 4.2s ease-in-out .5s infinite; }
-}
-@keyframes login-face-blink {
-  0%, 6%, 100% { transform: scaleY(1); }
-  2.5%, 3.5% { transform: scaleY(.09); }
-}
 .face-control {
   position: absolute; z-index: 1; transform: translate(-50%, -50%);
   width: max(44px, 25%); aspect-ratio: 1; padding: 0;
