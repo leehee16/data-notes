@@ -449,7 +449,9 @@ button.draft-row-title:hover { text-decoration:underline; }
 .dashboard-layout-toolbar { margin-top:clamp(.75rem,2vw,1.25rem); }
 .dashboard-layout-toolbar > .button { font-size:.8rem; min-height:36px; padding:.35rem .75rem; }
 @media (min-width:741px) {
-  .dashboard-layout-grid { grid-template-columns:repeat(auto-fill,minmax(16rem,19.5rem)); }
+  /* Wide cards take two columns; dense placement lets a small card fill the gap beside them. */
+  .dashboard-layout-grid { grid-template-columns:repeat(auto-fill,minmax(16rem,19.5rem)); grid-auto-flow:row dense; }
+  .dashboard-layout-grid > .dashboard-layout-wide { grid-column:span 2; }
 }
 .dashboard-tracker-card.workspace-section { padding:1rem; }
 .dashboard-tracker-body p { margin:0 0 .6rem; font-size:.8rem; color:var(--quiet); }
@@ -459,3 +461,6 @@ button.draft-row-title:hover { text-decoration:underline; }
 .tracker-day { border:0; background:color-mix(in srgb,var(--ink) 12%,transparent); border-radius:2px; }
 .tracker-day[data-recorded=true] { background:#4da972; }
 .tracker-grid { gap:3px; }
+.tracker-view > form { align-items:flex-end; }
+.tracker-view > form > label { flex:1 1 14rem; }
+.tracker-view > form > label > .control { flex:1 1 100%; }
