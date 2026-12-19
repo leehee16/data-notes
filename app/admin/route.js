@@ -1,3 +1,4 @@
+import { renderFaceLogin } from '../../lib/face-login';
 import { renderWorkspace } from '../../lib/workspace-shell';
 import { siteHeader } from '../../lib/site-header';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +10,8 @@ import { publicSiteOrigin } from '../../lib/public-url';
 
 export const dynamic='force-dynamic';
 export async function GET(request){
-  const view = new URL(request.url).searchParams.get('view');
+  const params = new URL(request.url).searchParams;
+  const view = params.get('view');
   if (view === 'new') return renderWorkspace('새 글', {compose:true});
   if (view === 'editor') return renderWorkspace('글 관리');
   const site={blog_admin:await publicSettings(), next_app:true, header_html:siteHeader('로그인'), preview_publication:Boolean(await publicationSettings())};
@@ -21,6 +23,9 @@ export async function GET(request){
   const callback = callbackForRequest(request);
   if (callback && await googleAvailable(site.blog_admin)) {
     site.google_callback = callback;
+    if (params.get('method') !== 'legacy') {
+      return renderFaceLogin({settings:site.blog_admin,callback,google:params.get('method') === 'google',oneTime:params.get('session') === 'once'});
+    }
   }
   const template=await readFile(process.cwd()+'/admin/index.html','utf8');
   const engine=new Liquid();

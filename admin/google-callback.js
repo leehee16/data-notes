@@ -1,15 +1,15 @@
+import {authOptions, discardLocalAuth, googleStartedKey, isOneTime} from './auth-session.js';
 import {createClient} from './vendor/editor-deps.js';
 
 export async function finishGoogleLogin(code, settings) {
-  const started = Number(sessionStorage.getItem('data-notes-google-start'));
-  sessionStorage.removeItem('data-notes-google-start');
+  const started = Number(sessionStorage.getItem(googleStartedKey));
+  sessionStorage.removeItem(googleStartedKey);
   const age = Date.now() - started;
   if (!code || !settings || !started || age < 0 || age > 10 * 60 * 1000) {
     throw new Error('Invalid sign-in attempt');
   }
-  const {auth} = createClient(settings.url, settings.publishable_key, {auth:{
-    storage:localStorage, storageKey:'data-notes-admin', flowType:'pkce', detectSessionInUrl:false
-  }});
+  const temp = isOneTime();
+  const {auth} = createClient(settings.url, settings.publishable_key, {auth:authOptions(temp)});
   const exchange = await auth.exchangeCodeForSession(code);
   if (exchange.error || !exchange.data.session) throw new Error('Exchange failed');
   try {
@@ -22,7 +22,7 @@ export async function finishGoogleLogin(code, settings) {
     }
   } catch (error) {
     try { await auth.signOut({scope:'local'}); }
-    finally { localStorage.removeItem('data-notes-admin'); }
+    finally { discardLocalAuth(temp); }
     throw error;
   }
 }

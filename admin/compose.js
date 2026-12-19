@@ -1,3 +1,4 @@
+import { authOptions } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
 import { mountDraftEditor } from './draft-editor.js';
 
@@ -60,7 +61,7 @@ async function start() {
     return;
   }
   const client = createClient(url,key,{
-    auth:{storage:localStorage,storageKey:'data-notes-admin',flowType:'pkce',detectSessionInUrl:false},
+    auth:authOptions(),
     global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})},
   });
   client.auth.onAuthStateChange((event,session) => {
