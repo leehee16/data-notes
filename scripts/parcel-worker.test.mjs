@@ -1,8 +1,20 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {processParcel,normalizeNumber} from '../lib/parcel-worker.mjs';
-const job={state:'searching',number:'123456789012'};
-const hit={key:'a',label:'CJ대한통운',events:[{at:'2026-12-18T00:00:00Z',status:'picked_up'}]};
-test('complete round checks the five routes after a first match',async()=>{const seen=[];const result=await processParcel(job,{domestic:async(n,c)=>{seen.push(c.code);return c.code==='04'?{status:'match',matches:[hit]}:{status:'none'};}});assert.deepEqual(seen,['04','05','08','06','01']);assert.equal(result.p_matches.length,1);});
-test('dedupes verified identity, does not equate unrelated matches',async()=>{const result=await processParcel(job,{domestic:async(n,c)=>c.code==='04'?{status:'match',matches:[{...hit,verifiedIdentity:'ship-1'}]}:c.code==='05'?{status:'match',matches:[{...hit,key:'b'}]}:{status:'none'},customsEligible:()=>true,customs:async()=>({status:'match',matches:[{...hit,key:'hb',verifiedIdentity:'ship-1'}]})});assert.deepEqual(result.p_matches.map(x=>x.key),['ship-1','b']);});
-test('provider unavailable is incomplete even with one apparent match',async()=>{const result=await processParcel(job,{domestic:async(n,c)=>c.code==='04'?{status:'match',matches:[hit]}:c.code==='05'?undefined:{status:'none'}});assert.equal(result.p_kind,'incomplete');assert.deepEqual(await processParcel(job,{domestic:async()=>({status:'none'})}),{p_kind:'round',p_matches:[]});});
-test('confirmed tracking uses selected route only',async()=>{const j={...job,state:'tracking',selected_key:'a',candidates:[hit]};assert.equal((await processParcel(j,{track:async(n,s)=>({status:'match',match:{...s,delivered:true}})})).p_kind,'delivered');});
-test('does not accept PCC',()=>{assert.throws(()=>normalizeNumber('P123456789012'));assert.equal(normalizeNumber('1234-5678-9012'),'123456789012');});
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {processParcel,runParcelJob} from '../lib/parcel-worker.mjs';
+
+const hit={key:'taekbae:cj',label:'CJ',events:[{at:'2026-12-18',status:'접수'}]};
+test('cannot complete a round containing duplicate candidate keys or results with no evidence',async()=>{
+  for(const matches of [[hit,hit],[{...hit,events:[]}]]){
+    assert.equal((await processParcel({number:'123456789012'},{
+      discover:async()=>({status:'match',matches}),
+    })).p_kind,'incomplete');
+  }
+});
+test('does not accept tracking result from a different carrier',async()=>{
+  const job={state:'tracking',candidates:[hit],selected_key:hit.key,number:'123456789012'};
+  assert.equal((await processParcel(job,{track:async()=>({status:'match',match:{...hit,key:'taekbae:lotte'}})})).p_kind,'incomplete');
+});
+test('an empty queue does not call any provider',async()=>{
+  const db={rpc:async name=>{assert.equal(name,'parcel_claim');return {data:[]};}};
+  assert.equal(await runParcelJob(db,{discover:()=>assert.fail('unexpected provider call')}),false);
+});

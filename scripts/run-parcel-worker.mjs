@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { createDeliveryTracker } from '../lib/parcel-delivery-tracker.mjs';
+import { createTaekbae } from '../lib/parcel-taekbae.mjs';
 import { runParcelJob } from '../lib/parcel-worker.mjs';
 
 export function createParcelDb({ url, key, fetcher = fetch } = {}) {
@@ -23,13 +23,14 @@ export function createParcelDb({ url, key, fetcher = fetch } = {}) {
 }
 
 export async function runParcelBatch(env = process.env, fetcher = fetch) {
-  const adapters = createDeliveryTracker({
-    clientId: env.DELIVERY_TRACKER_CLIENT_ID, clientSecret: env.DELIVERY_TRACKER_CLIENT_SECRET, fetcher,
+  const adapters = createTaekbae({
+    apiKey: env.TAEKBAE_API_KEY, fetcher,
   });
   const db = createParcelDb({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY, fetcher });
-  // One lease at a time; five 15 s lookups + RPC calls fit within the 5 min lease.
+  // Stop claiming after 3 minutes; each individual claim fits within a 5 min lease.
+  const deadline = Date.now() + 180_000;
   let processed = 0;
-  while (processed < 10 && await runParcelJob(db, adapters)) processed++;
+  while (processed < 10 && Date.now() < deadline && await runParcelJob(db, adapters)) processed++;
   return processed;
 }
 
