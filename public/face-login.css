@@ -1,0 +1,46 @@
+.login-preview {
+  min-height: 100svh; display: grid; place-items: center;
+  background: var(--bg, #080807);
+  padding: max(64px, env(safe-area-inset-top)) 24px max(64px, env(safe-area-inset-bottom));
+}
+.login-home {
+  position: absolute; inset-block-start: max(22px, env(safe-area-inset-top));
+  inset-inline-start: max(22px, env(safe-area-inset-left));
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border-radius: 50%; color: var(--quiet, #bcb9ae);
+}
+.login-grid {
+  --face-size: clamp(204px, 61vw, 260px);
+  width: var(--face-size); max-width: 100%; position: relative; margin-block: 0 5vh;
+}
+.login-face { position: relative; width: 100%; color: var(--ink, #f7f3e9); }
+.login-face .brand-stage { display: block; width: 100%; pointer-events: none; }
+.login-face .brand-symbol { width: 100%; height: auto; fill: currentColor; overflow: visible; }
+.login-face .brand-face [data-part="eye"] {
+  transform-box: fill-box; transform-origin: center;
+}
+.face-control {
+  position: absolute; z-index: 1; transform: translate(-50%, -50%);
+  width: max(44px, 25%); aspect-ratio: 1; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ink);
+  font: 500 .75rem/1.3 var(--sans, system-ui); cursor: pointer; touch-action: manipulation;
+}
+.face-control[hidden] { display: none; }
+.face-control:disabled { cursor: default; }
+.face-control--left { top: 45%; left: 16%; }
+.face-control--right { top: 48%; left: 80%; }
+.face-control--logout { top: 79%; left: 46%; width: max(44px, 34%); height: max(44px, 33%); }
+.face-control span {
+  display: none; position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%); padding: 6px 9px; border-radius: 5px;
+  color: var(--ink); background: var(--panel, #191917); white-space: nowrap; pointer-events: none;
+}
+.face-control--logout span { bottom: auto; top: calc(100% + 8px); }
+.face-control:focus-visible span { display: block; }
+.login-preview :focus-visible { outline: 2px solid var(--focus, #ffd1a9); outline-offset: 3px; }
+.login-note { position: absolute; top: 100%; inset-inline: 0; margin: 14px 0 0; text-align: center; color: var(--quiet); font-size: .75rem; }
+
+.face-login-method { display:block; margin: 28px auto 0; width: max-content; max-width: 100%; color: var(--quiet); font-size: .8rem; }
+.face-login-google { display: grid; justify-items: center; gap: 16px; }
+.face-login-google .login-note { top: calc(100% + 1rem); margin: 0; }
+.face-login-google .button { min-height:44px; padding-inline:1.15rem; }

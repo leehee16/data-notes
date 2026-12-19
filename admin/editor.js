@@ -229,6 +229,7 @@ if (!key.startsWith('sb_publishable_') || !url) {
         try {
           const redirectTo = google.dataset.callback;
           if (redirectTo !== location.origin + '/admin/google/callback/') throw new Error();
+          sessionStorage.removeItem('hojin-login-this-tab');
           sessionStorage.setItem('data-notes-google-start', String(Date.now()));
           const result = await client.auth.signInWithOAuth({provider:'google', options:{redirectTo}});
           if (result.error) throw result.error;

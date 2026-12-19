@@ -1,3 +1,4 @@
+import { authOptions, isOneTime } from './auth-session.js';
 import { mountDashboardLayout } from './dashboard-layout.js';
 import { mountParcelTracker } from './parcel-tracker.js';
 import { mountActivityTracker } from './activity-tracker.js';
@@ -122,7 +123,7 @@ function requireLogin(remember = true) {
     else sessionStorage.removeItem(returnKey);
   } catch {}
   clear();
-  location.replace(signIn);
+  location.replace(remember ? signIn : signIn + '?signed_out=1');
 }
 async function showWorkspace() {
   const { data: auth, error } = await client.auth.getUser();
@@ -171,10 +172,23 @@ async function showWorkspace() {
     return item;
   });
   nav.append(...menu);
-  actions.append(nav, out);
+  const passkey = location.origin === 'https://hojinlee.com' && window.PublicKeyCredential && !isOneTime() ? button('패스키 등록') : null;
+  actions.append(nav);
+  if (passkey) actions.append(passkey);
+  actions.append(out);
   toolbar.append(actions);
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
+  if (isOneTime()) note.textContent = '일회용 로그인 · 이 탭에서만 유지';
+  if (passkey) passkey.onclick = async () => {
+    passkey.disabled = true;
+    try {
+      const result = await client.auth.registerPasskey();
+      if (result.error || !result.data) throw Error();
+      note.textContent = '패스키를 등록했습니다.';
+    } catch { note.textContent = '패스키 등록이 완료되지 않았습니다. 다시 시도할 수 있습니다.'; }
+    finally { passkey.disabled = false; }
+  };
   out.onclick = async () => {
     out.disabled = true;
     try {
@@ -420,7 +434,7 @@ if (!url || !key?.startsWith('sb_publishable_')) {
   access.textContent = '작업공간 연결 설정을 확인해 주세요.';
 } else {
   client = createClient(url,key,{
-    auth:{storage:localStorage,storageKey:'data-notes-admin',flowType:'pkce',detectSessionInUrl:false},
+    auth:authOptions(),
     global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})},
   });
   client.auth.onAuthStateChange((event, session) => {
