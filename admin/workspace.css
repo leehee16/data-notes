@@ -416,9 +416,11 @@ button.draft-row-title:hover { text-decoration:underline; }
   border:1px solid color-mix(in srgb,var(--quiet) 40%,transparent); white-space:nowrap;
 }
 .collection-monitor-open {
-  padding:0; border:0; background:none; color:var(--ink); font:inherit; font-weight:600; text-align:start;
-  cursor:pointer; min-height:32px; text-decoration:underline; text-decoration-color:color-mix(in srgb,var(--quiet) 50%,transparent); text-underline-offset:.2em;
+  padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:.85rem; font-weight:600; line-height:inherit; text-align:start;
+  cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb,var(--quiet) 50%,transparent); text-underline-offset:.2em;
 }
+.collection-monitor-open::after { content:''; position:absolute; inset:0; }
+.collection-monitor-source { position:relative; }
 .collection-monitor-open[aria-pressed=true] { text-decoration-color:var(--ink); }
 .collection-monitor-open:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
 .collection-monitor-state[data-state='ok'] { color:#62ce91; }
