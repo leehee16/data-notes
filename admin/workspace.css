@@ -467,3 +467,15 @@ button.draft-row-title:hover { text-decoration:underline; }
 .tracker-view > form { align-items:flex-end; }
 .tracker-view > form > label { flex:1 1 14rem; }
 .tracker-view > form > label > .control { flex:1 1 100%; }
+
+/* 클립보드 정리 결과 (clipboard_item_insights) */
+.clipboard-insight-title { display:block; font-size:.8rem; font-weight:600; color:var(--ink); margin-bottom:.1rem; overflow-wrap:anywhere; }
+.clipboard-row[data-keep="merge"],.clipboard-row[data-keep="discard"] { opacity:.55; }
+.clipboard-filters { display:flex; gap:.4rem; align-items:center; }
+.clipboard-filters .clipboard-search { flex:1 1 auto; }
+.clipboard-category { flex:0 0 auto; margin:.3rem 0 .55rem; }
+.clipboard-values { display:flex; flex-wrap:wrap; gap:.35rem; margin:.25rem 0 .4rem; }
+.clipboard-values[hidden] { display:none; }
+.clipboard-value,.clipboard-insight-copy { min-height:32px; font-size:.78rem; text-align:start; white-space:pre-wrap; overflow-wrap:anywhere; }
+.clipboard-value[data-copied],.clipboard-insight-copy[data-copied] { background:var(--ink); color:var(--bg); }
+.clipboard-insight-group { display:grid; gap:.3rem; margin:.4rem 0; }

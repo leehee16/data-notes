@@ -1,4 +1,5 @@
 import { createClipboardMemo } from './clipboard-memo.js';
+import { createCategoryFilter, createValueStrip, idsForCategory, loadInsights, renderInsightPanel, rowBadges, rowTitle } from './clipboard-insight.js';
 import { createListPager, listPageSize, revealPageTop } from './design/list-pager.js';
 import { createRefreshButton } from './design/refresh-button.js';
 
@@ -231,7 +232,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   scroll.append(listStatus, copyMessage, list);
   if (pager) scroll.append(pager.element);
   saved.append(copyHead);
-  let mode = 'all', trashTab;
+  let mode = 'all', trashTab, categoryFilter = '', valueStrip;
   let crudAvailable = null;
   const detail = quick ? node('dialog', null, 'clipboard-detail') : null;
   let detailText, detailTitle, detailResult, detailAiBody, detailMemo, detailRequest, detailActions, detailStatus, openRow, mutation;
@@ -249,7 +250,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     detailCopyStatus.setAttribute('role', 'status');
     detailMemo = createClipboardMemo(client, owner);
     detailResult = node('section', null, 'clipboard-note-panel');
-    const aiHeading = node('h3', 'AI 메모');
+    const aiHeading = node('h3', 'AI 정리');
     aiHeading.id = 'clipboard-ai-memo-heading';
     detailResult.setAttribute('aria-labelledby', aiHeading.id);
     detailAiBody = node('div', null, 'clipboard-ai-result');
@@ -308,7 +309,16 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       resetList();
       refresh();
     }
-    saved.append(search);
+    const category = createCategoryFilter(value => {
+      if (value === categoryFilter) return;
+      categoryFilter = value;
+      resetList();
+      refresh();
+    });
+    const filters = node('div', null, 'clipboard-filters');
+    filters.append(search, category);
+    valueStrip = createValueStrip(client, copyText);
+    saved.append(valueStrip.element, filters);
 
   }
   saved.append(scroll);
@@ -348,7 +358,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   }
   const sameRows = (rows) => rows.length === seen.length && rows.every((row, i) =>
     row.id === seen[i].id && row.archived === seen[i].archived && row.ai_state === seen[i].ai_state &&
-    row.content === seen[i].content && row.updated_at === seen[i].updated_at && row.deleted_at === seen[i].deleted_at);
+    row.content === seen[i].content && row.updated_at === seen[i].updated_at && row.deleted_at === seen[i].deleted_at &&
+    row.insight?.updated_at === seen[i].insight?.updated_at);
   function setArchiveButton(button, state) {
     const saved = state !== 'available' && state !== 'saving';
     const label = aiLabels[state] || (saved ? '원문 보관 완료' :
@@ -389,9 +400,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     detailAiBody.replaceChildren();
     detail.showModal();
     void detailMemo.open(row.clipboard_item_id || row.id, Boolean(row.deleted_at));
-    detailAiBody.append(node('p', aiLabels[row.ai_state] || '아직 AI 정리 결과가 없습니다.', 'clipboard-ai-label'));
-    if (!row.archiveId) return;
-    if (!row.ai_state) return;
+    renderInsightPanel(detailAiBody, row.insight, copyText);
+    // 예전(v1) 보관함 AI 결과는 정리 결과가 없을 때만 보여줌
+    if (row.insight || !row.archiveId || !row.ai_state) return;
     const controller = detailRequest = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
@@ -423,6 +434,20 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         detailAiBody.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
       }
     } finally { clearTimeout(timeout); }
+  }
+  async function copyText(value, button) {
+    try {
+      await navigator.clipboard.writeText(value);
+      if (disposed) return;
+      button.setAttribute('data-copied', '');
+      setTimeout(() => button.removeAttribute('data-copied'), 1500);
+      copyMessage.removeAttribute('data-error');
+      copyMessage.textContent = '복사했습니다.';
+    } catch {
+      if (disposed) return;
+      copyMessage.setAttribute('data-error', '');
+      copyMessage.textContent = '클립보드에 쓰지 못했습니다. 브라우저 권한을 확인해 주세요.';
+    }
   }
   function copyFeedback(showIcon) {
     const feedback = node('span', null, 'clipboard-copy-feedback');
@@ -580,7 +605,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       copyMessage.textContent = '';
       list.replaceChildren(...recent.map(row => {
         const entry = node('li', null, 'clipboard-row');
+        if (row.insight?.keep) entry.dataset.keep = row.insight.keep;
         const text = node('span', row.content, 'clipboard-text');
+        const heading = rowTitle(row.insight, row.content);
         const stamp = node('time', time.format(new Date(row.created_at)), 'clipboard-date');
         stamp.dateTime = row.created_at;
         const copy = action(null, async () => {
@@ -622,11 +649,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           const removed = node('time', '삭제 ' + time.format(new Date(row.deleted_at)), 'clipboard-source');
           removed.dateTime = row.deleted_at;
           meta.append(removed);
-        } else if (mode === 'archive') {
-          const classification = [archiveKinds[row.kind],
-            aiLabels[row.ai_state] || 'AI 미처리'].filter(Boolean);
-          meta.append(node('span', classification.join(' · '), 'clipboard-source'));
         }
+        meta.append(...rowBadges(row.insight));
+        if (heading) body.append(heading);
         body.append(text, meta);
         copy.setAttribute('aria-label', '항목 복사');
         copy.append(body, feedback);
@@ -643,7 +668,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         if (mode === 'all') {
           const keep = action(null, () => void archive(row, keep));
           keep.classList.add('clipboard-archive-action', 'clipboard-archive-keep');
-          setArchiveButton(keep, row.archived ? row.ai_state || 'saved' : saving.has(row.id) ? 'saving' : 'available');
+          setArchiveButton(keep, row.archived ? 'saved' : saving.has(row.id) ? 'saving' : 'available');
           entry.append(keep);
         }
         return entry;
@@ -675,8 +700,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       try {
         const rows = [];
         const wanted = limit + 1;
-        // Escape PostgreSQL regex operators so punctuation is searched literally.
-        const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const searchTerm = term;
+        const activeCategory = categoryFilter;
+        const categoryIds = activeCategory ? await idsForCategory(client, activeCategory, controller.signal) : null;
         while (true) {
           const offset = page * limit;
           const count = wanted;
@@ -687,11 +713,21 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
               .select(archived ? archiveColumns : withCrud ? itemCrudColumns : itemColumns)
               .eq('user_id', owner).order(orderColumn, {ascending:false}).order('id', {ascending:false});
             if (withCrud) query = activeMode === 'trash' ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
-            if (pattern) query = query.filter('content', 'imatch', pattern);
+            if (categoryIds) query = query.in(archived ? 'clipboard_item_id' : 'id', categoryIds.length ? categoryIds : ['00000000-0000-0000-0000-000000000000']);
             return query.range(offset, offset + count - 1).abortSignal(controller.signal);
           };
-          let {data, error} = await fetchPage(!archived && crudAvailable !== false);
-          if (!archived && activeMode === 'all' && crudAvailable === null &&
+          // 검색은 원문·내 메모·정리 결과(제목·분류·프로젝트·태그·명령어·호스트)를 함께 찾는 RPC로.
+          // 분류 필터와 같이 쓰면 검색 결과 안에서 거름(그 페이지 안에서만).
+          let {data, error} = searchTerm
+            ? await client.rpc('search_clipboard_items', {
+                p_view: activeMode, p_term: searchTerm, p_offset: offset, p_limit: count,
+              }).abortSignal(controller.signal)
+            : await fetchPage(!archived && crudAvailable !== false);
+          if (searchTerm && !error) {
+            data = (data ?? []).map(row => ({...row.item, insight: row.item.insight ?? null}));
+            if (activeCategory) data = data.filter(row => row.insight?.category === activeCategory);
+          }
+          if (!searchTerm && !archived && activeMode === 'all' && crudAvailable === null &&
               error?.code === '42703' && /(?:deleted_at|updated_at)/.test(error.message)) {
             ({data, error} = await fetchPage(false));
             if (!error) crudAvailable = false;
@@ -705,6 +741,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           if (!data?.length && page > 0) { page--; continue; }
           rows.push(...(data ?? []));
           break;
+        }
+        if (rows.length && !searchTerm && !disposed && current === revision) {
+          const shown = rows.slice(0, limit);
+          const insights = await loadInsights(client, shown.map(row => activeMode === 'archive' ? row.clipboard_item_id : row.id), controller.signal);
+          for (const row of shown) row.insight = insights.get(activeMode === 'archive' ? row.clipboard_item_id : row.id) ?? null;
         }
         if (rows.length && activeMode !== 'trash' && !disposed && current === revision) {
           const displayed = rows.slice(0, limit);
@@ -734,6 +775,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           }
           shownPage = page;
           render(rows);
+          if (valueStrip) void valueStrip.load(controller.signal).catch(() => {});
           if (revealOnRender && rows.length) revealPageTop(list, revealOnRender === 'button');
           revealOnRender = null;
           const now = new Date();
@@ -741,11 +783,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           updatedValue.textContent = updatedTime.format(now);
           updatedValue.title = time.format(now) + ' KST';
         }
-      } catch {
+      } catch (error) {
         if (!disposed && current === revision) {
           page = shownPage;
           revealOnRender = null;
-          listStatus.textContent = '목록을 불러오지 못했습니다.';
+          listStatus.textContent = error?.code === 'PGRST202' || error?.code === '42883'
+            ? '검색을 아직 사용할 수 없습니다.'
+            : '목록을 불러오지 못했습니다.';
         }
       } finally {
         clearTimeout(timeout);
