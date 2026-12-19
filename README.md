@@ -1,7 +1,8 @@
 # 데이터 작업 노트
 
 공개 블로그와 로그인한 소유자 전용 작업공간을 함께 담은 Next.js 앱이다. 주소는
-`https://data-notes-peach.vercel.app/data-notes/`이고 모든 경로는 `/data-notes` 아래에 있다.
+`https://hojinlee.com/data-notes/`이고(`/`는 이 주소로 넘어간다) 모든 경로는 `/data-notes` 아래에 있다.
+`www.hojinlee.com`은 `hojinlee.com`으로, `data-notes-peach.vercel.app`도 계속 같은 앱을 연다.
 
 ## 브랜치와 배포
 
@@ -49,7 +50,7 @@ Node.js 22 이상.
 | `BLOG_GOOGLE_CALLBACK_URL` | 관리자 Google 로그인 콜백 전체 URL. 없으면 Google 버튼을 숨긴다 |
 | `BLOG_SUPABASE_URL`, `BLOG_SUPABASE_PUBLISHABLE_KEY` | `_config.yml` 대신 쓸 Supabase 프로젝트. 둘 다 지정해야 한다 |
 | `BLOG_PREVIEW_PUBLISH` | `1`이면 별도 Supabase 프로젝트에서 발행 미리보기를 켠다(프로덕션에서는 꺼짐) |
-| `DATA_NOTES_SITE_ORIGIN` | 공개 주소의 origin. 기본값은 `https://data-notes-peach.vercel.app` |
+| `DATA_NOTES_SITE_ORIGIN` | 공개 주소의 origin. 기본값은 `https://hojinlee.com` |
 
 서비스 역할 키, Google Client Secret 같은 비밀 값은 프런트엔드와 저장소에 넣지 않는다.
 
@@ -58,12 +59,12 @@ Node.js 22 이상.
 기존 관리자의 Supabase 사용자 UUID를 기준으로 초안 소유권과 RLS가 적용된다. 공개 회원가입은 끈 상태로 둔다.
 
 - 이메일·비밀번호 로그인과 비밀번호 복구는 `/data-notes/admin/`에서 한다. 복구 메일은 같은 페이지로 돌아오므로
-  Supabase Auth의 Redirect URLs에 `https://data-notes-peach.vercel.app/data-notes/admin/`이 있어야 한다.
+  Supabase Auth의 Redirect URLs에 `https://hojinlee.com/data-notes/admin/`이 있어야 한다.
   없으면 Supabase가 Site URL로 보낸다.
 - Google 로그인: Supabase에서 Google 공급자를 켜고 OAuth 클라이언트 정보는 Supabase Dashboard에만 넣는다.
   Google Cloud의 승인된 리디렉션 URI는 `https://wdbkbzholdoenplilwni.supabase.co/auth/v1/callback`,
-  Supabase Redirect URLs에는 `https://data-notes-peach.vercel.app/data-notes/admin/google/callback/`을 등록하고
-  같은 URL을 `BLOG_GOOGLE_CALLBACK_URL`에 넣는다. Google에서 검증된 이메일은 기존 관리자 이메일과 같아야 한다.
+  Supabase Redirect URLs에는 `https://hojinlee.com/data-notes/admin/google/callback/`을 등록하고
+  같은 URL을 `BLOG_GOOGLE_CALLBACK_URL`에 넣는다. Google 버튼은 이 URL과 같은 도메인에서만 보인다. Google에서 검증된 이메일은 기존 관리자 이메일과 같아야 한다.
 
 ## 마이그레이션
 
