@@ -1,3 +1,4 @@
+set local lock_timeout = '4s';
 -- One human-authored memo shared by the original clipboard row and its archived snapshot.
 -- Intentionally separate from clipboard_ai_results, which is per execution.
 create table public.clipboard_item_memos (

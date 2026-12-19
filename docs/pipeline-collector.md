@@ -37,13 +37,11 @@ n8n 안의 워크플로 하나(`파이프라인 관제 수집`)가 5분마다 n8
 
 ## 쓰기 함수
 
-`public.pipeline_ingest_n8n(p_payload jsonb)`(마이그레이션 `20261219030000_pipeline_ingest_n8n.sql`)는 SECURITY DEFINER 함수입니다. 소유자 UUID, 소스 ID `home-n8n`, 관측 시각(`now()`)을 함수 안에서 고정하고, 행 모양·개수·크기를 확인한 뒤 기존 `pipeline_ingest`를 호출합니다. quota_ingest는 이 함수의 실행 권한만 받고 pipeline 테이블에는 직접 접근하지 못합니다.
+`public.pipeline_ingest_n8n(p_payload jsonb)`(마이그레이션 `20261219032135_pipeline_ingest_n8n.sql`)는 SECURITY DEFINER 함수입니다. 소유자 UUID, 소스 ID `home-n8n`, 관측 시각(`now()`)을 함수 안에서 고정하고, 행 모양·개수·크기를 확인한 뒤 기존 `pipeline_ingest`를 호출합니다. quota_ingest는 이 함수의 실행 권한만 받고 pipeline 테이블에는 직접 접근하지 못합니다.
 
 ## 연결 (한 번)
 
-1. hojin-apps에 마이그레이션을 적용하고 실행 권한을 줍니다.
-
-        grant execute on function public.pipeline_ingest_n8n(jsonb) to quota_ingest;
+1. hojin-apps에 마이그레이션을 적용합니다. 실행 권한(`grant execute ... to quota_ingest`)도 같은 파일에 들어 있습니다. hojin-apps에는 2026-12-19에 적용됐습니다.
 
 2. n8n 설정 > n8n API에서 이 수집 전용 API 키를 만들고, 자격증명 "n8n account"(유형 n8n API, Base URL `http://127.0.0.1:5678/api/v1`)에 넣습니다. 범위를 고를 수 있으면 `workflow:list`, `workflow:read`, `execution:list`만 줍니다. 키는 n8n 자격증명 안에만 둡니다.
 3. `n8n/pipeline-collector.workflow.json`을 가져오고, 두 HTTP 노드에 "n8n account", 마지막 노드에 "Postgres account"를 고른 뒤 한 번 수동 실행해 결과를 확인하고 활성화합니다.
@@ -52,6 +50,6 @@ n8n API가 꺼져 있으면(`N8N_PUBLIC_API_DISABLED=true`) 목록을 읽을 수
 
 ## 테스트
 
-    node --test n8n/pipeline-collector.test.mjs
+    npm test
 
 워크플로 JSON 안의 Build payload 코드를 그대로 꺼내 실행합니다.

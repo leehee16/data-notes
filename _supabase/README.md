@@ -1,8 +1,10 @@
 # 관리자 임시글
 
-전용 프로젝트에서 migrations/202612120001_blog_drafts.sql을 적용한다. 공개 회원가입은 끄고, 관리자가 사전에 만든 계정에 서버의 Admin API로 app_metadata.blog_admin을 JSON boolean true로 설정한다. 권한 변경 뒤에는 새 액세스 토큰으로 로그인한다.
+`migrations/`의 파일 이름은 hojin-apps에 기록된 마이그레이션 버전과 같고, 내용도 기록된 SQL과 바이트 단위로 같다(2026-12-19 대조). `202612120002_preview_publication.sql`은 발행 미리보기용 별도 프로젝트에만 적용하므로 hojin-apps 기록에는 없다.
 
-_config.yml의 blog_admin.url에 전용 HTTPS 프로젝트 주소, blog_admin.publishable_key에 sb_publishable_ 공개 키를 넣고 Pages를 빌드한다. 화면은 /data-notes/admin/이다. 서비스 역할 키는 서버 전용이다. 임시글은 blog_drafts에만 저장된다.
+전용 프로젝트에서 migrations/20261212065207_blog_drafts.sql을 적용한다. 공개 회원가입은 끄고, 관리자가 사전에 만든 계정에 서버의 Admin API로 app_metadata.blog_admin을 JSON boolean true로 설정한다. 권한 변경 뒤에는 새 액세스 토큰으로 로그인한다.
+
+_config.yml의 blog_admin.url에 전용 HTTPS 프로젝트 주소, blog_admin.publishable_key에 sb_publishable_ 공개 키를 넣는다. 화면은 /data-notes/admin/이다. 서비스 역할 키는 서버 전용이다. 임시글은 blog_drafts에만 저장된다.
 
 admin/vendor/editor-deps.js는 @supabase/supabase-js 2.120.0과 markdown-it 15.0.3을 esbuild 0.28.2로 번들한 파일이다. 진입 모듈의 내보내기는 다음과 같다.
 
@@ -11,7 +13,7 @@ export { createClient } from '@supabase/supabase-js';
 export { default as MarkdownIt } from 'markdown-it';
 ~~~
 
-빌드 옵션은 --bundle --format=esm --platform=browser --minify --legal-comments=eof 이며 라이선스는 admin/vendor/LICENSES.txt에 있다.
+빌드 옵션은 --bundle --format=esm --platform=browser --minify --legal-comments=eof 이며 라이선스는 admin/vendor/LICENSES.txt에 있다. 다시 만들 때는 `npm run vendor:editor-deps`(scripts/build-editor-deps.mjs)를 쓴다. 같은 버전을 고정해 설치하지만 하위 의존성 버전이 달라질 수 있으므로 커밋 전에 로그인과 편집을 확인한다.
 
 ## 글 관리 목록
 

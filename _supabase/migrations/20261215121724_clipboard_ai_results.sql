@@ -87,3 +87,4 @@ as $$
 $$;
 revoke all on function public.clipboard_ai_result_history(uuid) from public,anon,authenticated;
 grant execute on function public.clipboard_ai_result_history(uuid) to authenticated;
+

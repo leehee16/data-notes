@@ -1,10 +1,5 @@
-title: 홈
-lang: ko
-timezone: Asia/Seoul
-permalink: /notes/:title/
-exclude: [README.md, Gemfile, Gemfile.lock]
-
-# Public Supabase settings for /admin/. Use a project publishable key.
+# Public Supabase settings for /admin/, read by lib/settings.js.
+# Use a project publishable key only. BLOG_SUPABASE_URL and BLOG_SUPABASE_PUBLISHABLE_KEY override both.
 blog_admin:
   url: "https://wdbkbzholdoenplilwni.supabase.co"
   publishable_key: "sb_publishable_6OTKTwtN1Ml1IF2w9iXQsA_CSaI5AG6"

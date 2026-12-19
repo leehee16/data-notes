@@ -408,4 +408,54 @@ button.draft-row-title:hover { text-decoration:underline; }
 
 .dashboard-tracker-dots span[data-future=true]{opacity:.25}
 
-.pipeline-monitor{min-width:0;padding:1.25rem;margin-bottom:1rem;border:1px solid var(--line,#333);border-radius:12px;overflow-wrap:anywhere}.pipeline-controls{display:flex;flex-wrap:wrap;gap:.5rem}.pipeline-controls select{font:inherit;background:inherit;color:inherit}.pipeline-workflows,.pipeline-runs,.pipeline-monitor details ul{padding-inline-start:1.2rem}.pipeline-workflows li,.pipeline-runs li{margin-block:.4rem}.pipeline-workflows button{margin-inline-end:.5rem;max-width:100%;white-space:normal;text-align:start}.pipeline-monitor summary{cursor:pointer}.pipeline-monitor h3{margin-top:1.5rem}
+/* Automation jobs (n8n and systemd) on the collection page, styled like the card above it. */
+.pipeline-monitor { width:100%; max-width:40rem; min-width:0; box-sizing:border-box; margin-top:1rem; padding:clamp(.75rem,3vw,1.05rem); overflow-wrap:anywhere; }
+.pipeline-monitor h2 { margin:0; font-size:1rem; }
+.pipeline-note { margin:.2rem 0 0; color:var(--quiet); font-size:.79rem; line-height:1.45; font-variant-numeric:tabular-nums; }
+.pipeline-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:.75rem 0 .2rem; }
+.pipeline-controls .control { width:auto; min-height:40px; padding-block:.35rem; }
+.pipeline-controls .button { min-height:40px; padding:.4rem .75rem; font-size:.82rem; }
+.pipeline-workflows { list-style:none; margin:.6rem 0 0; padding:0; }
+.pipeline-workflows li { display:flex; align-items:center; justify-content:space-between; gap:.75rem; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+.pipeline-workflow { flex:1; min-width:0; min-height:44px; padding:.5rem 0; border:0; background:none; color:var(--ink); font:inherit; font-size:.9rem; font-weight:600; text-align:start; cursor:pointer; }
+.pipeline-workflow:hover,.pipeline-workflow[aria-pressed=true] { text-decoration:underline; text-underline-offset:.2em; }
+.pipeline-workflow:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.pipeline-state { flex:none; font-size:.76rem; color:var(--quiet); }
+.pipeline-state[data-active=true] { color:#62ce91; }
+.pipeline-detail:not(:empty) { margin-top:.75rem; padding-top:.5rem; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+.pipeline-detail h3 { margin:.3rem 0; font-size:.95rem; }
+.pipeline-detail h4 { margin:.9rem 0 .3rem; font-size:.85rem; }
+.pipeline-detail p { margin:.2rem 0; font-size:.85rem; }
+.pipeline-detail details { margin:.35rem 0; font-size:.85rem; }
+.pipeline-detail summary { cursor:pointer; min-height:32px; display:flex; align-items:center; }
+.pipeline-detail details ul { margin:.25rem 0; padding-inline-start:1.1rem; color:var(--quiet); }
+.pipeline-runs { list-style:none; margin:0; padding:0; }
+.pipeline-runs details p { color:var(--quiet); }
+
+/* One title size across workspace pages. */
+.parcel-tracker > h1,.tracker-view > h1 { margin:0 0 .35rem; font-size:clamp(1.2rem,2.5vw,1.55rem); }
+.workspace-empty { color:var(--quiet); font-size:.85rem; }
+
+.parcel-tracker { width:100%; max-width:40rem; margin-top:1rem; padding:clamp(.75rem,3vw,1.05rem); }
+.parcel-form { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.75rem 0; }
+.parcel-form .control { flex:1 1 13rem; min-width:0; }
+.parcel-autostart { display:inline-flex; align-items:center; gap:.35rem; font-size:.85rem; color:var(--quiet); }
+.parcel-list { display:grid; gap:0; overflow-wrap:anywhere; }
+.parcel-list > article { padding:.6rem 0; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+.parcel-list > article h2 { margin:0; font-size:.95rem; }
+.parcel-list > article p { margin:.2rem 0; font-size:.85rem; }
+
+/* Dashboard: fill the row on wide screens; edit button sits apart from the logout button. */
+.dashboard-layout-toolbar { margin-top:clamp(.75rem,2vw,1.25rem); }
+.dashboard-layout-toolbar > .button { font-size:.8rem; min-height:36px; padding:.35rem .75rem; }
+@media (min-width:741px) {
+  .dashboard-layout-grid { grid-template-columns:repeat(auto-fill,minmax(16rem,19.5rem)); }
+}
+.dashboard-tracker-card.workspace-section { padding:1rem; }
+.dashboard-tracker-body p { margin:0 0 .6rem; font-size:.8rem; color:var(--quiet); }
+.dashboard-tracker-card > a { font-size:.8rem; color:var(--quiet); }
+
+/* Tracker page days look like the dashboard's dots. */
+.tracker-day { border:0; background:color-mix(in srgb,var(--ink) 12%,transparent); border-radius:2px; }
+.tracker-day[data-recorded=true] { background:#4da972; }
+.tracker-grid { gap:3px; }

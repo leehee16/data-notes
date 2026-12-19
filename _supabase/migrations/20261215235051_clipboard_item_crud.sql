@@ -1,3 +1,4 @@
+set local lock_timeout = '4s';
 -- Temporary clipboard only: archive snapshots and AI execution history stay untouched.
 alter table public.clipboard_items
   add column updated_at timestamptz not null default now(),

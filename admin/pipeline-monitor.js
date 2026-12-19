@@ -1,13 +1,16 @@
-const UTC = Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'short'});
+// Same format as the AI usage card above it: month. day. HH:mm in KST.
+const UTC = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+// The n8n collector runs every 5 minutes; other sources (systemd timers) report once per run, often daily.
+const staleAfter = source => (source === 'home-n8n' ? 30 : 26 * 60) * 60000;
 const label = {success:'성공',error:'실패',crashed:'중단',running:'진행 중',waiting:'대기',new:'시작 대기',canceled:'취소'};
 function stamp(value){const time=Date.parse(value);return Number.isFinite(time)?UTC.format(time):'기록 없음';}
-function el(tag,value){const node=document.createElement(tag);if(value!==undefined)node.textContent=value;return node;}
+function el(tag,value,cls){const node=document.createElement(tag);if(value!==undefined&&value!==null)node.textContent=value;if(cls)node.className=cls;return node;}
 function option(parent,value,text){const item=el('option',text);item.value=value;parent.append(item);}
 export function mountPipelineMonitor(client, owner, active) {
- const box=el('section');box.className='pipeline-monitor';
- const heading=el('h2','n8n 파이프라인'), health=el('p'), list=el('div'), detail=el('div'), filter=el('select'), prev=el('button','이전'), next=el('button','다음'), refresh=el('button','다시 읽기');
- const sourceState=el('p');sourceState.setAttribute('role','status');
- const controls=el('div');controls.className='pipeline-controls';filter.setAttribute('aria-label','워크플로 상태');health.setAttribute('role','status');detail.setAttribute('aria-live','polite');
+ const box=el('section',null,'workspace-section pipeline-monitor');
+ const heading=el('h2','자동화 작업'), health=el('p',null,'pipeline-note'), list=el('div'), detail=el('div'), filter=el('select'), prev=el('button','이전'), next=el('button','다음'), refresh=el('button','다시 읽기');
+ const sourceState=el('p',null,'pipeline-note');sourceState.setAttribute('role','status');
+ const controls=el('div');controls.className='pipeline-controls';filter.className='control';filter.setAttribute('aria-label','워크플로 상태');health.setAttribute('role','status');detail.setAttribute('aria-live','polite');detail.className='pipeline-detail';
  for(const [v,t] of [['all','전체'],['on','활성'],['off','비활성']])option(filter,v,t);
  for(const b of [prev,next,refresh]){b.type='button';b.className='button';}
  controls.append(filter,prev,next,refresh);box.append(heading,sourceState,controls,health,list,detail);
@@ -30,9 +33,9 @@ export function mountPipelineMonitor(client, owner, active) {
    if(sources.error)sourceState.textContent='수집기 상태 확인 실패';
    else if(!sources.data?.length)sourceState.textContent='수집기 첫 연결 대기: 아직 동기화 기록이 없습니다.';
    else {
-    const stale=sources.data.filter(s=>Date.now()-Date.parse(s.last_seen_at)>30*60000).length;
+    const stale=sources.data.filter(s=>Date.now()-Date.parse(s.last_seen_at)>staleAfter(s.source_id)).length;
     const last=sources.data.reduce((a,s)=>!a||Date.parse(s.last_seen_at)>Date.parse(a)?s.last_seen_at:a,null);
-    sourceState.textContent='연결 '+sources.data.length+'개 · 마지막 수집 '+stamp(last)+(stale?' · 수집 지연(30분 초과) '+stale+'개':'');
+    sourceState.textContent='연결 '+sources.data.length+'개 · 마지막 수집 '+stamp(last)+(stale?' · 수집 지연 '+stale+'개':'');
    }
    if(error)throw error;
    const rows=data??[];
@@ -41,8 +44,8 @@ export function mountPipelineMonitor(client, owner, active) {
    health.textContent=(page+1)+'페이지 · 마지막 목록 동기화 '+stamp(rows.reduce((a,b)=>Date.parse(a)>Date.parse(b.synced_at)?a:b.synced_at,null));
    const ul=el('ul');ul.className='pipeline-workflows';
    for(const row of rows.slice(0,size)){
-    const li=el('li'),button=el('button',row.name),state=el('span',row.active?'활성':'비활성');
-    button.type='button';button.className='button';button.setAttribute('aria-pressed',String(selected===unique(row)));button.onclick=()=>{for(const b of ul.querySelectorAll('button'))b.setAttribute('aria-pressed','false');button.setAttribute('aria-pressed','true');void open(row);};li.append(button,state);ul.append(li);
+    const li=el('li'),button=el('button',row.name),state=el('span',row.active?'활성':'비활성','pipeline-state');state.dataset.active=String(row.active);
+    button.type='button';button.className='pipeline-workflow';button.setAttribute('aria-pressed',String(selected===unique(row)));button.onclick=()=>{for(const b of ul.querySelectorAll('button'))b.setAttribute('aria-pressed','false');button.setAttribute('aria-pressed','true');void open(row);};li.append(button,state);ul.append(li);
    }
    list.append(ul);
   }catch{if(seq===listSeq&&active()){health.textContent='n8n 관제 목록을 읽지 못했습니다. 다시 읽기로 확인해 주세요.';prev.disabled=page===0;}}
@@ -58,7 +61,7 @@ export function mountPipelineMonitor(client, owner, active) {
   if(seq!==detailSeq||!active())return;
   detail.replaceChildren(el('h3',row.name),el('p',row.active?'활성 워크플로':'비활성 워크플로'));
   const last=runs.data?.[0];
-  detail.append(el('p','최근 실행: '+(last?(label[last.status]??'알 수 없음'):runs.error?'조회 실패':'기록 없음')),el('p','산출 데이터 최신 상태: 미측정'));
+  detail.append(el('p','최근 실행: '+(last?(label[last.status]??'알 수 없음'):runs.error?'조회 실패':'기록 없음')));
   const graph=el('details');graph.append(el('summary','단계 연결'));
   const nodes=Array.isArray(def.data?.nodes)?def.data.nodes:[];
   const map=new Map(nodes.filter(x=>typeof x?.id==='string').map(x=>[x.id,typeof x.name==='string'?x.name:typeof x.type==='string'?x.type:x.id]));

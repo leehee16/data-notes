@@ -2,18 +2,18 @@ function el(tag,text){const n=document.createElement(tag);if(text!=null)n.textCo
 const states={searching:'탐색 중',choose:'택배사 확인 필요',confirmed:'확인됨',tracking:'추적 중',delivered:'배송 완료',unresolved:'미확인'};
 export function mountParcelTracker(client){
  const controller=new AbortController(),root=el('section'),form=el('form'), list=el('div'), status=el('p');
- root.className='parcel-tracker'; root.style.maxWidth='48rem'; form.style.cssText='display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:1rem 0'; list.style.cssText='display:grid; gap:1rem; overflow-wrap:anywhere'; status.setAttribute('role','status');
+ root.className='parcel-tracker workspace-section'; form.className='parcel-form'; list.className='parcel-list'; status.setAttribute('role','status');
  const input=el('input'), check=el('input'), label=el('label'), submit=el('button','번호 등록'), refresh=el('button','새로고침');
  input.style.cssText='flex:1 1 13rem; min-width:0';
  input.setAttribute('aria-label','송장·화물 번호');input.placeholder='송장번호 또는 직구 화물 번호';input.className='control';input.required=true;input.maxLength=56;
- check.type='checkbox';label.append(check,' 찾으면 추적 시작');submit.className='button';refresh.className='button';refresh.type='button';
+ check.type='checkbox';label.className='parcel-autostart';label.append(check,' 찾으면 추적 시작');submit.className='button';refresh.className='button';refresh.type='button';
  form.append(input,submit,label,refresh);root.append(el('h1','택배 추적'),form,status,list);
  const run=async(op)=>{try{const r=await op;if(r.error)throw r.error;return r.data;}catch(e){if(!controller.signal.aborted)status.textContent='처리하지 못했습니다. 저장소 연결 또는 번호를 확인해 주세요.';throw e;}};
  async function load(){
   try{
    const records=await run(client.from('parcel_lookups').select('id,number,state,candidates,selected_key,last_error').order('created_at',{ascending:false}).limit(50).abortSignal(controller.signal));
    if(controller.signal.aborted)return;
-   list.replaceChildren(...(records.length?records.map(render):[el('p','등록한 택배가 없습니다.')]));
+   list.replaceChildren(...(records.length?records.map(render):[Object.assign(el('p','등록한 택배가 없습니다. 송장번호를 넣고 번호 등록을 누르면 여기에 나타납니다.'),{className:'workspace-empty'})]));
   }catch{}
  }
  function render(row){
