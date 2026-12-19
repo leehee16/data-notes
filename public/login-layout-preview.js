@@ -41,16 +41,22 @@ function clear() {
   pose.y = 0;
   stage?.removeAttribute('data-turned');
 }
-region.addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse' || e.pointerType === 'pen') aim({x:e.clientX,y:e.clientY});
+function entersControl(point) {
+  return [...region.querySelectorAll('.face-control:not([hidden])')].some(control => {
+    const box = control.getBoundingClientRect();
+    if (!box.width || !box.height) return false;
+    const nx = (point.x - box.left - box.width / 2) / (box.width / 2);
+    const ny = (point.y - box.top - box.height / 2) / (box.height / 2);
+    return nx * nx + ny * ny <= 1;
+  });
+}
+window.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+  const next = {x:e.clientX,y:e.clientY};
+  aim(entersControl(next) ? null : next);
 }, {passive:true});
-region.addEventListener('pointerleave', () => aim(null));
-region.addEventListener('focusin', e => {
-  if (!e.target.matches(':focus-visible')) return;
-  const rect = e.target.getBoundingClientRect();
-  aim({x:rect.left + rect.width / 2,y:rect.top + rect.height / 2});
-});
-region.addEventListener('focusout', e => { if (!region.contains(e.relatedTarget)) aim(null); });
+document.documentElement.addEventListener('pointerleave', () => aim(null));
+region.addEventListener('focusin', () => aim(null));
 window.addEventListener('blur', clear);
 window.addEventListener('pagehide', clear);
 motion.addEventListener('change', clear);

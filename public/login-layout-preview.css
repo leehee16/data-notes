@@ -17,11 +17,8 @@
 .login-face { position: relative; width: 100%; color: var(--ink, #f7f3e9); }
 .login-face .brand-stage { display: block; width: 100%; pointer-events: none; }
 .login-face .brand-symbol { width: 100%; height: auto; fill: currentColor; overflow: visible; }
-.login-eye-ring {
-  fill: none; stroke: #fff; stroke-width: .65; transform: scale(1.31);
-  transform-box: fill-box; transform-origin: center;
-}
-.login-preview[data-known-browser] .login-eye-ring { stroke: #65e595; }
+.login-face .brand-face > .brand-eye-position:last-of-type > [data-part="eye"] { fill: #fff; }
+.login-preview[data-known-browser] .brand-face > .brand-eye-position:last-of-type > [data-part="eye"] { fill: #65e595; }
 .face-control {
   position: absolute; z-index: 1; transform: translate(-50%, -50%);
   width: max(44px, 25%); aspect-ratio: 1; padding: 0;
