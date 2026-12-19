@@ -1,0 +1,69 @@
+.login-preview {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: 1fr;
+  place-items: center;
+  background: var(--bg, #080807);
+  padding: max(64px, env(safe-area-inset-top)) 28px max(64px, env(safe-area-inset-bottom));
+}
+.login-home {
+  position: absolute;
+  inset-block-start: max(22px, env(safe-area-inset-top));
+  inset-inline-start: max(22px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--quiet, #bcb9ae);
+}
+.login-home:hover { background: var(--panel); color: var(--ink); }
+.login-grid {
+  display: grid;
+  grid-template-columns: 148px 248px;
+  align-items: center;
+  gap: clamp(2.5rem, 7vw, 5.75rem);
+  max-width: 100%;
+  margin-block: 0 5vh;
+}
+.login-brand { display: grid; place-items: center; color: var(--ink, #f7f3e9); }
+.login-brand .brand-symbol { width: 136px; height: auto; fill: currentColor; }
+.login-actions { position: relative; min-width: 0; }
+.passkey-action {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ink, #f7f3e9);
+  color: var(--bg, #080807);
+  font: 650 .98rem/1.4 var(--sans, system-ui);
+  cursor: pointer;
+}
+.passkey-action:hover { background: #fffdf8; }
+.passkey-action:active { background: #ded9cf; }
+.login-options {
+  min-height: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  margin-top: .5rem;
+  color: var(--quiet, #bcb9ae);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+.browser-status, .temporary { display: inline-flex; align-items: center; gap: .42rem; margin: 0; }
+.browser-dot { width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 50%; flex: none; }
+.temporary { min-height: 44px; cursor: pointer; }
+.temporary input { margin: 0; width: 13px; height: 13px; accent-color: var(--ink); }
+.login-preview :focus-visible { outline: 2px solid var(--focus, #ffd1a9); outline-offset: 4px; }
+.login-note { position: absolute; top: 100%; width: 100%; margin: 0; color: var(--quiet); font-size: .75rem; }
+@media (max-width: 600px) {
+  .login-grid { grid-template-columns: minmax(0, 248px); gap: 2.25rem; }
+  .login-brand .brand-symbol { width: 107px; }
+}

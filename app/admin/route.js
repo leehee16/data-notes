@@ -1,3 +1,4 @@
+import { renderLoginLayoutPreview } from '../../lib/login-layout-preview';
 import { renderWorkspace } from '../../lib/workspace-shell';
 import { siteHeader } from '../../lib/site-header';
 import { readFile } from 'node:fs/promises';
@@ -9,6 +10,9 @@ import { publicSiteOrigin } from '../../lib/public-url';
 
 export const dynamic='force-dynamic';
 export async function GET(request){
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'review/passkey-login-ui') {
+    return renderLoginLayoutPreview();
+  }
   const view = new URL(request.url).searchParams.get('view');
   if (view === 'new') return renderWorkspace('새 글', {compose:true});
   if (view === 'editor') return renderWorkspace('글 관리');
