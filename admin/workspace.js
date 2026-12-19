@@ -1,4 +1,5 @@
 import { mountDashboardLayout } from './dashboard-layout.js';
+import { mountParcelTracker } from './parcel-tracker.js';
 import { mountActivityTracker } from './activity-tracker.js';
 import { createClient } from './vendor/editor-deps.js';
 import { createCollectionMonitor } from './collection-monitor.js';
@@ -12,10 +13,12 @@ const { url, key } = document.body.dataset;
 const signIn = '/data-notes/admin/';
 const workspaceUrl = '/data-notes/workspace/';
 const quickUrl = '/data-notes/clipboard/';
+const parcelUrl = '/data-notes/parcels/';
 const trackerUrl = '/data-notes/trackers/';
 const collectionUrl = '/data-notes/collection/';
 const views = new Map([
   ['dashboard', ['대시보드', workspaceUrl]],
+  ['parcels', ['택배 추적', parcelUrl]],
   ['tracker', ['기록 잔디', trackerUrl]],
   ['collection', ['데이터 수집 관제', collectionUrl]],
   ['clipboard', ['클립보드', quickUrl]],
@@ -27,6 +30,7 @@ function locationView(url = new URL(location.href)) {
   const path = url.pathname.replace(/\/$/, '') + '/';
   if (path === workspaceUrl) return 'dashboard';
   if (path === quickUrl) return 'clipboard';
+  if (path === parcelUrl) return 'parcels';
   if (path === trackerUrl) return 'tracker';
   if (path === collectionUrl) return 'collection';
   const view = url.searchParams.get('view');
@@ -204,7 +208,7 @@ function showView(view) {
   if (!owner || activeView === view) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
   draftPanels.get(activeView)?.controller?.leave();
-  if (activeView === 'collection' || activeView === 'tracker') disposeCards();
+  if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels') disposeCards();
   activeView = view;
   const [label] = views.get(view);
   document.title = label;
@@ -213,6 +217,11 @@ function showView(view) {
     else item.removeAttribute('aria-current');
   }
   if (view === 'editor') showDraftView(view);
+  else if (view === 'parcels') {
+    disposeCards();
+    trackerView = mountParcelTracker(client);
+    viewRoot.replaceChildren(trackerView.element);
+  }
   else if (view === 'tracker') {
     disposeCards();
     trackerView = mountActivityTracker(client, new URL(location.href).searchParams.get('tracker'));
