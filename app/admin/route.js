@@ -11,7 +11,11 @@ import { publicSiteOrigin } from '../../lib/public-url';
 export const dynamic='force-dynamic';
 export async function GET(request){
   if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'review/passkey-login-ui') {
-    return renderLoginLayoutPreview({ knownBrowser: new URL(request.url).searchParams.get('browser') === 'known' });
+    const params = new URL(request.url).searchParams;
+    return renderLoginLayoutPreview({
+      knownBrowser: params.get('browser') === 'known',
+      signedIn: params.get('session') === 'active'
+    });
   }
   const view = new URL(request.url).searchParams.get('view');
   if (view === 'new') return renderWorkspace('새 글', {compose:true});

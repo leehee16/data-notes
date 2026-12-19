@@ -1,5 +1,5 @@
-const stage = document.querySelector('.login-brand .brand-stage');
-const region = document.querySelector('.login-actions');
+const stage = document.querySelector('.login-face .brand-stage');
+const region = document.querySelector('.login-face');
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const pose = { x:0, y:0 };
@@ -14,10 +14,9 @@ function paint(now) {
   const face = stage.getBoundingClientRect();
   const dx = point ? point.x - face.left - face.width / 2 : 0;
   const dy = point ? point.y - face.top - face.height / 2 : 0;
-  // The face turns much more here than the small header logo. Use distance on
-  // both axes so moving across the button and down to the options is visible.
-  const x = clamp(dx / 290, -1, 1);
-  const y = clamp(dy / 92, -1, 1);
+  // Look toward each fixed hit target without moving the buttons with the drawing.
+  const x = clamp(dx / (face.width * .4), -1, 1);
+  const y = clamp(dy / (face.height * .43), -1, 1);
   pose.x += (x - pose.x) * w;
   pose.y += (y - pose.y) * w;
   if (Math.hypot(x - pose.x, y - pose.y) < .008) { pose.x = x; pose.y = y; }
@@ -56,8 +55,17 @@ window.addEventListener('blur', clear);
 window.addEventListener('pagehide', clear);
 motion.addEventListener('change', clear);
 
-for (const action of region.querySelectorAll('button')) {
-  action.addEventListener('click', () => {
-    document.querySelector('#login-note').textContent = '실제 로그인은 연결되어 있지 않습니다.';
-  });
-}
+const note = document.querySelector('#login-note');
+const once = region.querySelector('[data-action="one-time"]');
+const signIn = region.querySelector('[data-action="sign-in"]');
+const signOut = region.querySelector('[data-action="sign-out"]');
+
+once.addEventListener('click', () => { note.textContent = '일회용 로그인 화면입니다. 인증은 연결되어 있지 않습니다.'; });
+signIn.addEventListener('click', () => { note.textContent = '패스키 로그인 화면입니다. 인증은 연결되어 있지 않습니다.'; });
+signOut.addEventListener('click', () => {
+  signOut.hidden = true;
+  once.disabled = false;
+  signIn.disabled = false;
+  signIn.focus();
+  note.textContent = '로그아웃 후 화면입니다.';
+});
