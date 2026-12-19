@@ -5,6 +5,7 @@ import { Liquid } from 'liquidjs';
 import { publicSettings,publicationSettings } from '../../lib/settings';
 
 import { googleAvailable, callbackForRequest } from '../../lib/google-login';
+import { publicSiteOrigin } from '../../lib/public-url';
 
 export const dynamic='force-dynamic';
 export async function GET(request){
@@ -12,9 +13,10 @@ export async function GET(request){
   if (view === 'new') return renderWorkspace('새 글', {compose:true});
   if (view === 'editor') return renderWorkspace('글 관리');
   const site={blog_admin:await publicSettings(), next_app:true, header_html:siteHeader('로그인'), preview_publication:Boolean(await publicationSettings())};
-  // This project already accepts its Pages admin URL and serves the implicit recovery handler there.
+  // Recovery mail returns to this app's admin page, which handles the implicit recovery hash.
+  // The URL must be listed in Supabase Auth Redirect URLs; otherwise Supabase falls back to its Site URL.
   if (site.blog_admin.url === 'https://wdbkbzholdoenplilwni.supabase.co') {
-    site.recovery_redirect = 'https://leehee16.github.io/data-notes/admin/';
+    site.recovery_redirect = publicSiteOrigin() + '/data-notes/admin/';
   }
   const callback = callbackForRequest(request);
   if (callback && await googleAvailable(site.blog_admin)) {

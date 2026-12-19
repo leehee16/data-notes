@@ -1,6 +1,3 @@
--- n8n 안의 관제 워크플로가 쓰는 전용 쓰기 함수.
--- 호출하는 역할은 테이블 권한 없이 이 함수 하나만 실행한다. 소유자·소스·관측 시각은
--- 함수 안에서 고정하므로 호출 쪽이 다른 계정이나 소스로 쓸 수 없다.
 create or replace function public.pipeline_ingest_n8n(p_payload jsonb)
 returns jsonb
 language plpgsql
@@ -49,7 +46,6 @@ begin
 
  perform public.pipeline_ingest(c_owner, c_source, v_inventory, v_runs, v_complete, v_now);
 
- -- 실행 기록은 30일만 둔다(사용량 기록과 같은 기준).
  delete from public.pipeline_run_history
  where owner_id = c_owner and source_id = c_source
   and coalesce(stopped_at, started_at) < v_now - interval '30 days';
@@ -66,6 +62,4 @@ end;
 $$;
 
 revoke all on function public.pipeline_ingest_n8n(jsonb) from public, anon, authenticated, service_role;
-
--- 실행 권한은 따로 부여한다(n8n의 기존 "Postgres account" 자격증명 역할):
---   grant execute on function public.pipeline_ingest_n8n(jsonb) to quota_ingest;
+grant execute on function public.pipeline_ingest_n8n(jsonb) to quota_ingest;
