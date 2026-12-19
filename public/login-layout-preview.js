@@ -56,6 +56,8 @@ window.addEventListener('blur', clear);
 window.addEventListener('pagehide', clear);
 motion.addEventListener('change', clear);
 
-region.querySelector('.passkey-action').addEventListener('click', () => {
-  document.querySelector('#login-note').textContent = '화면 미리보기입니다. 실제 로그인은 연결되어 있지 않습니다.';
-});
+for (const action of region.querySelectorAll('button')) {
+  action.addEventListener('click', () => {
+    document.querySelector('#login-note').textContent = '실제 로그인은 연결되어 있지 않습니다.';
+  });
+}
