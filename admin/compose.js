@@ -4,8 +4,8 @@ import { mountDraftEditor } from './draft-editor.js';
 const access = document.querySelector('#access-status');
 const root = document.querySelector('#private-workspace');
 const { url, key } = document.body.dataset;
-const login = '/data-notes/admin/';
-const list = '/data-notes/admin/?view=editor';
+const login = '/admin/';
+const list = '/admin/?view=editor';
 const returnKey = 'data-notes-return-to-workspace-view';
 let editor, owner, closed = false;
 

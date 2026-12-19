@@ -16,7 +16,7 @@ export async function GET(request){
   // Recovery mail returns to this app's admin page, which handles the implicit recovery hash.
   // The URL must be listed in Supabase Auth Redirect URLs; otherwise Supabase falls back to its Site URL.
   if (site.blog_admin.url === 'https://wdbkbzholdoenplilwni.supabase.co') {
-    site.recovery_redirect = publicSiteOrigin() + '/data-notes/admin/';
+    site.recovery_redirect = publicSiteOrigin() + '/admin/';
   }
   const callback = callbackForRequest(request);
   if (callback && await googleAvailable(site.blog_admin)) {
@@ -24,7 +24,7 @@ export async function GET(request){
   }
   const template=await readFile(process.cwd()+'/admin/index.html','utf8');
   const engine=new Liquid();
-  engine.registerFilter('relative_url',p=>'/data-notes'+p.replace(/^\/admin\/(editor\.js|recovery\.js|editor\.css)$/,'/admin-assets/$1'));
+  engine.registerFilter('relative_url',p=>p.replace(/^\/admin\/(editor\.js|recovery\.js|editor\.css)$/,'/admin-assets/$1'));
   const markup=await engine.parseAndRender(template.replace(/^---[\s\S]*?---\s*/,''),{site});
   return new Response(markup,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}});
 }

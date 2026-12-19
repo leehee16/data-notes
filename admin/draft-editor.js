@@ -184,7 +184,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
         if (error) throw error;
         if (current !== row) return;
         const link = document.createElement('a');
-        link.href = new URL('/data-notes/notes/published-' + row.id + '/', location.origin);
+        link.href = new URL('/notes/published-' + row.id + '/', location.origin);
         link.textContent = '발행한 글 보기';
         output.replaceChildren(link);
       } catch {

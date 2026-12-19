@@ -106,7 +106,7 @@ async function sessionChanged(session) {
   const user = session?.user;
   const next = user?.app_metadata?.blog_admin === true ? user.id : null;
   if (next && isNext && !stayInEditor) {
-    location.replace('/data-notes/workspace/');
+    location.replace('/workspace/');
     return;
   }
   if (owner === next && next) return;
@@ -228,7 +228,7 @@ if (!key.startsWith('sb_publishable_') || !url) {
         if (!lockLogin(google, 'Google로 이동하고 있습니다…')) return;
         try {
           const redirectTo = google.dataset.callback;
-          if (redirectTo !== location.origin + '/data-notes/admin/google/callback/') throw new Error();
+          if (redirectTo !== location.origin + '/admin/google/callback/') throw new Error();
           sessionStorage.setItem('data-notes-google-start', String(Date.now()));
           const result = await client.auth.signInWithOAuth({provider:'google', options:{redirectTo}});
           if (result.error) throw result.error;
