@@ -13,7 +13,6 @@ export async function GET(request){
   if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'review/passkey-login-ui') {
     const params = new URL(request.url).searchParams;
     return renderLoginLayoutPreview({
-      knownBrowser: params.get('browser') === 'known',
       signedIn: params.get('session') === 'active'
     });
   }

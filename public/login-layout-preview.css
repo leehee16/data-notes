@@ -9,7 +9,6 @@
   display: grid; place-items: center; width: 44px; height: 44px;
   border-radius: 50%; color: var(--quiet, #bcb9ae);
 }
-.login-home:hover { background: var(--panel); color: var(--ink); }
 .login-grid {
   --face-size: clamp(204px, 61vw, 260px);
   width: var(--face-size); max-width: 100%; position: relative; margin-block: 0 5vh;
@@ -17,35 +16,15 @@
 .login-face { position: relative; width: 100%; color: var(--ink, #f7f3e9); }
 .login-face .brand-stage { display: block; width: 100%; pointer-events: none; }
 .login-face .brand-symbol { width: 100%; height: auto; fill: currentColor; overflow: visible; }
-.login-crease { opacity: 0; }
-.login-browser-dot {
-  width: 7px; height: 7px; border-radius: 50%; background: currentColor;
-  display: block; position: absolute; top: 44%; left: calc(100% + 8px); pointer-events: none;
-}
-.login-browser-dot[hidden] { display: none; }
 .login-face .brand-face [data-part="eye"] {
   transform-box: fill-box; transform-origin: center;
 }
 @media (prefers-reduced-motion: no-preference) {
   .login-face .brand-face [data-part="eye"] { animation: login-face-blink 4.2s ease-in-out .5s infinite; }
-  .login-crease { transition: opacity 100ms ease-out; }
 }
 @keyframes login-face-blink {
   0%, 6%, 100% { transform: scaleY(1); }
   2.5%, 3.5% { transform: scaleY(.09); }
-}
-/* Only the selected eye squints. The SVG as a whole never follows the cursor. */
-.login-face:has(.face-control--left:focus-visible) .brand-eye-position:first-of-type [data-part="eye"],
-.login-face:has(.face-control--right:focus-visible) .brand-eye-position:last-of-type [data-part="eye"] {
-  animation: none; transform: scaleY(.25);
-}
-.login-face:has(:is(.face-control--left,.face-control--right):focus-visible) .login-crease { opacity: 1; }
-@media (hover:hover) {
-  .login-face:has(.face-control--left:not(:disabled):hover) .brand-eye-position:first-of-type [data-part="eye"],
-  .login-face:has(.face-control--right:not(:disabled):hover) .brand-eye-position:last-of-type [data-part="eye"] {
-    animation: none; transform: scaleY(.25);
-  }
-  .login-face:has(:is(.face-control--left,.face-control--right):not(:disabled):hover) .login-crease { opacity: 1; }
 }
 .face-control {
   position: absolute; z-index: 1; transform: translate(-50%, -50%);
@@ -65,7 +44,5 @@
 }
 .face-control--logout span { bottom: auto; top: calc(100% + 8px); }
 .face-control:focus-visible span { display: block; }
-@media (hover:hover) { .face-control:not(:disabled):hover span { display: block; } }
 .login-preview :focus-visible { outline: 2px solid var(--focus, #ffd1a9); outline-offset: 3px; }
 .login-note { position: absolute; top: 100%; inset-inline: 0; margin: 14px 0 0; text-align: center; color: var(--quiet); font-size: .75rem; }
-.login-sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; overflow: hidden; }
