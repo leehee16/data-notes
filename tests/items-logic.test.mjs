@@ -35,3 +35,24 @@ test('money and KST day', () => {
   assert.equal(money(null), '');
   assert.equal(kstDay('2026-12-20T15:00:00Z'), '2026-12-21');
 });
+
+test('product enrichment: title, kind hint, search and category filter', async () => {
+  const {CATEGORIES, categoryLine, itemMatches, splitList} = await import('../admin/items-logic.js');
+  const product = {name:'杜克RS2棘轮螺丝刀', short_name:'라쳇 드라이버', aliases:['Duke RS2'], category:'공구', subcategory:'수공구', tags:['드라이버'], kind_hint:'durable'};
+  const [g] = groupCandidates([rows[2]], key => key === 'name:케이스' ? product : null);
+  assert.equal(g.title, '라쳇 드라이버');
+  assert.equal(g.name, '케이스');
+  assert.equal(defaultKind(g), 'durable');
+  assert.ok(matches(g, 'duke', 'all', '공구'));
+  assert.ok(matches(g, '드라이버', 'all'));
+  assert.ok(!matches(g, '', 'all', '식품'));
+  assert.equal(categoryLine(product), '공구 › 수공구');
+  assert.deepEqual(splitList(' a, b ,a,\nc,,'), ['a', 'b', 'c']);
+  assert.ok(CATEGORIES.includes('도서·음반') && CATEGORIES.includes('담배'));
+  assert.ok(itemMatches({name:'x', tags:['작업실']}, product, '작업실'));
+  assert.ok(itemMatches({name:'x'}, product, 'rs2', '공구'));
+  assert.ok(!itemMatches({name:'x'}, product, '', '식품'));
+  const [plain] = groupCandidates([rows[0], rows[1]]);
+  assert.equal(plain.title, '원두 1kg');
+  assert.equal(defaultKind(plain), 'consumable');
+});
