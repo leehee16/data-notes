@@ -784,6 +784,10 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     track.append(trashSide, content, keepSide);
     entry.classList.add('clipboard-swipe-row');
     entry.append(track);
+    // 사람이 이 행을 만진 직후에만 확정 (배치가 바뀌며 저절로 붙는 경우 막기)
+    let touchedAt = 0;
+    const touch = () => { touchedAt = Date.now(); };
+    for (const type of ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel']) track.addEventListener(type, touch, {passive:true});
     track.addEventListener('scroll', () => {
       const offset = track.scrollLeft - content.offsetLeft;
       if (Math.abs(offset) < 1) {
@@ -799,7 +803,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       for (const item of entries) {
         // 사용자가 실제로 민 경우에만 (숨김·폭 0 상태의 오작동 방지)
         if (item.intersectionRatio < .95 || track.hasAttribute('data-committed') ||
-            !entry.hasAttribute('data-swipe') || !item.boundingClientRect.width) continue;
+            !entry.hasAttribute('data-swipe') || !item.boundingClientRect.width ||
+            Date.now() - touchedAt > 1500) {
+          if (item.intersectionRatio >= .95 && !track.hasAttribute('data-committed') && Date.now() - touchedAt > 1500) alignTrack(track);
+          continue;
+        }
         track.setAttribute('data-committed', '');
         settleSwipe(entry, track, content, row, item.target.dataset.op);
       }
