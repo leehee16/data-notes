@@ -26,9 +26,10 @@
 | 배송(택배 추적) | hojin-apps `parcel_lookups`의 고른 택배사 기록. 첫 단계, 마지막 단계, 완료·반송·취소만 | 브라우저, 소유자 RLS |
 | 기록 잔디 | hojin-apps `tracker_entries_v2` | 브라우저, 소유자 RLS |
 | 글 | hojin-apps `blog_drafts`(휴지통 제외)의 만든 때 | 브라우저, 소유자 RLS |
-| 주문·결제, 배송 | hojin-dw `timeline_silver.orders`(주문 한 건이 하나), `order_events`(`paid`는 주문과 겹쳐서 뺀다) | 엣지 함수 `timeline-events` |
+| 주문·결제 | hojin-dw 결제 표: `purchase_members`의 대표 주문 하나가 구매 한 건, 금액과 결제수단은 `payment_events`, 환불은 돌아온 날의 따로 사건. 결제 표에 아직 없는 Gmail 거래 메일(`mail_triage`)은 같은 결제의 메일을 하나로 묶어 '거래'로 | 엣지 함수 `timeline-events` |
+| 배송 | hojin-dw `order_events`. 같은 구매의 같은 날 같은 사건은 하나 | 엣지 함수 |
 | 생활 기록 | hojin-dw `timeline_silver.facts` | 엣지 함수 |
-| 메일 | hojin-dw `timeline_silver.mail_triage`의 확인 필요·거래·계정 알림·채용 | 엣지 함수 |
+| 메일 | hojin-dw `mail_triage`의 계정 일(가입·탈퇴·해지·비밀번호·등록)만. 로그인 경고·인증 코드·채용 추천·확인 필요 알림은 뺀다 | 엣지 함수 |
 
 ## hojin-dw 연결
 
@@ -42,3 +43,8 @@
 - hojin-dw에 있는 출처(예: 네이버 메일 파싱 결과, '내 물건' 모델): `timeline_gold.list_events`에 `union all` 한 덩어리를 더하고, 새 묶음이면 엣지 함수의 `SOURCES`와 `admin/timeline-events.js`의 `SOURCES`·`WAREHOUSE_SOURCES`에 한 줄씩 더한다.
 - hojin-apps에 있는 출처: `admin/timeline-events.js`에 `fromXxx(rows)` 하나를 만들고 `admin/timeline.js`의 `readApps`에서 읽는다.
 - `ref`에 원본 테이블과 키를 넣어 두면 나중에 상세 화면이나 '내 물건'과 이을 수 있다.
+
+## 새로 들어오는 기록
+
+골드 함수는 뷰와 표를 그때그때 읽는다. 쿠팡·네이버페이 API, 네이버 메일 수집, Gmail 분류 루틴이 새 줄을 넣으면 따로 손대지 않아도 다음 조회부터 보인다.
+Gmail 거래 메일은 아직 주문 표로 들어가지 않아서, 결제 표에 같은 날 같은 금액이 생기기 전까지는 메일 쪽 '거래'로 보인다.
