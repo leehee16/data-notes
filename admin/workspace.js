@@ -10,6 +10,7 @@ import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
 import { mountClipboard } from './clipboard.js';
 import { mountTimeline } from './timeline.js';
+import { mountItems } from './items.js';
 
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
@@ -21,9 +22,11 @@ const parcelUrl = '/parcels/';
 const trackerUrl = '/trackers/';
 const collectionUrl = '/collection/';
 const timelineUrl = '/timeline/';
+const itemsUrl = '/items/';
 const views = new Map([
   ['dashboard', ['대시보드', workspaceUrl]],
   ['timeline', ['타임라인', timelineUrl]],
+  ['items', ['물건', itemsUrl]],
   ['parcels', ['택배 추적', parcelUrl]],
   ['tracker', ['기록 잔디', trackerUrl]],
   ['collection', ['데이터 수집 관제', collectionUrl]],
@@ -40,6 +43,7 @@ function locationView(url = new URL(location.href)) {
   if (path === trackerUrl) return 'tracker';
   if (path === collectionUrl) return 'collection';
   if (path === timelineUrl) return 'timeline';
+  if (path === itemsUrl) return 'items';
   const view = url.searchParams.get('view');
   if (path === signIn && view === 'editor') return view;
   return null;
@@ -236,7 +240,7 @@ function showView(view) {
   if (!owner || activeView === view) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
   draftPanels.get(activeView)?.controller?.leave();
-  if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels' || activeView === 'timeline') disposeCards();
+  if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels' || activeView === 'timeline' || activeView === 'items') disposeCards();
   activeView = view;
   const [label] = views.get(view);
   document.title = label;
@@ -258,6 +262,11 @@ function showView(view) {
   else if (view === 'timeline') {
     disposeCards();
     trackerView = mountTimeline(client);
+    viewRoot.replaceChildren(trackerView.element);
+  }
+  else if (view === 'items') {
+    disposeCards();
+    trackerView = mountItems(client);
     viewRoot.replaceChildren(trackerView.element);
   }
   else if (view === 'collection') showCollection();

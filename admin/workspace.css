@@ -728,3 +728,23 @@ button.draft-row-title:hover { text-decoration:underline; }
   .timeline-view { --tl-time:2.7rem; --tl-gap:.4rem; padding-inline:.7rem; }
   .timeline-event > .timeline-time { font-size:.7rem; }
 }
+
+/* 물건 대장 */
+.items-view { width:100%; max-width:44rem; margin-top:1rem; padding:clamp(.75rem,3vw,1.05rem); }
+.items-view h1 { margin:0 0 .35rem; font-size:clamp(1.2rem,2.5vw,1.55rem); }
+.items-tabs, .items-tools, .items-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.items-tabs { margin:.5rem 0 .75rem; }
+.items-tabs .chip { padding:.4rem .8rem; font-size:.85rem; }
+.items-tabs [aria-selected="true"] { background:var(--ink); color:var(--bg); }
+.items-tools .control[type="search"] { flex:1 1 12rem; min-width:0; }
+.items-list { display:grid; gap:0; overflow-wrap:anywhere; }
+.items-card { padding:.7rem 0; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+.items-card h2 { margin:0; font-size:.95rem; }
+.items-card p { margin:.2rem 0; font-size:.85rem; }
+.items-meta, .items-detail { color:var(--quiet); }
+.items-note { color:var(--quiet); font-style:italic; }
+.items-actions { margin-top:.45rem; }
+.items-actions .control { flex:0 1 auto; min-width:0; }
+.items-actions input.control { flex:1 1 9rem; }
+.items-accept { background:var(--ink); color:var(--bg); }
+.items-more { margin-top:.75rem; }
