@@ -188,8 +188,10 @@ export function createValueStrip(client, copy) {
   const row = el('div', null, 'clipboard-values-row');
   strip.append(heading, row);
   async function load(signal) {
-    const {data, error} = await client.from('clipboard_item_insights').select('clipboard_item_id,title,tags,dedupe_key,sensitivity,updated_at')
-      .eq('status', 'done').eq('category', 'personal_value').neq('sensitivity', 'secret')
+    // 휴지통에 간 값은 띄우지 않음
+    const {data, error} = await client.from('clipboard_item_insights')
+      .select('clipboard_item_id,title,tags,dedupe_key,sensitivity,updated_at,clipboard_items!inner(deleted_at)')
+      .eq('status', 'done').eq('category', 'personal_value').neq('sensitivity', 'secret').is('clipboard_items.deleted_at', null)
       .order('updated_at', {ascending:false}).limit(50).abortSignal(signal);
     if (error) { strip.hidden = true; return; }
     const seen = new Set();

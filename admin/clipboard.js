@@ -917,6 +917,23 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           expand.append(iconPath('clipboard-archive-icon', 'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4'));
           entry.append(expand);
         }
+        if (quick && mode === 'trash' && row.deleted_at && crudAvailable) {
+          // 휴지통에서는 상세를 열지 않고 바로 되살리기
+          const back = action(null, async () => {
+            back.disabled = true;
+            const {data, error} = await client.from(table).update({deleted_at:null})
+              .eq('user_id', owner).eq('id', row.id).not('deleted_at', 'is', null).select('id');
+            if (disposed) return;
+            copyMessage.toggleAttribute('data-error', Boolean(error || !data?.length));
+            copyMessage.textContent = error || !data?.length ? '되살리지 못했습니다.' : '되살렸습니다.';
+            refresh();
+          });
+          back.classList.add('clipboard-archive-action', 'clipboard-restore-action');
+          back.title = '되살리기';
+          back.setAttribute('aria-label', back.title);
+          back.append(iconPath('clipboard-archive-icon', 'M4 10a8 8 0 1 1 2.3 5.7M4 4v6h6'));
+          entry.insertBefore(back, entry.lastElementChild);
+        }
         if (swipeable) wrapSwipe(entry, row);
         return entry;
       }));
@@ -924,7 +941,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     }
     listStatus.textContent = recent.length ? (merged ? `중복 ${merged}개는 숨겼어요.` : '') : term ? '검색 결과가 없습니다.' :
       mode === 'trash' ? '휴지통이 비어 있습니다.' :
-      mode === 'archive' ? '아직 보관한 항목이 없습니다.' : '아직 저장한 항목이 없습니다.';
+      mode === 'archive' ? '아직 보관한 항목이 없습니다.' :
+      crudAvailable ? '목록이 비었습니다. 지운 항목은 휴지통에서 30일 동안 되살릴 수 있어요.' : '아직 저장한 항목이 없습니다.';
     pager?.update(page, rows.length > limit);
   }
 
