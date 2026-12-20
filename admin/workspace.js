@@ -174,8 +174,14 @@ async function showWorkspace() {
   nav.append(...menu);
   const passkey = location.origin === 'https://hojinlee.com' && window.PublicKeyCredential && !isOneTime() ? button('패스키 등록') : null;
   actions.append(nav);
-  if (passkey) actions.append(passkey);
-  actions.append(out);
+  // 자주 안 쓰는 계정 동작은 "더보기" 안으로
+  const more = el('details', null, 'workspace-more');
+  const moreLabel = el('summary', '더보기', 'button');
+  const moreMenu = el('div', null, 'workspace-more-menu');
+  if (passkey) moreMenu.append(passkey);
+  moreMenu.append(out);
+  more.append(moreLabel, moreMenu);
+  actions.append(more);
   toolbar.append(actions);
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
@@ -374,7 +380,7 @@ async function showCards(quick) {
   }
 
   const card = createQuotaCard();
-  const summary = createCollectionMonitor({description:collectionDescription, href:collectionUrl});
+  const summary = createCollectionMonitor({description:'', href:collectionUrl});
   let pipelineRows = [];
   dashboardRequest = new AbortController();
   cardPanel.append(mountDashboardLayout({client,owner,trackerUrl,signal:dashboardRequest.signal,widgets:[

@@ -33,7 +33,7 @@ export function createCollectionMonitor({description, href, onSelect}) {
   title.id = 'collection-monitor-title';
   element.setAttribute('aria-labelledby', title.id);
   const head = el('header', null, 'workspace-section-head collection-monitor-head');
-  const subtitle = el('p', description, 'collection-monitor-subtitle');
+  const subtitle = description ? el('p', description, 'collection-monitor-subtitle') : document.createDocumentFragment();
   const refresh = createRefreshButton('수집 상태 새로고침');
   head.append(title, refresh.element);
   const sources = el('ul', null, 'collection-monitor-sources');
