@@ -1,5 +1,5 @@
 import { createClipboardMemo } from './clipboard-memo.js';
-import { createCategoryFilter, createValueStrip, idsForCategory, loadInsights, renderInsightPanel, rowBadges, rowTitle } from './clipboard-insight.js';
+import { codeCategories, createCategoryFilter, createValueStrip, idsForCategory, loadInsights, renderInsightPanel, rowBadges, rowTitle } from './clipboard-insight.js';
 import { createListPager, listPageSize, revealPageTop } from './design/list-pager.js';
 import { createRefreshButton } from './design/refresh-button.js';
 
@@ -232,7 +232,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   scroll.append(listStatus, copyMessage, list);
   if (pager) scroll.append(pager.element);
   saved.append(copyHead);
-  let mode = 'all', trashTab, categoryFilter = '', valueStrip;
+  let mode = 'all', trashTab, categoryFilter = '', valueStrip, categoryBar;
   let crudAvailable = null;
   const detail = quick ? node('dialog', null, 'clipboard-detail') : null;
   let detailText, detailTitle, detailResult, detailAiBody, detailMemo, detailRequest, detailActions, detailStatus, openRow, mutation;
@@ -256,7 +256,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     detailAiBody = node('div', null, 'clipboard-ai-result');
     detailResult.append(aiHeading, detailAiBody);
     const memos = node('div', null, 'clipboard-memo-grid');
-    memos.append(detailMemo.element, detailResult);
+    memos.append(detailResult, detailMemo.element);
     detailActions = node('div', null, 'clipboard-detail-actions');
     detailStatus = node('p', null, 'clipboard-detail-status');
     detailStatus.setAttribute('role', 'status');
@@ -309,16 +309,14 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       resetList();
       refresh();
     }
-    const category = createCategoryFilter(value => {
+    categoryBar = createCategoryFilter(client, value => {
       if (value === categoryFilter) return;
       categoryFilter = value;
       resetList();
       refresh();
     });
-    const filters = node('div', null, 'clipboard-filters');
-    filters.append(search, category);
     valueStrip = createValueStrip(client, copyText);
-    saved.append(valueStrip.element, filters);
+    saved.append(valueStrip.element, search, categoryBar.element);
 
   }
   saved.append(scroll);
@@ -607,6 +605,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         const entry = node('li', null, 'clipboard-row');
         if (row.insight?.keep) entry.dataset.keep = row.insight.keep;
         const text = node('span', row.content, 'clipboard-text');
+        if (codeCategories.has(row.insight?.category)) text.classList.add('clipboard-text-code');
         const heading = rowTitle(row.insight, row.content);
         const stamp = node('time', time.format(new Date(row.created_at)), 'clipboard-date');
         stamp.dateTime = row.created_at;
@@ -650,9 +649,10 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           removed.dateTime = row.deleted_at;
           meta.append(removed);
         }
-        meta.append(...rowBadges(row.insight));
+        const tags = node('span', null, 'clipboard-row-tags');
+        tags.append(...rowBadges(row.insight));
         if (heading) body.append(heading);
-        body.append(text, meta);
+        body.append(text, tags, meta);
         copy.setAttribute('aria-label', '항목 복사');
         copy.append(body, feedback);
         preview?.bind(copy, row.content);
@@ -776,6 +776,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           shownPage = page;
           render(rows);
           if (valueStrip) void valueStrip.load(controller.signal).catch(() => {});
+          if (categoryBar) void categoryBar.load(controller.signal).catch(() => {});
           if (revealOnRender && rows.length) revealPageTop(list, revealOnRender === 'button');
           revealOnRender = null;
           const now = new Date();
