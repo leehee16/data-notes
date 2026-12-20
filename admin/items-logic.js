@@ -137,3 +137,32 @@ export function itemMatches(item, product, query, category = 'all', have = 'all'
   return [item.name, item.location, item.note, ...(item.tags ?? []), ...productText(product)]
     .some(t => String(t ?? '').toLowerCase().includes(q));
 }
+
+// 조사 기록: 제품마다 가장 최근 것 하나.
+export function latestResearch(rows) {
+  const out = new Map();
+  for (const r of rows) {
+    const prev = out.get(r.product_id);
+    if (!prev || String(r.requested_at) > String(prev.requested_at)) out.set(r.product_id, r);
+  }
+  return out;
+}
+
+// 산 날(KST) + 보증 개월 수 → 보증 끝나는 날(YYYY-MM-DD). 날짜가 없으면 ''.
+export function warrantyUntil(acquiredAt, months) {
+  const day = kstDay(acquiredAt);
+  const m = Number(months);
+  if (!day || !Number.isInteger(m) || m <= 0) return '';
+  const [y, mo, d] = day.split('-').map(Number);
+  const end = new Date(Date.UTC(y, mo - 1 + m, d));
+  if (end.getUTCDate() !== d) end.setUTCDate(0); // 달 끝을 넘으면 그 달 마지막 날
+  return end.toISOString().slice(0, 10);
+}
+
+// 조사 출처 주소는 https만 링크로.
+export function safeUrl(url) {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === 'https:' ? u.href : '';
+  } catch { return ''; }
+}
