@@ -50,6 +50,11 @@ const trashIcon = 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3';
 const restoreIcon = 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5';
 const expandIcon = 'm6 9 6 6 6-6';
 const undoDelay = 5000;
+// 휴지통 송장은 옮긴 지 30일 뒤 DB 예약 작업(parcel-trash-purge)이 지움
+const trashDays = 30;
+export function daysLeft(deletedAt, now = Date.now()) {
+  return Math.ceil((Date.parse(deletedAt) + trashDays * 864e5 - now) / 864e5);
+}
 const columns = 'id,number,state,candidates,selected_key,last_error,created_at';
 
 // 한 송장의 요약: 택배사, 마지막 배송 기록, 기준 시각
@@ -220,6 +225,10 @@ export function mountParcelTracker(client) {
       when.title = (trashed ? '휴지통으로 옮긴 시각 ' : '') + displayTime(stamp) + ' KST';
       meta.append(when);
     }
+    if (trashed) {
+      const left = daysLeft(row.deleted_at);
+      meta.append(el('span', left > 0 ? `${left}일 뒤 삭제` : '곧 삭제', 'parcel-note'));
+    }
     main.append(title, meta, icon('parcel-chevron', expandIcon));
     line.append(main);
 
@@ -267,7 +276,7 @@ export function mountParcelTracker(client) {
     if (row.last_error === 'unsupported_number') detail.append(el('p', '이 번호는 택배넷 조회 형식이 아니에요. 운송장번호를 확인해 주세요.'));
     else if (row.state === 'searching') detail.append(el('p', row.last_error === 'awaiting_worker'
       ? '번호를 저장했어요. 자동 조회 결과를 기다리는 중입니다.' : '아직 배송 기록이 없어요. 자동으로 다시 조회합니다.'));
-    if (trashed) detail.append(el('p', '휴지통에 있는 동안은 조회하지 않아요. 되살리면 다시 조회합니다.', 'parcel-quiet'));
+    if (trashed) detail.append(el('p', '휴지통에 있는 동안은 조회하지 않아요. 30일이 지나면 지워지고, 그 전에 되살리면 다시 조회합니다.', 'parcel-quiet'));
     const actions = el('div', null, 'parcel-actions');
     const choose = async key => {
       try {
