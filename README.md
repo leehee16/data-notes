@@ -15,16 +15,17 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `app/` | 공개 홈·글 페이지(React), 작업공간·관리자·클립보드·수집 현황·트래커·택배 화면(라우트 핸들러) |
+| `app/` | 공개 홈·글 페이지(React), 작업공간·관리자·클립보드·수집 현황·트래커·택배·타임라인 화면(라우트 핸들러) |
 | `_posts/` | 공개 글 원본 Markdown. `YYYY-MM-DD-슬러그.md`로 추가한다 |
 | `admin/` | 관리자·작업공간 화면의 브라우저 모듈과 `index.html` 템플릿(Liquid). 빌드 전에 `public/admin-assets/`로 복사된다 |
 | `admin/vendor/` | Supabase 클라이언트와 markdown-it 번들(`editor-deps.js`)과 라이선스 |
 | `lib/` | 서버 쪽 설정, 글 읽기, 공개 URL, Google 로그인, 작업공간 틀 |
 | `_config.yml` | 관리자 화면이 쓰는 Supabase 공개 설정(URL과 publishable 키) |
 | `_supabase/migrations/` | hojin-apps에 적용된 마이그레이션. 파일 이름은 DB에 기록된 버전과 같다 |
+| `_supabase/hojin-dw/` | hojin-dw에 적용·배포할 SQL과 엣지 함수 |
 | `n8n/` | n8n 파이프라인 관제 수집 워크플로와 테스트 |
 | `scripts/` | 빌드 보조 스크립트와 택배 워커 테스트 |
-| `docs/` | 기능별 설명: [작업공간](docs/personal-workspace.md), [클립보드](docs/clipboard.md), [택배 워커](docs/parcel-worker.md), [파이프라인 수집](docs/pipeline-collector.md) |
+| `docs/` | 기능별 설명: [작업공간](docs/personal-workspace.md), [클립보드](docs/clipboard.md), [택배 워커](docs/parcel-worker.md), [파이프라인 수집](docs/pipeline-collector.md), [타임라인](docs/timeline.md) |
 
 화면 토큰과 부품은 [디자인 시스템](DESIGN_SYSTEM.md)에 있다.
 
