@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitKeyValue, secretLike } from '../admin/clipboard-insight.js';
+import { splitKeyValue } from '../admin/clipboard-insight.js';
 
 test('copies the value, not the key, from mixed key/value text', () => {
   assert.deepEqual(splitKeyValue('네이버메일 앱 비밀번호 abcd1234efgh', '네이버메일 앱 비밀번호', '비밀번호'),
@@ -15,8 +15,4 @@ test('keeps urls whole', () => {
 });
 test('falls back to the whole text', () => {
   assert.equal(splitKeyValue('그냥 메모', '메모 제목', '').value, '그냥 메모');
-});
-test('detects password-like labels', () => {
-  assert.ok(secretLike.test('네이버메일 앱 비밀번호'));
-  assert.ok(!secretLike.test('우편번호'));
 });

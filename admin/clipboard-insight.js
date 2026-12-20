@@ -203,8 +203,6 @@ export function splitKeyValue(content, title = '', label = '') {
   if (t && label && t.startsWith(label + ' ')) return {key:label, value:t.slice(label.length + 1).trim()};
   return {key:t || label || '', value:text};
 }
-// 비밀번호처럼 보이는 값은 화면에 가려서 보여 주고, 누르면 실제 값을 복사
-export const secretLike = /(비밀번호|비번|패스워드|암호|password|passwd|\bpin\b|인증번호|otp)/i;
 
 // 자주 쓰는 값 줄: 라벨마다 가장 최근 값 하나. 누르면 값만 복사
 export function createValueStrip(client, copy) {
@@ -218,7 +216,7 @@ export function createValueStrip(client, copy) {
     // 휴지통에 간 값은 띄우지 않음
     const {data, error} = await client.from('clipboard_item_insights')
       .select('clipboard_item_id,title,tags,dedupe_key,sensitivity,updated_at,clipboard_items!inner(deleted_at,content)')
-      .eq('status', 'done').eq('category', 'personal_value').neq('sensitivity', 'secret').is('clipboard_items.deleted_at', null)
+      .eq('status', 'done').eq('category', 'personal_value').is('clipboard_items.deleted_at', null)
       .order('updated_at', {ascending:false}).limit(50).abortSignal(signal);
     if (error) { strip.hidden = true; return; }
     const seen = new Set();
@@ -232,15 +230,14 @@ export function createValueStrip(client, copy) {
       const parts = splitKeyValue(item.clipboard_items?.content ?? item.title, item.title, label);
       const value = parts.value;
       const name = parts.key || label || '';
-      const hidden = secretLike.test(name + ' ' + (label || ''));
       const chip = el('button', null, 'clipboard-value');
       chip.type = 'button';
-      chip.setAttribute('aria-label', name + (hidden ? ' 값 복사' : ' ' + value + ' 복사'));
+      chip.setAttribute('aria-label', name + ' ' + value + ' 복사');
       if (name) chip.append(el('span', name, 'clipboard-value-label'));
       const mark = el('span', null, 'clipboard-insight-copy-mark');
       mark.setAttribute('aria-hidden', 'true');
       mark.append(copyIcon(), checkIcon());
-      chip.append(el('span', hidden ? '●●●●●●' : value, 'clipboard-value-text'), mark);
+      chip.append(el('span', value, 'clipboard-value-text'), mark);
       chip.addEventListener('click', () => copy(value, chip));
       chips.push(chip);
     }
