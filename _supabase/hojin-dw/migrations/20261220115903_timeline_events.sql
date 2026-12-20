@@ -1,12 +1,12 @@
 -- 작업공간 타임라인: hojin-dw의 정리된 기록을 공통 이벤트 모양으로 돌려준다.
--- 아직 적용하지 않은 파일이다. 호진 님 확인 후 hojin-dw에 적용한다.
+-- 2026-12-20 호진 님의 '적용하기'로 hojin-dw에 적용했다.
 -- 읽기 전용. 새 키나 역할을 만들지 않는다. service_role(엣지 함수 timeline-events)만 실행할 수 있다.
 --
 -- 공통 모양 (admin/timeline-events.js의 TimelineEvent와 같음)
 --   id        출처 안에서 고유한 문자열 (source:kind:key)
 --   at        정확한 시각이 있으면 timestamptz, 없으면 null
 --   day       KST 날짜 (정렬과 날짜 머리말 기준)
---   precision 'minute' | 'day' | 'month' | 'year'
+--   date_precision 'minute' | 'day' | 'month' | 'year'
 --   source    필터 묶음: order, delivery, life, mail
 --   kind      출처 안의 종류: ordered, delivered, cancelled, action, alert …
 --   origin    어디서 온 기록인지 (coupang, naverpay, notion …). 화면에서 이름으로 바꾼다
@@ -20,7 +20,7 @@ grant usage on schema timeline_gold to service_role;
 create or replace function timeline_gold.list_events(
   p_from date, p_to date, p_sources text[] default null, p_limit integer default 3000
 ) returns table (
-  id text, at timestamptz, day date, precision text, source text, kind text, origin text,
+  id text, at timestamptz, day date, date_precision text, source text, kind text, origin text,
   title text, detail text, amount numeric, currency text, ref jsonb
 )
 language sql stable security invoker set search_path = '' as $$
@@ -80,7 +80,7 @@ language sql stable security invoker set search_path = '' as $$
       and m.received_at >= (p_from::timestamp at time zone 'Asia/Seoul')
       and m.received_at <  (p_to::timestamp at time zone 'Asia/Seoul')
   )
-  select * from ev as x(id, at, day, precision, source, kind, origin, title, detail, amount, currency, ref)
+  select * from ev as x(id, at, day, date_precision, source, kind, origin, title, detail, amount, currency, ref)
   where p_sources is null or x.source = any(p_sources)
   order by x.day, x.at nulls first, x.id
   limit least(greatest(coalesce(p_limit, 3000), 1), 5000);
