@@ -179,6 +179,33 @@ export function renderInsightPanel(container, insight, copy) {
   if (tags.length) container.append(el('p', tags.map(t => '#' + t).join(' '), 'clipboard-insight-hashtags'));
 }
 
+// 키와 값이 섞인 글에서 값만 꺼냄: "네이버메일 앱 비밀번호 abcd" → 값 "abcd"
+// 순서: 원문이 제목(키)으로 시작하면 그 뒤 / "키: 값", "키=값" / 라벨 뒤 / 제목에서 라벨 뒤
+export function splitKeyValue(content, title = '', label = '') {
+  const text = String(content || '').trim();
+  const t = String(title || '').trim();
+  const rest = (v) => v.replace(/^\s*[:：=]?\s*/, '').trim();
+  if (t && text.length > t.length && text.startsWith(t)) {
+    const v = rest(text.slice(t.length));
+    if (v) return {key:t, value:v};
+  }
+  if (!text.includes('\n')) {
+    const m = /^(.{1,60}?)\s*[:：=]\s*(?!\/\/)(\S.*)$/.exec(text);
+    if (m) return {key:m[1].trim(), value:m[2].trim()};
+  }
+  if (label) {
+    const i = text.lastIndexOf(label);
+    if (i >= 0) {
+      const v = rest(text.slice(i + label.length));
+      if (v) return {key:text.slice(0, i + label.length).trim(), value:v};
+    }
+  }
+  if (t && label && t.startsWith(label + ' ')) return {key:label, value:t.slice(label.length + 1).trim()};
+  return {key:t || label || '', value:text};
+}
+// 비밀번호처럼 보이는 값은 화면에 가려서 보여 주고, 누르면 실제 값을 복사
+export const secretLike = /(비밀번호|비번|패스워드|암호|password|passwd|\bpin\b|인증번호|otp)/i;
+
 // 자주 쓰는 값 줄: 라벨마다 가장 최근 값 하나. 누르면 값만 복사
 export function createValueStrip(client, copy) {
   const strip = el('section', null, 'clipboard-values');
@@ -190,7 +217,7 @@ export function createValueStrip(client, copy) {
   async function load(signal) {
     // 휴지통에 간 값은 띄우지 않음
     const {data, error} = await client.from('clipboard_item_insights')
-      .select('clipboard_item_id,title,tags,dedupe_key,sensitivity,updated_at,clipboard_items!inner(deleted_at)')
+      .select('clipboard_item_id,title,tags,dedupe_key,sensitivity,updated_at,clipboard_items!inner(deleted_at,content)')
       .eq('status', 'done').eq('category', 'personal_value').neq('sensitivity', 'secret').is('clipboard_items.deleted_at', null)
       .order('updated_at', {ascending:false}).limit(50).abortSignal(signal);
     if (error) { strip.hidden = true; return; }
@@ -201,15 +228,19 @@ export function createValueStrip(client, copy) {
       if (seen.has(key)) continue;
       seen.add(key);
       const label = (item.tags || [])[0];
-      const value = label && item.title.startsWith(label + ' ') ? item.title.slice(label.length + 1) : item.title;
+      // 복사할 값은 제목이 아니라 원문에서 꺼냄 (제목엔 키만 있을 수 있음)
+      const parts = splitKeyValue(item.clipboard_items?.content ?? item.title, item.title, label);
+      const value = parts.value;
+      const name = parts.key || label || '';
+      const hidden = secretLike.test(name + ' ' + (label || ''));
       const chip = el('button', null, 'clipboard-value');
       chip.type = 'button';
-      chip.setAttribute('aria-label', (label ? label + ' ' : '') + value + ' 복사');
-      if (label) chip.append(el('span', label, 'clipboard-value-label'));
+      chip.setAttribute('aria-label', name + (hidden ? ' 값 복사' : ' ' + value + ' 복사'));
+      if (name) chip.append(el('span', name, 'clipboard-value-label'));
       const mark = el('span', null, 'clipboard-insight-copy-mark');
       mark.setAttribute('aria-hidden', 'true');
       mark.append(copyIcon(), checkIcon());
-      chip.append(el('span', value, 'clipboard-value-text'), mark);
+      chip.append(el('span', hidden ? '●●●●●●' : value, 'clipboard-value-text'), mark);
       chip.addEventListener('click', () => copy(value, chip));
       chips.push(chip);
     }
