@@ -566,3 +566,29 @@ button.draft-row-title:hover { text-decoration:underline; }
   .clipboard-insight-next { grid-template-columns:minmax(0,1fr); }
   .clipboard-insight-next dd + dt { margin-top:.2rem; }
 }
+
+/* 대시보드 정리: 카드 이름은 위에 또렷하게, 덜 쓰는 버튼과 설명은 숨김 */
+.workspace-tile { display:flex; flex-direction:column; }
+.workspace-tile-label {
+  order:-1; margin:0 0 .45rem .15rem; text-align:start;
+  font-size:.95rem; font-weight:650; color:var(--ink);
+}
+.dashboard-layout-cell > .workspace-section > header :is(h2) { font-size:.95rem; }
+.workspace-tile .clipboard-card .button-refresh { display:none; }
+.workspace-tile .clipboard-card .clipboard-message:empty { display:none; }
+.dashboard-layout-cell .collection-monitor-last { display:none; }
+.dashboard-layout-toolbar > .button { min-height:var(--control-height); padding:.35rem .75rem; background:transparent; color:var(--quiet); font-weight:500; font-size:.82rem; }
+.dashboard-layout-toolbar > .button:hover { color:var(--ink); background:var(--field); }
+.dashboard-layout-toolbar { justify-content:flex-end; margin-bottom:.4rem; }
+.dashboard-layout-status:empty { display:none; }
+
+/* 상단: 메뉴 + 더보기 하나 */
+.workspace-more { position:relative; }
+.workspace-more > summary { list-style:none; min-height:44px; font-size:.8rem; }
+.workspace-more > summary::-webkit-details-marker { display:none; }
+.workspace-more-menu {
+  position:absolute; inset-inline-end:0; top:calc(100% + .35rem); z-index:5;
+  display:grid; gap:.35rem; min-width:9rem; padding:.45rem;
+  background:var(--panel); border:1px solid color-mix(in srgb,var(--quiet) 30%,transparent); border-radius:var(--radius-control);
+}
+.workspace-more-menu .button { width:100%; justify-content:flex-start; font-size:.85rem; }

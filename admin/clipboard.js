@@ -480,6 +480,20 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   function showItemActions(row) {
     detailActions.replaceChildren();
     detailField.hidden = false;
+    // 보관은 "남겨 둘 것" 표시. 목록 버튼을 줄이려고 상세 창에서만 함.
+    if (mode === 'all' && !row.deleted_at) {
+      const keep = action(row.archived ? '보관됨' : '보관함에 저장');
+      keep.disabled = Boolean(row.archived);
+      keep.addEventListener('click', async () => {
+        keep.disabled = true;
+        keep.textContent = '보관 중';
+        const marker = document.createElement('span');
+        await archive(row, marker);
+        keep.textContent = row.archived ? '보관됨' : '보관함에 저장';
+        keep.disabled = Boolean(row.archived);
+      });
+      detailActions.append(keep);
+    }
     // Saved cards and the archive are independent snapshots, not editable temporary rows.
     if (!crudAvailable || !row.updated_at || mode === 'archive') return;
     if (row.deleted_at) {
@@ -664,12 +678,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           expand.setAttribute('aria-label', expand.title);
           expand.append(iconPath('clipboard-archive-icon', 'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4'));
           entry.append(expand);
-        }
-        if (mode === 'all') {
-          const keep = action(null, () => void archive(row, keep));
-          keep.classList.add('clipboard-archive-action', 'clipboard-archive-keep');
-          setArchiveButton(keep, row.archived ? 'saved' : saving.has(row.id) ? 'saving' : 'available');
-          entry.append(keep);
         }
         return entry;
       }));
