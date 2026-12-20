@@ -77,3 +77,20 @@ test('ownership, condition and split count', async () => {
   const [coffee] = groupCandidates([rows[0], rows[1]]);
   assert.equal(coffee.qty, 2);
 });
+
+test('research helpers', async () => {
+  const {latestResearch, warrantyUntil, safeUrl} = await import('../admin/items-logic.js');
+  const m = latestResearch([
+    {product_id:'p1', requested_at:'2026-12-01T00:00:00Z', status:'done'},
+    {product_id:'p1', requested_at:'2026-12-10T00:00:00Z', status:'requested'},
+    {product_id:'p2', requested_at:'2026-12-05T00:00:00Z', status:'done'},
+  ]);
+  assert.equal(m.get('p1').status, 'requested');
+  assert.equal(m.size, 2);
+  assert.equal(warrantyUntil('2026-06-21T15:30:00Z', 12), '2027-06-22');
+  assert.equal(warrantyUntil('2026-01-31T00:00:00Z', 1), '2026-02-28');
+  assert.equal(warrantyUntil(null, 12), '');
+  assert.equal(safeUrl('https://www.lge.co.kr/monitors/32gx870b'), 'https://www.lge.co.kr/monitors/32gx870b');
+  assert.equal(safeUrl('javascript:alert(1)'), '');
+  assert.equal(safeUrl('http://example.com'), '');
+});
