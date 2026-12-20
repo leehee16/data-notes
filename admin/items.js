@@ -1,4 +1,4 @@
-import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, STATES, STATE_LABEL, categoryLine, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, splitList} from './items-logic.js';
+import {CATEGORIES, CONDITIONS, HAVE, HAVE_STATES, KINDS, KIND_LABEL, SOURCE_LABEL, STATE_LABEL, categoryLine, haveOf, splitCount, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, splitList} from './items-logic.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -40,7 +40,7 @@ const SHOW = 40;
 export function mountItems(client) {
   const controller = new AbortController();
   const signal = controller.signal;
-  let tab = 'pending', query = '', source = 'all', category = 'all', shown = SHOW;
+  let tab = 'pending', query = '', source = 'all', category = 'all', have = 'all', shown = SHOW;
   let sources = [], items = [], summary = new Map(), products = new Map(), productsByKey = new Map();
 
   const root = el('section', null, 'items-view workspace-section');
@@ -55,7 +55,8 @@ export function mountItems(client) {
   search.setAttribute('aria-label', '물건 이름으로 찾기');
   const sourcePick = select([['all', '모든 출처'], ...[...SOURCE_LABEL].filter(([k]) => k !== 'manual')], 'all', '출처');
   const categoryPick = select([['all', '모든 분류'], ...CATEGORIES.map(c => [c, c])], 'all', '분류');
-  tools.append(search, sourcePick, categoryPick);
+  const havePick = select([['all', '있는 것·없는 것 전부'], ...HAVE.map(([k, t]) => [k, t + '만'])], 'all', '보유 여부');
+  tools.append(search, sourcePick, havePick, categoryPick);
   const status = el('p', null, 'status items-status');
   status.setAttribute('role', 'status');
   const list = el('div', null, 'items-list');
@@ -84,7 +85,7 @@ export function mountItems(client) {
     try {
       const [s, i, sum, p] = await Promise.all([
         readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false})),
-        readAll('items', 'id,product_id,name,kind,qty,unit,state,location,tags,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
+        readAll('items', 'id,product_id,name,kind,qty,unit,state,condition,ended_at,location,tags,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
         readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought'),
         readAll('item_products', 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note'),
       ]);
@@ -235,6 +236,13 @@ export function mountItems(client) {
       const accept = button('물건으로 받기', 'button items-accept');
       accept.onclick = () => acceptGroup(g, kind.value, null, accept);
       actions.append(kind, accept);
+      const parts = splitCount(g.qty);
+      if (parts) {
+        const splitAccept = button(`${parts}개로 나눠 받기`);
+        splitAccept.title = '한 개씩 따로 물건으로 받아요. 하나는 선물로 준 경우처럼 따로 관리할 때 씁니다.';
+        splitAccept.onclick = () => acceptGroup(g, kind.value, null, splitAccept, true);
+        actions.append(splitAccept);
+      }
       const existing = itemForProduct(g.key);
       if (existing) {
         const attach = button('기존 물건에 붙이기');
@@ -262,10 +270,17 @@ export function mountItems(client) {
     const sum = summary.get(item.id);
     const meta = [KIND_LABEL.get(item.kind), item.qty && Number(item.qty) !== 1 ? `수량 ${Number(item.qty)}` : null,
       kstDay(item.acquired_at), sum && sum.purchases > 1 ? `${sum.purchases}번 삼 · 마지막 ${kstDay(sum.last_bought)}` : null,
+      item.ended_at && haveOf(item.state) === 'gone' ? `없어진 날 ${item.ended_at}` : null,
       money(sum?.total_paid ?? item.paid_amount, item.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
     const edit = el('div', null, 'items-actions');
-    const state = select(STATES, item.state, '상태');
+    const current = haveOf(item.state);
+    const havePickItem = select(HAVE, current, '지금 있나요');
+    const detailFor = h => select(
+      [...(h === 'gone' && !HAVE_STATES.gone.includes(item.state) ? [['', '없는 사유 고르기']] : []), ...HAVE_STATES[h].map(st => [st, STATE_LABEL.get(st)])],
+      HAVE_STATES[h].includes(item.state) ? item.state : '', h === 'gone' ? '없는 사유' : '자세히');
+    let detail = detailFor(current);
+    const condition = select([['', '상태 모름'], ...CONDITIONS], item.condition ?? '', '물건 상태');
     const place = el('input', null, 'control');
     place.placeholder = '위치';
     place.setAttribute('aria-label', '위치');
@@ -280,23 +295,55 @@ export function mountItems(client) {
       } catch { if (!signal.aborted) status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; }
       finally { control.disabled = false; }
     };
-    state.onchange = () => save({state: state.value}, state);
+    const saveState = (st, control) => {
+      if (!st) return;
+      const patch = {state: st};
+      if (haveOf(st) === 'gone' && !item.ended_at) patch.ended_at = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Seoul'});
+      if (haveOf(st) !== 'gone' && item.ended_at) patch.ended_at = null;
+      save(patch, control);
+    };
+    const wireDetail = () => { detail.onchange = () => saveState(detail.value, detail); };
+    wireDetail();
+    havePickItem.onchange = () => {
+      const h = havePickItem.value;
+      const next = detailFor(h);
+      detail.replaceWith(next);
+      detail = next;
+      wireDetail();
+      if (h !== 'gone') saveState(HAVE_STATES[h].includes(item.state) ? item.state : HAVE_STATES[h][0], havePickItem);
+      else detail.focus();
+    };
+    condition.onchange = () => save({condition: condition.value || null}, condition);
     place.onchange = () => save({location: place.value.trim() || null}, place);
     const tagInput = el('input', null, 'control');
     tagInput.placeholder = '내 태그(쉼표로)';
     tagInput.setAttribute('aria-label', '내 태그');
     tagInput.value = (item.tags ?? []).join(', ');
     tagInput.onchange = () => save({tags: splitList(tagInput.value)}, tagInput);
-    edit.append(state, place, tagInput, ...editButtons(product, card));
+    const parts = splitCount(item.qty);
+    const splitOne = parts ? button('하나 떼어 내기') : null;
+    if (splitOne) splitOne.onclick = () => splitItem(item, splitOne);
+    edit.append(havePickItem, detail, condition, place, tagInput, ...(splitOne ? [splitOne] : []), ...editButtons(product, card));
     card.append(edit);
     return card;
   }
 
-  async function acceptGroup(g, kind, itemId, control) {
+  async function splitItem(item, control) {
     control.disabled = true;
     try {
-      await run(client.rpc('item_accept', {p_source_ids: g.ids, p_item_id: itemId, p_name: null, p_kind: kind}).abortSignal(signal));
-      status.textContent = `${g.name}: ${itemId ? '기존 물건에 붙였습니다.' : '물건으로 받았습니다.'}`;
+      await run(client.rpc('item_split', {p_item_id: item.id, p_count: 1}).abortSignal(signal));
+      status.textContent = `${item.name}: 하나를 따로 떼어 냈습니다.`;
+      await load();
+    } catch {
+      if (!signal.aborted) { status.textContent = '떼어 내지 못했습니다. 다시 시도해 주세요.'; control.disabled = false; }
+    }
+  }
+
+  async function acceptGroup(g, kind, itemId, control, split = false) {
+    control.disabled = true;
+    try {
+      await run(client.rpc('item_accept', {p_source_ids: g.ids, p_item_id: itemId, p_name: null, p_kind: kind, p_split: split}).abortSignal(signal));
+      status.textContent = `${g.title}: ${itemId ? '기존 물건에 붙였습니다.' : split ? `${g.qty}개로 나눠 받았습니다.` : '물건으로 받았습니다.'}`;
       await load();
     } catch {
       if (!signal.aborted) { status.textContent = '받지 못했습니다. 이미 처리된 줄인지 새로고침해서 확인해 주세요.'; control.disabled = false; }
@@ -318,10 +365,11 @@ export function mountItems(client) {
   function render() {
     renderTabs();
     sourcePick.hidden = tab === 'items';
+    havePick.hidden = tab !== 'items';
     let cards;
     if (tab === 'items') {
       const q = query.trim().toLowerCase();
-      const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category));
+      const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category, have));
       cards = hits.slice(0, shown).map(itemCard);
       more.hidden = hits.length <= shown;
       if (!hits.length) cards = [el('p', items.length ? '찾는 물건이 없습니다.' : '아직 받은 물건이 없습니다. "확인할 후보"에서 받으면 여기에 모입니다.', 'workspace-empty')];
@@ -338,6 +386,7 @@ export function mountItems(client) {
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value; shown = SHOW; render(); }, 200); };
   sourcePick.onchange = () => { source = sourcePick.value; shown = SHOW; render(); };
   categoryPick.onchange = () => { category = categoryPick.value; shown = SHOW; render(); };
+  havePick.onchange = () => { have = havePick.value; shown = SHOW; render(); };
   more.onclick = () => { shown += SHOW; render(); };
   void load();
   return {element: root, dispose() { clearTimeout(timer); controller.abort(); }};
