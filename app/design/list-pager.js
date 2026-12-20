@@ -28,7 +28,8 @@ export function createListPager(list, label, onPage) {
   list.addEventListener('touchstart', event => {
     start = null;
     if (event.touches.length !== 1 || busy || (!canBack && !canNext)) return;
-    if (event.target.closest('input,textarea,select,[contenteditable=true]')) return;
+    // 행 안에서 따로 미는 영역(data-no-page-swipe)은 페이지 넘김과 겹치지 않게
+    if (event.target.closest('input,textarea,select,[contenteditable=true],[data-no-page-swipe]')) return;
     const {clientX:x, clientY:y, identifier} = event.touches[0];
     // Don't compete with the browser's back/forward gestures at the screen edges.
     if (x < 26 || x > window.innerWidth - 26) return;
