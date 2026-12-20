@@ -84,7 +84,7 @@ export function mountItems(client) {
     try {
       const [s, i, sum, p] = await Promise.all([
         readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false})),
-        readAll('items', 'id,product_id,name,kind,qty,unit,state,location,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
+        readAll('items', 'id,product_id,name,kind,qty,unit,state,location,tags,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
         readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought'),
         readAll('item_products', 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note'),
       ]);
