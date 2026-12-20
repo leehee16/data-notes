@@ -8,9 +8,30 @@ export const KINDS = [
 export const KIND_LABEL = new Map(KINDS);
 export const STATES = [
   ['ordered', '주문함'], ['shipping', '배송 중'], ['received', '받음'], ['in_use', '쓰는 중'], ['stored', '보관 중'],
-  ['used_up', '다 씀'], ['sold', '팖'], ['given', '줌'], ['discarded', '버림'], ['returned', '반품'],
+  ['used_up', '다 씀'], ['given', '선물로 줌'], ['discarded', '버림'], ['sold', '팖'], ['lost', '잃어버림'], ['returned', '반품'],
+  ['unknown', '모름'],
 ];
 export const STATE_LABEL = new Map(STATES);
+// 보유 여부(있음/없음/오는 중/모름)와 그 안의 세부(쓰는 중, 없는 사유 등). items.state 하나로 저장.
+export const HAVE = [['have', '있음'], ['gone', '없음'], ['coming', '오는 중'], ['unknown', '모름']];
+export const HAVE_LABEL = new Map(HAVE);
+export const HAVE_STATES = {
+  have: ['in_use', 'stored', 'received'],
+  gone: ['used_up', 'given', 'discarded', 'sold', 'lost', 'returned'],
+  coming: ['ordered', 'shipping'],
+  unknown: ['unknown'],
+};
+export function haveOf(state) {
+  for (const [have, states] of Object.entries(HAVE_STATES)) if (states.includes(state)) return have;
+  return 'unknown';
+}
+export const CONDITIONS = [['new', '새것'], ['good', '좋음'], ['fair', '보통'], ['worn', '낡음'], ['broken', '고장']];
+export const CONDITION_LABEL = new Map(CONDITIONS);
+// 개수대로 나눠 받을 수 있는 수량: 2~10의 정수. 10을 넘는 수량은 길이·개수 단위일 수 있어 나누지 않음.
+export function splitCount(qty) {
+  const n = Number(qty);
+  return Number.isInteger(n) && n >= 2 && n <= 10 ? n : 0;
+}
 // hojin-apps item_products.category 검사 목록과 같아야 함.
 export const CATEGORIES = ['공구','전자기기','컴퓨터·주변기기','가전','주방','생활용품','청소·세탁','욕실·위생','가구·인테리어',
   '의류','신발·가방·잡화','식품','건강·의약','뷰티','문구·사무','도서·음반','취미·운동','자동차','반려동물',
@@ -85,6 +106,7 @@ export function groupCandidates(rows, productOf = () => null) {
       total: currencies.size === 1 ? g.rows.reduce((s, r) => s + (Number(r.line_amount) || 0), 0) : null,
       currency: currencies.size === 1 ? [...currencies][0] : null,
       delivered: g.rows.every(r => r.delivered_at),
+      qty: g.rows.reduce((sum, r) => sum + (Number(r.qty) || 1), 0),
       sources: [...g.sources],
       ids: g.rows.map(r => r.id),
     };
@@ -107,8 +129,9 @@ export function matches(group, query, source, category = 'all') {
     .some(t => String(t).toLowerCase().includes(q));
 }
 
-export function itemMatches(item, product, query, category = 'all') {
+export function itemMatches(item, product, query, category = 'all', have = 'all') {
   if (category && category !== 'all' && (product?.category ?? '') !== category) return false;
+  if (have && have !== 'all' && haveOf(item.state) !== have) return false;
   const q = (query || '').trim().toLowerCase();
   if (!q) return true;
   return [item.name, item.location, item.note, ...(item.tags ?? []), ...productText(product)]
