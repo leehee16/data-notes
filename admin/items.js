@@ -1,4 +1,4 @@
-import {KINDS, KIND_LABEL, SOURCE_LABEL, STATES, STATE_LABEL, defaultKind, groupCandidates, kstDay, matches, money} from './items-logic.js';
+import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, STATES, STATE_LABEL, categoryLine, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, splitList} from './items-logic.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -6,6 +6,17 @@ function el(tag, text, className) {
   if (className) node.className = className;
   if (text != null) node.textContent = text;
   return node;
+}
+function field(label, control) {
+  const wrap = el('label', null, 'field items-field');
+  wrap.append(label, control);
+  return wrap;
+}
+function textInput(value, max) {
+  const input = el('input', null, 'control');
+  input.value = value ?? '';
+  if (max) input.maxLength = max;
+  return input;
 }
 function button(text, className = 'button') {
   const b = el('button', text, className);
@@ -29,8 +40,8 @@ const SHOW = 40;
 export function mountItems(client) {
   const controller = new AbortController();
   const signal = controller.signal;
-  let tab = 'pending', query = '', source = 'all', shown = SHOW;
-  let sources = [], items = [], summary = new Map(), products = new Map();
+  let tab = 'pending', query = '', source = 'all', category = 'all', shown = SHOW;
+  let sources = [], items = [], summary = new Map(), products = new Map(), productsByKey = new Map();
 
   const root = el('section', null, 'items-view workspace-section');
   const head = el('div', null, 'items-head');
@@ -43,7 +54,8 @@ export function mountItems(client) {
   search.placeholder = '이름으로 찾기';
   search.setAttribute('aria-label', '물건 이름으로 찾기');
   const sourcePick = select([['all', '모든 출처'], ...[...SOURCE_LABEL].filter(([k]) => k !== 'manual')], 'all', '출처');
-  tools.append(search, sourcePick);
+  const categoryPick = select([['all', '모든 분류'], ...CATEGORIES.map(c => [c, c])], 'all', '분류');
+  tools.append(search, sourcePick, categoryPick);
   const status = el('p', null, 'status items-status');
   status.setAttribute('role', 'status');
   const list = el('div', null, 'items-list');
@@ -74,12 +86,13 @@ export function mountItems(client) {
         readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false})),
         readAll('items', 'id,product_id,name,kind,qty,unit,state,location,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
         readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought'),
-        readAll('item_products', 'id,product_key,key_basis,name'),
+        readAll('item_products', 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note'),
       ]);
       if (signal.aborted) return;
       sources = s; items = i;
       summary = new Map(sum.map(r => [r.item_id, r]));
       products = new Map(p.map(r => [r.id, r]));
+      productsByKey = new Map(p.map(r => [r.product_key, r]));
       status.textContent = '';
       render();
     } catch {
@@ -109,15 +122,108 @@ export function mountItems(client) {
     }));
   }
 
+  // 제품 보강 값 보여주기: 분류, 제안/확인 표시, 태그, 설명, 원래 이름.
+  function productBlock(product, originalName) {
+    const out = [];
+    if (!product) return out;
+    const line = el('p', null, 'items-meta items-category');
+    const cat = categoryLine(product);
+    if (cat) line.append(cat);
+    if (product.enrich_status === 'suggested') {
+      const badge = el('span', product.enrich_basis === 'web' ? '제안 · 검색 확인' : '제안', 'items-badge');
+      badge.title = '자동으로 채운 값이에요. 받거나 고치면 확정됩니다.';
+      line.append(badge);
+    }
+    if (line.childNodes.length) out.push(line);
+    if (product.description) out.push(el('p', product.description, 'items-detail'));
+    const chips = [...(product.tags ?? [])];
+    if (chips.length) {
+      const tags = el('p', null, 'items-tags');
+      tags.append(...chips.map(t => el('span', t, 'items-tag')));
+      out.push(tags);
+    }
+    if (originalName && originalName !== product.short_name) out.push(el('p', '원래 이름: ' + originalName, 'items-original'));
+    return out;
+  }
+
+  function productEditor(product, card, after) {
+    const form = el('form', null, 'items-edit');
+    const shortName = textInput(product.short_name ?? product.name, 80);
+    const aliases = textInput((product.aliases ?? []).join(', '));
+    const cat = select([['', '분류 없음'], ...CATEGORIES.map(c => [c, c])], product.category ?? '', '분류');
+    const sub = textInput(product.subcategory, 40);
+    const tags = textInput((product.tags ?? []).join(', '));
+    const desc = textInput(product.description, 300);
+    const model = textInput(product.model, 120);
+    const kind = select(KINDS, product.kind_hint ?? 'durable', '종류');
+    form.append(field('짧은 이름', shortName), field('다른 이름(쉼표로)', aliases), field('분류', cat), field('하위 분류', sub),
+      field('태그(쉼표로)', tags), field('설명', desc), field('브랜드·모델', model), field('종류', kind));
+    const save = button('저장', 'button items-accept');
+    save.type = 'submit';
+    const cancel = button('취소');
+    const row = el('div', null, 'items-actions');
+    row.append(save, cancel);
+    form.append(row);
+    cancel.onclick = () => form.remove();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const name = shortName.value.trim();
+      if (!name) { shortName.focus(); return; }
+      const patch = {
+        short_name: name.slice(0, 80), aliases: splitList(aliases.value), category: cat.value || null,
+        subcategory: sub.value.trim() || null, tags: splitList(tags.value), description: desc.value.trim() || null,
+        model: model.value.trim() || null, kind_hint: kind.value, enrich_status: 'confirmed', enrich_basis: 'user',
+      };
+      save.disabled = true;
+      try {
+        await run(client.from('item_products').update(patch).eq('id', product.id).abortSignal(signal));
+        Object.assign(product, patch);
+        status.textContent = `${name}: 저장했습니다.`;
+        after();
+      } catch {
+        if (!signal.aborted) { status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; save.disabled = false; }
+      }
+    };
+    card.append(form);
+    shortName.focus();
+  }
+
+  async function confirmProduct(product, control) {
+    control.disabled = true;
+    try {
+      await run(client.from('item_products').update({enrich_status: 'confirmed'}).eq('id', product.id).abortSignal(signal));
+      product.enrich_status = 'confirmed';
+      status.textContent = `${product.short_name ?? product.name}: 확정했습니다.`;
+      render();
+    } catch {
+      if (!signal.aborted) { status.textContent = '확정하지 못했습니다. 다시 시도해 주세요.'; control.disabled = false; }
+    }
+  }
+
+  function editButtons(product, card) {
+    if (!product) return [];
+    const out = [];
+    const edit = button('고치기');
+    edit.onclick = () => { if (!card.querySelector('.items-edit')) productEditor(product, card, render); };
+    out.push(edit);
+    if (product.enrich_status === 'suggested') {
+      const ok = button('제안 맞음');
+      ok.onclick = () => confirmProduct(product, ok);
+      out.push(ok);
+    }
+    return out;
+  }
+
   function groupCard(g, ignoredTab) {
     const card = el('article', null, 'items-card');
-    card.append(el('h2', g.name));
+    card.append(el('h2', g.title));
+    card.append(...productBlock(g.product, g.name));
     const meta = [g.sources.map(s => SOURCE_LABEL.get(s) ?? s).join('·'),
       g.count > 1 ? `${g.count}번 삼` : null,
       g.lastDay ? (g.count > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay}` : g.lastDay) : '날짜 없음',
       money(g.total, g.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
-    if (g.detail) card.append(el('p', g.detail, 'items-detail'));
+    if (g.detail) card.append(el('p', '옵션: ' + g.detail, 'items-detail'));
     if (g.basis === 'name_match' && g.count > 1) card.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));
     const actions = el('div', null, 'items-actions');
     if (ignoredTab) {
@@ -137,12 +243,12 @@ export function mountItems(client) {
       }
       if (g.count > 1) {
         const split = button('한 줄씩 보기');
-        split.onclick = () => card.replaceWith(...g.rows.map(r => groupCard(groupCandidates([{...r, product_key:'row:' + r.id}])[0], false)));
+        split.onclick = () => card.replaceWith(...g.rows.map(r => groupCard(groupCandidates([{...r, product_key:'row:' + r.id}], () => g.product)[0], false)));
         actions.append(split);
       }
       const ignore = button('무시');
       ignore.onclick = () => setReview(g.ids, 'ignored', ignore);
-      actions.append(ignore);
+      actions.append(ignore, ...editButtons(g.product, card));
     }
     card.append(actions);
     return card;
@@ -150,7 +256,9 @@ export function mountItems(client) {
 
   function itemCard(item) {
     const card = el('article', null, 'items-card');
+    const product = products.get(item.product_id);
     card.append(el('h2', item.name));
+    card.append(...productBlock(product, product?.name));
     const sum = summary.get(item.id);
     const meta = [KIND_LABEL.get(item.kind), item.qty && Number(item.qty) !== 1 ? `수량 ${Number(item.qty)}` : null,
       kstDay(item.acquired_at), sum && sum.purchases > 1 ? `${sum.purchases}번 삼 · 마지막 ${kstDay(sum.last_bought)}` : null,
@@ -174,7 +282,12 @@ export function mountItems(client) {
     };
     state.onchange = () => save({state: state.value}, state);
     place.onchange = () => save({location: place.value.trim() || null}, place);
-    edit.append(state, place);
+    const tagInput = el('input', null, 'control');
+    tagInput.placeholder = '내 태그(쉼표로)';
+    tagInput.setAttribute('aria-label', '내 태그');
+    tagInput.value = (item.tags ?? []).join(', ');
+    tagInput.onchange = () => save({tags: splitList(tagInput.value)}, tagInput);
+    edit.append(state, place, tagInput, ...editButtons(product, card));
     card.append(edit);
     return card;
   }
@@ -208,12 +321,12 @@ export function mountItems(client) {
     let cards;
     if (tab === 'items') {
       const q = query.trim().toLowerCase();
-      const hits = items.filter(i => !q || [i.name, i.location, i.note].some(t => String(t ?? '').toLowerCase().includes(q)));
+      const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category));
       cards = hits.slice(0, shown).map(itemCard);
       more.hidden = hits.length <= shown;
       if (!hits.length) cards = [el('p', items.length ? '찾는 물건이 없습니다.' : '아직 받은 물건이 없습니다. "확인할 후보"에서 받으면 여기에 모입니다.', 'workspace-empty')];
     } else {
-      const groups = groupCandidates(sources.filter(r => r.review === tab)).filter(g => matches(g, query, source));
+      const groups = groupCandidates(sources.filter(r => r.review === tab), key => productsByKey.get(key)).filter(g => matches(g, query, source, category));
       cards = groups.slice(0, shown).map(g => groupCard(g, tab === 'ignored'));
       more.hidden = groups.length <= shown;
       if (!groups.length) cards = [el('p', tab === 'ignored' ? '무시한 후보가 없습니다.' : '확인할 후보가 없습니다.', 'workspace-empty')];
@@ -224,6 +337,7 @@ export function mountItems(client) {
   let timer;
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value; shown = SHOW; render(); }, 200); };
   sourcePick.onchange = () => { source = sourcePick.value; shown = SHOW; render(); };
+  categoryPick.onchange = () => { category = categoryPick.value; shown = SHOW; render(); };
   more.onclick = () => { shown += SHOW; render(); };
   void load();
   return {element: root, dispose() { clearTimeout(timer); controller.abort(); }};

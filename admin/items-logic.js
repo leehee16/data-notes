@@ -11,6 +11,33 @@ export const STATES = [
   ['used_up', '다 씀'], ['sold', '팖'], ['given', '줌'], ['discarded', '버림'], ['returned', '반품'],
 ];
 export const STATE_LABEL = new Map(STATES);
+// hojin-apps item_products.category 검사 목록과 같아야 함.
+export const CATEGORIES = ['공구','전자기기','컴퓨터·주변기기','가전','주방','생활용품','청소·세탁','욕실·위생','가구·인테리어',
+  '의류','신발·가방·잡화','식품','건강·의약','뷰티','문구·사무','도서·음반','취미·운동','자동차','반려동물',
+  '담배','디지털 콘텐츠','서비스','기타'];
+
+// "a, b\nc" → ['a','b','c'] (빈 값·중복 제거, 12개·40자까지)
+export function splitList(text) {
+  const out = [];
+  for (const part of String(text ?? '').split(/[,\n]/)) {
+    const v = part.trim().slice(0, 40);
+    if (v && !out.includes(v)) out.push(v);
+    if (out.length === 12) break;
+  }
+  return out;
+}
+
+export function categoryLine(product) {
+  if (!product?.category) return '';
+  return product.subcategory ? `${product.category} › ${product.subcategory}` : product.category;
+}
+
+// 제품의 찾기용 글(짧은 이름·별칭·태그·분류·설명·모델·원래 이름)
+export function productText(product) {
+  if (!product) return [];
+  return [product.short_name, product.name, product.model, product.category, product.subcategory, product.description,
+    ...(product.aliases ?? []), ...(product.tags ?? [])].filter(Boolean);
+}
 
 const kstDate = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit'});
 export function kstDay(at) {
@@ -28,7 +55,7 @@ export function money(amount, currency = 'KRW') {
 }
 
 // 같은 제품 키를 가진 확인 전 줄을 한 묶음으로. 쿠팡은 상품번호라 정확, 나머지는 이름이라 추정.
-export function groupCandidates(rows) {
+export function groupCandidates(rows, productOf = () => null) {
   const groups = new Map();
   for (const row of rows) {
     const key = row.product_key || 'row:' + row.id;
@@ -44,9 +71,13 @@ export function groupCandidates(rows) {
     g.rows.sort((a, b) => String(b.ordered_at ?? '').localeCompare(String(a.ordered_at ?? '')));
     const latest = g.rows[0];
     const currencies = new Set(g.rows.map(r => r.currency || 'KRW'));
+    const product = productOf(g.key) ?? null;
+    const name = latest.product_name || g.name;
     return {
       ...g,
-      name: latest.product_name || g.name,
+      product,
+      name,
+      title: product?.short_name || name,
       detail: latest.product_detail || '',
       count: g.rows.length,
       lastDay: kstDay(latest.ordered_at),
@@ -57,18 +88,29 @@ export function groupCandidates(rows) {
       sources: [...g.sources],
       ids: g.rows.map(r => r.id),
     };
-  }).sort((a, b) => b.lastDay.localeCompare(a.lastDay) || a.name.localeCompare(b.name, 'ko'));
+  }).sort((a, b) => b.lastDay.localeCompare(a.lastDay) || a.title.localeCompare(b.title, 'ko'));
 }
 
-// 처음 고를 종류: 같은 상품을 세 번 넘게 샀으면 소모품, 아니면 오래 쓰는 물건. 사람이 바꿈.
+// 처음 고를 종류: 제품 보강 값이 있으면 그것, 없으면 세 번 넘게 샀을 때 소모품. 사람이 바꿈.
 export function defaultKind(group) {
+  if (group.product?.kind_hint) return group.product.kind_hint;
   const bought = Math.max(group.count, ...group.rows.map(r => Number(r.times_bought) || 1));
   return bought >= 3 ? 'consumable' : 'durable';
 }
 
-export function matches(group, query, source) {
+export function matches(group, query, source, category = 'all') {
   if (source && source !== 'all' && !group.sources.includes(source)) return false;
+  if (category && category !== 'all' && (group.product?.category ?? '') !== category) return false;
   const q = (query || '').trim().toLowerCase();
   if (!q) return true;
-  return [group.name, group.detail, ...group.rows.map(r => r.platform || '')].some(t => String(t).toLowerCase().includes(q));
+  return [group.name, group.detail, ...group.rows.map(r => r.platform || ''), ...productText(group.product)]
+    .some(t => String(t).toLowerCase().includes(q));
+}
+
+export function itemMatches(item, product, query, category = 'all') {
+  if (category && category !== 'all' && (product?.category ?? '') !== category) return false;
+  const q = (query || '').trim().toLowerCase();
+  if (!q) return true;
+  return [item.name, item.location, item.note, ...(item.tags ?? []), ...productText(product)]
+    .some(t => String(t ?? '').toLowerCase().includes(q));
 }
