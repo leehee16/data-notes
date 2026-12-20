@@ -14,6 +14,8 @@ const maxSize = 32 * 1024;
 const table = 'clipboard_items';
 const itemColumns = 'id,content,created_at,source,browser,os';
 const itemCrudColumns = itemColumns + ',updated_at,deleted_at';
+// 휴지통 항목은 옮긴 지 30일 뒤 DB 정리 작업이 지움
+const trashDays = 30;
 const archiveTable = 'clipboard_archive';
 const archiveKinds = {link:'링크', long_text:'긴 글', text:'텍스트'};
 const aiLabels = {pending:'AI 정리 대기', processing:'AI 정리 중',
@@ -607,8 +609,123 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       saving.delete(row.id);
     }
   }
+  // 밀어서 보관(왼쪽)·휴지통(오른쪽). 5초 동안 되돌리기를 띄우고, 그 뒤에 실제로 저장함.
+  const undoDelay = 5000;
+  const pendingTrash = new Set();
+  let pendingMove = null;
+  const undoBar = node('div', null, 'clipboard-undo');
+  const undoText = node('span', null, 'clipboard-undo-text');
+  undoText.setAttribute('role', 'status');
+  const undoButton = action('되돌리기', () => cancelMove());
+  undoBar.append(undoText, undoButton);
+  undoBar.hidden = true;
+  if (quick) element.append(undoBar);
+  function hideUndo() { undoBar.hidden = true; undoText.textContent = ''; }
+  async function commitMove(move) {
+    clearTimeout(move.timer);
+    if (pendingMove === move) { pendingMove = null; hideUndo(); }
+    try {
+      if (move.op === 'archive') {
+        const {data, error} = await client.rpc('archive_clipboard_item', {item_id:move.row.id});
+        if (error || data !== true) throw error || new Error('Item unavailable');
+        archiveStates.set(move.row.id, {archiveId:null,status:null});
+        move.row.archived = true;
+      } else {
+        const {data, error} = await client.from(table).update({deleted_at:new Date().toISOString()})
+          .eq('user_id', owner).eq('id', move.row.id).is('deleted_at', null).select('id');
+        if (error) throw error;
+        if (!data?.length) throw new Error('Item changed');
+      }
+    } catch {
+      if (!disposed) {
+        copyMessage.setAttribute('data-error', '');
+        copyMessage.textContent = move.op === 'archive' ? '보관하지 못했습니다.' : '휴지통으로 옮기지 못했습니다.';
+      }
+    } finally {
+      pendingTrash.delete(move.row.id);
+      if (!disposed) refresh();
+    }
+  }
+  function queueMove(row, op) {
+    if (pendingMove) void commitMove(pendingMove);
+    if (op === 'archive' && row.archived) {
+      copyMessage.removeAttribute('data-error');
+      copyMessage.textContent = '이미 보관한 항목입니다.';
+      return;
+    }
+    if (op === 'trash' && !crudAvailable) return;
+    const move = {row, op};
+    move.timer = setTimeout(() => void commitMove(move), undoDelay);
+    pendingMove = move;
+    if (op === 'trash') {
+      pendingTrash.add(row.id);
+      list.querySelector(`[data-row-id="${CSS.escape(row.id)}"]`)?.setAttribute('hidden', '');
+    }
+    undoText.textContent = op === 'archive' ? '보관함에 저장합니다.' : '휴지통으로 옮겼습니다.';
+    undoBar.hidden = false;
+  }
+  function cancelMove() {
+    const move = pendingMove;
+    if (!move) return;
+    clearTimeout(move.timer);
+    pendingMove = null;
+    pendingTrash.delete(move.row.id);
+    list.querySelector(`[data-row-id="${CSS.escape(move.row.id)}"]`)?.removeAttribute('hidden');
+    hideUndo();
+  }
+  function bindSwipe(entry, surface, row) {
+    let start = null, dx = 0, moving = false;
+    const threshold = () => Math.min(120, surface.offsetWidth * .3);
+    const reset = () => {
+      surface.style.transform = '';
+      entry.removeAttribute('data-swipe');
+      entry.removeAttribute('data-swipe-ready');
+    };
+    surface.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || pendingTrash.has(row.id)) return;
+      start = {x:event.clientX, y:event.clientY, id:event.pointerId};
+      dx = 0; moving = false;
+    });
+    surface.addEventListener('pointermove', event => {
+      if (!start || event.pointerId !== start.id) return;
+      const mx = event.clientX - start.x, my = event.clientY - start.y;
+      if (!moving) {
+        if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { start = null; return; }
+        if (Math.abs(mx) < 12) return;
+        moving = true;
+        surface.setPointerCapture?.(event.pointerId);
+      }
+      dx = mx;
+      surface.style.transform = `translateX(${dx}px)`;
+      entry.dataset.swipe = dx < 0 ? 'archive' : 'trash';
+      entry.toggleAttribute('data-swipe-ready', Math.abs(dx) >= threshold());
+    });
+    const end = event => {
+      if (!start) return;
+      const ready = moving && event.type === 'pointerup' && Math.abs(dx) >= threshold();
+      const swiped = moving;
+      start = null; moving = false;
+      reset();
+      if (!swiped) return;
+      surface.dataset.swiped = '';
+      setTimeout(() => surface.removeAttribute('data-swiped'), 350);
+      if (ready) queueMove(row, dx < 0 ? 'archive' : 'trash');
+    };
+    surface.addEventListener('pointerup', end);
+    surface.addEventListener('pointercancel', end);
+    // 밀기가 끝난 직후의 클릭(복사)은 무시
+    surface.addEventListener('click', event => {
+      if (!surface.hasAttribute('data-swiped')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      surface.removeAttribute('data-swiped');
+    }, true);
+  }
+
   function render(rows) {
-    const recent = rows.slice(0, limit);
+    // 중복으로 정리된 항목은 기본 목록에서 숨김 (검색·분류·보관함에서는 보임)
+    const merged = mode === 'all' && !term && !categoryFilter ? rows.filter(row => row.insight?.keep === 'merge').length : 0;
+    const recent = rows.filter(row => !pendingTrash.has(row.id) && !(merged && row.insight?.keep === 'merge')).slice(0, limit);
     if (!sameRows(recent)) {
       seen = recent;
       preview?.reset();
@@ -617,6 +734,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       copyMessage.textContent = '';
       list.replaceChildren(...recent.map(row => {
         const entry = node('li', null, 'clipboard-row');
+        entry.dataset.rowId = row.id;
         if (row.insight?.keep) entry.dataset.keep = row.insight.keep;
         const text = node('span', row.content, 'clipboard-text');
         if (codeCategories.has(row.insight?.category)) text.classList.add('clipboard-text-code');
@@ -659,7 +777,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           (row.source && Object.hasOwn(sourceLabels, row.source) ? sourceLabels[row.source] : '');
         if (source || !quick) meta.append(node('span', source || '—', 'clipboard-source'));
         if (mode === 'trash') {
-          const removed = node('time', '삭제 ' + time.format(new Date(row.deleted_at)), 'clipboard-source');
+          const left = Math.ceil((Date.parse(row.deleted_at) + trashDays * 864e5 - Date.now()) / 864e5);
+          const removed = node('time', left > 0 ? left + '일 뒤 삭제' : '곧 삭제', 'clipboard-source');
           removed.dateTime = row.deleted_at;
           meta.append(removed);
         }
@@ -671,6 +790,25 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         copy.append(body, feedback);
         preview?.bind(copy, row.content);
         entry.append(copy);
+        if (quick && mode === 'all' && !row.deleted_at) {
+          bindSwipe(entry, copy, row);
+          // 마우스를 올리면 보이는 빠른 동작 (터치 기기에서는 숨김, 밀기로 대신)
+          const hover = node('span', null, 'clipboard-hover-actions');
+          const keep = action(null, () => queueMove(row, 'archive'));
+          keep.classList.add('clipboard-archive-action');
+          keep.title = row.archived ? '보관됨' : '보관';
+          keep.setAttribute('aria-label', keep.title);
+          keep.disabled = Boolean(row.archived);
+          keep.append(iconPath('clipboard-archive-icon', 'M4 7h16M6 7v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7M9 4h6l1 3H8z M10 12h4'));
+          const bin = action(null, () => queueMove(row, 'trash'));
+          bin.classList.add('clipboard-archive-action');
+          bin.title = '휴지통';
+          bin.setAttribute('aria-label', bin.title);
+          bin.append(iconPath('clipboard-archive-icon', 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'));
+          hover.append(keep);
+          if (crudAvailable) hover.append(bin);
+          entry.append(hover);
+        }
         if (quick) {
           const expand = action(null, () => void showDetail(row));
           expand.classList.add('clipboard-archive-action');
@@ -682,7 +820,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         return entry;
       }));
     }
-    listStatus.textContent = recent.length ? '' : term ? '검색 결과가 없습니다.' :
+    listStatus.textContent = recent.length ? (merged ? `중복 ${merged}개는 숨겼어요.` : '') : term ? '검색 결과가 없습니다.' :
       mode === 'trash' ? '휴지통이 비어 있습니다.' :
       mode === 'archive' ? '아직 보관한 항목이 없습니다.' : '아직 저장한 항목이 없습니다.';
     pager?.update(page, rows.length > limit);
@@ -880,10 +1018,16 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   document.addEventListener('visibilitychange', resume);
   window.addEventListener('online', resume);
   window.addEventListener('focus', resume);
+  // 창을 닫거나 숨기면 되돌리기를 기다리지 않고 바로 저장
+  const flushMove = () => { if (pendingMove && document.visibilityState !== 'visible') void commitMove(pendingMove); };
+  const flushOnHide = () => { if (pendingMove) void commitMove(pendingMove); };
+  document.addEventListener('visibilitychange', flushMove);
+  window.addEventListener('pagehide', flushOnHide);
   refresh();
   connect();
 
   return {element, dispose() {
+    if (pendingMove) void commitMove(pendingMove);
     disposed = true;
     preview?.dispose();
     request?.abort();
@@ -899,6 +1043,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     for (const timeout of rowTimers.values()) clearTimeout(timeout);
     rowTimers.clear();
     document.removeEventListener('visibilitychange', resume);
+    document.removeEventListener('visibilitychange', flushMove);
+    window.removeEventListener('pagehide', flushOnHide);
     window.removeEventListener('online', resume);
     window.removeEventListener('focus', resume);
     stopWatching?.();
