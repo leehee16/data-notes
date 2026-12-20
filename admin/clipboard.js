@@ -5,10 +5,23 @@ import { createRefreshButton } from './design/refresh-button.js';
 
 const bytes = new TextEncoder();
 const time = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Seoul'});
+const relative = new Intl.RelativeTimeFormat('ko-KR', {numeric:'auto'});
+const shortDate = new Intl.DateTimeFormat('ko-KR', {month:'short', day:'numeric', timeZone:'Asia/Seoul'});
+// "방금", "5분 전", "1시간 전", "어제", "3일 전", 일주일이 넘으면 "12월 3일"
+function relativeTime(value, now = Date.now()) {
+  const seconds = Math.round((Date.parse(value) - now) / 1000);
+  const abs = Math.abs(seconds);
+  if (abs < 60) return '방금';
+  if (abs < 3600) return relative.format(Math.round(seconds / 60), 'minute');
+  if (abs < 86400) return relative.format(Math.round(seconds / 3600), 'hour');
+  if (abs < 7 * 86400) return relative.format(Math.round(seconds / 86400), 'day');
+  return shortDate.format(new Date(value));
+}
 const updatedTime = new Intl.DateTimeFormat('ko-KR', {
   hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZone:'Asia/Seoul',
 });
-const dashboardPageSize = 3;
+// 대시보드 카드는 안에서 스크롤해 최근 항목을 더 봄
+const dashboardPageSize = 20;
 const archiveColumns = 'id,clipboard_item_id,content,created_at,archived_at,source,browser,os,kind';
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
@@ -816,7 +829,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         const text = node('span', row.content, 'clipboard-text');
         if (codeCategories.has(row.insight?.category)) text.classList.add('clipboard-text-code');
         const heading = rowTitle(row.insight, row.content);
-        const stamp = node('time', time.format(new Date(row.created_at)), 'clipboard-date');
+        const stamp = node('time', relativeTime(row.created_at), 'clipboard-date');
+        stamp.title = time.format(new Date(row.created_at)) + ' KST';
+        stamp.dataset.relative = row.created_at;
         stamp.dateTime = row.created_at;
         const copy = action(null, async () => {
           if (copy.hasAttribute('data-copy-pending')) return;
@@ -1101,6 +1116,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   const flushMove = () => { if (pendingMove && document.visibilityState !== 'visible') void commitMove(pendingMove); };
   const flushOnHide = () => { if (pendingMove) void commitMove(pendingMove); };
   document.addEventListener('visibilitychange', flushMove);
+  // 상대 시간("5분 전")은 1분마다 다시 씀
+  const relativeTimer = setInterval(() => {
+    const now = Date.now();
+    for (const stamp of list.querySelectorAll('time[data-relative]')) stamp.textContent = relativeTime(stamp.dataset.relative, now);
+  }, 60000);
   window.addEventListener('pagehide', flushOnHide);
   refresh();
   connect();
@@ -1109,6 +1129,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     if (pendingMove) void commitMove(pendingMove);
     for (const observer of swipeObservers) observer.disconnect();
     trackResize?.disconnect();
+    clearInterval(relativeTimer);
     disposed = true;
     preview?.dispose();
     request?.abort();

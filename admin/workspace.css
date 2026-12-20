@@ -667,3 +667,14 @@ button.draft-row-title:hover { text-decoration:underline; }
 }
 .clipboard-undo[hidden] { display:none; }
 .clipboard-undo .button { min-height:var(--control-height); color:var(--accent); }
+
+/* 시간·위치·브라우저를 한 줄로: "1시간 전 · Chrome · macOS" */
+.clipboard-row-meta { flex-wrap:nowrap; min-width:0; overflow:hidden; white-space:nowrap; }
+.clipboard-row-meta > * { flex:none; }
+.clipboard-row-meta > .clipboard-source { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.workspace-tile .clipboard-row-meta { display:flex; align-items:baseline; gap:0 .35rem; }
+.workspace-tile .clipboard-date,.workspace-tile .clipboard-source { display:inline; }
+.workspace-tile .clipboard-source::before { content:'·'; margin-inline-end:.35rem; }
+
+/* 대시보드 클립보드 카드: 3개로 자르지 않고 카드 안에서 스크롤 */
+.workspace-tile .clipboard-scroll { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }

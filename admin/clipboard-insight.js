@@ -86,8 +86,10 @@ export function createCategoryFilter(client, onChange) {
   return {
     element: bar,
     async load(signal) {
-      const {data, error} = await client.from('clipboard_item_insights').select('category')
-        .eq('status', 'done').limit(2000).abortSignal(signal);
+      // 휴지통에 간 항목은 빼고 셈 (원래는 정리 결과 전체를 세서 지워도 숫자가 그대로였음)
+      const {data, error} = await client.from('clipboard_item_insights')
+        .select('category, clipboard_items!inner(deleted_at)')
+        .eq('status', 'done').is('clipboard_items.deleted_at', null).limit(2000).abortSignal(signal);
       if (error) return;
       counts = new Map();
       for (const row of data ?? []) counts.set(row.category, (counts.get(row.category) || 0) + 1);
