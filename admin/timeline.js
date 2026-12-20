@@ -7,7 +7,8 @@ import {
 // hojin-dw의 읽기 창구. 배포 전이면 404가 오고, 화면은 작업공간 출처만 보여 준다.
 const WAREHOUSE_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/timeline-events';
 const WINDOW_DAYS = 30;
-const orderKey = 'data-notes-timeline-order';
+// v2: 기본이 최신 순(맨 위가 최신)으로 바뀌어서 예전 저장값은 읽지 않는다
+const orderKey = 'data-notes-timeline-order-v2';
 const hiddenKey = 'data-notes-timeline-hidden';
 
 function el(tag, text, className) {
@@ -36,7 +37,7 @@ export function mountTimeline(client) {
   let from = addDays(today, -(WINDOW_DAYS - 1));
   let to = addDays(today, 1);
   let events = [];
-  let newestFirst = stored(orderKey, false) === true;
+  let newestFirst = stored(orderKey, true) !== false;
   const hidden = new Set(stored(hiddenKey, []).filter(s => SOURCE_LABEL.has(s)));
   let warehouse = 'unknown'; // unknown | ok | missing | failed
   let busy = false;
