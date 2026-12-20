@@ -592,3 +592,89 @@ button.draft-row-title:hover { text-decoration:underline; }
   background:var(--panel); border:1px solid color-mix(in srgb,var(--quiet) 30%,transparent); border-radius:var(--radius-control);
 }
 .workspace-more-menu .button { width:100%; justify-content:flex-start; font-size:.85rem; }
+
+/* 항목 사이 구분선 (대시보드 타일과 같은 선) */
+.clipboard-list .clipboard-row + .clipboard-row {
+  border-top:1px solid color-mix(in srgb, var(--quiet) 24%, transparent);
+  margin-top:.25rem; padding-top:.25rem;
+}
+.workspace-tile .clipboard-list .clipboard-row + .clipboard-row { margin-top:.15rem; padding-top:.15rem; }
+/* 정리 제목 아래 원문은 옅은 상자로 따로 보이게 */
+.clipboard-insight-title + .clipboard-text {
+  margin-top:.3rem; padding:.3rem .55rem;
+  background:color-mix(in srgb, var(--field) 85%, transparent);
+  border-inline-start:2px solid color-mix(in srgb, var(--quiet) 45%, transparent);
+  border-radius:0 .4rem .4rem 0;
+}
+.workspace-tile .clipboard-insight-title + .clipboard-text {
+  margin:0; padding:0; background:none; border:0; border-radius:0;
+}
+
+/* 상세: 원문 / AI 정리 / 내 메모를 각각 다른 면으로 */
+.clipboard-detail .clipboard-detail-field {
+  background:var(--field); border:1px solid color-mix(in srgb, var(--quiet) 30%, transparent);
+  border-radius:var(--radius-control);
+}
+.clipboard-detail-original { font-family:var(--mono); font-size:.85rem; line-height:1.5; }
+.clipboard-detail .clipboard-memo-grid {
+  margin-top:1rem; padding-top:1rem;
+  border-top:1px solid color-mix(in srgb, var(--quiet) 24%, transparent);
+}
+.clipboard-detail .clipboard-note-panel { padding:.2rem .1rem .2rem .85rem; }
+.clipboard-detail .clipboard-note-panel:has(.clipboard-ai-result) { border-inline-start:3px solid var(--accent); }
+.clipboard-detail .clipboard-note-panel:not(:has(.clipboard-ai-result)) { border-inline-start:3px solid color-mix(in srgb, var(--quiet) 40%, transparent); }
+.clipboard-detail .clipboard-note-panel > h3 { margin:0 0 .4rem; font-size:.8rem; font-weight:600; color:var(--quiet); }
+
+/* 밀어서 보관(왼쪽)·휴지통(오른쪽): 행마다 가로 스크롤 트랙 [휴지통 | 내용 | 보관] */
+.clipboard-swipe-track {
+  display:flex; flex:1; min-width:0; overflow-x:auto; overflow-y:hidden;
+  scroll-snap-type:x mandatory; overscroll-behavior-x:none; scroll-behavior:auto;
+  scrollbar-width:none; border-radius:.625rem;
+}
+.clipboard-swipe-track::-webkit-scrollbar { display:none; }
+.clipboard-swipe-side,.clipboard-swipe-content { flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
+.clipboard-swipe-content { display:flex; align-items:center; gap:.15rem; background:var(--panel); }
+.clipboard-swipe-side {
+  box-sizing:border-box; display:flex; align-items:center; gap:.45rem; padding:0 1.1rem;
+  font-size:.85rem; font-weight:600; color:var(--quiet); transition:background-color .2s ease, color .2s ease;
+}
+.clipboard-swipe-side[data-op="trash"] { justify-content:flex-end; background:color-mix(in srgb, var(--error) 16%, var(--panel)); }
+.clipboard-swipe-side[data-op="archive"] { justify-content:flex-start; background:color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.clipboard-swipe-icon { width:1.3rem; height:1.3rem; flex:none; transition:transform .2s ease; }
+.clipboard-swipe-row[data-swipe-ready] .clipboard-swipe-side[data-op="trash"] { color:var(--error); background:color-mix(in srgb, var(--error) 32%, var(--panel)); }
+.clipboard-swipe-row[data-swipe-ready] .clipboard-swipe-side[data-op="archive"] { color:var(--accent); background:color-mix(in srgb, var(--accent) 32%, var(--panel)); }
+.clipboard-swipe-row[data-swipe-ready] .clipboard-swipe-icon { transform:scale(1.33); }
+.clipboard-swipe-track[data-dragging] { cursor:grabbing; user-select:none; }
+.clipboard-row[hidden] { display:none; }
+@media (prefers-reduced-motion: reduce) {
+  .clipboard-swipe-icon,.clipboard-swipe-side { transition:none; }
+}
+
+/* 컴퓨터: 마우스를 올리면 보관·휴지통 아이콘 */
+.clipboard-hover-actions { display:none; }
+@media (hover:hover) and (pointer:fine) {
+  .clipboard-hover-actions { display:flex; gap:.1rem; opacity:0; transition:opacity .12s ease; }
+  .clipboard-row:is(:hover,:focus-within) .clipboard-hover-actions { opacity:1; }
+}
+
+/* 되돌리기 */
+.clipboard-undo {
+  position:fixed; inset-inline:0; bottom:max(1rem, env(safe-area-inset-bottom)); z-index:20;
+  display:flex; align-items:center; gap:.75rem; width:max-content; max-width:calc(100vw - 2rem);
+  margin-inline:auto; padding:.35rem .4rem .35rem 1rem;
+  background:var(--field); color:var(--ink); border:1px solid color-mix(in srgb, var(--quiet) 30%, transparent);
+  border-radius:var(--radius-pill); box-shadow:0 6px 24px #0008; font-size:.88rem;
+}
+.clipboard-undo[hidden] { display:none; }
+.clipboard-undo .button { min-height:var(--control-height); color:var(--accent); }
+
+/* 시간·위치·브라우저를 한 줄로: "1시간 전 · Chrome · macOS" */
+.clipboard-row-meta { flex-wrap:nowrap; min-width:0; overflow:hidden; white-space:nowrap; }
+.clipboard-row-meta > * { flex:none; }
+.clipboard-row-meta > .clipboard-source { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.workspace-tile .clipboard-row-meta { display:flex; align-items:baseline; gap:0 .35rem; }
+.workspace-tile .clipboard-date,.workspace-tile .clipboard-source { display:inline; }
+.workspace-tile .clipboard-source::before { content:'·'; margin-inline-end:.35rem; }
+
+/* 대시보드 클립보드 카드: 3개로 자르지 않고 카드 안에서 스크롤 */
+.workspace-tile .clipboard-scroll { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }

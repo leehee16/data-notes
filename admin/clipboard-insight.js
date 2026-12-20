@@ -86,8 +86,10 @@ export function createCategoryFilter(client, onChange) {
   return {
     element: bar,
     async load(signal) {
-      const {data, error} = await client.from('clipboard_item_insights').select('category')
-        .eq('status', 'done').limit(2000).abortSignal(signal);
+      // 휴지통에 간 항목은 빼고 셈 (원래는 정리 결과 전체를 세서 지워도 숫자가 그대로였음)
+      const {data, error} = await client.from('clipboard_item_insights')
+        .select('category, clipboard_items!inner(deleted_at)')
+        .eq('status', 'done').is('clipboard_items.deleted_at', null).limit(2000).abortSignal(signal);
       if (error) return;
       counts = new Map();
       for (const row of data ?? []) counts.set(row.category, (counts.get(row.category) || 0) + 1);
@@ -186,8 +188,10 @@ export function createValueStrip(client, copy) {
   const row = el('div', null, 'clipboard-values-row');
   strip.append(heading, row);
   async function load(signal) {
-    const {data, error} = await client.from('clipboard_item_insights').select('clipboard_item_id,title,tags,dedupe_key,sensitivity,updated_at')
-      .eq('status', 'done').eq('category', 'personal_value').neq('sensitivity', 'secret')
+    // 휴지통에 간 값은 띄우지 않음
+    const {data, error} = await client.from('clipboard_item_insights')
+      .select('clipboard_item_id,title,tags,dedupe_key,sensitivity,updated_at,clipboard_items!inner(deleted_at)')
+      .eq('status', 'done').eq('category', 'personal_value').neq('sensitivity', 'secret').is('clipboard_items.deleted_at', null)
       .order('updated_at', {ascending:false}).limit(50).abortSignal(signal);
     if (error) { strip.hidden = true; return; }
     const seen = new Set();
