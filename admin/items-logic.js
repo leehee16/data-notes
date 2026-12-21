@@ -37,6 +37,25 @@ export function categoryLine(product) {
   return product.subcategory ? `${product.category} › ${product.subcategory}` : product.category;
 }
 
+// 크기·개수 한 줄: "1000ml · 12개 · 한 묶음 12개입". 없으면 빈 글.
+function num(v) { const n = Number(v); return Number.isFinite(n) ? String(+n.toFixed(3)) : ''; }
+export function sizeLine(product) {
+  if (!product) return '';
+  const parts = [];
+  if (product.size_value != null && product.size_unit) parts.push(num(product.size_value) + product.size_unit);
+  if (product.pack_count != null) parts.push(num(product.pack_count) + '개');
+  if (product.inner_count != null) parts.push('한 묶음 ' + num(product.inner_count) + '개입');
+  return parts.join(' · ');
+}
+
+// 고치기 칸의 숫자: 비우면 null, 0보다 큰 수만.
+export function positiveOrNull(text) {
+  const t = String(text ?? '').trim().replace(/,/g, '');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 // 제품의 찾기용 글(짧은 이름·별칭·태그·분류·설명·모델·원래 이름)
 export function productText(product) {
   if (!product) return [];

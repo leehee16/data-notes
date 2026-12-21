@@ -128,3 +128,14 @@ test('unknown amounts are not shown as 0원 or a full total (#69)', () => {
   assert.equal(partial.totalPartial, true);
   assert.equal(group(12000, 3000).totalPartial, false);
 });
+
+test('크기·개수 한 줄과 숫자 칸', async () => {
+  const {sizeLine, positiveOrNull} = await import('../admin/items-logic.js');
+  assert.equal(sizeLine({size_value: '1000', size_unit: 'ml', pack_count: '12', inner_count: null}), '1000ml · 12개');
+  assert.equal(sizeLine({size_value: '8.500', size_unit: 'g', pack_count: null, inner_count: '12'}), '8.5g · 한 묶음 12개입');
+  assert.equal(sizeLine({size_value: null, pack_count: null, inner_count: null}), '');
+  assert.equal(positiveOrNull(''), null);
+  assert.equal(positiveOrNull('1,000'), 1000);
+  assert.equal(positiveOrNull('0'), undefined);
+  assert.equal(positiveOrNull('abc'), undefined);
+});
