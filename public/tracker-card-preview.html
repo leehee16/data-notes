@@ -19,6 +19,19 @@
 .day-heading{margin:18px 0 10px;padding-top:16px;border-top:1px solid var(--line)}.day-heading time{font-size:15px;font-weight:650}
 .groups{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.group{min-width:0}.group h3{color:var(--quiet);font-weight:500;margin:0 0 5px}.track-list{display:grid;gap:5px}.track,.manage-row{min-height:43px;background:#202126;border:1px solid var(--line);border-radius:9px;padding:5px 7px 5px 10px}.track,.track-name{display:flex;align-items:center;gap:8px}.track{justify-content:space-between}.track-name{min-width:0;font-size:14px;overflow-wrap:anywhere}.toggle{flex:none;width:34px;height:34px;border-radius:8px;border:1px solid var(--edge);background:transparent;color:var(--ink);font-size:21px;line-height:1}.toggle.done{background:#272f25;color:var(--accent);border-color:#4d6143}
 .manager-title{align-items:flex-start;margin-bottom:14px}.manager-title p{margin-top:3px}.manage-row+.manage-row{margin-top:7px}.manage-row>div{min-width:0}.soft{min-height:36px;white-space:nowrap;font-size:13px}.manage-row .chips{margin-top:5px;flex-wrap:wrap;font-size:13px;color:var(--quiet);gap:4px 10px}.manage-row .chip{display:inline-flex;align-items:center;gap:5px;overflow-wrap:anywhere;min-width:0}.add-row{margin-top:9px}.add-row input{flex:1;min-width:0;color:var(--ink);background:#111215;border:1px solid var(--edge);border-radius:8px;min-height:40px;padding:6px 9px}.add-row button{min-height:40px;color:#17200d;background:var(--accent);border:0;font-weight:650}.status{position:absolute;clip-path:inset(50%);white-space:nowrap}
+.manager-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.manager-head p{margin-top:4px}
+.tree{display:grid;gap:8px}.tree-group{border:1px solid var(--line);border-radius:11px;background:#202126;min-width:0}
+.tree-group>summary,.archive>summary{cursor:pointer;padding:11px 12px;overflow-wrap:anywhere;min-height:44px;color:var(--ink)}.tree-group>summary::marker,.archive>summary::marker{color:var(--quiet)}
+.tree-group>summary .dot{margin:0 7px 2px 4px}.tree-group>summary .muted{margin-inline-start:8px}.tree-group[open]>summary{border-bottom:1px solid var(--line)}
+.tree-body{padding:9px;display:grid;gap:6px}.tree-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.tree-child,.archive-row{min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 7px 5px 9px;min-width:0}
+.tree-child{padding-inline-start:10px;margin-inline-start:6px;border-inline-start:1px solid var(--line)}.tree-child>.soft{min-width:50px}
+.archive{margin-top:11px;border-top:1px solid var(--line)}.archive-list{padding:0 5px 4px}.archive-row+.archive-row{border-top:1px solid var(--line)}.tree-empty{padding:6px 10px}.archived-label{font-size:12px;color:var(--quiet)}
+.editor{border:1px solid var(--edge);background:var(--card);border-radius:16px;color:var(--ink);width:min(450px,calc(100% - 28px));padding:20px;max-height:calc(100dvh - 30px);overflow:auto}.editor::backdrop{background:#08090bb3}
+.editor form{display:grid;gap:14px}.editor-heading{display:grid;gap:5px}.field{display:grid;gap:6px;font-size:14px}.field input,.field select{width:100%;min-height:44px;background:#111215;color:var(--ink);border:1px solid var(--edge);padding:8px;border-radius:9px;font:inherit}
+.colors{display:flex;gap:7px;flex-wrap:wrap}.color{width:32px;height:32px;padding:0;border-radius:50%;border:2px solid transparent;background:var(--dot);box-shadow:inset 0 0 0 2px #17181b}.color[aria-pressed=true]{border-color:#f6f5f2}
+.editor-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px}.editor-actions .soft{min-height:41px}.archive-btn{margin-inline-end:auto}.primary{color:#17200d;background:var(--accent);border-color:var(--accent);font-weight:650}
+.error{font-size:13px;color:#ffc38f}.error:empty{display:none}.move-note{font-size:13px;line-height:1.45;color:var(--quiet)}.action-note{margin-top:8px}.action-note:empty{display:none}
 @media(max-width:540px){.groups{grid-template-columns:1fr}.day{min-height:63px}.days{gap:4px}.day .dots{gap:2px}.day .dot{width:5px;height:5px}.manager-title{display:block}.manager-title .muted{margin-top:5px}}
 </style>
 </head>
@@ -35,24 +48,48 @@
 <div class="groups" id="checks"></div>
 </section>
 <section class="card" aria-labelledby="manage-title">
-<header class="manager-title"><div><h2 id="manage-title">트래커 관리</h2><p class="muted">상위 트래커 아래에 체크할 항목을 추가합니다.</p></div></header>
-<div id="manage"></div>
-<form id="form" class="add-row" hidden><input id="name" autocomplete="off" maxlength="30" required aria-label="하위 트래커 이름"><button class="soft" type="submit">추가</button><button class="soft" type="button" id="dismiss">취소</button></form>
+<header class="manager-head"><div><h2 id="manage-title">트래커 관리</h2><p class="muted">상위로 묶고, 하위 항목을 체크합니다.</p></div><button type="button" class="soft" id="new-group">+ 상위 추가</button></header>
+<div id="manage" class="tree"></div>
+<p class="muted action-note" id="manager-note"></p>
+<details id="archive" class="archive" hidden><summary id="archive-title">보관함</summary><div class="archive-list" id="archived"></div></details>
 </section>
+<dialog class="editor" id="editor" aria-labelledby="editor-title">
+<form id="editor-form">
+<div class="editor-heading"><h2 id="editor-title"></h2><p id="editor-desc" class="muted"></p></div>
+<label class="field">이름<input id="editor-name" autocomplete="off" maxlength="30" required></label>
+<label class="field" id="parent-field">상위 트래커<select id="editor-parent"></select></label>
+<div class="field">색상<div class="colors" role="group" aria-label="트래커 색상" id="editor-colors"></div></div>
+<p class="move-note" id="move-note" hidden>상위를 바꿔도 날짜와 체크 기록은 그대로 남습니다.</p>
+<p class="error" id="editor-error" role="alert"></p>
+<div class="editor-actions"><button type="button" class="soft archive-btn" id="archive-btn">보관</button><button type="button" class="soft" id="editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>
+</form>
+</dialog>
 <p role="status" class="status" id="status"></p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const palette=['#9ce38b','#67bbff','#d1a6ff','#ffb37d','#f5e17b','#ff9aca','#64dbca'];
-const groups=[{id:'move',name:'운동',tracks:[{id:'run',name:'러닝',color:palette[0]},{id:'strength',name:'근력',color:palette[1]}]},{id:'learn',name:'공부',tracks:[{id:'sql',name:'SQL',color:palette[2]},{id:'english',name:'영어',color:palette[3]}]}];
+let groups=[{id:'move',name:'운동',color:palette[0],tracks:[{id:'run',name:'러닝',color:palette[0]},{id:'strength',name:'근력',color:palette[1]}]},{id:'learn',name:'공부',color:palette[2],tracks:[{id:'sql',name:'SQL',color:palette[2]},{id:'english',name:'영어',color:palette[3]}]}];
 const dateFmt=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 const getDate=()=>{const p=Object.fromEntries(dateFmt.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const today=getDate(), shift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+86400000*n).toISOString().slice(0,10);
 const fmt=(d,o)=>new Intl.DateTimeFormat('ko-KR',{...o,timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
 const short=d=>fmt(d,{month:'numeric',day:'numeric'});
 let center=today,selected=today,editing=null,serial=0;
+const expanded=new Set(['move']);
 const sample=[[-8,['run','sql']],[-7,['strength','english']],[-6,['english']],[-5,['run','english']],[-4,['sql','strength']],[-3,['run','english']],[-2,['sql']],[-1,['run','english']],[0,['sql']]];
-const logs=new Map(sample.map(([offset,tracks])=>[shift(today,offset),new Set(tracks)]));
+let logs=new Map(sample.map(([offset,tracks])=>[shift(today,offset),new Set(tracks)]));
+const storageKey='tracker-card-layout:2';
+try {
+ const data=JSON.parse(localStorage.getItem(storageKey));
+ if(data?.groups?.length&&Array.isArray(data.logs)){
+   const nextLogs=new Map(data.logs.map(([day,ids])=>[day,new Set(ids)]));
+   groups=data.groups;logs=nextLogs;serial=Number(data.serial)||0;
+ }
+}catch{}
+function saveState(){try{localStorage.setItem(storageKey,JSON.stringify({groups,serial,logs:[...logs].map(([day,ids])=>[day,[...ids]])}))}catch{}}
+const validGroups=()=>groups.filter(g=>!g.archived);
+const validTracks=g=>g.tracks.filter(t=>!t.archived);
 const getLogs=d=>logs.get(d)||new Set();
 const all=()=>groups.flatMap(g=>g.tracks);
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
@@ -108,44 +145,122 @@ function renderRecord(focus){
  const hits=getLogs(selected);
  $('selected').dateTime=selected;$('selected').textContent=fmt(selected,{month:'long',day:'numeric',weekday:'short'});
  $('selected-total').textContent=hits.size+'개 체크';
- $('checks').replaceChildren(...groups.map(g=>{
+ const visibleGroups=groups.map(g=>({g,items:g.tracks.filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
+ const empty=make('p','트래커 관리에서 하위 트래커를 추가할 수 있습니다.','muted');
+ $('checks').replaceChildren(...(visibleGroups.length?visibleGroups.map(({g,items})=>{
    const box=make('section',null,'group'),rows=make('div',null,'track-list');box.append(make('h3',g.name),rows);
-   for(const t of g.tracks){
-     const isOn=hits.has(t.id),row=make('div',null,'track'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name));
+   for(const t of items){
+     const isOn=hits.has(t.id),row=make('div',null,'track'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name+(g.archived||t.archived?' · 보관됨':'')));
      const action=button(isOn?'−':'+',t.name+(isOn?' 기록 빼기':' 기록 추가'),()=>{
        const set=getLogs(selected);if(set.has(t.id))set.delete(t.id);else set.add(t.id);
-       logs.set(selected,set);renderRecord(t.id);notice(short(selected)+' '+t.name+(set.has(t.id)?' 추가했습니다.':' 뺐습니다.'));
+       logs.set(selected,set);saveState();renderRecord(t.id);notice(short(selected)+' '+t.name+(set.has(t.id)?' 추가했습니다.':' 뺐습니다.'));
      },'toggle'+(isOn?' done':''));action.dataset.track=t.id;
      row.append(name,action);rows.append(row);
    }
    return box;
- }));
+ }):[empty]));
  if(focus&&!focus.startsWith('day:')) $('checks').querySelector('[data-track="'+focus+'"]')?.focus({preventScroll:true});
 }
 function renderManage(){
- $('manage').replaceChildren(...groups.map(g=>{
-  const row=make('div',null,'manage-row'),names=make('div'),chips=make('div',null,'chips');
-  for(const t of g.tracks){const c=make('span',null,'chip');c.append(dot(t),make('span',t.name));chips.append(c)}
-  names.append(make('h3',g.name),chips);
-  const add=button('+ 하위 추가',g.name+' 하위 추가',()=>{
-    editing=g;$('form').hidden=false;$('name').value='';$('name').setCustomValidity('');
-    $('name').placeholder=g.name+' 아래 추가';$('name').focus();
+ const roots=validGroups();
+ $('manage').replaceChildren(...roots.map(g=>{
+  const active=validTracks(g),box=make('details',null,'tree-group'),summary=make('summary');
+  summary.dataset.group=g.id;
+  summary.append(dot(g),make('strong',g.name),make('span','하위 '+active.length+'개','muted'));
+  box.open=expanded.has(g.id);
+  box.addEventListener('toggle',()=>{if(box.open)expanded.add(g.id);else expanded.delete(g.id)});
+  const body=make('div',null,'tree-body'),actions=make('div',null,'tree-actions');
+  actions.append(button('상위 편집',g.name+' 상위 편집',()=>openEditor('group',g,null),'soft'),
+    button('+ 하위 추가',g.name+' 하위 추가',()=>openEditor('child',g,null),'soft'));
+  body.append(actions);
+  if(!active.length)body.append(make('p','하위 트래커가 없습니다.','muted tree-empty'));
+  for(const t of active){
+   const row=make('div',null,'tree-child'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name));
+   row.append(name,button('편집',g.name+'의 '+t.name+' 편집',()=>openEditor('child',g,t),'soft'));body.append(row);
+  }
+  box.append(summary,body);return box;
+ }));
+ if(!roots.length)$('manage').append(make('p','상위 트래커를 먼저 추가해 주세요.','muted tree-empty'));
+ const archived=[];
+ for(const g of groups){
+  if(g.archived)archived.push({g,t:null});
+  for(const t of g.tracks)if(t.archived)archived.push({g,t});
+ }
+ $('archive').hidden=!archived.length;
+ $('archive-title').textContent='보관함 · '+archived.length+'개';
+ $('archived').replaceChildren(...archived.map(({g,t})=>{
+  const row=make('div',null,'archive-row'),name=t?.name??g.name;
+  const label=make('span',t?g.name+' / '+name:name+' · 상위','track-name');
+  const restore=button('복원',name+' 복원',()=>{
+   if(t&&g.archived){managerNotice(g.name+' 상위를 먼저 복원해 주세요.');return}
+   (t??g).archived=false;expanded.add(g.id);apply(g.id,name+' 복원했습니다.');
   },'soft');
-  add.dataset.add=g.id;row.append(names,add);return row;
+  row.append(label,restore);return row;
  }));
 }
+const managerNotice=msg=>{$('manager-note').textContent=msg;notice(msg)};
+function apply(groupId,msg){
+ saveState();renderRecord();renderManage();managerNotice(msg);
+ const anchor=$('manage').querySelector('[data-group="'+groupId+'"]');
+ (anchor??$('new-group')).focus({preventScroll:true});
+}
+const paletteNames=['연두','파랑','보라','주황','노랑','분홍','청록'];
+function renderEditorColors(){
+ $('editor-colors').replaceChildren(...palette.map((color,i)=>{
+  const b=button(null,paletteNames[i],()=>{
+   editing.color=color;
+   for(const item of $('editor-colors').children)item.setAttribute('aria-pressed',String(item===b));
+  },'color');
+  b.style.setProperty('--dot',color);b.setAttribute('aria-pressed',String(editing.color===color));return b;
+ }));
+}
+function openEditor(kind,g,t){
+ const existing=kind==='group'?g:t;
+ editing={kind,g,t,existing,color:existing?.color??g?.color??palette[0]};
+ $('editor-title').textContent=(kind==='group'?'상위':'하위')+' 트래커 '+(existing?'편집':'추가');
+ $('editor-desc').textContent=kind==='group'?'함께 볼 항목을 한 묶음으로 정리합니다.':'날짜별로 체크하는 항목입니다.';
+ $('editor-name').value=existing?.name??'';
+ $('editor-error').textContent='';
+ $('parent-field').hidden=kind==='group';$('move-note').hidden=kind==='group'||!t;
+ $('archive-btn').hidden=!existing;
+ $('editor-parent').replaceChildren(...validGroups().map(parent=>{
+  const o=make('option',parent.name);o.value=parent.id;return o;
+ }));
+ if(g)$('editor-parent').value=g.id;
+ renderEditorColors();$('editor').showModal();$('editor-name').focus();
+}
+function duplicate(list,name,except){return list.some(x=>x!==except&&x.name.trim().toLocaleLowerCase('ko-KR')===name.toLocaleLowerCase('ko-KR'))}
+$('new-group').onclick=()=>openEditor('group',null,null);
+$('editor-cancel').onclick=()=>$('editor').close();
+$('editor').addEventListener('close',()=>{if(!$('editor').open)editing=null});
+$('editor-form').onsubmit=e=>{
+ e.preventDefault();if(!editing)return;
+ const {kind,g,t,color}=editing, name=$('editor-name').value.trim();
+ if(!name){$('editor-error').textContent='이름을 입력해 주세요.';return}
+ let target=g;
+ if(kind==='group'){
+  if(duplicate(groups,name,g)){$('editor-error').textContent='같은 이름의 상위 트래커가 있습니다.';return}
+  if(g)Object.assign(g,{name,color});else{target={id:'parent'+(++serial),name,color,tracks:[]};groups.push(target)}
+ }else{
+  target=validGroups().find(x=>x.id===$('editor-parent').value);
+  if(!target){$('editor-error').textContent='상위 트래커를 선택해 주세요.';return}
+  if(duplicate(target.tracks,name,t)){$('editor-error').textContent='이 상위 트래커에 같은 이름의 항목이 있습니다.';return}
+  if(t){Object.assign(t,{name,color});if(target!==g){g.tracks=g.tracks.filter(x=>x.id!==t.id);target.tracks.push(t)}}
+  else target.tracks.push({id:'extra'+(++serial),name,color});
+ }
+ expanded.add(target.id);$('editor').close();
+ apply(target.id,kind==='child'&&target!==g&&t?name+'을 '+target.name+'(으)로 옮겼습니다. 지난 기록은 유지됩니다.':name+' 저장했습니다.');
+};
+$('archive-btn').onclick=()=>{
+ if(!editing?.existing)return;
+ const {kind,g,existing}=editing;
+ if(kind==='group'&&validTracks(g).length){$('editor-error').textContent='활성 하위 트래커를 먼저 옮기거나 보관해 주세요.';return}
+ existing.archived=true;$('editor').close();
+ apply(g.id,existing.name+' 보관했습니다. 지난 기록은 유지됩니다.');
+};
 $('older').onclick=()=>{center=shift(center,-7);selected=center;renderRecord()};
 $('newer').onclick=()=>{const next=shift(center,7);center=next>today?today:next;selected=center;renderRecord()};
 $('today').onclick=()=>{center=today;selected=today;renderRecord()};
-$('dismiss').onclick=()=>{const g=editing;editing=null;$('form').hidden=true;if(g)$('manage').querySelector('[data-add="'+g.id+'"]')?.focus()};
-$('name').oninput=()=>$('name').setCustomValidity('');
-$('form').onsubmit=e=>{
- e.preventDefault();const name=$('name').value.trim(); if(!editing)return;
- if(!name||editing.tracks.some(t=>t.name===name)){$('name').setCustomValidity(name?'같은 이름의 하위 트래커가 있습니다.':'이름을 입력해 주세요.');$('name').reportValidity();return}
- const g=editing;g.tracks.push({name,id:'extra'+(++serial),color:palette[(all().length)%palette.length]});
- editing=null;$('form').hidden=true;renderManage();renderRecord();$('manage').querySelector('[data-add="'+g.id+'"]')?.focus();
- notice(g.name+'에 '+name+'을 추가했습니다.');
-};
 renderRecord();renderManage();
 </script>
 </body>
