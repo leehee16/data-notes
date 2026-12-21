@@ -945,7 +945,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         if (heading) body.append(heading);
         body.append(text, tags, meta);
         copy.setAttribute('aria-label', '항목 복사');
-        copy.append(body);
+        copy.append(body, iconPath('clipboard-row-copy-check', 'm20 6-11 11-5-5'));
         preview?.bind(copy, row.content);
         entry.append(copy);
         const swipeable = quick && mode === 'all' && !row.deleted_at;
