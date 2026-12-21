@@ -697,13 +697,6 @@ button.draft-row-title:hover { text-decoration:underline; }
   .clipboard-swipe-icon,.clipboard-swipe-side { transition:none; }
 }
 
-/* 컴퓨터: 마우스를 올리면 보관·휴지통 아이콘 */
-.clipboard-hover-actions { display:none; }
-@media (hover:hover) and (pointer:fine) {
-  .clipboard-hover-actions { display:flex; gap:.1rem; opacity:0; transition:opacity .12s ease; }
-  .clipboard-row:is(:hover,:focus-within) .clipboard-hover-actions { opacity:1; }
-}
-
 /* 되돌리기 */
 .clipboard-undo {
   position:fixed; inset-inline:0; bottom:max(1rem, env(safe-area-inset-bottom)); z-index:20;
