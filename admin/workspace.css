@@ -830,15 +830,13 @@ button.draft-row-title:hover { text-decoration:underline; }
 .tracker-palette-options .button[aria-pressed=true] { outline:2px solid currentColor; outline-offset:-2px; }
 
 /* The same daily composition is used in the dashboard and tracker detail. */
-.tracker-gravity-label { margin:.75rem 0 .4rem; font-size:.82rem; font-weight:650; }
 .tracker-gravity { position:relative; display:grid; place-items:center; inline-size:100%; aspect-ratio:5 / 2; max-inline-size:32rem; overflow:hidden; border-radius:.8rem; border:1px solid color-mix(in srgb,var(--ink) 11%,transparent); background:radial-gradient(ellipse at center,color-mix(in srgb,var(--ink) 6%,transparent),transparent 78%); }
 .tracker-gravity svg { display:block; width:100%; height:100%; }
-.tracker-gravity-empty { position:absolute; font-size:.78rem; color:var(--quiet); }
 .tracker-gravity-new { animation: tracker-pull .55s cubic-bezier(.18,.7,.25,1) both; }
 @keyframes tracker-pull { from { transform:translate(var(--pull-x,0),var(--pull-y,0)); opacity:.35; } to { transform:translate(0,0); opacity:1; } }
 @media(prefers-reduced-motion:reduce){.tracker-gravity-new{animation:none}}
-.tracker-week-strip { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:clamp(2px,1vw,5px); inline-size:100%; max-inline-size:32rem; margin:.45rem 0; }
-.tracker-dot-day { display:grid; grid-template-rows:auto 1fr; align-items:start; justify-items:center; gap:2px; min-inline-size:0; min-block-size:34px; aspect-ratio:1; padding:3px 0; border:1px solid color-mix(in srgb,var(--ink) 12%,transparent); border-radius:.38rem; background:transparent; color:var(--ink); cursor:pointer; }
+.tracker-week-strip { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:clamp(2px,1vw,5px); inline-size:100%; margin:0; touch-action:pan-y; }
+.tracker-dot-day { display:grid; grid-template-rows:auto 1fr; align-items:start; justify-items:center; gap:2px; min-inline-size:0; min-block-size:32px; max-block-size:3.2rem; aspect-ratio:1; padding:3px 0; border:1px solid color-mix(in srgb,var(--ink) 12%,transparent); border-radius:.38rem; background:transparent; color:var(--ink); cursor:pointer; }
 .tracker-dot-day[aria-current=date] { font-weight:700; border-color:var(--quiet); }
 .tracker-dot-day[aria-pressed=true] { background:color-mix(in srgb,var(--ink) 7%,transparent); outline:1.5px solid var(--ink); outline-offset:-2px; }
 .tracker-dot-day:disabled { opacity:.38; cursor:default; }
@@ -846,10 +844,19 @@ button.draft-row-title:hover { text-decoration:underline; }
 .tracker-cell-dots { display:flex; align-content:center; align-items:center; justify-content:center; flex-wrap:wrap; gap:2px; inline-size:80%; min-block-size:8px; }
 .tracker-cell-dots .tracker-color-dot { inline-size:5px; block-size:5px; }
 .tracker-dot-overflow { font-size:.52rem; line-height:1; }
-.tracker-day-detail { margin:.35rem 0 .55rem; font-size:.78rem; color:var(--quiet); overflow-wrap:anywhere; }
 .dashboard-tracker-card { gap:.45rem; }
 .dashboard-tracker-body .tracker-card-view { max-inline-size:none; padding:0; }
-.dashboard-tracker-body .tracker-card-view .tracker-gravity-label { margin:0 0 .4rem; }
 .dashboard-tracker-body .tracker-card-view li { min-block-size:44px; }
 .dashboard-tracker-body .tracker-card-view .tracker-check-label { gap:.1rem; }
 .dashboard-tracker-body .tracker-card-view .tracker-color-button { inline-size:32px; }
+
+.tracker-week-nav:not([hidden]) { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:clamp(2px,1vw,.4rem); inline-size:100%; max-inline-size:32rem; margin:.45rem auto .65rem; }
+.tracker-gravity { margin-inline:auto; }
+.tracker-week-arrow { display:grid; place-items:center; padding:0; inline-size:clamp(21px,5vw,36px); min-block-size:40px; background:none; border:0; border-radius:.35rem; color:var(--ink); font-size:1.25rem; cursor:pointer; }
+.tracker-week-arrow:hover:not(:disabled) { background:color-mix(in srgb,var(--ink) 8%,transparent); }
+.tracker-week-arrow:disabled { opacity:.25; cursor:default; }
+.dashboard-tracker-body .tracker-card-view { margin-top:0; }
+.workspace-view:is([data-page="tracker"],[data-page="timeline"],[data-page="parcels"],[data-page="items"],[data-page="collection"],[data-page="clipboard"]) { width:100%; max-width:48rem; min-width:0; margin-inline:auto; }
+.workspace-view:is([data-page="tracker"],[data-page="timeline"],[data-page="parcels"],[data-page="items"],[data-page="collection"]) > .workspace-section { width:100%; max-width:none; }
+.workspace-view:is([data-page="collection"],[data-page="clipboard"]) { max-width:56rem; }
+.workspace-view[data-page="tracker"] .tracker-checklist > div:not(.tracker-gravity,.tracker-week-nav) { max-width:32rem; margin-inline:auto; }

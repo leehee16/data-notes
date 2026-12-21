@@ -242,6 +242,7 @@ function showView(view) {
   draftPanels.get(activeView)?.controller?.leave();
   if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels' || activeView === 'timeline' || activeView === 'items') disposeCards();
   activeView = view;
+  viewRoot.dataset.page = view;
   const [label] = views.get(view);
   document.title = label;
   for (const item of menu) {

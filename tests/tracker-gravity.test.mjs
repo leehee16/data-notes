@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sevenDays, historyIndex, gravityLayout} from '../admin/activity-tracker.js';
+import {sevenDays, historyIndex, gravityLayout, matchingRecordIds} from '../admin/activity-tracker.js';
 
 test('today stays in the fourth cell across month and year boundaries',()=>{
  const dates=sevenDays('2026-12-31');
@@ -28,4 +28,12 @@ test('stable points keep their positions when a new check is appended',()=>{
    for(const q of next.slice(0,i))assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=15);
  }
  assert.deepEqual(gravityLayout([],true),[]);
+});
+
+test('remove targets all duplicates for one date and leaves other dates and categories alone',()=>{
+ const date='2026-12-21',row={record_date:date,tracker_id:'exercise',category_id:'run'};
+ const rows=[{...row,id:1},{...row,id:2},{...row,id:3,record_date:'2026-12-20'},
+   {...row,id:4,tracker_id:'another'},{...row,id:5,category_id:'lift'},{...row,id:6,category_id:null}];
+ assert.deepEqual(matchingRecordIds(rows,date,'exercise','run'),[1,2]);
+ assert.deepEqual(matchingRecordIds(rows,date,'exercise',null),[6]);
 });
