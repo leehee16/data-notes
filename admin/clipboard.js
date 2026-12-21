@@ -1,3 +1,4 @@
+import { bindClipboardComposer } from './clipboard-composer.js';
 import { createClipboardMemo } from './clipboard-memo.js';
 import { codeCategories, createCategoryFilter, createValueStrip, idsForCategory, loadInsights, renderInsightPanel, rowBadges, rowTitle } from './clipboard-insight.js';
 import { createListPager, listPageSize, revealPageTop } from './design/list-pager.js';
@@ -215,6 +216,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   send.append(iconPath('clipboard-send-arrow', 'M12 19V5m-6 6 6-6 6 6'));
   const message = node('span', null, 'clipboard-message');
   message.setAttribute('role', 'status');
+  const retry = action('이전 입력 다시 저장');
+  retry.classList.add('button');
+  retry.hidden = true;
   form.append(field, send);
   head.append(title, form);
   if (!quick) head.append(refreshButton.element);
@@ -340,13 +344,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     all.href = historyUrl;
     saved.append(all);
   }
-  element.append(head, message, saved);
+  element.append(head, message, retry, saved);
   if (detail) element.append(detail);
 
   let disposed = false, running = false, pending = false;
-  let writing = false, page = 0, shownPage = 0, revealOnRender;
+  let page = 0, shownPage = 0, revealOnRender;
   const limit = quick ? listPageSize : dashboardPageSize;
-  let request, write, channel, seen = [], term = '', revision = 0, searchTimer;
+  let request, channel, seen = [], term = '', revision = 0, searchTimer;
   const rowTimers = new Map();
   const preview = createRowPreview();
   const archiveStates = new Map();
@@ -1069,55 +1073,16 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     }
   }
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (disposed || writing) return;
-    const content = field.value;
-    if (!content.trim()) return;
-    if (bytes.encode(content).length > maxSize) {
-      message.dataset.kind = 'error';
-      message.textContent = '한 번에 32KB까지 저장할 수 있습니다.'; return;
-    }
-    writing = true;
-    send.disabled = true;
-    message.textContent = '저장 중';
-    message.dataset.kind = 'pending';
-    write = new AbortController();
-    try {
-      const {error} = await client.from(table).insert({content, ...browserDetails()}).abortSignal(write.signal);
+  const composer = bindClipboardComposer({
+    form, field, send, retry, message, maxBytes:maxSize,
+    async insert(content, signal) {
+      const {error} = await client.from(table).insert({content, ...browserDetails()}).abortSignal(signal);
       if (error) throw error;
-      if (!disposed) {
-        if (field.value === content) field.value = '';
-        message.dataset.kind = 'success';
-        message.textContent = field.value ? '저장했습니다. 남은 입력은 Enter로 저장하세요.' : '저장했습니다.';
-        if (page) resetList();
-        refresh();
-      }
-    } catch {
-      if (!disposed) {
-        message.dataset.kind = 'error';
-        message.textContent = '저장하지 못했습니다. Enter로 다시 시도하세요.';
-      }
-    } finally {
-      writing = false;
-      syncSend();
-    }
-  });
-  function syncSend() { send.disabled = writing || !field.value.trim(); }
-  field.addEventListener('input', syncSend);
-  field.addEventListener('paste', event => {
-    const pasted = event.clipboardData?.getData('text/plain');
-    if (!pasted) return;
-    event.preventDefault();
-    field.setRangeText(pasted, field.selectionStart, field.selectionEnd, 'end');
-    syncSend();
-    if (!writing) form.requestSubmit();
-  });
-  field.addEventListener('keydown', event => {
-    if (!event.isComposing && event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      form.requestSubmit();
-    }
+    },
+    onSaved() {
+      if (page) resetList();
+      refresh();
+    },
   });
 
   function resume() { if (document.visibilityState === 'visible') refresh(); }
@@ -1159,7 +1124,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     disposed = true;
     preview?.dispose();
     request?.abort();
-    write?.abort();
+    composer.dispose();
     for (const controller of archiveRequests) controller.abort();
     archiveRequests.clear();
     archiveStates.clear();
