@@ -162,7 +162,7 @@ function renderPlot(stats=aggregates()){
   const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,stats.length-row*cols);
   const x=cx+(col-(items-1)/2)*Math.min(190,width/(items+.8)),
     y=(rows===1?cy:(row+.47)*usable/rows)+(stats.length>1?(col%2?-1:1)*8:0);
-  const color=group.color||palette[0],radius=3.5,cluster=svg('g',{'data-category':group.id});
+  const radius=3.5,cluster=svg('g',{'data-category':group.id});
   const ordered=[...points].sort((p,q)=>p.day.localeCompare(q.day)||p.t.id.localeCompare(q.t.id));
   for(const [j,{day,t}] of ordered.entries()){
    const angle=j*2.399963-.7,distance=Math.min(49,8.6+5.8*Math.sqrt(j));
@@ -170,7 +170,6 @@ function renderPlot(stats=aggregates()){
      class:'spot'+(day===selected?' current':''),'data-track':t.id,'data-date':day});
    const label=svg('title',{});label.textContent=short(day)+' '+t.name;dot.append(label);cluster.append(dot);
   }
-  cluster.append(svg('circle',{cx:x,cy:y,r:radius,fill:'none',stroke:color,'stroke-width':1.4,'data-anchor':group.id}));
   const label=svg('text',{x,y:y+50,'text-anchor':'middle',class:'category-label'});
   const chars=[...group.name];label.textContent=chars.length>12?chars.slice(0,11).join('')+'…':group.name;cluster.append(label);field.append(cluster);
  });
