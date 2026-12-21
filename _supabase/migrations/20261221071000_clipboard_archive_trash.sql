@@ -1,5 +1,5 @@
 -- Archive snapshots are independent of original clipboard items.
-alter table public.clipboard_archive add column deleted_at timestamptz;
+alter table public.clipboard_archive add column if not exists deleted_at timestamptz;
 create index clipboard_archive_trash_owner_idx
   on public.clipboard_archive (user_id, deleted_at desc, id desc)
   where deleted_at is not null;
