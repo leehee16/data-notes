@@ -49,59 +49,41 @@ export function mountTimeline(client) {
   const range = el('p', null, 'timeline-range');
   head.append(title, range);
   const tools = el('div', null, 'timeline-tools');
+  const filters = el('div', null, 'timeline-filters');
+  filters.setAttribute('role', 'group');
+  filters.setAttribute('aria-label', '보일 기록');
   const order = button('');
-  const recent = button('최근 30일');
   const jumpLabel = el('label', null, 'timeline-jump');
-  jumpLabel.append(el('span', '월 이동'));
   const jump = el('input', null, 'control');
   jump.type = 'month';
   jump.max = today.slice(0, 7);
-  jump.setAttribute('aria-label', '월 이동');
+  jump.setAttribute('aria-label', '달로 이동');
   jumpLabel.append(jump);
-  tools.append(jumpLabel, recent, order);
-  const filterPanel = el('details', null, 'timeline-filter-panel');
-  const filterSummary = el('summary', '기록 종류');
-  const filterCount = el('span', null, 'timeline-filter-count');
-  filterSummary.append(filterCount);
-  const filters = el('div', null, 'timeline-filters');
-  filters.setAttribute('role', 'group');
-  filters.setAttribute('aria-label', '기록 종류');
-  filterPanel.append(filterSummary, filters);
-  head.append(tools, filterPanel);
-
+  tools.append(order, jumpLabel);
   const status = el('p', null, 'status timeline-status');
   status.setAttribute('role', 'status');
   const earlier = button('이전 30일 더 보기', 'button timeline-more');
   const later = button('이후 30일 더 보기', 'button timeline-more');
   const list = el('ol', null, 'timeline');
   list.setAttribute('aria-label', '날짜별 기록');
-  const topSlot = el('div');
-  const bottomSlot = el('div');
-  root.append(head, status, topSlot, list, bottomSlot);
-
-  const sourceChips = SOURCES.map(([key, label]) => {
-    const chip = button('', 'chip timeline-chip');
-    chip.dataset.source = key;
-    const caption = el('span');
-    chip.append(el('span', null, 'timeline-dot'), caption);
-    chip.onclick = () => {
-      if (hidden.has(key)) hidden.delete(key); else hidden.add(key);
-      store(hiddenKey, [...hidden]);
-      render();
-    };
-    filters.append(chip);
-    return {key, label, chip, caption};
-  });
+  root.append(head, filters, tools, status, list);
 
   function renderFilters() {
     const counts = countBySource(events);
-    filterCount.textContent = (SOURCES.length - hidden.size) + '/' + SOURCES.length + ' 선택';
-    for (const {key, label, chip, caption} of sourceChips) {
+    filters.replaceChildren(...SOURCES.map(([key, label]) => {
+      const chip = button('', 'chip timeline-chip');
+      chip.dataset.source = key;
       const waiting = WAREHOUSE_SOURCES.includes(key) && warehouse !== 'ok' && warehouse !== 'unknown';
-      caption.textContent = label + (waiting ? (warehouse === 'missing' ? ' · 연결 전' : ' · 읽기 실패') : ' ' + (counts.get(key) ?? 0));
+      chip.append(el('span', null, 'timeline-dot'), label + (waiting ? ' · 연결 전' : ' ' + (counts.get(key) ?? 0)));
       chip.setAttribute('aria-pressed', String(!hidden.has(key)));
       chip.disabled = waiting;
-    }
+      chip.onclick = () => {
+        if (hidden.has(key)) hidden.delete(key); else hidden.add(key);
+        store(hiddenKey, [...hidden]);
+        render();
+      };
+      return chip;
+    }));
   }
 
   function renderEvent(e) {
@@ -115,6 +97,7 @@ export function mountTimeline(client) {
     }
     const body = el('div', null, 'timeline-body');
     const meta = [SOURCE_LABEL.get(e.source), originLabel(e.origin), kindLabel(e.kind)].filter(Boolean);
+    body.append(el('p', [...new Set(meta)].join(' · '), 'timeline-meta'));
     const heading = el('p', null, 'timeline-title');
     if (e.href) {
       const a = el('a', e.title);
@@ -122,7 +105,6 @@ export function mountTimeline(client) {
       heading.append(a);
     } else heading.textContent = e.title;
     body.append(heading);
-    body.append(el('p', [...new Set(meta)].join(' · '), 'timeline-meta'));
     const extra = [e.detail, amountLabel(e.amount, e.currency)].filter(Boolean);
     if (e.ref?.estimated) extra.push('날짜 추정');
     if (extra.length) body.append(el('p', extra.join(' · '), 'timeline-detail'));
@@ -151,12 +133,7 @@ export function mountTimeline(client) {
     const top = newestFirst ? later : earlier;
     const bottom = newestFirst ? earlier : later;
     list.replaceChildren(...rows);
-    if (topSlot.firstChild !== top) {
-      topSlot.replaceChildren(top);
-      bottomSlot.replaceChildren(bottom);
-    }
-    recent.disabled = busy || (from === addDays(today, -(WINDOW_DAYS - 1)) && to === addDays(today, 1));
-    jump.disabled = busy;
+    root.replaceChildren(head, filters, tools, status, top, list, bottom);
     if (keepScroll === 'top') window.scrollBy(0, document.documentElement.scrollHeight - before);
   }
 
@@ -218,7 +195,6 @@ export function mountTimeline(client) {
     if (busy) return;
     busy = true;
     for (const b of [earlier, later]) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
-    jump.disabled = recent.disabled = true;
     status.dataset.state = 'loading';
     status.textContent = f + ' ~ ' + addDays(t, -1) + ' 기록을 읽는 중…';
     if (replace) render();
@@ -260,24 +236,13 @@ export function mountTimeline(client) {
     store(orderKey, newestFirst);
     render();
   };
-  function showPeriod(f, t) {
-    from = f;
-    to = t;
-    void load(from, to, {replace:true}).then(() => {
-      if (!signal.aborted) root.scrollIntoView({block:'start'});
-    });
-  }
-  recent.onclick = () => {
-    if (busy) return;
-    jump.value = '';
-    showPeriod(addDays(today, -(WINDOW_DAYS - 1)), addDays(today, 1));
-  };
   jump.onchange = () => {
-    if (busy || !/^\d{4}-(0[1-9]|1[0-2])$/.test(jump.value) || jump.value > jump.max) return;
-    const first = jump.value + '-01';
+    if (busy || !/^\d{4}-\d{2}$/.test(jump.value)) return;
+    from = jump.value + '-01';
     const [y, m] = jump.value.split('-').map(Number);
-    const next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-    showPeriod(first, next > addDays(today, 1) ? addDays(today, 1) : next);
+    to = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+    if (to > addDays(today, 1)) to = addDays(today, 1);
+    void load(from, to, {replace:true}).then(() => root.scrollIntoView({block:'start'}));
   };
 
   render();
