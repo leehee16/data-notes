@@ -1,5 +1,5 @@
 // timeline-events (hojin-dw) — 작업공간 타임라인이 hojin-dw의 기록을 읽는 창구.
-// 아직 배포하지 않은 파일이다. 호진 님 확인 후 hojin-dw에 verify_jwt off로 배포한다.
+// 2026-12-20 호진 님의 "적용하기"로 hojin-dw에 verify_jwt off로 배포했다.
 //
 // 새 키나 비밀 값을 만들지 않는다.
 // - 들어오는 요청: 작업공간(hojin-apps)에 로그인한 세션의 access token (Authorization: Bearer).
@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
 
   try {
     const events = await sql`
-      select id, at, day::text as day, precision, source, kind, origin, title, detail, amount, currency, ref
+      select id, at, day::text as day, date_precision as "precision", source, kind, origin, title, detail, amount, currency, ref
       from timeline_gold.list_events(${from}::date, ${to}::date, ${sources}::text[], 3000)`;
     return json(200, { events }, origin);
   } catch (e) {

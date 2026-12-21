@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {defaultKind, groupCandidates, kstDay, matches, money} from '../admin/items-logic.js';
+
+const rows = [
+  {id:'a', source:'coupang_api', platform:'coupang', product_key:'coupang:1', product_key_basis:'platform_ref', product_name:'원두 1kg', product_detail:'홀빈', ordered_at:'2026-01-01T00:00:00Z', line_amount:23400, currency:'KRW', delivered_at:'2026-01-02T00:00:00Z', times_bought:3},
+  {id:'b', source:'coupang_api', platform:'coupang', product_key:'coupang:1', product_key_basis:'platform_ref', product_name:'원두 1kg', ordered_at:'2026-03-01T00:00:00Z', line_amount:22000, currency:'KRW', delivered_at:null, times_bought:3},
+  {id:'c', source:'taobao', platform:'taobao', product_key:'name:케이스', product_key_basis:'name_match', product_name:'케이스', ordered_at:'2026-02-01T00:00:00Z', line_amount:30.5, currency:'CNY'},
+  {id:'d', source:'mail_order', platform:'aladin', product_key:null, product_name:'책', ordered_at:null, line_amount:100},
+];
+
+test('same product key makes one group, newest first', () => {
+  const g = groupCandidates(rows);
+  assert.equal(g.length, 3);
+  assert.equal(g[0].key, 'coupang:1');
+  assert.deepEqual(g[0].ids, ['b', 'a']);
+  assert.equal(g[0].total, 45400);
+  assert.equal(g[0].delivered, false);
+  assert.equal(g[0].lastDay, '2026-03-01');
+  assert.equal(g[2].key, 'row:d');
+});
+
+test('kind default and search', () => {
+  const [coffee, case_] = groupCandidates(rows);
+  assert.equal(defaultKind(coffee), 'consumable');
+  assert.equal(defaultKind(case_), 'durable');
+  assert.ok(matches(coffee, '원두', 'all'));
+  assert.ok(!matches(coffee, '원두', 'taobao'));
+  assert.ok(matches(case_, 'TAOBAO', 'taobao'));
+});
+
+test('money and KST day', () => {
+  assert.equal(money(45400, 'KRW'), '45,400원');
+  assert.equal(money(30.5, 'CNY'), '¥30.5');
+  assert.equal(money(null), '');
+  assert.equal(kstDay('2026-12-20T15:00:00Z'), '2026-12-21');
+});
+
+test('product enrichment: title, kind hint, search and category filter', async () => {
+  const {CATEGORIES, categoryLine, itemMatches, splitList} = await import('../admin/items-logic.js');
+  const product = {name:'杜克RS2棘轮螺丝刀', short_name:'라쳇 드라이버', aliases:['Duke RS2'], category:'공구', subcategory:'수공구', tags:['드라이버'], kind_hint:'durable'};
+  const [g] = groupCandidates([rows[2]], key => key === 'name:케이스' ? product : null);
+  assert.equal(g.title, '라쳇 드라이버');
+  assert.equal(g.name, '케이스');
+  assert.equal(defaultKind(g), 'durable');
+  assert.ok(matches(g, 'duke', 'all', '공구'));
+  assert.ok(matches(g, '드라이버', 'all'));
+  assert.ok(!matches(g, '', 'all', '식품'));
+  assert.equal(categoryLine(product), '공구 › 수공구');
+  assert.deepEqual(splitList(' a, b ,a,\nc,,'), ['a', 'b', 'c']);
+  assert.ok(CATEGORIES.includes('도서·음반') && CATEGORIES.includes('담배'));
+  assert.ok(itemMatches({name:'x', tags:['작업실']}, product, '작업실'));
+  assert.ok(itemMatches({name:'x'}, product, 'rs2', '공구'));
+  assert.ok(!itemMatches({name:'x'}, product, '', '식품'));
+  const [plain] = groupCandidates([rows[0], rows[1]]);
+  assert.equal(plain.title, '원두 1kg');
+  assert.equal(defaultKind(plain), 'consumable');
+});
+
+test('have or gone with a free-text reason, and split count', async () => {
+  const {haveOf, splitCount, itemMatches, HAVE} = await import('../admin/items-logic.js');
+  assert.deepEqual(HAVE.map(h => h[1]), ['있음', '없음']);
+  assert.equal(haveOf({have:true}), 'have');
+  assert.equal(haveOf({have:false}), 'gone');
+  assert.ok(itemMatches({name:'티셔츠', have:false, gone_reason:'동생 선물'}, null, '선물', 'all', 'gone'));
+  assert.ok(!itemMatches({name:'티셔츠', have:false}, null, '', 'all', 'have'));
+  assert.equal(splitCount(2), 2);
+  assert.equal(splitCount(10), 10);
+  assert.equal(splitCount(11), 0);
+  assert.equal(splitCount(1), 0);
+  assert.equal(splitCount(2.5), 0);
+  const [coffee] = groupCandidates([rows[0], rows[1]]);
+  assert.equal(coffee.qty, 2);
+});
+
+test('research helpers', async () => {
+  const {latestResearch, warrantyUntil, safeUrl} = await import('../admin/items-logic.js');
+  const m = latestResearch([
+    {product_id:'p1', requested_at:'2026-12-01T00:00:00Z', status:'done'},
+    {product_id:'p1', requested_at:'2026-12-10T00:00:00Z', status:'requested'},
+    {product_id:'p2', requested_at:'2026-12-05T00:00:00Z', status:'done'},
+  ]);
+  assert.equal(m.get('p1').status, 'requested');
+  assert.equal(m.size, 2);
+  assert.equal(warrantyUntil('2026-06-21T15:30:00Z', 12), '2027-06-22');
+  assert.equal(warrantyUntil('2026-01-31T00:00:00Z', 1), '2026-02-28');
+  assert.equal(warrantyUntil(null, 12), '');
+  assert.equal(safeUrl('https://www.lge.co.kr/monitors/32gx870b'), 'https://www.lge.co.kr/monitors/32gx870b');
+  assert.equal(safeUrl('javascript:alert(1)'), '');
+  assert.equal(safeUrl('http://example.com'), '');
+});
+
+test('one order with two option lines is one purchase of two pieces', async () => {
+  const {groupCandidates, optionText, defaultKind} = await import('../admin/items-logic.js');
+  const tee = [
+    {id:'a', source:'taobao', order_key:'taobao-1', ordered_at:'2026-12-05T01:00:00Z', product_name:'T恤', product_detail:'水洗黑;M', qty:1, line_amount:42.41, currency:'CNY', product_key:'name:t恤'},
+    {id:'b', source:'taobao', order_key:'taobao-1', ordered_at:'2026-12-05T01:00:00Z', product_name:'T恤', product_detail:'水洗黑;L', qty:1, line_amount:42.41, currency:'CNY', product_key:'name:t恤'},
+  ];
+  const [g] = groupCandidates(tee);
+  assert.equal(g.orders, 1);
+  assert.equal(g.qty, 2);
+  assert.equal(Math.round(g.total * 100), 8482);
+  assert.equal(optionText(g.options), '水洗黑;M · 水洗黑;L');
+  assert.equal(defaultKind(g), 'durable');
+  const [same] = groupCandidates([{...tee[0], qty:2}, {...tee[0], id:'c', order_key:'taobao-2'}]);
+  assert.equal(same.orders, 2);
+  assert.equal(optionText(same.options), '水洗黑;M ×3');
+});

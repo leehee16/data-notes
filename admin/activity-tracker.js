@@ -6,6 +6,30 @@ export function recentDays(today){
  const weekStart=ts-((new Date(ts).getUTCDay()+6)%7)*DAY;
  return Array.from({length:84},(_,i)=>dateAt(weekStart+(i-77)*DAY));
 }
+
+export function sevenDays(today){
+ const ts=Date.parse(today);
+ return Array.from({length:7},(_,i)=>dateAt(ts+(i-3)*DAY));
+}
+export function gravityLayout(ids,scoped=false){
+ const hash=s=>[...s].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
+ const points=[];
+ for(const id of ids){
+   const family=id.split(':')[0], h=hash(family), seed=hash(id), angle=seed/4294967296*2*Math.PI;
+   const ax=scoped?180:64+h%233, ay=scoped?72:42+(h>>>13)%58;
+   let best;
+   for(let i=0;i<120;i++){
+     const r=9+6*Math.sqrt(i), a=angle+i*2.399963;
+     const x=Math.max(13,Math.min(347,ax+r*Math.cos(a))),y=Math.max(12,Math.min(132,ay+r*Math.sin(a)));
+     const clearance=points.reduce((min,p)=>Math.min(min,Math.hypot(x-p.x,y-p.y)),Infinity);
+     if(!best||clearance>best.clearance)best={id,x,y,ax,ay,clearance};
+     if(clearance>=15)break;
+   }
+   points.push(best);
+ }
+ return points;
+}
+
 const make=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
 const key=(tracker,category)=>tracker+':'+(category??'');
 
@@ -47,49 +71,74 @@ export function checkGroups(trackers,categories){
  return groups;
 }
 
-export function mountActivityTracker(client,initialTracker){
+export function mountActivityTracker(client,initialTracker,{compact=false}={}){
+ const scope=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(initialTracker??'')?initialTracker:null;
+ const within=q=>scope?q.eq('tracker_id',scope):q;
  const element=make('section'),title=make('h1','기록 잔디'),list=make('div'),feedback=make('p');
- element.className='tracker-view tracker-checklist workspace-section';
+ element.className='tracker-view tracker-checklist'+(compact?' tracker-card-view':' workspace-section');
  feedback.hidden=true;feedback.setAttribute('role','status');
- const grid=make('div'),detail=make('p'),picker=make('dialog'),pickerTitle=make('h2'),options=make('div'),pickerError=make('p'),close=make('button','닫기');
- grid.className='tracker-dot-grid';grid.setAttribute('aria-label','최근 12주 트래커 기록');
- detail.className='tracker-day-detail';detail.setAttribute('aria-live','polite');detail.hidden=true;
+ const grid=make('div'),graph=make('div'),graphLabel=make('p'),detail=make('p'),picker=make('dialog'),pickerTitle=make('h2'),options=make('div'),pickerError=make('p'),close=make('button','닫기');
+ grid.className='tracker-week-strip';grid.setAttribute('role','group');grid.setAttribute('aria-label','오늘을 가운데 둔 7일 기록');
+ graph.className='tracker-gravity';graphLabel.className='tracker-gravity-label';
+ detail.className='tracker-day-detail';detail.setAttribute('aria-live','polite');
  picker.className='tracker-palette';picker.setAttribute('aria-label','트래커 색 변경');
  options.className='tracker-palette-options';pickerError.setAttribute('role','status');close.className='button';close.type='button';close.onclick=()=>picker.close();
  picker.append(pickerTitle,options,pickerError,close);
- element.append(title,grid,detail,list,feedback,picker);
+ if(!compact)element.append(title);
+ element.append(graphLabel,graph,grid,detail,list,feedback,picker);
  const controller=new AbortController(),signal=controller.signal;
  let pending=false, day='', groups=[], saved=new Set(), history=new Map(), catalog=new Map(), selectedDay='', pickerFrom=null, colorBusy=false;
  picker.addEventListener('cancel',e=>{if(colorBusy)e.preventDefault();});
  picker.addEventListener('close',()=>pickerFrom?.focus());
  function dot(color){const d=make('span');d.className='tracker-color-dot';d.setAttribute('aria-hidden','true');d.dataset.color=color;return d;}
  function labelFor(id){const row=catalog.get(id);return row?.fullName??'이전 기록';}
- function renderGrid(){
+ function renderGrid(addedId){
    if(!day)return;
-   grid.replaceChildren(...recentDays(day).map(date=>{
+   const days=sevenDays(day);
+   if(!days.includes(selectedDay)||selectedDay>day)selectedDay=day;
+   grid.replaceChildren(...days.map(date=>{
      const entries=[...(history.get(date)??[])];
-     if(date>day){const blank=make('span');blank.className='tracker-future';blank.setAttribute('aria-hidden','true');return blank;}
      const square=make('button');square.type='button';square.className='tracker-dot-day';
-     square.dataset.today=String(date===day);square.dataset.selected=String(date===selectedDay);
+     square.dataset.date=date;square.dataset.today=String(date===day);square.dataset.selected=String(date===selectedDay);
+     square.disabled=date>day;
+     if(date===day)square.setAttribute('aria-current','date');
      square.setAttribute('aria-pressed',String(date===selectedDay));
-     square.setAttribute('aria-label',date+(entries.length?' · '+entries.map(labelFor).join(', '):' · 기록 없음'));
+     square.setAttribute('aria-label',date+(date===day?' 오늘':'')+(date>day?' · 미래':entries.length?' · '+entries.map(labelFor).join(', '):' · 기록 없음'));
+     const label=make('span',date===day?'오늘':String(Number(date.slice(-2))));label.className='tracker-strip-label';
      const dots=make('span');dots.className='tracker-cell-dots';
      for(const id of entries.slice(0,entries.length>4?3:4))dots.append(dot(catalog.get(id)?.color??'slate'));
      if(entries.length>4){const more=make('span','+'+(entries.length-3));more.className='tracker-dot-overflow';more.setAttribute('aria-hidden','true');dots.append(more);}
-     square.append(dots);square.onclick=()=>{
+     square.append(label,dots);square.onclick=()=>{
        selectedDay=date;
        for(const x of grid.querySelectorAll('button')){x.dataset.selected=String(x===square);x.setAttribute('aria-pressed',String(x===square));}
        renderDetail();
      };
      return square;
    }));
-   renderDetail();
+   renderDetail(addedId);
  }
- function renderDetail(){
-   detail.hidden=!selectedDay;
-   if(!selectedDay)return;
+ function renderDetail(addedId){
+   const svgNS='http://www.w3.org/2000/svg';
    const entries=[...(history.get(selectedDay)??[])];
-   detail.textContent=selectedDay+' · '+(entries.length?entries.map(labelFor).join(' · '):'기록 없음');
+   graphLabel.textContent=selectedDay===day?'오늘의 트래커':selectedDay.slice(5).replace('-','월 ')+'일 트래커';
+   detail.textContent=entries.length?entries.map(labelFor).join(' · '):'체크한 기록이 없어요.';
+   const svg=document.createElementNS(svgNS,'svg');
+   svg.setAttribute('viewBox','0 0 360 144');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+   for(const p of gravityLayout(entries,Boolean(scope))){
+     const circle=document.createElementNS(svgNS,'circle');
+     circle.setAttribute('cx',p.x.toFixed(1));circle.setAttribute('cy',p.y.toFixed(1));
+     circle.setAttribute('r','6');circle.setAttribute('fill',PALETTE[catalog.get(p.id)?.color??'slate'][1]);
+     circle.dataset.point=p.id;
+     if(p.id===addedId){
+       circle.classList.add('tracker-gravity-new');
+       circle.style.setProperty('--pull-x',((p.x-p.ax)*2.4).toFixed(1)+'px');
+       circle.style.setProperty('--pull-y',((p.y-p.ay)*2.4).toFixed(1)+'px');
+     }
+     svg.append(circle);
+   }
+   const empty=make('span',entries.length?'':'체크하면 여기에 점이 생겨요.');
+   empty.className='tracker-gravity-empty';empty.setAttribute('aria-hidden','true');
+   graph.replaceChildren(svg,empty);
  }
  function colorButton(row){
    const b=make('button');b.type='button';b.className='tracker-color-button';
@@ -118,8 +167,8 @@ export function mountActivityTracker(client,initialTracker){
    return b;
  }
  async function readHistory(date){
-   const from=recentDays(date)[0];
-   return historyIndex(await readAll(()=>client.from('tracker_entries_v2').select('tracker_id,category_id,record_date').gte('record_date',from).lte('record_date',date).order('record_date').order('id')));
+   const from=sevenDays(date)[0];
+   return historyIndex(await readAll(()=>within(client.from('tracker_entries_v2').select('tracker_id,category_id,record_date')).gte('record_date',from).lte('record_date',date).order('record_date').order('created_at').order('id')));
  }
  const controls=[];
  function say(msg){feedback.textContent=msg;feedback.hidden=!msg;}
@@ -133,7 +182,7 @@ export function mountActivityTracker(client,initialTracker){
    return out;
  }
  async function readToday(date){
-   const rows=await readAll(()=>client.from('tracker_entries_v2').select('tracker_id,category_id').eq('record_date',date).order('id'));
+   const rows=await readAll(()=>within(client.from('tracker_entries_v2').select('tracker_id,category_id')).eq('record_date',date).order('created_at').order('id'));
    return new Set(rows.map(row=>key(row.tracker_id,row.category_id)));
  }
  function updateControls(){
@@ -153,12 +202,13 @@ export function mountActivityTracker(client,initialTracker){
      // Re-read before writing to pick up records from an external source or another tab.
      const latest=await readToday(now);
      if(signal.aborted)return;
-     if(!latest.has(id)){
+     const isNew=!latest.has(id);
+     if(isNew){
        check(await client.from('tracker_entries').insert({tracker_id:row.tracker,category_id:row.id,record_date:now}).abortSignal(signal));
        latest.add(id);
      }
      if(day!==now)history=await readHistory(now);
-     day=now;saved=latest;history.set(now,new Set(latest));renderGrid();
+     day=now;selectedDay=now;saved=latest;history.set(now,new Set(latest));renderGrid(isNew?id:undefined);
    }catch{
      if(!signal.aborted)say('저장 여부를 확인하지 못했어요. 다시 눌러 확인해 주세요.');
    }finally{pending=false;if(!signal.aborted)updateControls();}
@@ -167,12 +217,12 @@ export function mountActivityTracker(client,initialTracker){
    controls.length=0;
    const sections=groups.map(group=>{
      const section=make('section'), entries=make('ul');
-     if(group.tracker){const heading=make('h2');heading.append(colorButton(catalog.get(key(group.tracker,null))),make('span',group.name));section.append(heading);}
+     if(group.tracker&&!compact){const heading=make('h2');heading.append(colorButton(catalog.get(key(group.tracker,null))),make('span',group.name));section.append(heading);}
      for(const row of group.tracks){
        const li=make('li'),name=make('span',row.name),button=make('button','+');
        button.type='button';button.className='button tracker-check-button';
        button.onclick=()=>void add(row);
-       if(initialTracker&&[row.tracker,row.id].includes(initialTracker)){
+       if(scope&&[row.tracker,row.id].includes(scope)){
          li.dataset.initialTracker='true';
        }
        controls.push({button,row});const label=make('div');label.className='tracker-check-label';label.append(colorButton(catalog.get(key(row.tracker,row.id))),name);li.append(label,button);entries.append(li);
@@ -181,14 +231,14 @@ export function mountActivityTracker(client,initialTracker){
    });
    list.replaceChildren(...(sections.length?sections:[make('p','등록된 트래커가 없어요.')]));
    updateControls();
-   list.querySelector('[data-initial-tracker]')?.scrollIntoView?.({block:'nearest'});
+
  }
  async function load(){
    const date=fmt.format(new Date());
    try{
      const [trackers,categories,entries]=await Promise.all([
-       readAll(()=>client.from('trackers').select('id,name,parent_tracker_id,color').order('name').order('id')),
-       readAll(()=>client.from('tracker_categories').select('id,tracker_id,name,parent_category_id,archived_at,color').order('name').order('id')),
+       readAll(()=>(scope?client.from('trackers').select('id,name,parent_tracker_id,color').eq('id',scope):client.from('trackers').select('id,name,parent_tracker_id,color')).order('name').order('id')),
+       readAll(()=>within(client.from('tracker_categories').select('id,tracker_id,name,parent_category_id,archived_at,color')).order('name').order('id')),
        readHistory(date),
      ]);
      if(signal.aborted)return;
@@ -209,7 +259,7 @@ export function mountActivityTracker(client,initialTracker){
    const now=fmt.format(new Date());
    if(!day||day===now||pending||signal.aborted)return;
    pending=true;updateControls();
-   try{const entries=await readHistory(now);if(!signal.aborted){day=now;history=entries;saved=history.get(now)??new Set();renderGrid();say('');}}
+   try{const entries=await readHistory(now);if(!signal.aborted){if(selectedDay===day)selectedDay=now;day=now;history=entries;saved=history.get(now)??new Set();renderGrid();say('');}}
    catch{if(!signal.aborted)say('오늘 기록을 불러오지 못했어요. 화면을 다시 열어 주세요.');}
    finally{pending=false;if(!signal.aborted)updateControls();}
  }
