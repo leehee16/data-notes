@@ -94,3 +94,20 @@ test('research helpers', async () => {
   assert.equal(safeUrl('javascript:alert(1)'), '');
   assert.equal(safeUrl('http://example.com'), '');
 });
+
+test('one order with two option lines is one purchase of two pieces', async () => {
+  const {groupCandidates, optionText, defaultKind} = await import('../admin/items-logic.js');
+  const tee = [
+    {id:'a', source:'taobao', order_key:'taobao-1', ordered_at:'2026-12-05T01:00:00Z', product_name:'T恤', product_detail:'水洗黑;M', qty:1, line_amount:42.41, currency:'CNY', product_key:'name:t恤'},
+    {id:'b', source:'taobao', order_key:'taobao-1', ordered_at:'2026-12-05T01:00:00Z', product_name:'T恤', product_detail:'水洗黑;L', qty:1, line_amount:42.41, currency:'CNY', product_key:'name:t恤'},
+  ];
+  const [g] = groupCandidates(tee);
+  assert.equal(g.orders, 1);
+  assert.equal(g.qty, 2);
+  assert.equal(Math.round(g.total * 100), 8482);
+  assert.equal(optionText(g.options), '水洗黑;M · 水洗黑;L');
+  assert.equal(defaultKind(g), 'durable');
+  const [same] = groupCandidates([{...tee[0], qty:2}, {...tee[0], id:'c', order_key:'taobao-2'}]);
+  assert.equal(same.orders, 2);
+  assert.equal(optionText(same.options), '水洗黑;M ×3');
+});

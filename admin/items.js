@@ -1,4 +1,4 @@
-import {CATEGORIES, CONDITIONS, HAVE, HAVE_STATES, KINDS, KIND_LABEL, SOURCE_LABEL, STATE_LABEL, categoryLine, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, splitList} from './items-logic.js';
+import {CATEGORIES, CONDITIONS, HAVE, HAVE_STATES, KINDS, KIND_LABEL, SOURCE_LABEL, STATE_LABEL, categoryLine, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -86,7 +86,7 @@ export function mountItems(client) {
       const [s, i, sum, p, rs] = await Promise.all([
         readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false})),
         readAll('items', 'id,product_id,name,kind,qty,unit,state,condition,ended_at,location,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
-        readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought'),
+        readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,options'),
         readAll('item_products', 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note'),
         readAll('item_research', 'id,product_id,item_id,status,summary,facts,sources,note,requested_at,researched_at'),
       ]);
@@ -304,12 +304,13 @@ export function mountItems(client) {
     card.append(el('h2', g.title));
     card.append(...productBlock(g.product, g.name), ...researchBlock(g.product, null));
     const meta = [g.sources.map(s => SOURCE_LABEL.get(s) ?? s).join('·'),
-      g.count > 1 ? `${g.count}번 삼` : null,
-      g.lastDay ? (g.count > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay}` : g.lastDay) : '날짜 없음',
+      g.orders > 1 ? `${g.orders}번 구매` : null,
+      g.qty > 1 ? `${g.qty}개` : null,
+      g.lastDay ? (g.orders > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay}` : g.lastDay) : '날짜 없음',
       money(g.total, g.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
-    if (g.detail) card.append(el('p', '옵션: ' + g.detail, 'items-detail'));
-    if (g.basis === 'name_match' && g.count > 1) card.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));
+    if (g.options.length) card.append(el('p', '옵션: ' + optionText(g.options), 'items-detail'));
+    if (g.basis === 'name_match' && g.orders > 1) card.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));
     const actions = el('div', null, 'items-actions');
     if (ignoredTab) {
       const undo = button('되돌리기');
@@ -353,10 +354,11 @@ export function mountItems(client) {
     card.append(...productBlock(product, product?.name), ...researchBlock(product, item));
     const sum = summary.get(item.id);
     const meta = [KIND_LABEL.get(item.kind), item.qty && Number(item.qty) !== 1 ? `수량 ${Number(item.qty)}` : null,
-      kstDay(item.acquired_at), sum && sum.purchases > 1 ? `${sum.purchases}번 삼 · 마지막 ${kstDay(sum.last_bought)}` : null,
+      kstDay(item.acquired_at), sum && sum.purchases > 1 ? `${sum.purchases}번 구매 · 마지막 ${kstDay(sum.last_bought)}` : null,
       item.ended_at && haveOf(item.state) === 'gone' ? `없어진 날 ${item.ended_at}` : null,
       money(sum?.total_paid ?? item.paid_amount, item.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
+    if (sum?.options?.length) card.append(el('p', '옵션: ' + sum.options.join(' · '), 'items-detail'));
     const edit = el('div', null, 'items-actions');
     const current = haveOf(item.state);
     const havePickItem = select(HAVE, current, '지금 있나요');

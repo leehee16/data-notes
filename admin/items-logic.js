@@ -100,7 +100,9 @@ export function groupCandidates(rows, productOf = () => null) {
       name,
       title: product?.short_name || name,
       detail: latest.product_detail || '',
+      options: optionList(g.rows),
       count: g.rows.length,
+      orders: new Set(g.rows.map(r => r.order_key || 'row:' + r.id)).size,
       lastDay: kstDay(latest.ordered_at),
       firstDay: kstDay(g.rows[g.rows.length - 1].ordered_at),
       total: currencies.size === 1 ? g.rows.reduce((s, r) => s + (Number(r.line_amount) || 0), 0) : null,
@@ -113,10 +115,25 @@ export function groupCandidates(rows, productOf = () => null) {
   }).sort((a, b) => b.lastDay.localeCompare(a.lastDay) || a.title.localeCompare(b.title, 'ko'));
 }
 
+// 줄마다의 옵션(같은 옵션은 수량을 합침): [{detail, qty}]
+export function optionList(rows) {
+  const out = new Map();
+  for (const r of rows) {
+    const d = String(r.product_detail ?? '').trim();
+    if (!d) continue;
+    out.set(d, (out.get(d) ?? 0) + (Number(r.qty) || 1));
+  }
+  return [...out].map(([detail, qty]) => ({detail, qty}));
+}
+
+export function optionText(options) {
+  return options.map(o => o.qty > 1 ? `${o.detail} ×${o.qty}` : o.detail).join(' · ');
+}
+
 // 처음 고를 종류: 제품 보강 값이 있으면 그것, 없으면 세 번 넘게 샀을 때 소모품. 사람이 바꿈.
 export function defaultKind(group) {
   if (group.product?.kind_hint) return group.product.kind_hint;
-  const bought = Math.max(group.count, ...group.rows.map(r => Number(r.times_bought) || 1));
+  const bought = Math.max(group.orders ?? group.count, ...group.rows.map(r => Number(r.times_bought) || 1));
   return bought >= 3 ? 'consumable' : 'durable';
 }
 
