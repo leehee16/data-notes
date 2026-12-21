@@ -77,6 +77,8 @@ export function groupCandidates(rows, productOf = () => null) {
     const latest = g.rows[0];
     const currencies = new Set(g.rows.map(r => r.currency || 'KRW'));
     const product = productOf(g.key) ?? null;
+    // 금액을 모르는 줄(null·빈 값)은 0원과 구분한다. 일부만 알면 확인된 금액만 더하고 partial로 표시.
+    const known = g.rows.filter(r => r.line_amount != null && r.line_amount !== '' && Number.isFinite(Number(r.line_amount)));
     const name = latest.product_name || g.name;
     return {
       ...g,
@@ -89,7 +91,8 @@ export function groupCandidates(rows, productOf = () => null) {
       orders: new Set(g.rows.map(r => r.order_key || 'row:' + r.id)).size,
       lastDay: kstDay(latest.ordered_at),
       firstDay: kstDay(g.rows[g.rows.length - 1].ordered_at),
-      total: currencies.size === 1 ? g.rows.reduce((s, r) => s + (Number(r.line_amount) || 0), 0) : null,
+      total: currencies.size === 1 && known.length ? known.reduce((s, r) => s + Number(r.line_amount), 0) : null,
+      totalPartial: currencies.size === 1 && known.length > 0 && known.length < g.rows.length,
       currency: currencies.size === 1 ? [...currencies][0] : null,
       delivered: g.rows.every(r => r.delivered_at),
       qty: g.rows.reduce((sum, r) => sum + (Number(r.qty) || 1), 0),
@@ -126,7 +129,9 @@ export function matches(group, query, source, category = 'all') {
   if (category && category !== 'all' && (group.product?.category ?? '') !== category) return false;
   const q = (query || '').trim().toLowerCase();
   if (!q) return true;
-  return [group.name, group.detail, ...group.rows.map(r => r.platform || ''), ...productText(group.product)]
+  // 묶음 안 모든 줄의 옵션(이전 구매 옵션 포함)도 찾는다.
+  return [group.name, group.detail, ...group.rows.map(r => r.platform || ''), ...group.rows.map(r => r.product_detail || ''),
+    ...(group.options ?? []).map(o => o.detail), ...productText(group.product)]
     .some(t => String(t).toLowerCase().includes(q));
 }
 

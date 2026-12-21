@@ -71,3 +71,20 @@ test('merge keeps one copy per id', () => {
   const e = {id:'x', day:'2026-12-20', title:'t'};
   assert.equal(mergeEvents([e], [{...e}]).length, 1);
 });
+
+test('parcel steps at the same time with different states both stay (#68)', () => {
+  const rows = [{id:'p', number:'123456789', selected_key:'cj', candidates:[{key:'cj', label:'CJ', events:[
+    {at:'2026-12-18T06:00:00Z', status:'집화'}, {at:'2026-12-18T06:00:00Z', status:'배송 완료'},
+  ]}]}];
+  const merged = mergeEvents(fromParcels(rows), fromParcels(rows));
+  assert.equal(merged.length, 2);
+});
+
+test('tracker entries use the checked item name, old entries keep the category name (#67)', () => {
+  const events = fromTracker([
+    {id:'1', tracker_id:'t', category_id:'run', record_date:'2026-12-18', occurred_at:null},
+    {id:'2', tracker_id:'t', category_id:'lift', record_date:'2026-12-18', occurred_at:null},
+    {id:'3', tracker_id:'t', category_id:null, record_date:'2026-12-18', occurred_at:null},
+  ], [{id:'t', name:'운동'}], [{id:'run', name:'러닝'}, {id:'lift', name:'근력'}]);
+  assert.deepEqual(events.map(e => e.title), ['러닝', '근력', '운동']);
+});

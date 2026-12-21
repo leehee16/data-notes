@@ -15,16 +15,22 @@ export async function readPipelineStatus(client, owner, signal) {
   if (inventory.error) throw inventory.error;
   if (sources.error) throw sources.error;
   const rows = inventory.data ?? [];
-  const runs = await Promise.all(rows.map(row => client.from('pipeline_run_history')
-    .select('status,started_at,stopped_at').eq('owner_id',owner).eq('source_id',row.source_id).eq('workflow_id',row.workflow_id)
-    .order('started_at',{ascending:false,nullsFirst:false}).limit(1).abortSignal(signal)));
-  const latest = new Map();
-  runs.forEach((result, index) => {
+  const history = row => client.from('pipeline_run_history')
+    .select('status,started_at,stopped_at').eq('owner_id',owner).eq('source_id',row.source_id).eq('workflow_id',row.workflow_id);
+  // 작업마다 최근 실행 하나와 마지막 성공 하나를 함께 읽는다.
+  const runs = await Promise.all(rows.map(row => Promise.all([
+    history(row).order('started_at',{ascending:false,nullsFirst:false}).limit(1).abortSignal(signal),
+    history(row).eq('status','success').order('started_at',{ascending:false,nullsFirst:false}).limit(1).abortSignal(signal),
+  ])));
+  const latest = new Map(), lastSuccess = new Map();
+  runs.forEach(([result, success], index) => {
     if (result.error) throw result.error;
-    const run = result.data?.[0];
-    if (run) latest.set(rows[index].source_id + '\u0000' + rows[index].workflow_id, run);
+    if (success.error) throw success.error;
+    const key = rows[index].source_id + '\u0000' + rows[index].workflow_id;
+    if (result.data?.[0]) latest.set(key, result.data[0]);
+    if (success.data?.[0]) lastSuccess.set(key, success.data[0]);
   });
-  return {inventory:rows, latest, syncSources:sources.data ?? []};
+  return {inventory:rows, latest, lastSuccess, syncSources:sources.data ?? []};
 }
 
 // Fills `detail` with one job's steps and recent runs. Returns an abort function.

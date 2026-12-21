@@ -41,7 +41,7 @@ export function mountTimeline(client) {
   const hidden = new Set(stored(hiddenKey, []).filter(s => SOURCE_LABEL.has(s)));
   let warehouse = 'unknown'; // unknown | ok | missing | failed
   let busy = false;
-  let parcels = null, trackers = null;
+  let parcels = null, trackers = null, trackerItems = null;
 
   const root = el('section', null, 'timeline-view workspace-section');
   const head = el('div', null, 'timeline-head');
@@ -147,12 +147,13 @@ export function mountTimeline(client) {
         .gte('created_at', lo).lt('created_at', hi).order('created_at').limit(1000).abortSignal(signal).then(check),
       client.from('blog_drafts').select('id,title,category,created_at,trashed_at').is('trashed_at', null)
         .gte('created_at', lo).lt('created_at', hi).limit(500).abortSignal(signal).then(check),
-      client.from('tracker_entries_v2').select('id,tracker_id,record_date,occurred_at')
+      client.from('tracker_entries_v2').select('id,tracker_id,category_id,record_date,occurred_at')
         .gte('record_date', f).lt('record_date', t).limit(2000).abortSignal(signal).then(check),
     ]);
     parcels ??= await client.from('parcel_lookups').select('id,number,candidates,selected_key,deleted_at')
       .is('deleted_at', null).order('created_at', {ascending:false}).limit(200).abortSignal(signal).then(check);
     trackers ??= await client.from('trackers').select('id,name').abortSignal(signal).then(check);
+    trackerItems ??= await client.from('tracker_categories').select('id,name').abortSignal(signal).then(check);
     const ids = items.map(i => i.id);
     const insights = new Map();
     if (ids.length) {
@@ -163,7 +164,7 @@ export function mountTimeline(client) {
     const inWindow = e => e.day >= f && e.day < t;
     return [
       ...fromClipboard(items, archived, insights), ...fromDrafts(drafts),
-      ...fromTracker(entries, trackers), ...fromParcels(parcels).filter(inWindow),
+      ...fromTracker(entries, trackers, trackerItems), ...fromParcels(parcels).filter(inWindow),
     ];
   }
 
@@ -181,7 +182,8 @@ export function mountTimeline(client) {
       });
     } catch (error) {
       if (signal.aborted) throw error;
-      warehouse = warehouse === 'ok' ? 'failed' : 'missing';
+      // 네트워크 오류는 연결 전(404)과 달리 다음 조회에서 다시 시도한다.
+      warehouse = 'failed';
       return [];
     }
     if (response.status === 404) { warehouse = 'missing'; return []; }

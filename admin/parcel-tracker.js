@@ -116,16 +116,32 @@ export function mountParcelTracker(client) {
   function say(text, error = false) { status.textContent = text; status.toggleAttribute('data-error', error); }
   async function call(op) { const r = await op; if (r.error) throw r.error; return r.data; }
 
+  // 진행 중·완료·휴지통을 따로 읽는다. 진행 중은 오래돼도 빠지지 않게 모두, 완료와 휴지통은 최근 100개씩.
+  const doneList = '(' + [...doneStates].join(',') + ')';
   async function fetchRows() {
-    const query = cols => client.from('parcel_lookups').select(cols).order('created_at', {ascending:false}).limit(100).abortSignal(controller.signal);
+    const base = cols => client.from('parcel_lookups').select(cols);
+    const newest = (query, column = 'created_at') => query.order(column, {ascending:false}).order('id', {ascending:false});
+    const parts = cols => {
+      const live = query => trashSupported ? query.is('deleted_at', null) : query;
+      const list = [
+        newest(live(base(cols)).not('state', 'in', doneList)),
+        newest(live(base(cols)).in('state', [...doneStates])).limit(100),
+      ];
+      if (trashSupported) list.push(newest(base(cols).not('deleted_at', 'is', null), 'deleted_at').limit(100));
+      return Promise.all(list.map(query => query.abortSignal(controller.signal)));
+    };
     if (trashSupported) {
-      const r = await query(columns + ',deleted_at');
-      if (!r.error) return r.data;
+      const results = await parts(columns + ',deleted_at');
+      const failed = results.find(r => r.error);
+      if (!failed) return results.flatMap(r => r.data ?? []);
       // DB에 휴지통 열이 아직 없으면 지우기 없이 목록만 보여 줌
-      if (r.error.code !== '42703' && !/deleted_at/.test(r.error.message ?? '')) throw r.error;
+      if (failed.error.code !== '42703' && !/deleted_at/.test(failed.error.message ?? '')) throw failed.error;
       trashSupported = false;
     }
-    return call(query(columns));
+    const results = await parts(columns);
+    const failed = results.find(r => r.error);
+    if (failed) throw failed.error;
+    return results.flatMap(r => r.data ?? []);
   }
 
   async function load(force = false) {
@@ -454,15 +470,19 @@ export function mountParcelTracker(client) {
     undoBar.hidden = true;
     draw(true);
   }
+  // 되살렸으면 true, 못 했으면 false를 돌려준다.
   async function restore(row, control) {
     if (control) control.disabled = true;
+    let ok = false;
     try {
       await call(client.rpc('parcel_trash', {p_id:row.id, p_trash:false}).abortSignal(controller.signal));
+      ok = true;
       say(`${row.number} 송장을 되살렸습니다.`);
     } catch {
       if (!controller.signal.aborted) say('되살리지 못했습니다.', true);
     }
     await load(true);
+    return ok;
   }
   async function restoreMany(items) {
     let failed = 0;
@@ -489,11 +509,15 @@ export function mountParcelTracker(client) {
       if (!error) { say('번호를 등록했습니다.'); input.value = ''; await load(true); return; }
       // 이미 있는 번호: 휴지통에 있으면 되살림
       await load(true);
-      const existing = rows.find(row => row.number === number);
+      // 목록에 안 보이는 오래된 휴지통 번호도 찾도록 번호로 직접 읽는다.
+      const existing = rows.find(row => row.number === number) ?? (trashSupported
+        ? (await call(client.from('parcel_lookups').select(columns + ',deleted_at').eq('number', number).limit(1).abortSignal(controller.signal)))?.[0]
+        : null);
       if (existing?.deleted_at) {
-        await restore(existing);
-        input.value = '';
-        say('휴지통에 있던 번호를 되살렸습니다.');
+        if (await restore(existing)) {
+          input.value = '';
+          say('휴지통에 있던 번호를 되살렸습니다.');
+        } else if (!controller.signal.aborted) say('휴지통에 있던 번호를 되살리지 못했습니다. 다시 시도해 주세요.', true);
       } else say('이미 등록한 번호입니다.');
     } catch {
       if (!controller.signal.aborted) say('번호를 저장하지 못했습니다. 다시 시도해 주세요.', true);

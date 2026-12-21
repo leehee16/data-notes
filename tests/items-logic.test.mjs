@@ -106,3 +106,25 @@ test('one order with two option lines is one purchase of two pieces', async () =
   assert.equal(same.orders, 2);
   assert.equal(optionText(same.options), '水洗黑;M ×3');
 });
+
+test('search finds an older option of the same product (#66)', () => {
+  const [g] = groupCandidates([
+    {id:'n', source:'coupang_api', product_key:'coupang:9', product_name:'티셔츠', product_detail:'흰색 M', ordered_at:'2026-03-01T00:00:00Z', line_amount:10000},
+    {id:'o', source:'coupang_api', product_key:'coupang:9', product_name:'티셔츠', product_detail:'검정 XL', ordered_at:'2026-01-01T00:00:00Z', line_amount:10000},
+  ]);
+  assert.ok(matches(g, '흰색 M', 'all'));
+  assert.ok(matches(g, '검정 XL', 'all'));
+  assert.ok(!matches(g, '빨강 S', 'all'));
+});
+
+test('unknown amounts are not shown as 0원 or a full total (#69)', () => {
+  const group = (...amounts) => groupCandidates(amounts.map((line_amount, i) => ({id:'x' + i, source:'s', product_key:'k', product_name:'물건', ordered_at:'2026-01-0' + (i + 1) + 'T00:00:00Z', line_amount})))[0];
+  assert.equal(group(null).total, null);
+  assert.equal(money(group(null).total), '');
+  assert.equal(group(0).total, 0);
+  assert.equal(money(group(0).total), '0원');
+  const partial = group(12000, null);
+  assert.equal(partial.total, 12000);
+  assert.equal(partial.totalPartial, true);
+  assert.equal(group(12000, 3000).totalPartial, false);
+});
