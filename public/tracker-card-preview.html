@@ -12,8 +12,8 @@
 .top,.title-row,.section-title,.day-heading,.manager-title,.manage-row,.add-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .top{margin-bottom:20px;align-items:flex-end}h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,5vw,40px);letter-spacing:-.065em}h2{font-size:18px;letter-spacing:-.04em}h3{font-size:15px;line-height:1.35}.preview{font-size:13px;color:var(--quiet);white-space:nowrap;padding-bottom:4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:var(--p)}.card+.card{margin-top:14px}.count,.muted{font-size:13px;color:var(--quiet)}
-.board{position:relative;overflow:hidden;isolation:isolate;height:clamp(162px,29vw,260px);border-radius:14px;margin:14px 0 18px;border:1px solid #292b31;background:radial-gradient(ellipse at center,#181b21 0%,#111215 78%)}
-.board svg{display:block;width:100%;height:100%}.plot-caption{position:absolute;left:12px;bottom:10px;color:var(--quiet);font-size:13px;pointer-events:none}.ghost{opacity:.32}.wire{stroke:#adb2c4;stroke-opacity:.15;stroke-width:.8}.spot{stroke:#101114;stroke-opacity:.55;stroke-width:1.2}.current{animation:arrive 300ms ease-out both;transform-box:fill-box;transform-origin:center}@keyframes arrive{from{opacity:.35;transform:scale(.34)}to{opacity:1;transform:scale(1)}}@media(prefers-reduced-motion:reduce){.current{animation:none}}
+.board{position:relative;overflow:hidden;isolation:isolate;height:clamp(162px,29vw,260px);border-radius:14px;margin:14px 0 18px;border:1px solid #292b31;background:#131418}
+.board svg{display:block;width:100%;height:100%}.plot-caption{position:absolute;left:12px;bottom:10px;color:var(--quiet);font-size:13px;pointer-events:none}.spot{stroke:none}
 .date-area> .section-title{margin-bottom:10px}.pager,.chips{display:flex;align-items:center;gap:6px}.pager button,.soft{border:1px solid var(--edge);background:#202126;color:var(--ink);border-radius:9px;min-height:40px;padding:0 12px}.pager button{min-width:38px;padding:0 8px}.pager button:disabled{opacity:.4}.pager .today{font-size:13px}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.day{min-width:0;min-height:68px;border:1px solid var(--line);border-radius:10px;display:grid;place-content:start center;justify-items:center;gap:2px;background:#1f2024;color:var(--ink);padding:7px 2px}.day .weekday{color:var(--quiet);font-size:12px}.day strong{font-size:15px}.day .dots{display:flex;justify-content:center;flex-wrap:wrap;gap:3px;min-height:7px}.dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--dot)}.day[aria-pressed=true]{background:#262d23;border-color:var(--accent)}.day[aria-current=date] strong{color:var(--accent)}.day:disabled{opacity:.45}
 .day-heading{margin:18px 0 10px;padding-top:16px;border-top:1px solid var(--line)}.day-heading time{font-size:15px;font-weight:650}
@@ -44,7 +44,7 @@
 <header class="top"><h1>기록 잔디</h1><span class="preview">카드형 미리보기</span></header>
 <section class="card" aria-labelledby="record-title">
 <div class="title-row"><h2 id="record-title">기록</h2></div>
-<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 중력 중심과 기록" id="plot"></svg><p class="plot-caption" id="plot-caption"></p></div>
+<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 최근 7일 체크 기록" id="plot"></svg><p class="plot-caption" id="plot-caption"></p></div>
 
 <div class="date-area">
 <div class="section-title"><span class="muted" id="range"></span><div class="pager" aria-label="날짜 이동"><button id="older" aria-label="이전 7일">‹</button><button class="today" id="today">오늘</button><button id="newer" aria-label="다음 7일">›</button></div></div>
@@ -129,7 +129,6 @@ function renderDates(focus){
  if(focus?.startsWith('day:')) $('days').querySelector('[data-day="'+selected+'"]')?.focus({preventScroll:true});
 }
 const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e};
-const hash=s=>[...s].reduce((h,c)=>((h*31+c.charCodeAt(0))>>>0),7);
 function aggregates(){
  const start=shift(selected,-6), groupsWithStats=[];
  for(const group of groups){
@@ -158,52 +157,25 @@ function renderPlot(stats=aggregates()){
  const cols=Math.max(1,Math.min(stats.length,width<580?2:3)),rows=Math.max(1,Math.ceil(stats.length/cols));
  const height=rows>1?rows*126+34:(width<540?188:232),usable=height-28,cx=width/2,cy=usable*.45;
  board.style.setProperty('--plot-height',height+'px');plot.setAttribute('viewBox','0 0 '+width+' '+height);
- const nodes=stats.map(({group,points},i)=>{
-   const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,stats.length-row*cols);
-   return {group,points,x:cx+(col-(items-1)/2)*Math.min(190,width/(items+.8)),
-     y:(rows===1?cy:(row+.47)*usable/rows)+(stats.length>1?(col%2?-1:1)*8:0),color:group.color||palette[0]};
- });
- const marks=[],defs=svg('defs',{}),pat=svg('pattern',{id:'grain',width:19,height:19,patternUnits:'userSpaceOnUse'});
- pat.append(svg('circle',{cx:4,cy:4,r:.7,fill:'#939ab5',opacity:.29}));defs.append(pat);
- const nebula=svg('radialGradient',{id:'nebula'});
- nebula.append(svg('stop',{offset:'0%','stop-color':'#829bdc','stop-opacity':'.22'}),svg('stop',{offset:'100%','stop-color':'#829bdc','stop-opacity':'0'}));defs.append(nebula);
- const field=svg('g',{'data-gravity-field':'','aria-hidden':'true'});
- field.append(svg('ellipse',{cx,cy:cy+3,rx:width*.48,ry:usable*.46,fill:'url(#nebula)'}));
- if(nodes.length>1){
-  const reach=Math.min(width*.44,Math.max(...nodes.map(n=>Math.abs(n.x-cx)))+60),y=cy+5;
-  field.append(svg('ellipse',{cx,cy:y,rx:reach,ry:usable*(rows>1?.42:.29),fill:'none',stroke:'#a7abe0','stroke-opacity':'.18','stroke-dasharray':'2 6',transform:'rotate(-8 '+cx+' '+y+')'}));
-  nodes.forEach(({x,y,color},i)=>{
-   if(!i)return;
-   const first=nodes.slice(0,i).reduce((n,c)=>Math.hypot(c.x-x,c.y-y)<Math.hypot(n.x-x,n.y-y)?c:n);
-   const gradient=svg('linearGradient',{id:'link'+i,gradientUnits:'userSpaceOnUse',x1:first.x,y1:first.y,x2:x,y2:y});
-   gradient.append(svg('stop',{offset:'0%','stop-color':first.color}),svg('stop',{offset:'100%','stop-color':color}));defs.append(gradient);
-   field.append(svg('path',{d:'M '+first.x+' '+first.y+' Q '+(first.x+x)/2+' '+((first.y+y)/2-Math.min(24,Math.abs(first.x-x)*.13))+' '+x+' '+y,fill:'none',stroke:'url(#link'+i+')','stroke-width':1.2,'stroke-opacity':'.35','data-orbit-link':''}));
-  });
- }
- for(const {group,points,x,y,color} of nodes){
-  const cluster=svg('g',{'data-category':group.id}),glowId='glow-'+group.id,glow=svg('radialGradient',{id:glowId});
-  glow.append(svg('stop',{offset:'0%','stop-color':color,'stop-opacity':'.38'}),svg('stop',{offset:'100%','stop-color':color,'stop-opacity':'0'}));defs.append(glow);
-  cluster.append(svg('circle',{cx:x,cy:y,r:35,fill:'url(#'+glowId+')'}));
-  const tracks=trackDots(group),planet=t=>{
-   const j=Math.max(0,tracks.findIndex(p=>p.id===t.id)),a=j*2.399963-.7,r=22+(j%3)*7;
-   return {x:x+Math.cos(a)*r,y:y+Math.sin(a)*r*.85};
-  };
-  for(const {day,t} of points.filter(p=>p.day!==selected)){
-   const n=hash(day+t.id),a=n%180*Math.PI/90,p=planet(t),r=9+n%16;
-   cluster.append(svg('circle',{cx:p.x+Math.cos(a)*r,cy:p.y+Math.sin(a)*r*.64,r:1.8+n%2,fill:t.color,class:'ghost'}));
+ const field=svg('g',{'data-gravity-field':''});
+ stats.forEach(({group,points},i)=>{
+  const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,stats.length-row*cols);
+  const x=cx+(col-(items-1)/2)*Math.min(190,width/(items+.8)),
+    y=(rows===1?cy:(row+.47)*usable/rows)+(stats.length>1?(col%2?-1:1)*8:0);
+  const color=group.color||palette[0],radius=3.5,cluster=svg('g',{'data-category':group.id});
+  const ordered=[...points].sort((p,q)=>p.day.localeCompare(q.day)||p.t.id.localeCompare(q.t.id));
+  for(const [j,{day,t}] of ordered.entries()){
+   const angle=j*2.399963-.7,distance=Math.min(49,8.6+5.8*Math.sqrt(j));
+   const dot=svg('circle',{cx:x+Math.cos(angle)*distance,cy:y+Math.sin(angle)*distance*.83,r:radius,fill:t.color,
+     class:'spot'+(day===selected?' current':''),'data-track':t.id,'data-date':day});
+   const label=svg('title',{});label.textContent=short(day)+' '+t.name;dot.append(label);cluster.append(dot);
   }
-  const hits=points.filter(p=>p.day===selected);
-  if(hits.length)cluster.append(svg('ellipse',{cx:x,cy:y,rx:34,ry:29,fill:'none',stroke:color,'stroke-opacity':'.21'}));
-  for(const {t} of hits){
-   const p=planet(t),spot=svg('circle',{cx:p.x,cy:p.y,r:5.7,fill:t.color,class:'spot current','data-track':t.id});
-   const title=svg('title',{});title.textContent=t.name;spot.append(title);cluster.append(spot);
-  }
-  cluster.append(svg('circle',{cx:x,cy:y,r:7.2,fill:color,'data-anchor':group.id}),svg('circle',{cx:x-1,cy:y-1,r:2.7,fill:'#fff','fill-opacity':'.86'}));
+  cluster.append(svg('circle',{cx:x,cy:y,r:radius,fill:'none',stroke:color,'stroke-width':1.4,'data-anchor':group.id}));
   const label=svg('text',{x,y:y+50,'text-anchor':'middle',class:'category-label'});
-  const chars=[...group.name];label.textContent=chars.length>12?chars.slice(0,11).join('')+'…':group.name;cluster.append(label);marks.push(cluster);
- }
- plot.replaceChildren(defs,svg('rect',{width,height,fill:'url(#grain)'}),field,...marks);
- $('plot-caption').textContent=getLogs(selected).size?'선명한 행성은 선택한 날짜의 기록':'이 날짜에 체크한 트래커가 없습니다';
+  const chars=[...group.name];label.textContent=chars.length>12?chars.slice(0,11).join('')+'…':group.name;cluster.append(label);field.append(cluster);
+ });
+ plot.replaceChildren(field);
+ $('plot-caption').textContent='선택 날짜까지 7일 · 점 하나가 체크 하나';
 }
 function renderRecord(focus){
  renderDates(focus);const stats=aggregates();renderPlot(stats);renderTotals(stats);
