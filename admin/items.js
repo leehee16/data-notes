@@ -37,6 +37,9 @@ function select(options, value, label) {
 const PAGE = 1000;
 const SHOW = 40;
 
+const CANDIDATES_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/item-candidates';
+const SYNC_KEY = 'data-notes-items-candidates-full-v1';
+
 export function mountItems(client) {
   const controller = new AbortController();
   const signal = controller.signal;
@@ -80,9 +83,43 @@ export function mountItems(client) {
     }
   }
 
+  // hojin-dw의 새 구매 줄을 받아 item_sources에 넣기. 처음 한 번은 전부, 그다음은 마지막 줄 60일 전부터.
+  async function syncCandidates() {
+    try {
+      const {data} = await client.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) return 0;
+      const full = localStorage.getItem(SYNC_KEY) === '1';
+      let after = null;
+      if (full) {
+        const last = await run(client.from('item_sources').select('ordered_at').order('ordered_at', {ascending:false, nullsFirst:false}).limit(1).abortSignal(signal));
+        const t = Date.parse(last?.[0]?.ordered_at ?? '');
+        after = Number.isFinite(t) ? new Date(t - 60 * 86400000).toISOString() : null;
+      }
+      const response = await fetch(CANDIDATES_URL, {
+        method:'POST', signal, cache:'no-store',
+        headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
+        body:JSON.stringify({after}),
+      });
+      if (!response.ok) return 0;
+      const {rows} = await response.json();
+      let changed = 0;
+      for (let i = 0; i < (rows?.length ?? 0); i += 1000) {
+        changed += await run(client.rpc('item_import', {p_rows: rows.slice(i, i + 1000)}).abortSignal(signal)) ?? 0;
+      }
+      localStorage.setItem(SYNC_KEY, '1');
+      return changed;
+    } catch (error) {
+      if (signal.aborted) throw error;
+      return 0;
+    }
+  }
+
   async function load() {
     status.textContent = '불러오는 중…';
     try {
+      await syncCandidates();
+      if (signal.aborted) return;
       const [s, i, sum, p, rs] = await Promise.all([
         readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false})),
         readAll('items', 'id,product_id,name,kind,qty,unit,have,gone_reason,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
