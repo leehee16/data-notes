@@ -676,6 +676,8 @@ button.draft-row-title:hover { text-decoration:underline; }
   scroll-snap-type:x mandatory; overscroll-behavior-x:none; scroll-behavior:auto;
   scrollbar-width:none; border-radius:.625rem;
 }
+/* Keep the original panel's offsetLeft relative to its own scrolling row. */
+.clipboard-card .clipboard-swipe-track { position:relative; }
 .clipboard-swipe-track::-webkit-scrollbar { display:none; }
 .clipboard-swipe-side,.clipboard-swipe-content { flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
 .clipboard-swipe-content { display:flex; align-items:center; gap:.15rem; background:var(--panel); }
