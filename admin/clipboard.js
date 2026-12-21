@@ -950,24 +950,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         preview?.bind(copy, row.content);
         entry.append(copy);
         const swipeable = quick && mode === 'all' && !row.deleted_at;
-        if (swipeable) {
-          // 마우스를 올리면 보이는 빠른 동작 (터치 기기에서는 숨김, 밀기로 대신)
-          const hover = node('span', null, 'clipboard-hover-actions');
-          const keep = action(null, () => queueMove(row, 'archive'));
-          keep.classList.add('clipboard-archive-action');
-          keep.title = row.archived ? '보관됨' : '보관';
-          keep.setAttribute('aria-label', keep.title);
-          keep.disabled = Boolean(row.archived);
-          keep.append(iconPath('clipboard-archive-icon', archiveIcon));
-          const bin = action(null, () => queueMove(row, 'trash'));
-          bin.classList.add('clipboard-archive-action');
-          bin.title = '휴지통';
-          bin.setAttribute('aria-label', bin.title);
-          bin.append(iconPath('clipboard-archive-icon', trashIcon));
-          hover.append(keep);
-          if (crudAvailable) hover.append(bin);
-          entry.append(hover);
-        }
         if (quick) {
           const expand = action(null, () => void showDetail(row));
           expand.classList.add('clipboard-archive-action');
