@@ -34,7 +34,6 @@
 .error{font-size:13px;color:#ffc38f}.error:empty{display:none}.move-note{font-size:13px;line-height:1.45;color:var(--quiet)}.action-note{margin-top:8px}.action-note:empty{display:none}
 @media(max-width:540px){.groups{grid-template-columns:1fr}.day{min-height:63px}.days{gap:4px}.day .dots{gap:2px}.day .dot{width:5px;height:5px}.manager-title{display:block}.manager-title .muted{margin-top:5px}}
 .board{height:auto;min-height:var(--plot-height,210px)}.board svg{height:var(--plot-height,210px)}
-.category-label{fill:#f5f5f2;font-size:12px;font-weight:600;paint-order:stroke;stroke:#111215;stroke-width:4px;stroke-linejoin:round}
 .category-totals{display:grid;gap:12px}.category-totals ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr));gap:6px}
 .category-total{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0;background:#202126}.category-total strong{font-size:14px;overflow-wrap:anywhere}.category-total small{color:var(--quiet);font-size:13px;margin-inline-start:auto;white-space:nowrap}
 @media(max-width:375px){.category-total small{font-size:12px}}</style>
@@ -162,7 +161,7 @@ function renderPlot(stats=aggregates()){
   const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,stats.length-row*cols);
   const x=cx+(col-(items-1)/2)*Math.min(190,width/(items+.8)),
     y=(rows===1?cy:(row+.47)*usable/rows)+(stats.length>1?(col%2?-1:1)*8:0);
-  const radius=3.5,cluster=svg('g',{'data-category':group.id});
+  const radius=2.3,cluster=svg('g',{'data-category':group.id});
   const ordered=[...points].sort((p,q)=>p.day.localeCompare(q.day)||p.t.id.localeCompare(q.t.id));
   for(const [j,{day,t}] of ordered.entries()){
    const angle=j*2.399963-.7,distance=Math.min(49,8.6+5.8*Math.sqrt(j));
@@ -170,8 +169,7 @@ function renderPlot(stats=aggregates()){
      class:'spot'+(day===selected?' current':''),'data-track':t.id,'data-date':day});
    const label=svg('title',{});label.textContent=short(day)+' '+t.name;dot.append(label);cluster.append(dot);
   }
-  const label=svg('text',{x,y:y+50,'text-anchor':'middle',class:'category-label'});
-  const chars=[...group.name];label.textContent=chars.length>12?chars.slice(0,11).join('')+'…':group.name;cluster.append(label);field.append(cluster);
+  field.append(cluster);
  });
  plot.replaceChildren(field);
 }
