@@ -43,7 +43,7 @@ const SYNC_KEY = 'data-notes-items-candidates-full-v1';
 export function mountItems(client) {
   const controller = new AbortController();
   const signal = controller.signal;
-  let tab = 'pending', query = '', source = 'all', category = 'all', have = 'all', shown = SHOW;
+  let tab = 'pending', query = '', source = 'all', category = 'all', shown = SHOW;
   let sources = [], items = [], summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
 
   const root = el('section', null, 'items-view workspace-section');
@@ -74,8 +74,7 @@ export function mountItems(client) {
   search.setAttribute('aria-label', '물건 이름으로 찾기');
   const sourcePick = select([['all', '모든 출처'], ...[...SOURCE_LABEL].filter(([k]) => k !== 'manual')], 'all', '출처');
   const categoryPick = select([['all', '모든 분류'], ...CATEGORIES.map(c => [c, c])], 'all', '분류');
-  const havePick = select([['all', '있는 것·없는 것 전부'], ...HAVE.map(([k, t]) => [k, t + '만'])], 'all', '보유 여부');
-  tools.append(search, sourcePick, havePick, categoryPick);
+  tools.append(search, sourcePick, categoryPick);
   const status = el('p', null, 'status items-status');
   status.setAttribute('role', 'status');
   const list = el('div', null, 'items-list');
@@ -131,29 +130,92 @@ export function mountItems(client) {
     }
   }
 
+  const ITEM_COLUMNS = 'id,product_id,name,kind,qty,unit,have,gone_reason,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at';
+  const PRODUCT_COLUMNS = 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note';
+  const readSources = () => readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false}));
+  function setProducts(p) {
+    products = new Map(p.map(r => [r.id, r]));
+    productsByKey = new Map(p.map(r => [r.product_key, r]));
+  }
+
+  // 화면을 열 때: 목록부터 보여 주고, 새 구매 줄 받아 오기는 뒤에서 한 번만.
   async function load() {
     status.textContent = '불러오는 중…';
     try {
-      await syncCandidates();
-      if (signal.aborted) return;
       const [s, i, sum, p, rs] = await Promise.all([
-        readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false})),
-        readAll('items', 'id,product_id,name,kind,qty,unit,have,gone_reason,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
+        readSources(),
+        readAll('items', ITEM_COLUMNS, q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
         readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,options'),
-        readAll('item_products', 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note'),
+        readAll('item_products', PRODUCT_COLUMNS),
         readAll('item_research', 'id,product_id,item_id,status,summary,facts,sources,note,requested_at,researched_at'),
       ]);
       if (signal.aborted) return;
       sources = s; items = i;
       summary = new Map(sum.map(r => [r.item_id, r]));
-      products = new Map(p.map(r => [r.id, r]));
-      productsByKey = new Map(p.map(r => [r.product_key, r]));
+      setProducts(p);
       research = latestResearch(rs);
       status.textContent = '';
       render();
     } catch {
       if (!signal.aborted) status.textContent = '물건 목록을 불러오지 못했습니다. 새로고침해 주세요.';
+      return;
     }
+    try {
+      const changed = await syncCandidates();
+      if (signal.aborted || !changed) return;
+      const [s, p] = await Promise.all([readSources(), readAll('item_products', PRODUCT_COLUMNS)]);
+      if (signal.aborted) return;
+      // 그사이 누른 것(아직 저장 중인 줄)은 화면 상태를 지킨다.
+      const local = new Map(sources.map(r => [r.id, r.review]));
+      sources = s.map(r => pendingIds.has(r.id) ? {...r, review: local.get(r.id) ?? r.review} : r);
+      setProducts(p);
+      if (!failedSince) status.textContent = `새 구매 줄 ${changed}개를 받았습니다.`;
+      render();
+    } catch {}
+  }
+
+  // 받은 뒤 내 물건 목록만 조용히 새로 읽기(후보 받아 오기는 다시 돌리지 않는다).
+  let itemsStale = false;
+  async function reloadItems() {
+    const [i, sum, p] = await Promise.all([
+      readAll('items', ITEM_COLUMNS, q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
+      readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,options'),
+      readAll('item_products', PRODUCT_COLUMNS),
+    ]);
+    if (signal.aborted) return;
+    items = i;
+    summary = new Map(sum.map(r => [r.item_id, r]));
+    setProducts(p);
+    itemsStale = false;
+    render();
+  }
+
+  // 누른 것은 화면에서 바로 빼고, 저장은 차례대로 뒤에서. 실패하면 되돌리고 알린다.
+  const pendingIds = new Set();
+  let failedSince = false;
+  let queue = Promise.resolve();
+  let waiting = 0;
+  function enqueue(rows, nextReview, op, failText) {
+    const prev = rows.map(r => [r, r.review]);
+    for (const r of rows) { r.review = nextReview; pendingIds.add(r.id); }
+    waiting++;
+    render();
+    queue = queue.then(async () => {
+      try {
+        await run(op().abortSignal(signal));
+        if (nextReview === 'accepted') itemsStale = true;
+      } catch {
+        if (signal.aborted) return;
+        for (const [r, review] of prev) r.review = review;
+        failedSince = true;
+        status.textContent = failText;
+        render();
+      } finally {
+        for (const r of rows) pendingIds.delete(r.id);
+        waiting--;
+        if (!waiting && itemsStale && !signal.aborted) reloadItems().catch(() => {});
+      }
+    });
   }
 
   // 같은 제품이 이미 물건으로 있으면 거기에 붙일 수 있게.
@@ -168,7 +230,8 @@ export function mountItems(client) {
   function renderTabs() {
     const counts = {pending: 0, ignored: 0};
     for (const r of sources) if (r.review in counts) counts[r.review]++;
-    const defs = [['pending', `확인할 후보 ${counts.pending}`], ['items', `내 물건 ${items.length}`], ['ignored', `무시함 ${counts.ignored}`]];
+    const owned = items.filter(i => haveOf(i) === 'have').length;
+    const defs = [['pending', `후보 ${counts.pending}`], ['have', `소유 ${owned}`], ['gone', `없음 ${items.length - owned}`], ['ignored', `물건 아님 ${counts.ignored}`]];
     tabs.replaceChildren(...defs.map(([key, label]) => {
       const b = button(label, 'chip');
       b.setAttribute('role', 'tab');
@@ -367,24 +430,31 @@ export function mountItems(client) {
     const actions = el('div', null, 'items-actions');
     if (ignoredTab) {
       const undo = button('되돌리기');
-      undo.onclick = () => setReview(g.ids, 'pending', undo);
+      undo.onclick = () => setReview(g, 'pending');
       actions.append(undo);
     } else {
       const kind = select(KINDS, defaultKind(g), '종류');
-      const accept = button('물건으로 받기', 'button items-accept');
-      accept.onclick = () => acceptGroup(g, kind.value, null, accept);
-      actions.append(kind, accept);
+      const own = button('소유', 'button items-accept');
+      own.title = '지금 가지고 있는 물건이에요.';
+      own.onclick = () => acceptGroup(g, kind.value, null, true);
+      const notOwn = button('소유 안 함');
+      notOwn.title = '물건이지만 지금은 없어요(선물·버림·다 씀 등). "없음"으로 갑니다.';
+      notOwn.onclick = () => acceptGroup(g, kind.value, null, false);
+      const ignore = button('물건 아님');
+      ignore.title = '물건으로 치지 않아요(배달 음식·서비스 등). "물건 아님"으로 갑니다.';
+      ignore.onclick = () => setReview(g, 'ignored');
+      actions.append(own, notOwn, ignore, kind);
       const parts = splitCount(g.qty);
       if (parts) {
         const splitAccept = button(`${parts}개로 나눠 받기`);
         splitAccept.title = '한 개씩 따로 물건으로 받아요. 하나는 선물로 준 경우처럼 따로 관리할 때 씁니다.';
-        splitAccept.onclick = () => acceptGroup(g, kind.value, null, splitAccept, true);
+        splitAccept.onclick = () => acceptGroup(g, kind.value, null, true, true);
         actions.append(splitAccept);
       }
       const existing = itemForProduct(g.key);
       if (existing) {
         const attach = button('기존 물건에 붙이기');
-        attach.onclick = () => acceptGroup(g, null, existing.id, attach);
+        attach.onclick = () => acceptGroup(g, null, existing.id, true);
         actions.append(attach);
       }
       if (g.count > 1) {
@@ -392,9 +462,7 @@ export function mountItems(client) {
         split.onclick = () => card.replaceWith(...g.rows.map(r => groupCard(groupCandidates([{...r, product_key:'row:' + r.id}], () => g.product)[0], false)));
         actions.append(split);
       }
-      const ignore = button('무시');
-      ignore.onclick = () => setReview(g.ids, 'ignored', ignore);
-      actions.append(ignore, ...editButtons(g.product, card));
+      actions.append(...editButtons(g.product, card));
     }
     card.append(actions);
     return card;
@@ -425,14 +493,21 @@ export function mountItems(client) {
         await run(client.from('items').update(patch).eq('id', item.id).abortSignal(signal));
         Object.assign(item, patch);
         status.textContent = `${item.name}: 저장했습니다.`;
-      } catch { if (!signal.aborted) status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; }
+        return true;
+      } catch { if (!signal.aborted) status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; return false; }
       finally { control.disabled = false; }
     };
-    havePickItem.onchange = () => {
+    havePickItem.onchange = async () => {
       const gone = havePickItem.value === 'gone';
       reason.hidden = !gone;
-      save({have: !gone}, havePickItem);
       if (gone) reason.focus();
+      if (await save({have: !gone}, havePickItem)) {
+        render();
+        status.textContent = `${item.name}: ${gone ? '"없음"으로 옮겼습니다.' : '"소유"로 옮겼습니다.'}`;
+      } else {
+        havePickItem.value = haveOf(item);
+        reason.hidden = haveOf(item) !== 'gone';
+      }
     };
     reason.onchange = () => save({gone_reason: reason.value.trim() || null}, reason);
     const tagInput = el('input', null, 'control');
@@ -453,51 +528,45 @@ export function mountItems(client) {
     try {
       await run(client.rpc('item_split', {p_item_id: item.id, p_count: 1}).abortSignal(signal));
       status.textContent = `${item.name}: 하나를 따로 떼어 냈습니다.`;
-      await load();
+      await reloadItems();
     } catch {
       if (!signal.aborted) { status.textContent = '떼어 내지 못했습니다. 다시 시도해 주세요.'; control.disabled = false; }
     }
   }
 
-  async function acceptGroup(g, kind, itemId, control, split = false) {
-    control.disabled = true;
-    try {
-      await run(client.rpc('item_accept', {p_source_ids: g.ids, p_item_id: itemId, p_name: null, p_kind: kind, p_split: split}).abortSignal(signal));
-      status.textContent = `${g.title}: ${itemId ? '기존 물건에 붙였습니다.' : split ? `${g.qty}개로 나눠 받았습니다.` : '물건으로 받았습니다.'}`;
-      await load();
-    } catch {
-      if (!signal.aborted) { status.textContent = '받지 못했습니다. 이미 처리된 줄인지 새로고침해서 확인해 주세요.'; control.disabled = false; }
-    }
+  function acceptGroup(g, kind, itemId, have, split = false) {
+    const ids = g.ids;
+    const label = itemId ? '기존 물건에 붙였습니다' : split ? `${g.qty}개로 나눠 소유로 넣었습니다` : have ? '소유로 넣었습니다' : '없음으로 넣었습니다';
+    status.textContent = `${g.title}: ${label}.`;
+    enqueue(sources.filter(r => ids.includes(r.id)), 'accepted',
+      () => client.rpc('item_accept', {p_source_ids: ids, p_item_id: itemId, p_name: null, p_kind: kind, p_split: split, p_have: have}),
+      `${g.title}: 저장하지 못해 후보로 되돌렸습니다.`);
   }
 
-  async function setReview(ids, review, control) {
-    control.disabled = true;
-    try {
-      await run(client.rpc('item_set_review', {p_source_ids: ids, p_review: review}).abortSignal(signal));
-      for (const r of sources) if (ids.includes(r.id)) r.review = review;
-      status.textContent = review === 'ignored' ? '무시했습니다. "무시함"에서 되돌릴 수 있어요.' : '확인할 후보로 되돌렸습니다.';
-      render();
-    } catch {
-      if (!signal.aborted) { status.textContent = '바꾸지 못했습니다. 다시 시도해 주세요.'; control.disabled = false; }
-    }
+  function setReview(g, review) {
+    const ids = g.ids;
+    status.textContent = review === 'ignored' ? `${g.title}: 물건 아님으로 옮겼습니다.` : `${g.title}: 후보로 되돌렸습니다.`;
+    enqueue(sources.filter(r => ids.includes(r.id)), review,
+      () => client.rpc('item_set_review', {p_source_ids: ids, p_review: review}),
+      `${g.title}: 저장하지 못해 되돌렸습니다.`);
   }
 
   function render() {
     renderTabs();
-    sourcePick.hidden = tab === 'items';
-    havePick.hidden = tab !== 'items';
+    const itemTab = tab === 'have' || tab === 'gone';
+    sourcePick.hidden = itemTab;
     let cards;
-    if (tab === 'items') {
+    if (itemTab) {
       const q = query.trim().toLowerCase();
-      const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category, have));
+      const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category, tab));
       cards = hits.slice(0, shown).map(itemCard);
       more.hidden = hits.length <= shown;
-      if (!hits.length) cards = [el('p', items.length ? '찾는 물건이 없습니다.' : '아직 받은 물건이 없습니다. "확인할 후보"에서 받으면 여기에 모입니다.', 'workspace-empty')];
+      if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '소유한 물건이 없습니다. "후보"에서 소유를 누르면 여기에 모입니다.' : '없는 물건이 없습니다.', 'workspace-empty')];
     } else {
       const groups = groupCandidates(sources.filter(r => r.review === tab), key => productsByKey.get(key)).filter(g => matches(g, query, source, category));
       cards = groups.slice(0, shown).map(g => groupCard(g, tab === 'ignored'));
       more.hidden = groups.length <= shown;
-      if (!groups.length) cards = [el('p', tab === 'ignored' ? '무시한 후보가 없습니다.' : '확인할 후보가 없습니다.', 'workspace-empty')];
+      if (!groups.length) cards = [el('p', tab === 'ignored' ? '물건 아님으로 둔 줄이 없습니다.' : '확인할 후보가 없습니다.', 'workspace-empty')];
     }
     list.replaceChildren(...cards);
   }
@@ -512,13 +581,13 @@ export function mountItems(client) {
       addName.value = '';
       addForm.hidden = true;
       addOpen.hidden = false;
-      tab = 'items';
+      tab = 'have';
       // 날짜 없는 물건은 목록 맨 뒤라서, 방금 등록한 이름으로 찾아 보여 준다.
       search.value = name;
       query = name;
       shown = SHOW;
-      await load();
-      status.textContent = `${name}: 내 물건에 등록했습니다.`;
+      await reloadItems();
+      status.textContent = `${name}: 소유로 등록했습니다.`;
     } catch {
       if (!signal.aborted) status.textContent = '등록하지 못했습니다. 다시 시도해 주세요.';
     } finally { addSave.disabled = false; }
@@ -528,7 +597,6 @@ export function mountItems(client) {
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value; shown = SHOW; render(); }, 200); };
   sourcePick.onchange = () => { source = sourcePick.value; shown = SHOW; render(); };
   categoryPick.onchange = () => { category = categoryPick.value; shown = SHOW; render(); };
-  havePick.onchange = () => { have = havePick.value; shown = SHOW; render(); };
   more.onclick = () => { shown += SHOW; render(); };
   void load();
   return {element: root, dispose() { clearTimeout(timer); controller.abort(); }};
