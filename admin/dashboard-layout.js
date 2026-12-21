@@ -1,4 +1,4 @@
-import {recentDays} from './activity-tracker.js';
+import {mountActivityTracker} from './activity-tracker.js';
 const defaults=['quota','clipboard','collection'];
 const valid=new Set(defaults);
 const tracker=/^tracker:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -60,20 +60,19 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
   if(focus){const controls=[...panel.querySelectorAll('[data-layout-focus]')];const matching=controls.find(x=>x.dataset.layoutFocus===focus&&!x.disabled);(matching??controls.find(x=>x.dataset.layoutFocus===focus.replace(/-(up|down)$/,(all,side)=>side==='up'?'-down':'-up')&&!x.disabled)??controls.find(x=>x.dataset.layoutFocus==='add'))?.focus();}
  }
  function addTracker(row){
-  const key='tracker:'+row.id, section=node('section',null,'workspace-section dashboard-tracker-card'), h=node('h2',row.name), link=node('a','잔디 열기');const destination=new URL(trackerUrl,location.href);destination.searchParams.set('tracker',row.id);link.href=destination.href;
-  const main=node('div',null,'dashboard-tracker-body');const summary=node('p','최근 12주'), dots=node('div',null,'dashboard-tracker-dots');main.append(summary,dots);section.append(main,link);
-  const tile=node('div',null,'workspace-tile');h.className='workspace-tile-label';tile.append(section,h);options.set(key,{name:row.name+' · 잔디',element:tile});
-  return async()=>{
-   if(cache.has(key))return;
+  const key='tracker:'+row.id;
+  const section=node('section',null,'workspace-section dashboard-tracker-card'),h=node('h2',row.name),link=node('a','기록 잔디 열기');
+  const destination=new URL(trackerUrl,location.href);destination.searchParams.set('tracker',row.id);link.href=destination.href;
+  const main=node('div',null,'dashboard-tracker-body');
+  section.append(main,link);
+  const tile=node('div',null,'workspace-tile');h.className='workspace-tile-label';tile.append(section,h);
+  options.set(key,{name:row.name+' · 잔디',element:tile});
+  return ()=>{
+   if(cache.has(key)||signal?.aborted)return;
    cache.set(key,true);
-   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts().filter(x=>x.type!=='literal');
-   const t=Object.fromEntries(today.map(x=>[x.type,x.value]));const date=t.year+'-'+t.month+'-'+t.day,days=recentDays(date);
-   try{
-    const {data,error}=await client.rpc('tracker_v2_day_counts',{p_tracker_id:row.id,p_category_id:null,p_from:days[0],p_to:date}).abortSignal(signal);
-    if(error)throw error;
-    const counts=new Set((data??[]).map(x=>x.record_date));summary.textContent='최근 12주 · '+counts.size+'일 기록';
-    for(const day of days){const dot=node('span');dot.dataset.recorded=String(counts.has(day));dot.dataset.future=String(day>date);dot.title=day;dots.append(dot);}
-   }catch{if(!signal?.aborted)summary.textContent='최근 기록을 읽지 못했습니다.';}
+   const trackerView=mountActivityTracker(client,row.id,{compact:true});
+   signal?.addEventListener('abort',()=>trackerView.dispose(),{once:true});
+   main.replaceChildren(trackerView.element);
   };
  }
  const tasks=new Map();
