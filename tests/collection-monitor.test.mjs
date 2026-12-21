@@ -69,3 +69,24 @@ test('a silent n8n collector marks its jobs as delayed, and problems sort first'
   ]).map(r => r.name);
   assert.deepEqual(order, ['c','d','b','a']);
 });
+
+test('a canceled or waiting latest run is not shown as healthy, and the last success stays (#65)', () => {
+  const inventory = [job('home-systemd','five',{expected_every_minutes:5})];
+  const success = {status:'success', started_at:ago(5), stopped_at:ago(5)};
+  for (const status of ['canceled', 'waiting']) {
+    const [row] = pipelineCollectionSources({inventory, latest:runs([['home-systemd','five',{status, started_at:ago(1), stopped_at:ago(1)}]]),
+      lastSuccess:runs([['home-systemd','five',success]])}, now);
+    assert.equal(row.state, status);
+    assert.equal(row.successAt, now - 5 * 60000);
+    assert.equal(row.run.status, status);
+  }
+  // 마지막 성공이 오래됐으면 새로 취소돼도 지연이 풀리지 않는다.
+  const [late] = pipelineCollectionSources({inventory, latest:runs([['home-systemd','five',{status:'canceled', started_at:ago(1), stopped_at:ago(1)}]]),
+    lastSuccess:runs([['home-systemd','five',{status:'success', started_at:ago(60), stopped_at:ago(60)}]])}, now);
+  assert.equal(late.state, 'stale');
+  // 최근 실행이 실패해도 이전 성공 시각은 남는다.
+  const [failed] = pipelineCollectionSources({inventory, latest:runs([['home-systemd','five',{status:'error', started_at:ago(1), stopped_at:ago(1)}]]),
+    lastSuccess:runs([['home-systemd','five',success]])}, now);
+  assert.equal(failed.state, 'failed');
+  assert.equal(failed.successAt, now - 5 * 60000);
+});

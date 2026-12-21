@@ -85,6 +85,11 @@ export function createCategoryFilter(client, onChange) {
   draw();
   return {
     element: bar,
+    // 탭을 바꿀 때 그 탭의 분류를 다시 고른 상태로 보이게 한다(onChange는 부르지 않음).
+    set(value) {
+      current = value || '';
+      draw();
+    },
     async load(signal) {
       // 휴지통에 간 항목은 빼고 셈 (원래는 정리 결과 전체를 세서 지워도 숫자가 그대로였음)
       const {data, error} = await client.from('clipboard_item_insights')

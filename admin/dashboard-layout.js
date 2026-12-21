@@ -52,7 +52,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
     cell.ondrop=e=>{if(dragged&&!writing){e.preventDefault();const from=dragged;dragged=null;move(from,index);}};
     row.append(handle,up,down,hide);cell.append(row);
    }
-   cell.append(w?.element??node('p','연결된 트래커를 찾을 수 없습니다.'));
+   cell.append(w?.element??missingTracker());
    return cell;
   });
   grid.replaceChildren(...children);
@@ -64,8 +64,10 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
   const main=node('div',null,'dashboard-tracker-body');const summary=node('p','최근 12주'), dots=node('div',null,'dashboard-tracker-dots');main.append(summary,dots);section.append(main,link);
   const tile=node('div',null,'workspace-tile');h.className='workspace-tile-label';tile.append(section,h);options.set(key,{name:row.name+' · 잔디',element:tile});
   return async()=>{
+   // 읽는 중이거나 이미 읽었으면 다시 부르지 않는다. 실패하면 캐시에서 빼서 다시 읽을 수 있게 한다.
    if(cache.has(key))return;
    cache.set(key,true);
+   summary.textContent='최근 12주';dots.replaceChildren();
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts().filter(x=>x.type!=='literal');
    const t=Object.fromEntries(today.map(x=>[x.type,x.value]));const date=t.year+'-'+t.month+'-'+t.day,days=recentDays(date);
    try{
@@ -73,10 +75,31 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
     if(error)throw error;
     const counts=new Set((data??[]).map(x=>x.record_date));summary.textContent='최근 12주 · '+counts.size+'일 기록';
     for(const day of days){const dot=node('span');dot.dataset.recorded=String(counts.has(day));dot.dataset.future=String(day>date);dot.title=day;dots.append(dot);}
-   }catch{if(!signal?.aborted)summary.textContent='최근 기록을 읽지 못했습니다.';}
+   }catch{
+    cache.delete(key);
+    if(!signal?.aborted){summary.textContent='최근 기록을 읽지 못했습니다. ';const retry=btn('다시 읽기',()=>void tasks.get(key)?.());summary.append(retry);}
+   }
   };
  }
  const tasks=new Map();
+ // 트래커 목록을 못 읽었을 때와 목록에 정말 없는 트래커를 구분해 보여 준다.
+ let trackersFailed=false,trackersLoading=false;
+ function missingTracker(){
+  if(!trackersFailed)return node('p','연결된 트래커를 찾을 수 없습니다.');
+  const box=node('p','트래커 목록을 읽지 못했습니다. ');box.append(btn('다시 읽기',reloadTrackers));return box;
+ }
+ async function reloadTrackers(){
+  if(trackersLoading)return;
+  trackersLoading=true;
+  try{
+   const {data,error}=await client.from('trackers').select('id,name').is('parent_tracker_id',null).order('name').limit(100).abortSignal(signal);
+   if(signal?.aborted)return;
+   trackersFailed=Boolean(error);
+   if(!error)for(const row of (data??[]))if(!tasks.has('tracker:'+row.id))tasks.set('tracker:'+row.id,addTracker(row));
+  }catch{trackersFailed=true;}
+  finally{trackersLoading=false;}
+  if(!signal?.aborted)render();
+ }
  const observer=new MutationObserver(()=>{for(const key of editing?draft:saved)if(tasks.has(key))void tasks.get(key)();});
  observer.observe(grid,{childList:true});
  signal?.addEventListener('abort',()=>observer.disconnect(),{once:true});
@@ -90,7 +113,8 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
   ]);
   if(token!==seq||signal?.aborted)return;
   loading=false;
-  if(r.status==='fulfilled'&&!r.value.error)for(const row of (r.value.data??[]))tasks.set('tracker:'+row.id,addTracker(row));
+  trackersFailed=!(r.status==='fulfilled'&&!r.value.error);
+  if(!trackersFailed)for(const row of (r.value.data??[]))if(!tasks.has('tracker:'+row.id))tasks.set('tracker:'+row.id,addTracker(row));
   if(p.status==='fulfilled'&&!p.value.error){
    saved=normalizeLayout(p.value.data?.layout?.version===1?p.value.data.layout.items:null);
    ready=true;

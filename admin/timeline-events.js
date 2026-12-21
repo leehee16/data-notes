@@ -140,7 +140,9 @@ export function fromParcels(rows = []) {
     const steps = [...(selected.events ?? [])].filter(e => e?.at).sort((a, b) => String(a.at).localeCompare(String(b.at)));
     const keep = steps.filter((e, i) => i === 0 || i === steps.length - 1 || /완료|반송|취소/.test(e.status ?? ''));
     for (const step of keep) {
-      events.push(make({id:'delivery:parcel_status:' + row.id + ':' + step.at, at:step.at, source:'delivery', kind:'parcel_status',
+      // 같은 시각에 다른 상태가 있을 수 있어 시각만으로 구분하지 않는다. 택배사가 준 id가 있으면 그것을 쓴다.
+      const stepKey = step.id != null ? 'id:' + step.id : [step.at, step.status ?? '', step.location ?? ''].join('|');
+      events.push(make({id:'delivery:parcel_status:' + row.id + ':' + stepKey, at:step.at, source:'delivery', kind:'parcel_status',
         origin:'parcel', title:(step.status || '처리') + ' · ' + row.number, detail:selected.label ?? null, href:'/parcels/',
         ref:{table:'parcel_lookups', key:row.id}}));
     }
@@ -148,12 +150,14 @@ export function fromParcels(rows = []) {
   return events.filter(Boolean);
 }
 
-// 기록 잔디: 남긴 기록 하나가 이벤트 하나
-export function fromTracker(entries = [], trackers = []) {
+// 기록 잔디: 남긴 기록 하나가 이벤트 하나. 제목은 체크한 항목(tracker_categories) 이름, 항목이 없는 이전 기록은 카테고리 이름.
+export function fromTracker(entries = [], trackers = [], categories = []) {
   const names = new Map(trackers.map(t => [t.id, t.name]));
+  const itemNames = new Map(categories.map(c => [c.id, c.name]));
   return entries.map(e => make({id:'tracker:tracker_entry:' + e.id, at:e.occurred_at ?? null,
     day:e.occurred_at ? kstDay(e.occurred_at) : e.record_date, precision:e.occurred_at ? 'minute' : 'day',
-    source:'tracker', kind:'tracker_entry', origin:'기록 잔디', title:names.get(e.tracker_id) ?? '기록',
+    source:'tracker', kind:'tracker_entry', origin:'기록 잔디',
+    title:(e.category_id && itemNames.get(e.category_id)) || names.get(e.tracker_id) || '기록',
     href:'/trackers/?tracker=' + encodeURIComponent(e.tracker_id), ref:{table:'tracker_entries_v2', key:e.id}})).filter(Boolean);
 }
 

@@ -10,8 +10,11 @@ export const stateNames = {
   loading:'조회 중', unknown:'확인 못함', missing:'기록 없음',
   fresh:'정상', ok:'최근 실행 성공', recorded:'기록 있음', running:'실행 중',
   delayed:'수집 지연', stale:'장시간 미갱신', failed:'최근 실행 실패', inactive:'비활성',
+  canceled:'최근 실행 취소', waiting:'최근 실행 대기',
 };
-const severity = ['failed','stale','delayed','unknown','missing','running','fresh','ok','recorded','inactive','loading'];
+const severity = ['failed','stale','delayed','canceled','unknown','missing','waiting','running','fresh','ok','recorded','inactive','loading'];
+// 최근 실행 결과 이름(시각으로 덮어쓰지 않고 실제 상태 그대로)
+export const runNames = {success:'성공', error:'실패', crashed:'실패', canceled:'취소', waiting:'대기', running:'실행 중'};
 
 export function sourceLabel(id) {
   return labels[id] ?? id;
@@ -28,12 +31,17 @@ function time(value) {
 }
 
 // inventory: pipeline_inventory rows; latest: Map of "source\u0000workflow" -> newest run;
-// syncSources: pipeline_sync_sources rows.
-export function pipelineCollectionSources({inventory = [], latest = new Map(), syncSources = []}, now = Date.now()) {
+// lastSuccess: same keys -> newest successful run; syncSources: pipeline_sync_sources rows.
+// 최근 실행 결과와 갱신 상태(마지막 성공이 주기 안인지)를 따로 본다.
+export function pipelineCollectionSources({inventory = [], latest = new Map(), lastSuccess = new Map(), syncSources = []}, now = Date.now()) {
   const seen = new Map(syncSources.map(s => [s.source_id, time(s.last_seen_at)]));
   return inventory.map(row => {
-    const run = latest.get(row.source_id + '\u0000' + row.workflow_id) ?? null;
+    const key = row.source_id + '\u0000' + row.workflow_id;
+    const run = latest.get(key) ?? null;
     const checkedAt = run ? time(run.stopped_at) ?? time(run.started_at) : null;
+    const success = lastSuccess.get(key) ?? (run?.status === 'success' ? run : null);
+    const successAt = success ? time(success.stopped_at) ?? time(success.started_at) : null;
+    const pending = run?.status === 'canceled' || run?.status === 'waiting' ? run.status : null;
     const every = Number.isInteger(row.expected_every_minutes) ? row.expected_every_minutes : null;
     const collector = collectorEvery[row.source_id];
     const collectorTs = seen.get(row.source_id) ?? null;
@@ -41,13 +49,20 @@ export function pipelineCollectionSources({inventory = [], latest = new Map(), s
     if (!row.active) state = 'inactive';
     else if (run?.status === 'error' || run?.status === 'crashed') state = 'failed';
     else if (run?.status === 'running') state = 'running';
-    else if (every !== null) state = checkedAt === null ? 'missing' : cadenceState(checkedAt, every, now);
+    else if (every !== null) {
+      // 갱신 상태는 마지막 성공 기준. 오래됐으면 그것을, 아니면 최근 실행이 취소·대기일 때 그 결과를 보인다.
+      const freshness = successAt === null ? null : cadenceState(successAt, every, now);
+      if (freshness === 'stale' || freshness === 'delayed') state = freshness;
+      else if (pending) state = pending;
+      else state = freshness ?? (checkedAt === null ? 'missing' : 'stale');
+    }
     else if (collector && (collectorTs === null || cadenceState(collectorTs, collector, now) !== 'fresh'))
       state = collectorTs === null ? 'unknown' : cadenceState(collectorTs, collector, now);
-    else state = checkedAt === null ? 'missing' : 'ok';
+    else state = pending ?? (checkedAt === null ? 'missing' : 'ok');
     return {
       key:'pipeline:' + row.source_id + ':' + row.workflow_id,
       name:row.name, source:sourceLabel(row.source_id), checkedAt, state, every,
+      run:run ? {status:run.status, at:checkedAt} : null, successAt,
       pipeline:{source_id:row.source_id, workflow_id:row.workflow_id, name:row.name, active:row.active},
     };
   });

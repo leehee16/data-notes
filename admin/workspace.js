@@ -50,7 +50,7 @@ function locationView(url = new URL(location.href)) {
   if (path === signIn && view === 'editor') return view;
   return null;
 }
-let trackerView, clipboard, client, owner, activeView, version = 0, quotaRequest, dashboardRequest, refreshing, freshnessTimer;
+let trackerView, clipboard, client, owner, activeView, trackerLocation = null, version = 0, quotaRequest, dashboardRequest, refreshing, freshnessTimer;
 let viewRoot, cardPanel, cardView, menu, navHandler, historyHandler, editorListDirty = true, closed = false;
 const draftPanels = new Map();
 let clipboardChannel, clipboardConnection;
@@ -228,22 +228,32 @@ async function showWorkspace() {
     const view = !anchor.hash && locationView(new URL(anchor.href));
     if (!view) return;
     event.preventDefault();
-    if (view === activeView) return;
-    history.pushState(null, '', anchor.pathname + anchor.search);
-    showView(view);
+    const target = anchor.pathname + anchor.search;
+    if (view === activeView && !trackerChanged(view, target)) return;
+    history.pushState(null, '', target);
+    showView(view, true);
   };
-  historyHandler = () => { const view = locationView(); if (view) showView(view); };
+  historyHandler = () => {
+    const view = locationView();
+    if (view) showView(view, trackerChanged(view, location.pathname + location.search));
+  };
   root.addEventListener('click', navHandler);
   window.addEventListener('popstate', historyHandler);
   showView(initial);
 }
 
-function showView(view) {
-  if (!owner || activeView === view) return;
+// 기록 잔디와 연동 설정은 같은 화면 키(tracker)를 쓰고 쿼리로만 갈리므로, 주소가 바뀌었는지도 본다.
+function trackerChanged(view, target) {
+  return view === 'tracker' && activeView === 'tracker' && target !== trackerLocation;
+}
+
+function showView(view, force = false) {
+  if (!owner || (activeView === view && !force)) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
   draftPanels.get(activeView)?.controller?.leave();
   if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels' || activeView === 'timeline' || activeView === 'items') disposeCards();
   activeView = view;
+  trackerLocation = view === 'tracker' ? location.pathname + location.search : null;
   const [label] = views.get(view);
   document.title = label;
   for (const item of menu) {
@@ -330,10 +340,15 @@ async function readPipelineRows(signal) {
   ]);
   const missed = [...(pipeline ? [] : ['자동화 작업 목록']), ...db.failed.map(name => name + ' 예약 작업')];
   return {
-    rows:[...(pipeline ?? []), ...db.rows],
-    failed:!pipeline && !db.rows.length,
-    note:missed.length ? missed.join(', ') + '을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : '',
+    pipeline, db:db.rows, dbFailed:db.failed.length > 0,
+    missed,
   };
+}
+// 한쪽 DB를 못 읽었으면 그 DB의 이전 줄은 남겨 둔다.
+function mergeKept(before, fresh, partial) {
+  if (!partial) return fresh;
+  const keys = new Set(fresh.map(row => row.key));
+  return [...fresh, ...before.filter(row => !keys.has(row.key))];
 }
 function showCollection() {
   disposeCards();
@@ -347,12 +362,12 @@ function showCollection() {
   pipelinePanel = {dispose() { request.abort(); closeDetail(); }};
   viewRoot.replaceChildren(monitor.element);
   let quotaRows = [];
-  let pipelineRows = [];
+  let pipelineRows = [], dbRows = [], pipelineReadAt = null;
   let loaded = false;
   let failed = false;
   let pipelineNote = '';
   let busy = true;
-  const render = () => monitor.render([...modelCollectionSources(quotaRows, loaded, busy), ...pipelineRows], {
+  const render = () => monitor.render([...modelCollectionSources(quotaRows, loaded, busy), ...pipelineRows, ...dbRows], {
     loaded, busy, failed, note:pipelineNote,
   });
   const load = async () => {
@@ -366,8 +381,15 @@ function showCollection() {
         readPipelineRows(request.signal),
       ]);
       if (current !== version) return;
-      if (!pipeline.failed) pipelineRows = pipeline.rows;
-      pipelineNote = pipeline.note;
+      // 이번 조회가 실패한 쪽은 이전 기록을 그대로 두고, 실패와 이전 조회 시각을 함께 알린다.
+      if (pipeline.pipeline) { pipelineRows = pipeline.pipeline; pipelineReadAt = new Date(); }
+      dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
+      const before = pipelineReadAt && !pipeline.pipeline
+        ? ' 이전 조회 ' + pipelineReadAt.toLocaleTimeString('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}) + ' 기준으로 표시합니다.'
+        : '';
+      pipelineNote = pipeline.missed.length
+        ? pipeline.missed.join(', ') + '을 읽지 못했습니다.' + before + ' 새로고침으로 다시 확인할 수 있습니다.'
+        : '';
       if (quota.error) throw quota.error;
       quotaRows = quota.data ?? [];
       loaded = true;
@@ -408,7 +430,7 @@ async function showCards(quick) {
 
   const card = createQuotaCard();
   const summary = createCollectionMonitor({description:'', href:collectionUrl});
-  let pipelineRows = [];
+  let pipelineRows = [], dbRows = [];
   dashboardRequest = new AbortController();
   cardPanel.append(mountDashboardLayout({client,owner,trackerUrl,signal:dashboardRequest.signal,widgets:[
     ['quota',{name:'모델 한도',element:dashboardTile(card.element)}],
@@ -422,7 +444,7 @@ async function showCards(quick) {
   let busy = true;
   const render = () => {
     card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
-    summary.render([...modelCollectionSources(rows, loaded, busy), ...pipelineRows], {loaded, busy, failed:hadError});
+    summary.render([...modelCollectionSources(rows, loaded, busy), ...pipelineRows, ...dbRows], {loaded, busy, failed:hadError});
   };
   render();
   const load = async () => {
@@ -437,7 +459,8 @@ async function showCards(quick) {
         readModelQuota(), readPipelineRows(dashboardRequest?.signal),
       ]);
       if (current !== version) return;
-      if (!pipeline.failed) pipelineRows = pipeline.rows;
+      if (pipeline.pipeline) pipelineRows = pipeline.pipeline;
+      dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
       if (readError) throw readError;
       rows = data ?? [];
       loaded = true;

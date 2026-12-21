@@ -274,6 +274,8 @@ export function mountDraftManager(client, owner, openDraft) {
     opening++;
     status.textContent = '';
     trash = next;
+    // 휴지통에서는 첫 정렬이 실제로 휴지통으로 옮긴 순서라 이름도 그렇게 보인다.
+    sort.options[0].textContent = trash ? '최근 휴지통 이동순' : '최근 수정순';
     category.value = topic.value = '';
     reset();
   }

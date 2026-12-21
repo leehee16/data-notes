@@ -321,9 +321,17 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       resetList();
       searchTimer = setTimeout(() => { searchTimer = null; refresh(); }, 240);
     });
+    // 탭마다 검색어·분류·페이지를 따로 기억하고, 돌아오면 그대로 되살린다.
+    const tabState = new Map();
     function changeView(next) {
       if (mode === next) return;
+      tabState.set(mode, {term, category:categoryFilter, page:shownPage});
+      const back = tabState.get(next) ?? {term:'', category:'', page:0};
       mode = next;
+      term = back.term;
+      search.value = back.term;
+      categoryFilter = back.category;
+      categoryBar?.set(back.category);
       allTab.setAttribute('aria-pressed', String(next === 'all'));
       archiveTab.setAttribute('aria-pressed', String(next === 'archive'));
       const inTrash = next === 'trash' || next === 'archive-trash';
@@ -335,6 +343,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       search.placeholder = next === 'archive' ? '보관함 검색' : inTrash ? '휴지통 검색' : '전체 클립보드 검색';
       search.setAttribute('aria-label', search.placeholder);
       resetList();
+      page = back.page;
       refresh();
     }
     categoryBar = createCategoryFilter(client, value => {
@@ -1034,9 +1043,25 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
             return query.range(offset, offset + count - 1).abortSignal(controller.signal);
           };
           // 검색은 원문·내 메모·정리 결과(제목·분류·프로젝트·태그·명령어·호스트)를 함께 찾는 RPC로.
-          // 분류 필터와 같이 쓰면 검색 결과 안에서 거름(그 페이지 안에서만).
+          // 분류 필터와 같이 쓰면 검색 결과를 앞에서부터 읽으며 먼저 거르고, 그다음 페이지를 자른다.
+          const searchCategory = searchTerm && activeCategory && activeMode !== 'archive-trash';
+          const searchFiltered = async () => {
+            const chunk = 200, matched = [];
+            for (let from = 0; matched.length < offset + count && from < 20000; from += chunk) {
+              const r = await client.rpc('search_clipboard_items', {
+                p_view: activeMode, p_term: searchTerm, p_offset: from, p_limit: chunk,
+              }).abortSignal(controller.signal);
+              if (r.error) return {data:null, error:r.error};
+              const got = r.data ?? [];
+              matched.push(...got.filter(row => row.item?.insight?.category === activeCategory));
+              if (got.length < chunk) break;
+            }
+            return {data:matched.slice(offset, offset + count), error:null};
+          };
           let {data, error} = activeMode === 'archive-trash'
             ? await client.rpc('clipboard_archive_trash_page', {p_offset:offset, p_limit:count, p_term:searchTerm}).abortSignal(controller.signal)
+            : searchCategory
+            ? await searchFiltered()
             : searchTerm
             ? await client.rpc('search_clipboard_items', {
                 p_view: activeMode, p_term: searchTerm, p_offset: offset, p_limit: count,
@@ -1044,7 +1069,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
             : await fetchPage(!archived && crudAvailable !== false);
           if ((searchTerm || activeMode === 'archive-trash') && !error) {
             data = (data ?? []).map(row => ({...row.item, insight: row.item.insight ?? null}));
-            if (activeCategory) data = data.filter(row => row.insight?.category === activeCategory);
+            if (activeCategory && !searchCategory) data = data.filter(row => row.insight?.category === activeCategory);
           }
           if (!searchTerm && !archived && activeMode === 'all' && crudAvailable === null &&
               error?.code === '42703' && /(?:deleted_at|updated_at)/.test(error.message)) {
@@ -1141,7 +1166,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       const {error} = await client.from(table).insert({content, ...browserDetails()}).abortSignal(write.signal);
       if (error) throw error;
       if (!disposed) {
+        // 저장하는 동안 이어 붙인 글이 있으면 보낸 부분만 지우고 새로 넣은 글만 남긴다.
         if (field.value === content) field.value = '';
+        else if (field.value.startsWith(content)) field.value = field.value.slice(content.length).replace(/^\n+/, '');
         message.dataset.kind = 'success';
         message.textContent = field.value ? '저장했습니다. 남은 입력은 Enter로 저장하세요.' : '저장했습니다.';
         if (page) resetList();

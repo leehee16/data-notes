@@ -423,7 +423,7 @@ export function mountItems(client) {
       g.orders > 1 ? `${g.orders}번 구매` : null,
       g.qty > 1 ? `${g.qty}개` : null,
       g.lastDay ? (g.orders > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay}` : g.lastDay) : '날짜 없음',
-      money(g.total, g.currency)].filter(Boolean);
+      g.totalPartial ? `확인된 금액 ${money(g.total, g.currency)}` : money(g.total, g.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
     if (g.options.length) card.append(el('p', '옵션: ' + optionText(g.options), 'items-detail'));
     if (g.basis === 'name_match' && g.orders > 1) card.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));

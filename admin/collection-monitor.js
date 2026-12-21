@@ -1,5 +1,5 @@
 import { createRefreshButton } from './design/refresh-button.js';
-import { stateNames, orderCollectionRows } from './collection-sources.js';
+import { stateNames, runNames, orderCollectionRows } from './collection-sources.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone:'Asia/Seoul', month:'numeric', day:'numeric',
@@ -66,7 +66,14 @@ export function createCollectionMonitor({description, href, onSelect}) {
       const state = el('span', stateNames[source.state] ?? stateNames.unknown, 'collection-monitor-state');
       state.dataset.state = source.state;
       const last = el('span', null, 'collection-monitor-last');
-      if (source.checkedAt !== null) {
+      const stamp = ts => { const t = el('time', date.format(ts)); t.dateTime = new Date(ts).toISOString(); return t; };
+      if (source.run && source.run.status !== 'success') {
+        // 최근 실행이 성공이 아니면 그 결과와 마지막 성공을 따로 보인다.
+        last.append('최근 실행: ' + (runNames[source.run.status] ?? source.run.status));
+        if (source.run.at !== null) last.append(' · ', stamp(source.run.at));
+        last.append(' / 마지막 성공: ');
+        if (source.successAt != null) last.append(stamp(source.successAt)); else last.append('—');
+      } else if (source.checkedAt !== null) {
         const time = el('time', date.format(source.checkedAt));
         time.dateTime = new Date(source.checkedAt).toISOString();
         last.append('마지막 ', time);
