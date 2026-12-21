@@ -928,7 +928,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         });
         copy.classList.add('clipboard-copy');
         copy.setAttribute('aria-label', '항목 복사');
-        const feedback = copyFeedback(quick);
         const body = node('span', null, 'clipboard-row-body');
         const meta = node('span', null, 'clipboard-row-meta');
         meta.append(stamp);
@@ -946,7 +945,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         if (heading) body.append(heading);
         body.append(text, tags, meta);
         copy.setAttribute('aria-label', '항목 복사');
-        copy.append(body, feedback);
+        copy.append(body);
         preview?.bind(copy, row.content);
         entry.append(copy);
         const swipeable = quick && mode === 'all' && !row.deleted_at;
