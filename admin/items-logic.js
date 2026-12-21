@@ -7,7 +7,9 @@ export const KINDS = [
 ];
 export const KIND_LABEL = new Map(KINDS);
 // 보유 여부는 있음/없음 둘만(items.have). 없으면 사유를 자유 글로(items.gone_reason).
-export const HAVE = [['have', '있음'], ['gone', '없음']];
+export const HAVE = [['have', '소유함'], ['gone', '소유하지 않음']];
+// 물건 카드의 소유 여부 고르기: 소유함 / 소유하지 않음 / 인식하지 않음(물건에서 빼고 '인식하지 않음' 탭으로).
+export const HAVE_PICK = [...HAVE, ['ignored', '인식하지 않음']];
 export function haveOf(item) {
   return item?.have === false ? 'gone' : 'have';
 }
