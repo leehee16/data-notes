@@ -74,6 +74,7 @@ export function createCollectionMonitor({description, href, onSelect}) {
         last.textContent = '마지막 —';
       }
       if (source.every) last.append(' · ' + every(source.every));
+      if (source.state === 'failed' && source.detail) last.append(' · ' + source.detail);
       item.append(nameBox, state, last);
       return item;
     }));

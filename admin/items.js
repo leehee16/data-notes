@@ -49,6 +49,22 @@ export function mountItems(client) {
   const root = el('section', null, 'items-view workspace-section');
   const head = el('div', null, 'items-head');
   head.append(el('h1', '물건'));
+  // 구매 기록이 없는 물건을 바로 등록. 이름과 종류만 받는다.
+  const addOpen = button('물건 직접 등록');
+  const addForm = el('form', null, 'items-actions items-add');
+  addForm.hidden = true;
+  const addName = textInput('', 300);
+  addName.placeholder = '물건 이름';
+  addName.setAttribute('aria-label', '물건 이름');
+  addName.required = true;
+  const addKind = select(KINDS, 'durable', '종류');
+  const addSave = button('등록', 'button items-accept');
+  addSave.type = 'submit';
+  const addCancel = button('취소');
+  addForm.append(addName, addKind, addSave, addCancel);
+  addOpen.onclick = () => { addForm.hidden = false; addOpen.hidden = true; addName.focus(); };
+  addCancel.onclick = () => { addForm.hidden = true; addOpen.hidden = false; addName.value = ''; };
+  head.append(addOpen);
   const tabs = el('div', null, 'items-tabs');
   tabs.setAttribute('role', 'tablist');
   const tools = el('div', null, 'items-tools');
@@ -64,7 +80,7 @@ export function mountItems(client) {
   status.setAttribute('role', 'status');
   const list = el('div', null, 'items-list');
   const more = button('더 보기', 'button items-more');
-  root.append(head, tabs, tools, status, list, more);
+  root.append(head, addForm, tabs, tools, status, list, more);
 
   const run = async op => {
     const r = await op;
@@ -485,6 +501,28 @@ export function mountItems(client) {
     }
     list.replaceChildren(...cards);
   }
+
+  addForm.onsubmit = async event => {
+    event.preventDefault();
+    const name = addName.value.trim();
+    if (!name) { addName.focus(); return; }
+    addSave.disabled = true;
+    try {
+      await run(client.rpc('item_add', {p_name: name, p_kind: addKind.value}).abortSignal(signal));
+      addName.value = '';
+      addForm.hidden = true;
+      addOpen.hidden = false;
+      tab = 'items';
+      // 날짜 없는 물건은 목록 맨 뒤라서, 방금 등록한 이름으로 찾아 보여 준다.
+      search.value = name;
+      query = name;
+      shown = SHOW;
+      await load();
+      status.textContent = `${name}: 내 물건에 등록했습니다.`;
+    } catch {
+      if (!signal.aborted) status.textContent = '등록하지 못했습니다. 다시 시도해 주세요.';
+    } finally { addSave.disabled = false; }
+  };
 
   let timer;
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value; shown = SHOW; render(); }, 200); };

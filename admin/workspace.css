@@ -797,6 +797,10 @@ button.draft-row-title:hover { text-decoration:underline; }
 .items-more { margin-top:.75rem; }
 .items-category { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
 .items-badge { padding:.05rem .4rem; border:1px solid color-mix(in srgb,var(--quiet) 45%,transparent); border-radius:999px; font-size:.72rem; }
+.items-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+.items-head h1 { margin-bottom:0; }
+.items-add { margin:.5rem 0 0; }
+.items-add[hidden] { display:none; }
 .items-tags { display:flex; flex-wrap:wrap; gap:.3rem; }
 .items-tag { padding:.05rem .45rem; border-radius:999px; background:color-mix(in srgb,var(--quiet) 14%,transparent); font-size:.75rem; }
 .items-original { color:var(--quiet); font-size:.78rem !important; }
