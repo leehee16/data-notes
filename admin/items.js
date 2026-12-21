@@ -231,7 +231,7 @@ export function mountItems(client) {
     const counts = {pending: 0, ignored: 0};
     for (const r of sources) if (r.review in counts) counts[r.review]++;
     const owned = items.filter(i => haveOf(i) === 'have').length;
-    const defs = [['pending', `후보 ${counts.pending}`], ['have', `소유 ${owned}`], ['gone', `없음 ${items.length - owned}`], ['ignored', `물건 아님 ${counts.ignored}`]];
+    const defs = [['pending', `후보 ${counts.pending}`], ['have', `물건 ${owned}`], ['gone', `소유하지 않음 ${items.length - owned}`], ['ignored', `인식하지 않음 ${counts.ignored}`]];
     tabs.replaceChildren(...defs.map(([key, label]) => {
       const b = button(label, 'chip');
       b.setAttribute('role', 'tab');
@@ -434,14 +434,14 @@ export function mountItems(client) {
       actions.append(undo);
     } else {
       const kind = select(KINDS, defaultKind(g), '종류');
-      const own = button('소유', 'button items-accept');
+      const own = button('물건', 'button items-accept');
       own.title = '지금 가지고 있는 물건이에요.';
       own.onclick = () => acceptGroup(g, kind.value, null, true);
-      const notOwn = button('소유 안 함');
-      notOwn.title = '물건이지만 지금은 없어요(선물·버림·다 씀 등). "없음"으로 갑니다.';
+      const notOwn = button('소유하지 않음');
+      notOwn.title = '물건이지만 지금은 없어요(선물·버림·다 씀 등). "소유하지 않음"으로 갑니다.';
       notOwn.onclick = () => acceptGroup(g, kind.value, null, false);
-      const ignore = button('물건 아님');
-      ignore.title = '물건으로 치지 않아요(배달 음식·서비스 등). "물건 아님"으로 갑니다.';
+      const ignore = button('인식하지 않음');
+      ignore.title = '물건으로 치지 않아요(배달 음식·서비스 등). "인식하지 않음"으로 갑니다.';
       ignore.onclick = () => setReview(g, 'ignored');
       actions.append(own, notOwn, ignore, kind);
       const parts = splitCount(g.qty);
@@ -503,7 +503,7 @@ export function mountItems(client) {
       if (gone) reason.focus();
       if (await save({have: !gone}, havePickItem)) {
         render();
-        status.textContent = `${item.name}: ${gone ? '"없음"으로 옮겼습니다.' : '"소유"로 옮겼습니다.'}`;
+        status.textContent = `${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다.' : '"물건"으로 옮겼습니다.'}`;
       } else {
         havePickItem.value = haveOf(item);
         reason.hidden = haveOf(item) !== 'gone';
@@ -536,7 +536,7 @@ export function mountItems(client) {
 
   function acceptGroup(g, kind, itemId, have, split = false) {
     const ids = g.ids;
-    const label = itemId ? '기존 물건에 붙였습니다' : split ? `${g.qty}개로 나눠 소유로 넣었습니다` : have ? '소유로 넣었습니다' : '없음으로 넣었습니다';
+    const label = itemId ? '기존 물건에 붙였습니다' : split ? `${g.qty}개로 나눠 물건으로 넣었습니다` : have ? '물건으로 넣었습니다' : '소유하지 않음으로 넣었습니다';
     status.textContent = `${g.title}: ${label}.`;
     enqueue(sources.filter(r => ids.includes(r.id)), 'accepted',
       () => client.rpc('item_accept', {p_source_ids: ids, p_item_id: itemId, p_name: null, p_kind: kind, p_split: split, p_have: have}),
@@ -545,7 +545,7 @@ export function mountItems(client) {
 
   function setReview(g, review) {
     const ids = g.ids;
-    status.textContent = review === 'ignored' ? `${g.title}: 물건 아님으로 옮겼습니다.` : `${g.title}: 후보로 되돌렸습니다.`;
+    status.textContent = review === 'ignored' ? `${g.title}: 인식하지 않음으로 옮겼습니다.` : `${g.title}: 후보로 되돌렸습니다.`;
     enqueue(sources.filter(r => ids.includes(r.id)), review,
       () => client.rpc('item_set_review', {p_source_ids: ids, p_review: review}),
       `${g.title}: 저장하지 못해 되돌렸습니다.`);
@@ -561,12 +561,12 @@ export function mountItems(client) {
       const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category, tab));
       cards = hits.slice(0, shown).map(itemCard);
       more.hidden = hits.length <= shown;
-      if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '소유한 물건이 없습니다. "후보"에서 소유를 누르면 여기에 모입니다.' : '없는 물건이 없습니다.', 'workspace-empty')];
+      if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '물건이 없습니다. "후보"에서 물건을 누르면 여기에 모입니다.' : '소유하지 않은 물건이 없습니다.', 'workspace-empty')];
     } else {
       const groups = groupCandidates(sources.filter(r => r.review === tab), key => productsByKey.get(key)).filter(g => matches(g, query, source, category));
       cards = groups.slice(0, shown).map(g => groupCard(g, tab === 'ignored'));
       more.hidden = groups.length <= shown;
-      if (!groups.length) cards = [el('p', tab === 'ignored' ? '물건 아님으로 둔 줄이 없습니다.' : '확인할 후보가 없습니다.', 'workspace-empty')];
+      if (!groups.length) cards = [el('p', tab === 'ignored' ? '인식하지 않음으로 둔 줄이 없습니다.' : '확인할 후보가 없습니다.', 'workspace-empty')];
     }
     list.replaceChildren(...cards);
   }
@@ -587,7 +587,7 @@ export function mountItems(client) {
       query = name;
       shown = SHOW;
       await reloadItems();
-      status.textContent = `${name}: 소유로 등록했습니다.`;
+      status.textContent = `${name}: 물건으로 등록했습니다.`;
     } catch {
       if (!signal.aborted) status.textContent = '등록하지 못했습니다. 다시 시도해 주세요.';
     } finally { addSave.disabled = false; }
