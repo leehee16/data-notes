@@ -127,7 +127,7 @@ html { scrollbar-gutter:stable; scrollbar-width:thin; }
 .clipboard-row + .clipboard-row { margin-top:.2rem; }
 .clipboard-row .clipboard-copy {
   display:grid; box-sizing:border-box; width:100%; min-width:0; min-height:44px;
-  grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.55rem;
+  grid-template-columns:minmax(0,1fr); align-items:center;
   padding:.48rem .6rem; border:0; border-radius:.625rem; background:transparent;
   text-align:start; white-space:normal; justify-content:stretch; cursor:pointer;
 }
