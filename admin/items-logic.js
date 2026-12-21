@@ -6,27 +6,11 @@ export const KINDS = [
   ['durable', '오래 쓰는 물건'], ['consumable', '소모품'], ['digital', '디지털'], ['service', '서비스'], ['food', '음식'], ['other', '기타'],
 ];
 export const KIND_LABEL = new Map(KINDS);
-export const STATES = [
-  ['ordered', '주문함'], ['shipping', '배송 중'], ['received', '받음'], ['in_use', '쓰는 중'], ['stored', '보관 중'],
-  ['used_up', '다 씀'], ['given', '선물로 줌'], ['discarded', '버림'], ['sold', '팖'], ['lost', '잃어버림'], ['returned', '반품'],
-  ['unknown', '모름'],
-];
-export const STATE_LABEL = new Map(STATES);
-// 보유 여부(있음/없음/오는 중/모름)와 그 안의 세부(쓰는 중, 없는 사유 등). items.state 하나로 저장.
-export const HAVE = [['have', '있음'], ['gone', '없음'], ['coming', '오는 중'], ['unknown', '모름']];
-export const HAVE_LABEL = new Map(HAVE);
-export const HAVE_STATES = {
-  have: ['in_use', 'stored', 'received'],
-  gone: ['used_up', 'given', 'discarded', 'sold', 'lost', 'returned'],
-  coming: ['ordered', 'shipping'],
-  unknown: ['unknown'],
-};
-export function haveOf(state) {
-  for (const [have, states] of Object.entries(HAVE_STATES)) if (states.includes(state)) return have;
-  return 'unknown';
+// 보유 여부는 있음/없음 둘만(items.have). 없으면 사유를 자유 글로(items.gone_reason).
+export const HAVE = [['have', '있음'], ['gone', '없음']];
+export function haveOf(item) {
+  return item?.have === false ? 'gone' : 'have';
 }
-export const CONDITIONS = [['new', '새것'], ['good', '좋음'], ['fair', '보통'], ['worn', '낡음'], ['broken', '고장']];
-export const CONDITION_LABEL = new Map(CONDITIONS);
 // 개수대로 나눠 받을 수 있는 수량: 2~10의 정수. 10을 넘는 수량은 길이·개수 단위일 수 있어 나누지 않음.
 export function splitCount(qty) {
   const n = Number(qty);
@@ -100,7 +84,9 @@ export function groupCandidates(rows, productOf = () => null) {
       name,
       title: product?.short_name || name,
       detail: latest.product_detail || '',
+      options: optionList(g.rows),
       count: g.rows.length,
+      orders: new Set(g.rows.map(r => r.order_key || 'row:' + r.id)).size,
       lastDay: kstDay(latest.ordered_at),
       firstDay: kstDay(g.rows[g.rows.length - 1].ordered_at),
       total: currencies.size === 1 ? g.rows.reduce((s, r) => s + (Number(r.line_amount) || 0), 0) : null,
@@ -113,10 +99,25 @@ export function groupCandidates(rows, productOf = () => null) {
   }).sort((a, b) => b.lastDay.localeCompare(a.lastDay) || a.title.localeCompare(b.title, 'ko'));
 }
 
+// 줄마다의 옵션(같은 옵션은 수량을 합침): [{detail, qty}]
+export function optionList(rows) {
+  const out = new Map();
+  for (const r of rows) {
+    const d = String(r.product_detail ?? '').trim();
+    if (!d) continue;
+    out.set(d, (out.get(d) ?? 0) + (Number(r.qty) || 1));
+  }
+  return [...out].map(([detail, qty]) => ({detail, qty}));
+}
+
+export function optionText(options) {
+  return options.map(o => o.qty > 1 ? `${o.detail} ×${o.qty}` : o.detail).join(' · ');
+}
+
 // 처음 고를 종류: 제품 보강 값이 있으면 그것, 없으면 세 번 넘게 샀을 때 소모품. 사람이 바꿈.
 export function defaultKind(group) {
   if (group.product?.kind_hint) return group.product.kind_hint;
-  const bought = Math.max(group.count, ...group.rows.map(r => Number(r.times_bought) || 1));
+  const bought = Math.max(group.orders ?? group.count, ...group.rows.map(r => Number(r.times_bought) || 1));
   return bought >= 3 ? 'consumable' : 'durable';
 }
 
@@ -131,10 +132,10 @@ export function matches(group, query, source, category = 'all') {
 
 export function itemMatches(item, product, query, category = 'all', have = 'all') {
   if (category && category !== 'all' && (product?.category ?? '') !== category) return false;
-  if (have && have !== 'all' && haveOf(item.state) !== have) return false;
+  if (have && have !== 'all' && haveOf(item) !== have) return false;
   const q = (query || '').trim().toLowerCase();
   if (!q) return true;
-  return [item.name, item.location, item.note, ...(item.tags ?? []), ...productText(product)]
+  return [item.name, item.gone_reason, item.note, ...(item.tags ?? []), ...productText(product)]
     .some(t => String(t ?? '').toLowerCase().includes(q));
 }
 

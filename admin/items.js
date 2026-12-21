@@ -1,4 +1,4 @@
-import {CATEGORIES, CONDITIONS, HAVE, HAVE_STATES, KINDS, KIND_LABEL, SOURCE_LABEL, STATE_LABEL, categoryLine, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, splitList} from './items-logic.js';
+import {CATEGORIES, HAVE, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -85,8 +85,8 @@ export function mountItems(client) {
     try {
       const [s, i, sum, p, rs] = await Promise.all([
         readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false})),
-        readAll('items', 'id,product_id,name,kind,qty,unit,state,condition,ended_at,location,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
-        readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought'),
+        readAll('items', 'id,product_id,name,kind,qty,unit,have,gone_reason,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at', q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
+        readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,options'),
         readAll('item_products', 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note'),
         readAll('item_research', 'id,product_id,item_id,status,summary,facts,sources,note,requested_at,researched_at'),
       ]);
@@ -304,12 +304,13 @@ export function mountItems(client) {
     card.append(el('h2', g.title));
     card.append(...productBlock(g.product, g.name), ...researchBlock(g.product, null));
     const meta = [g.sources.map(s => SOURCE_LABEL.get(s) ?? s).join('·'),
-      g.count > 1 ? `${g.count}번 삼` : null,
-      g.lastDay ? (g.count > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay}` : g.lastDay) : '날짜 없음',
+      g.orders > 1 ? `${g.orders}번 구매` : null,
+      g.qty > 1 ? `${g.qty}개` : null,
+      g.lastDay ? (g.orders > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay}` : g.lastDay) : '날짜 없음',
       money(g.total, g.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
-    if (g.detail) card.append(el('p', '옵션: ' + g.detail, 'items-detail'));
-    if (g.basis === 'name_match' && g.count > 1) card.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));
+    if (g.options.length) card.append(el('p', '옵션: ' + optionText(g.options), 'items-detail'));
+    if (g.basis === 'name_match' && g.orders > 1) card.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));
     const actions = el('div', null, 'items-actions');
     if (ignoredTab) {
       const undo = button('되돌리기');
@@ -353,23 +354,18 @@ export function mountItems(client) {
     card.append(...productBlock(product, product?.name), ...researchBlock(product, item));
     const sum = summary.get(item.id);
     const meta = [KIND_LABEL.get(item.kind), item.qty && Number(item.qty) !== 1 ? `수량 ${Number(item.qty)}` : null,
-      kstDay(item.acquired_at), sum && sum.purchases > 1 ? `${sum.purchases}번 삼 · 마지막 ${kstDay(sum.last_bought)}` : null,
-      item.ended_at && haveOf(item.state) === 'gone' ? `없어진 날 ${item.ended_at}` : null,
+      kstDay(item.acquired_at), sum && sum.purchases > 1 ? `${sum.purchases}번 구매 · 마지막 ${kstDay(sum.last_bought)}` : null,
       money(sum?.total_paid ?? item.paid_amount, item.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
+    if (sum?.options?.length) card.append(el('p', '옵션: ' + sum.options.join(' · '), 'items-detail'));
     const edit = el('div', null, 'items-actions');
-    const current = haveOf(item.state);
-    const havePickItem = select(HAVE, current, '지금 있나요');
-    const detailFor = h => select(
-      [...(h === 'gone' && !HAVE_STATES.gone.includes(item.state) ? [['', '없는 사유 고르기']] : []), ...HAVE_STATES[h].map(st => [st, STATE_LABEL.get(st)])],
-      HAVE_STATES[h].includes(item.state) ? item.state : '', h === 'gone' ? '없는 사유' : '자세히');
-    let detail = detailFor(current);
-    const condition = select([['', '상태 모름'], ...CONDITIONS], item.condition ?? '', '물건 상태');
-    const place = el('input', null, 'control');
-    place.placeholder = '위치';
-    place.setAttribute('aria-label', '위치');
-    place.value = item.location ?? '';
-    place.maxLength = 80;
+    const havePickItem = select(HAVE, haveOf(item), '지금 있나요');
+    const reason = el('input', null, 'control');
+    reason.placeholder = '없는 사유';
+    reason.setAttribute('aria-label', '없는 사유');
+    reason.value = item.gone_reason ?? '';
+    reason.maxLength = 200;
+    reason.hidden = haveOf(item) !== 'gone';
     const save = async (patch, control) => {
       control.disabled = true;
       try {
@@ -379,26 +375,13 @@ export function mountItems(client) {
       } catch { if (!signal.aborted) status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; }
       finally { control.disabled = false; }
     };
-    const saveState = (st, control) => {
-      if (!st) return;
-      const patch = {state: st};
-      if (haveOf(st) === 'gone' && !item.ended_at) patch.ended_at = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Seoul'});
-      if (haveOf(st) !== 'gone' && item.ended_at) patch.ended_at = null;
-      save(patch, control);
-    };
-    const wireDetail = () => { detail.onchange = () => saveState(detail.value, detail); };
-    wireDetail();
     havePickItem.onchange = () => {
-      const h = havePickItem.value;
-      const next = detailFor(h);
-      detail.replaceWith(next);
-      detail = next;
-      wireDetail();
-      if (h !== 'gone') saveState(HAVE_STATES[h].includes(item.state) ? item.state : HAVE_STATES[h][0], havePickItem);
-      else detail.focus();
+      const gone = havePickItem.value === 'gone';
+      reason.hidden = !gone;
+      save({have: !gone}, havePickItem);
+      if (gone) reason.focus();
     };
-    condition.onchange = () => save({condition: condition.value || null}, condition);
-    place.onchange = () => save({location: place.value.trim() || null}, place);
+    reason.onchange = () => save({gone_reason: reason.value.trim() || null}, reason);
     const tagInput = el('input', null, 'control');
     tagInput.placeholder = '내 태그(쉼표로)';
     tagInput.setAttribute('aria-label', '내 태그');
@@ -407,7 +390,7 @@ export function mountItems(client) {
     const parts = splitCount(item.qty);
     const splitOne = parts ? button('하나 떼어 내기') : null;
     if (splitOne) splitOne.onclick = () => splitItem(item, splitOne);
-    edit.append(havePickItem, detail, condition, place, tagInput, ...(splitOne ? [splitOne] : []), ...editButtons(product, card, item));
+    edit.append(havePickItem, reason, tagInput, ...(splitOne ? [splitOne] : []), ...editButtons(product, card, item));
     card.append(edit);
     return card;
   }
