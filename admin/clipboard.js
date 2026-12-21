@@ -301,6 +301,14 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     trashTab.setAttribute('aria-pressed', 'false');
     views.append(allTab, archiveTab, trashTab);
     saved.append(views);
+    const trashViews = node('div', null, 'clipboard-views');
+    trashViews.setAttribute('role', 'group');
+    trashViews.setAttribute('aria-label', '휴지통 구분');
+    trashViews.hidden = true;
+    const originalTrash = action('클립보드 원문', () => changeView('trash'));
+    const archiveTrash = action('보관함 사본', () => changeView('archive-trash'));
+    trashViews.append(originalTrash, archiveTrash);
+    saved.append(trashViews);
     const search = node('input', null, 'control clipboard-search');
     search.type = 'search';
     search.placeholder = '전체 클립보드 검색';
@@ -318,8 +326,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       mode = next;
       allTab.setAttribute('aria-pressed', String(next === 'all'));
       archiveTab.setAttribute('aria-pressed', String(next === 'archive'));
-      trashTab.setAttribute('aria-pressed', String(next === 'trash'));
-      search.placeholder = next === 'archive' ? '보관함 검색' : next === 'trash' ? '휴지통 검색' : '전체 클립보드 검색';
+      const inTrash = next === 'trash' || next === 'archive-trash';
+      trashTab.setAttribute('aria-pressed', String(inTrash));
+      trashViews.hidden = !inTrash;
+      originalTrash.setAttribute('aria-pressed', String(next === 'trash'));
+      archiveTrash.setAttribute('aria-pressed', String(next === 'archive-trash'));
+      categoryBar.element.hidden = next === 'archive-trash';
+      search.placeholder = next === 'archive' ? '보관함 검색' : inTrash ? '휴지통 검색' : '전체 클립보드 검색';
       search.setAttribute('aria-label', search.placeholder);
       resetList();
       refresh();
@@ -509,8 +522,25 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       });
       detailActions.append(keep);
     }
+    if (mode === 'archive' || mode === 'archive-trash') {
+      if (mode === 'archive-trash') {
+        const restore = action('보관함으로 복원');
+        restore.onclick = () => void moveArchiveSnapshot(row, false, restore);
+        detailActions.append(restore);
+      } else {
+        detailActions.append(action('삭제', () => {
+          const confirm = action('이동', null, true);
+          confirm.onclick = () => void moveArchiveSnapshot(row, true, confirm);
+          detailActions.replaceChildren(
+            node('p', '보관함 사본만 휴지통으로 옮깁니다.'),
+            action('취소', () => showItemActions(row)), confirm);
+          detailActions.querySelector('button').focus();
+        }));
+      }
+      return;
+    }
     // Saved cards and the archive are independent snapshots, not editable temporary rows.
-    if (!crudAvailable || !row.updated_at || mode === 'archive') return;
+    if (!crudAvailable || !row.updated_at) return;
     if (row.deleted_at) {
       detailActions.append(action('복원', () => void mutateItem(row, 'restore')));
       return;
@@ -523,6 +553,26 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           action('이동', () => void mutateItem(row, 'trash'), true));
         detailActions.querySelector('button').focus();
       }));
+  }
+  async function moveArchiveSnapshot(row, trashed, control) {
+    control.disabled = true;
+    detailStatus.textContent = '';
+    detailStatus.removeAttribute('data-error');
+    try {
+      const {data, error} = await client.rpc('clipboard_archive_set_trashed', {p_archive_id:row.id, p_trashed:trashed});
+      if (error || data !== true) throw error || new Error('Archive unavailable');
+      if (disposed) return;
+      archiveStates.delete(row.clipboard_item_id);
+      archiveStates.delete(row.id);
+      if (detail.open && openRow === row) detail.close();
+      copyMessage.textContent = trashed ? '보관본을 휴지통으로 옮겼습니다.' : '보관함으로 복원했습니다.';
+      refresh();
+    } catch {
+      if (disposed || !detail.open || openRow !== row) return;
+      detailStatus.setAttribute('data-error', '');
+      detailStatus.textContent = trashed ? '보관본을 옮기지 못했습니다.' : '보관본을 복원하지 못했습니다.';
+      control.disabled = false;
+    }
   }
   function showItemEditor(row) {
     const edit = node('form', null, 'clipboard-detail-edit');
@@ -912,7 +962,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         if (quick) {
           const expand = action(null, () => void showDetail(row));
           expand.classList.add('clipboard-archive-action');
-          expand.title = mode === 'trash' ? '휴지통 항목 보기' : '원문 보기';
+          expand.title = (mode === 'trash' || mode === 'archive-trash') ? '휴지통 항목 보기' : '원문 보기';
           expand.setAttribute('aria-label', expand.title);
           expand.append(iconPath('clipboard-archive-icon', 'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4'));
           entry.append(expand);
@@ -942,6 +992,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     listStatus.textContent = recent.length ? (merged ? `중복 ${merged}개는 숨겼어요.` : '') : term ? '검색 결과가 없습니다.' :
       mode === 'trash' ? '휴지통이 비어 있습니다.' :
       mode === 'archive' ? '아직 보관한 항목이 없습니다.' :
+      mode === 'archive-trash' ? '휴지통에 보관본이 없습니다.' :
       crudAvailable ? '목록이 비었습니다. 지운 항목은 휴지통에서 30일 동안 되살릴 수 있어요.' : '아직 저장한 항목이 없습니다.';
     pager?.update(page, rows.length > limit);
   }
@@ -967,7 +1018,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         const rows = [];
         const wanted = limit + 1;
         const searchTerm = term;
-        const activeCategory = categoryFilter;
+        const activeCategory = activeMode === 'archive-trash' ? '' : categoryFilter;
         const categoryIds = activeCategory ? await idsForCategory(client, activeCategory, controller.signal) : null;
         while (true) {
           const offset = page * limit;
@@ -984,12 +1035,14 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           };
           // 검색은 원문·내 메모·정리 결과(제목·분류·프로젝트·태그·명령어·호스트)를 함께 찾는 RPC로.
           // 분류 필터와 같이 쓰면 검색 결과 안에서 거름(그 페이지 안에서만).
-          let {data, error} = searchTerm
+          let {data, error} = activeMode === 'archive-trash'
+            ? await client.rpc('clipboard_archive_trash_page', {p_offset:offset, p_limit:count, p_term:searchTerm}).abortSignal(controller.signal)
+            : searchTerm
             ? await client.rpc('search_clipboard_items', {
                 p_view: activeMode, p_term: searchTerm, p_offset: offset, p_limit: count,
               }).abortSignal(controller.signal)
             : await fetchPage(!archived && crudAvailable !== false);
-          if (searchTerm && !error) {
+          if ((searchTerm || activeMode === 'archive-trash') && !error) {
             data = (data ?? []).map(row => ({...row.item, insight: row.item.insight ?? null}));
             if (activeCategory) data = data.filter(row => row.insight?.category === activeCategory);
           }
@@ -1000,7 +1053,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           }
           if (error) throw error;
           if (disposed || current !== revision) break;
-          if (!archived && crudAvailable === null) {
+          if (!archived && activeMode !== 'archive-trash' && crudAvailable === null) {
             crudAvailable = true;
             if (trashTab) trashTab.hidden = false;
           }
@@ -1008,12 +1061,12 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           rows.push(...(data ?? []));
           break;
         }
-        if (rows.length && !searchTerm && !disposed && current === revision) {
+        if (rows.length && activeMode !== 'archive-trash' && !searchTerm && !disposed && current === revision) {
           const shown = rows.slice(0, limit);
           const insights = await loadInsights(client, shown.map(row => activeMode === 'archive' ? row.clipboard_item_id : row.id), controller.signal);
           for (const row of shown) row.insight = insights.get(activeMode === 'archive' ? row.clipboard_item_id : row.id) ?? null;
         }
-        if (rows.length && activeMode !== 'trash' && !disposed && current === revision) {
+        if (rows.length && activeMode !== 'trash' && activeMode !== 'archive-trash' && !disposed && current === revision) {
           const displayed = rows.slice(0, limit);
           const byArchive = activeMode === 'archive';
           for (let i = 0; i < displayed.length; i += 150) {
@@ -1022,6 +1075,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
               source_ids:byArchive ? [] : ids, archive_ids:byArchive ? ids : [],
             }).abortSignal(controller.signal);
             if (error || disposed || current !== revision) break;
+            for (const id of ids) archiveStates.delete(id);
             for (const state of data ?? []) {
               archiveStates.set(byArchive ? state.archive_id : state.clipboard_item_id, {
                 archiveId:state.archive_id,status:state.status,
