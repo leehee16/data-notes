@@ -33,14 +33,19 @@
 .editor-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px}.editor-actions .soft{min-height:41px}.archive-btn{margin-inline-end:auto}.primary{color:#17200d;background:var(--accent);border-color:var(--accent);font-weight:650}
 .error{font-size:13px;color:#ffc38f}.error:empty{display:none}.move-note{font-size:13px;line-height:1.45;color:var(--quiet)}.action-note{margin-top:8px}.action-note:empty{display:none}
 @media(max-width:540px){.groups{grid-template-columns:1fr}.day{min-height:63px}.days{gap:4px}.day .dots{gap:2px}.day .dot{width:5px;height:5px}.manager-title{display:block}.manager-title .muted{margin-top:5px}}
-</style>
+.board{height:auto;min-height:var(--plot-height,210px)}.board svg{height:var(--plot-height,210px)}
+.category-label{fill:#f5f5f2;font-size:12px;font-weight:600;paint-order:stroke;stroke:#111215;stroke-width:4px;stroke-linejoin:round}
+.category-totals{margin:-6px 0 16px;display:grid;gap:6px}.category-totals ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr));gap:6px}
+.category-total{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0;background:#202126}.category-total strong{font-size:14px;overflow-wrap:anywhere}.category-total small{color:var(--quiet);font-size:13px;margin-inline-start:auto;white-space:nowrap}
+@media(max-width:375px){.category-total small{font-size:12px}}</style>
 </head>
 <body>
 <main class="shell">
 <header class="top"><h1>기록 잔디</h1><span class="preview">카드형 미리보기</span></header>
 <section class="card" aria-labelledby="record-title">
 <div class="title-row"><h2 id="record-title">기록</h2><span class="count" id="board-count"></span></div>
-<div class="board"><svg viewBox="0 0 760 226" role="img" aria-label="선택한 날짜의 점과 주변 날짜의 기록" preserveAspectRatio="xMidYMid slice" id="plot"></svg><p class="plot-caption" id="plot-caption"></p></div>
+<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 중력 중심과 기록" id="plot"></svg><p class="plot-caption" id="plot-caption"></p></div>
+<section class="category-totals" aria-label="카테고리 집계"><p class="muted">선택 날짜까지 7일</p><ul id="totals"></ul></section>
 <div class="date-area">
 <div class="section-title"><span class="muted" id="range"></span><div class="pager" aria-label="날짜 이동"><button id="older" aria-label="이전 7일">‹</button><button class="today" id="today">오늘</button><button id="newer" aria-label="다음 7일">›</button></div></div>
 <div id="days" role="group" aria-label="날짜 선택" class="days"></div></div>
@@ -48,7 +53,7 @@
 <div class="groups" id="checks"></div>
 </section>
 <section class="card" aria-labelledby="manage-title">
-<header class="manager-head"><div><h2 id="manage-title">트래커 관리</h2><p class="muted">상위로 묶고, 하위 항목을 체크합니다.</p></div><button type="button" class="soft" id="new-group">+ 상위 추가</button></header>
+<header class="manager-head"><div><h2 id="manage-title">트래커 관리</h2><p class="muted">카테고리의 색과 그 안에서 체크할 트래커를 관리합니다.</p></div><button type="button" class="soft" id="new-group">+ 카테고리</button></header>
 <div id="manage" class="tree"></div>
 <p class="muted action-note" id="manager-note"></p>
 <details id="archive" class="archive" hidden><summary id="archive-title">보관함</summary><div class="archive-list" id="archived"></div></details>
@@ -57,9 +62,9 @@
 <form id="editor-form">
 <div class="editor-heading"><h2 id="editor-title"></h2><p id="editor-desc" class="muted"></p></div>
 <label class="field">이름<input id="editor-name" autocomplete="off" maxlength="30" required></label>
-<label class="field" id="parent-field">상위 트래커<select id="editor-parent"></select></label>
-<div class="field">색상<div class="colors" role="group" aria-label="트래커 색상" id="editor-colors"></div></div>
-<p class="move-note" id="move-note" hidden>상위를 바꿔도 날짜와 체크 기록은 그대로 남습니다.</p>
+<label class="field" id="parent-field">카테고리<select id="editor-parent"></select></label>
+<div class="field" id="color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="editor-colors"></div></div>
+<p class="move-note" id="move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>
 <p class="error" id="editor-error" role="alert"></p>
 <div class="editor-actions"><button type="button" class="soft archive-btn" id="archive-btn">보관</button><button type="button" class="soft" id="editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>
 </form>
@@ -91,7 +96,17 @@ function saveState(){try{localStorage.setItem(storageKey,JSON.stringify({groups,
 const validGroups=()=>groups.filter(g=>!g.archived);
 const validTracks=g=>g.tracks.filter(t=>!t.archived);
 const getLogs=d=>logs.get(d)||new Set();
-const all=()=>groups.flatMap(g=>g.tracks);
+const shade=(color,index)=>{
+ if(!/^#[0-9a-f]{6}$/i.test(color))color=palette[0];
+ const amount=[0,.27,-.18,.42,-.27,.13][index%6];
+ const target=amount>=0?255:0;
+ return '#'+[1,3,5].map(n=>{
+  const v=parseInt(color.slice(n,n+2),16);
+  return Math.round(v+(target-v)*Math.abs(amount)).toString(16).padStart(2,'0');
+ }).join('');
+};
+const trackDots=g=>g.tracks.map((t,i)=>({...t,color:shade(g.color,i)}));
+const all=()=>groups.flatMap(trackDots);
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 const dot=t=>{const d=make('span',null,'dot');d.style.setProperty('--dot',t.color);d.setAttribute('aria-hidden','true');return d};
 const button=(txt,label,fn,cl)=>{const b=make('button',txt,cl);b.type='button';if(label)b.setAttribute('aria-label',label);b.addEventListener('click',fn);return b};
@@ -114,39 +129,72 @@ function renderDates(focus){
 }
 const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e};
 const hash=s=>[...s].reduce((h,c)=>((h*31+c.charCodeAt(0))>>>0),7);
-function renderPlot(){
- const points=[],defs=svg('defs',{}),pat=svg('pattern',{id:'grain',width:17,height:17,patternUnits:'userSpaceOnUse'});
- pat.append(svg('circle',{cx:3,cy:3,r:.7,fill:'#757888',opacity:.38}));defs.append(pat);
- const tracks=all(), hits=getLogs(selected);
- for(const [day,ids] of logs) {
-   if(day===selected||day<shift(selected,-9)||day>shift(selected,3))continue;
-   for(const id of ids){const n=hash(day+id),index=tracks.findIndex(t=>t.id===id);if(index<0)continue;
-     const a=(n%180)*Math.PI/90;const r=28+(n%80);const anchor=point(index,tracks.length);
-     points.push(svg('circle',{cx:anchor.x+Math.cos(a)*r,cy:anchor.y+Math.sin(a)*r*.62,r:2.0+n%3,fill:tracks[index].color,class:'ghost'}));
-   }
+function aggregates(){
+ const start=shift(selected,-6), groupsWithStats=[];
+ for(const group of groups){
+  const tracks=trackDots(group), lookup=new Map(tracks.map(t=>[t.id,t]));
+  const points=[];const days=new Set();
+  for(const [day,ids] of logs){
+   if(day<start||day>selected)continue;
+   for(const id of ids)if(lookup.has(id)){points.push({day,t:lookup.get(id)});days.add(day)}
+  }
+  if(!group.archived||points.length)groupsWithStats.push({group,points,days:days.size});
  }
- for(const [i,t] of tracks.entries()){
-   if(!hits.has(t.id))continue;
-   const p=point(i,tracks.length);
-   points.push(svg('line',{x1:380,y1:113,x2:p.x,y2:p.y,class:'wire'}));
-   points.push(svg('circle',{cx:p.x,cy:p.y,r:17,fill:t.color,opacity:.11}));
-   points.push(svg('circle',{cx:p.x,cy:p.y,r:7.4,fill:t.color,class:'spot current','data-track':t.id}));
- }
- $('plot').replaceChildren(defs,svg('rect',{width:760,height:226,fill:'url(#grain)'}),...points);
- $('plot-caption').textContent=hits.size?'선명한 점은 선택한 날짜의 기록':'이 날짜에 체크한 항목이 없습니다';
- $('board-count').textContent=fmt(selected,{month:'long',day:'numeric'})+' · '+hits.size+'개';
+ return groupsWithStats;
 }
-function point(i,length){
- const a=i*2.399963+Math.PI/5, r=length===1?0:38+Math.sqrt(i)*25;
- return {x:380+Math.cos(a)*r,y:113+Math.sin(a)*r*.56};
+function renderTotals(stats){
+ const rows=stats.map(({group,points,days})=>{
+  const li=make('li',null,'category-total');li.dataset.category=group.id;
+  li.append(dot(group),make('strong',group.name),make('small','기록 '+days+'일 · 체크 '+points.length+'개'));
+  return li;
+ });
+ if(!rows.length)rows.push(make('li','카테고리를 추가하면 이곳에 집계됩니다.','muted'));
+ $('totals').replaceChildren(...rows);
+}
+function renderPlot(stats=aggregates()){
+ const plot=$('plot'), board=plot.parentElement, width=Math.max(280,Math.floor(board.clientWidth||760));
+ const cols=Math.max(1,Math.min(stats.length,width<580?2:3)), rows=Math.max(1,Math.ceil(stats.length/cols));
+ const height=rows>1?rows*128+32:(width<540?166:218), usable=height-28;
+ board.style.setProperty('--plot-height',height+'px');plot.setAttribute('viewBox','0 0 '+width+' '+height);
+ const marks=[], defs=svg('defs',{}),pat=svg('pattern',{id:'grain',width:17,height:17,patternUnits:'userSpaceOnUse'});
+ pat.append(svg('circle',{cx:3,cy:3,r:.7,fill:'#757888',opacity:.38}));defs.append(pat);
+ stats.forEach(({group,points},i)=>{
+  const row=Math.floor(i/cols), col=i%cols, items=Math.min(cols,stats.length-row*cols);
+  const x=(col+.5)*width/items, y=(row+.48)*usable/rows;
+  const cluster=svg('g',{'data-category':group.id});
+  const color=group.color||palette[0];const hits=points.filter(p=>p.day===selected);
+  const glowId='glow-'+group.id, glow=svg('radialGradient',{id:glowId});
+  glow.append(svg('stop',{offset:'0%','stop-color':color,'stop-opacity':'.20'}),svg('stop',{offset:'100%','stop-color':color,'stop-opacity':'0'}));defs.append(glow);
+  cluster.append(svg('circle',{cx:x,cy:y,r:61,fill:'url(#'+glowId+')'}));
+  for(const radius of [21,41])cluster.append(svg('circle',{cx:x,cy:y,r:radius,fill:'none',stroke:color,'stroke-opacity':'.19','stroke-dasharray':'2 4'}));
+  for(const {day,t} of points.filter(p=>p.day!==selected)){
+   const n=hash(day+t.id),a=(n%180)*Math.PI/90,r=22+n%26;
+   cluster.append(svg('circle',{cx:x+Math.cos(a)*r,cy:y+Math.sin(a)*r*.76,r:2.2+n%2,fill:t.color,class:'ghost'}));
+  }
+  hits.forEach(({t},j)=>{
+   const a=j*2.399963-.7,r=23+(j%3)*7;
+   const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r*.83;
+   cluster.append(svg('line',{x1:x,y1:y,x2:px,y2:py,stroke:color,'stroke-opacity':'.35','stroke-width':'.85'}));
+   const spot=svg('circle',{cx:px,cy:py,r:5.8,fill:t.color,class:'spot current','data-track':t.id});
+   const title=svg('title',{});title.textContent=t.name;spot.append(title);cluster.append(spot);
+  });
+  cluster.append(svg('circle',{cx:x,cy:y,r:6,fill:color,'data-anchor':group.id}));
+  const label=svg('text',{x,y:y+55,'text-anchor':'middle',class:'category-label'});
+  const chars=[...group.name];label.textContent=chars.length>12?chars.slice(0,11).join('')+'…':group.name;
+  cluster.append(label);marks.push(cluster);
+ });
+ plot.replaceChildren(defs,svg('rect',{width,height,fill:'url(#grain)'}),...marks);
+ const size=getLogs(selected).size;
+ $('plot-caption').textContent=size?'선명한 점은 선택한 날짜의 기록':'이 날짜에 체크한 트래커가 없습니다';
+ $('board-count').textContent=fmt(selected,{month:'long',day:'numeric'})+' · '+size+'개';
 }
 function renderRecord(focus){
- renderDates(focus);renderPlot();
+ renderDates(focus);const stats=aggregates();renderPlot(stats);renderTotals(stats);
  const hits=getLogs(selected);
  $('selected').dateTime=selected;$('selected').textContent=fmt(selected,{month:'long',day:'numeric',weekday:'short'});
  $('selected-total').textContent=hits.size+'개 체크';
- const visibleGroups=groups.map(g=>({g,items:g.tracks.filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
- const empty=make('p','트래커 관리에서 하위 트래커를 추가할 수 있습니다.','muted');
+ const visibleGroups=groups.map(g=>({g,items:trackDots(g).filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
+ const empty=make('p','트래커 관리에서 트래커를 추가할 수 있습니다.','muted');
  $('checks').replaceChildren(...(visibleGroups.length?visibleGroups.map(({g,items})=>{
    const box=make('section',null,'group'),rows=make('div',null,'track-list');box.append(make('h3',g.name),rows);
    for(const t of items){
@@ -164,23 +212,23 @@ function renderRecord(focus){
 function renderManage(){
  const roots=validGroups();
  $('manage').replaceChildren(...roots.map(g=>{
-  const active=validTracks(g),box=make('details',null,'tree-group'),summary=make('summary');
+  const active=trackDots(g).filter(t=>!t.archived),box=make('details',null,'tree-group'),summary=make('summary');
   summary.dataset.group=g.id;
-  summary.append(dot(g),make('strong',g.name),make('span','하위 '+active.length+'개','muted'));
+  summary.append(dot(g),make('strong',g.name),make('span','트래커 '+active.length+'개','muted'));
   box.open=expanded.has(g.id);
   box.addEventListener('toggle',()=>{if(box.open)expanded.add(g.id);else expanded.delete(g.id)});
   const body=make('div',null,'tree-body'),actions=make('div',null,'tree-actions');
-  actions.append(button('상위 편집',g.name+' 상위 편집',()=>openEditor('group',g,null),'soft'),
-    button('+ 하위 추가',g.name+' 하위 추가',()=>openEditor('child',g,null),'soft'));
+  actions.append(button('카테고리 편집',g.name+' 카테고리 편집',()=>openEditor('group',g,null),'soft'),
+    button('+ 트래커',g.name+'에 트래커 추가',()=>openEditor('child',g,null),'soft'));
   body.append(actions);
-  if(!active.length)body.append(make('p','하위 트래커가 없습니다.','muted tree-empty'));
+  if(!active.length)body.append(make('p','아직 트래커가 없습니다.','muted tree-empty'));
   for(const t of active){
    const row=make('div',null,'tree-child'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name));
    row.append(name,button('편집',g.name+'의 '+t.name+' 편집',()=>openEditor('child',g,t),'soft'));body.append(row);
   }
   box.append(summary,body);return box;
  }));
- if(!roots.length)$('manage').append(make('p','상위 트래커를 먼저 추가해 주세요.','muted tree-empty'));
+ if(!roots.length)$('manage').append(make('p','카테고리를 먼저 추가해 주세요.','muted tree-empty'));
  const archived=[];
  for(const g of groups){
   if(g.archived)archived.push({g,t:null});
@@ -190,9 +238,9 @@ function renderManage(){
  $('archive-title').textContent='보관함 · '+archived.length+'개';
  $('archived').replaceChildren(...archived.map(({g,t})=>{
   const row=make('div',null,'archive-row'),name=t?.name??g.name;
-  const label=make('span',t?g.name+' / '+name:name+' · 상위','track-name');
+  const label=make('span',t?g.name+' / '+name:name+' · 카테고리','track-name');
   const restore=button('복원',name+' 복원',()=>{
-   if(t&&g.archived){managerNotice(g.name+' 상위를 먼저 복원해 주세요.');return}
+   if(t&&g.archived){managerNotice(g.name+' 카테고리를 먼저 복원해 주세요.');return}
    (t??g).archived=false;expanded.add(g.id);apply(g.id,name+' 복원했습니다.');
   },'soft');
   row.append(label,restore);return row;
@@ -217,11 +265,11 @@ function renderEditorColors(){
 function openEditor(kind,g,t){
  const existing=kind==='group'?g:t;
  editing={kind,g,t,existing,color:existing?.color??g?.color??palette[0]};
- $('editor-title').textContent=(kind==='group'?'상위':'하위')+' 트래커 '+(existing?'편집':'추가');
- $('editor-desc').textContent=kind==='group'?'함께 볼 항목을 한 묶음으로 정리합니다.':'날짜별로 체크하는 항목입니다.';
+ $('editor-title').textContent=(kind==='group'?'카테고리':'트래커')+' '+(existing?'편집':'추가');
+ $('editor-desc').textContent=kind==='group'?'트래커의 색과 집계가 이 카테고리를 따릅니다.':'날짜별로 체크합니다. 색은 카테고리를 따릅니다.';
  $('editor-name').value=existing?.name??'';
  $('editor-error').textContent='';
- $('parent-field').hidden=kind==='group';$('move-note').hidden=kind==='group'||!t;
+ $('color-field').hidden=kind!=='group';$('parent-field').hidden=kind==='group';$('move-note').hidden=kind==='group'||!t;
  $('archive-btn').hidden=!existing;
  $('editor-parent').replaceChildren(...validGroups().map(parent=>{
   const o=make('option',parent.name);o.value=parent.id;return o;
@@ -239,12 +287,12 @@ $('editor-form').onsubmit=e=>{
  if(!name){$('editor-error').textContent='이름을 입력해 주세요.';return}
  let target=g;
  if(kind==='group'){
-  if(duplicate(groups,name,g)){$('editor-error').textContent='같은 이름의 상위 트래커가 있습니다.';return}
+  if(duplicate(groups,name,g)){$('editor-error').textContent='같은 이름의 카테고리가 있습니다.';return}
   if(g)Object.assign(g,{name,color});else{target={id:'parent'+(++serial),name,color,tracks:[]};groups.push(target)}
  }else{
   target=validGroups().find(x=>x.id===$('editor-parent').value);
-  if(!target){$('editor-error').textContent='상위 트래커를 선택해 주세요.';return}
-  if(duplicate(target.tracks,name,t)){$('editor-error').textContent='이 상위 트래커에 같은 이름의 항목이 있습니다.';return}
+  if(!target){$('editor-error').textContent='카테고리를 선택해 주세요.';return}
+  if(duplicate(target.tracks,name,t)){$('editor-error').textContent='이 카테고리에 같은 이름의 트래커가 있습니다.';return}
   if(t){Object.assign(t,{name,color});if(target!==g){g.tracks=g.tracks.filter(x=>x.id!==t.id);target.tracks.push(t)}}
   else target.tracks.push({id:'extra'+(++serial),name,color});
  }
@@ -254,7 +302,7 @@ $('editor-form').onsubmit=e=>{
 $('archive-btn').onclick=()=>{
  if(!editing?.existing)return;
  const {kind,g,existing}=editing;
- if(kind==='group'&&validTracks(g).length){$('editor-error').textContent='활성 하위 트래커를 먼저 옮기거나 보관해 주세요.';return}
+ if(kind==='group'&&validTracks(g).length){$('editor-error').textContent='이 카테고리의 트래커를 먼저 옮기거나 보관해 주세요.';return}
  existing.archived=true;$('editor').close();
  apply(g.id,existing.name+' 보관했습니다. 지난 기록은 유지됩니다.');
 };
@@ -262,6 +310,13 @@ $('older').onclick=()=>{center=shift(center,-7);selected=center;renderRecord()};
 $('newer').onclick=()=>{const next=shift(center,7);center=next>today?today:next;selected=center;renderRecord()};
 $('today').onclick=()=>{center=today;selected=today;renderRecord()};
 renderRecord();renderManage();
+if('ResizeObserver' in window){
+ let lastWidth=$('plot').parentElement.clientWidth;
+ new ResizeObserver(([e])=>{
+   const width=Math.round(e.contentRect.width);
+   if(width!==lastWidth){lastWidth=width;renderPlot()}
+ }).observe($('plot').parentElement);
+}
 </script>
 </body>
 </html>
