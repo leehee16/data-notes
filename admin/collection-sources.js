@@ -8,10 +8,10 @@ const collectorEvery = {'home-n8n':5};
 
 export const stateNames = {
   loading:'조회 중', unknown:'확인 못함', missing:'기록 없음',
-  fresh:'정상', ok:'최근 실행 성공', running:'실행 중',
+  fresh:'정상', ok:'최근 실행 성공', recorded:'기록 있음', running:'실행 중',
   delayed:'수집 지연', stale:'장시간 미갱신', failed:'최근 실행 실패', inactive:'비활성',
 };
-const severity = ['failed','stale','delayed','unknown','missing','running','fresh','ok','inactive','loading'];
+const severity = ['failed','stale','delayed','unknown','missing','running','fresh','ok','recorded','inactive','loading'];
 
 export function sourceLabel(id) {
   return labels[id] ?? id;

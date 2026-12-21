@@ -6,6 +6,7 @@ import { mountRecordGarden } from './record-garden.js';
 import { createClient } from './vendor/editor-deps.js';
 import { readPipelineStatus, openPipelineDetail } from './pipeline-monitor.js';
 import { pipelineCollectionSources } from './collection-sources.js';
+import { readDbMonitorRows } from './db-monitor.js';
 import { createCollectionMonitor } from './collection-monitor.js';
 import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
@@ -320,14 +321,19 @@ async function readModelQuota({statusOnly = false} = {}) {
 }
 
 let pipelinePanel;
-const collectionDescription = 'AI 사용량과 자동화 작업(n8n·홈서버) · KST';
-// Quota rows and pipeline jobs are read separately so one failing read keeps the other's rows.
+const collectionDescription = 'AI 사용량, 자동화 작업(n8n·홈서버), DB 예약 작업과 표의 마지막 기록 · KST';
+// Quota rows, pipeline jobs and the DB reads are read separately so one failing read keeps the others' rows.
 async function readPipelineRows(signal) {
-  try {
-    return {rows:pipelineCollectionSources(await readPipelineStatus(client, owner, signal)), failed:false};
-  } catch {
-    return {rows:null, failed:true};
-  }
+  const [pipeline, db] = await Promise.all([
+    readPipelineStatus(client, owner, signal).then(status => pipelineCollectionSources(status), () => null),
+    readDbMonitorRows(client, signal).catch(() => ({rows:[], failed:['hojin-apps', 'hojin-dw']})),
+  ]);
+  const missed = [...(pipeline ? [] : ['자동화 작업 목록']), ...db.failed.map(name => name + ' 예약 작업')];
+  return {
+    rows:[...(pipeline ?? []), ...db.rows],
+    failed:!pipeline && !db.rows.length,
+    note:missed.length ? missed.join(', ') + '을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : '',
+  };
 }
 function showCollection() {
   disposeCards();
@@ -344,10 +350,10 @@ function showCollection() {
   let pipelineRows = [];
   let loaded = false;
   let failed = false;
-  let pipelineFailed = false;
+  let pipelineNote = '';
   let busy = true;
   const render = () => monitor.render([...modelCollectionSources(quotaRows, loaded, busy), ...pipelineRows], {
-    loaded, busy, failed, note:pipelineFailed ? '자동화 작업 목록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : '',
+    loaded, busy, failed, note:pipelineNote,
   });
   const load = async () => {
     if (refreshing === current) return;
@@ -361,7 +367,7 @@ function showCollection() {
       ]);
       if (current !== version) return;
       if (!pipeline.failed) pipelineRows = pipeline.rows;
-      pipelineFailed = pipeline.failed;
+      pipelineNote = pipeline.note;
       if (quota.error) throw quota.error;
       quotaRows = quota.data ?? [];
       loaded = true;
