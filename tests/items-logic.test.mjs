@@ -57,23 +57,18 @@ test('product enrichment: title, kind hint, search and category filter', async (
   assert.equal(defaultKind(plain), 'consumable');
 });
 
-test('ownership, condition and split count', async () => {
-  const {haveOf, splitCount, itemMatches, HAVE_STATES, STATE_LABEL, CONDITION_LABEL} = await import('../admin/items-logic.js');
-  assert.equal(haveOf('in_use'), 'have');
-  assert.equal(haveOf('given'), 'gone');
-  assert.equal(haveOf('lost'), 'gone');
-  assert.equal(haveOf('shipping'), 'coming');
-  assert.equal(haveOf('unknown'), 'unknown');
-  assert.equal(STATE_LABEL.get('given'), '선물로 줌');
-  assert.equal(CONDITION_LABEL.get('worn'), '낡음');
-  for (const states of Object.values(HAVE_STATES)) for (const st of states) assert.ok(STATE_LABEL.has(st), st);
+test('have or gone with a free-text reason, and split count', async () => {
+  const {haveOf, splitCount, itemMatches, HAVE} = await import('../admin/items-logic.js');
+  assert.deepEqual(HAVE.map(h => h[1]), ['있음', '없음']);
+  assert.equal(haveOf({have:true}), 'have');
+  assert.equal(haveOf({have:false}), 'gone');
+  assert.ok(itemMatches({name:'티셔츠', have:false, gone_reason:'동생 선물'}, null, '선물', 'all', 'gone'));
+  assert.ok(!itemMatches({name:'티셔츠', have:false}, null, '', 'all', 'have'));
   assert.equal(splitCount(2), 2);
   assert.equal(splitCount(10), 10);
   assert.equal(splitCount(11), 0);
   assert.equal(splitCount(1), 0);
   assert.equal(splitCount(2.5), 0);
-  assert.ok(itemMatches({name:'티셔츠', state:'given'}, null, '', 'all', 'gone'));
-  assert.ok(!itemMatches({name:'티셔츠', state:'given'}, null, '', 'all', 'have'));
   const [coffee] = groupCandidates([rows[0], rows[1]]);
   assert.equal(coffee.qty, 2);
 });

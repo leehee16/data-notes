@@ -807,3 +807,4 @@ button.draft-row-title:hover { text-decoration:underline; }
 .items-spec dt { color:var(--quiet); }
 .items-spec dd { margin:0; }
 .items-sources { margin:.3rem 0 0; padding-left:1.1rem; }
+.items-actions [hidden] { display:none; }

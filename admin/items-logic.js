@@ -6,27 +6,11 @@ export const KINDS = [
   ['durable', '오래 쓰는 물건'], ['consumable', '소모품'], ['digital', '디지털'], ['service', '서비스'], ['food', '음식'], ['other', '기타'],
 ];
 export const KIND_LABEL = new Map(KINDS);
-export const STATES = [
-  ['ordered', '주문함'], ['shipping', '배송 중'], ['received', '받음'], ['in_use', '쓰는 중'], ['stored', '보관 중'],
-  ['used_up', '다 씀'], ['given', '선물로 줌'], ['discarded', '버림'], ['sold', '팖'], ['lost', '잃어버림'], ['returned', '반품'],
-  ['unknown', '모름'],
-];
-export const STATE_LABEL = new Map(STATES);
-// 보유 여부(있음/없음/오는 중/모름)와 그 안의 세부(쓰는 중, 없는 사유 등). items.state 하나로 저장.
-export const HAVE = [['have', '있음'], ['gone', '없음'], ['coming', '오는 중'], ['unknown', '모름']];
-export const HAVE_LABEL = new Map(HAVE);
-export const HAVE_STATES = {
-  have: ['in_use', 'stored', 'received'],
-  gone: ['used_up', 'given', 'discarded', 'sold', 'lost', 'returned'],
-  coming: ['ordered', 'shipping'],
-  unknown: ['unknown'],
-};
-export function haveOf(state) {
-  for (const [have, states] of Object.entries(HAVE_STATES)) if (states.includes(state)) return have;
-  return 'unknown';
+// 보유 여부는 있음/없음 둘만(items.have). 없으면 사유를 자유 글로(items.gone_reason).
+export const HAVE = [['have', '있음'], ['gone', '없음']];
+export function haveOf(item) {
+  return item?.have === false ? 'gone' : 'have';
 }
-export const CONDITIONS = [['new', '새것'], ['good', '좋음'], ['fair', '보통'], ['worn', '낡음'], ['broken', '고장']];
-export const CONDITION_LABEL = new Map(CONDITIONS);
 // 개수대로 나눠 받을 수 있는 수량: 2~10의 정수. 10을 넘는 수량은 길이·개수 단위일 수 있어 나누지 않음.
 export function splitCount(qty) {
   const n = Number(qty);
@@ -148,10 +132,10 @@ export function matches(group, query, source, category = 'all') {
 
 export function itemMatches(item, product, query, category = 'all', have = 'all') {
   if (category && category !== 'all' && (product?.category ?? '') !== category) return false;
-  if (have && have !== 'all' && haveOf(item.state) !== have) return false;
+  if (have && have !== 'all' && haveOf(item) !== have) return false;
   const q = (query || '').trim().toLowerCase();
   if (!q) return true;
-  return [item.name, item.location, item.note, ...(item.tags ?? []), ...productText(product)]
+  return [item.name, item.gone_reason, item.note, ...(item.tags ?? []), ...productText(product)]
     .some(t => String(t ?? '').toLowerCase().includes(q));
 }
 
