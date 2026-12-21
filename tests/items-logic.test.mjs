@@ -59,7 +59,7 @@ test('product enrichment: title, kind hint, search and category filter', async (
 
 test('have or gone with a free-text reason, and split count', async () => {
   const {haveOf, splitCount, itemMatches, HAVE} = await import('../admin/items-logic.js');
-  assert.deepEqual(HAVE.map(h => h[1]), ['있음', '없음']);
+  assert.deepEqual(HAVE.map(h => h[1]), ['소유함', '소유하지 않음']);
   assert.equal(haveOf({have:true}), 'have');
   assert.equal(haveOf({have:false}), 'gone');
   assert.ok(itemMatches({name:'티셔츠', have:false, gone_reason:'동생 선물'}, null, '선물', 'all', 'gone'));

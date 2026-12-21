@@ -1,4 +1,4 @@
-import {CATEGORIES, HAVE, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, HAVE_PICK, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -267,7 +267,7 @@ export function mountItems(client) {
     return out;
   }
 
-  function productEditor(product, card, after) {
+  function productEditor(product, card, after, item = null) {
     const form = el('form', null, 'items-edit');
     const shortName = textInput(product.short_name ?? product.name, 80);
     const aliases = textInput((product.aliases ?? []).join(', '));
@@ -287,6 +287,10 @@ export function mountItems(client) {
     form.append(field('짧은 이름', shortName), field('다른 이름(쉼표로)', aliases), field('분류', cat), field('품목', sub),
       field('크기(g·ml로)', sizeValue), field('단위', sizeUnit), field('묶음 수(개)', packCount), field('한 묶음 안 개수', innerCount),
       field('태그(쉼표로)', tags), field('설명', desc), field('브랜드·모델', model), field('종류', kind));
+    // 물건 카드에서 열면 이 물건만의 칸(없는 사유·내 태그)도 같이 고친다.
+    const reason = item ? textInput(item.gone_reason, 200) : null;
+    const myTags = item ? textInput((item.tags ?? []).join(', ')) : null;
+    if (item) form.append(field('없는 사유', reason), field('내 태그(쉼표로)', myTags));
     const save = button('저장', 'button items-accept');
     save.type = 'submit';
     const cancel = button('취소');
@@ -312,6 +316,11 @@ export function mountItems(client) {
       try {
         await run(client.from('item_products').update(patch).eq('id', product.id).abortSignal(signal));
         Object.assign(product, patch);
+        if (item) {
+          const itemPatch = {gone_reason: reason.value.trim() || null, tags: splitList(myTags.value)};
+          await run(client.from('items').update(itemPatch).eq('id', item.id).abortSignal(signal));
+          Object.assign(item, itemPatch);
+        }
         status.textContent = `${name}: 저장했습니다.`;
         after();
       } catch {
@@ -420,7 +429,7 @@ export function mountItems(client) {
     if (!product) return [];
     const out = [...researchButton(product, item)];
     const edit = button('고치기');
-    edit.onclick = () => { if (!card.querySelector('.items-edit')) productEditor(product, card, render); };
+    edit.onclick = () => { if (!card.querySelector('.items-edit')) productEditor(product, card, render, item); };
     out.push(edit);
     if (product.enrich_status === 'suggested') {
       const ok = button('제안 맞음');
@@ -494,46 +503,41 @@ export function mountItems(client) {
       money(sum?.total_paid ?? item.paid_amount, item.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
     if (sum?.options?.length) card.append(el('p', '옵션: ' + sum.options.join(' · '), 'items-detail'));
+    if (item.gone_reason && haveOf(item) === 'gone') card.append(el('p', '없는 사유: ' + item.gone_reason, 'items-detail'));
+    if (item.tags?.length) {
+      const mine = el('p', null, 'items-tags');
+      mine.append('내 태그 ', ...item.tags.map(t => el('span', t, 'items-tag')));
+      card.append(mine);
+    }
     const edit = el('div', null, 'items-actions');
-    const havePickItem = select(HAVE, haveOf(item), '지금 있나요');
-    const reason = el('input', null, 'control');
-    reason.placeholder = '없는 사유';
-    reason.setAttribute('aria-label', '없는 사유');
-    reason.value = item.gone_reason ?? '';
-    reason.maxLength = 200;
-    reason.hidden = haveOf(item) !== 'gone';
-    const save = async (patch, control) => {
-      control.disabled = true;
-      try {
-        await run(client.from('items').update(patch).eq('id', item.id).abortSignal(signal));
-        Object.assign(item, patch);
-        status.textContent = `${item.name}: 저장했습니다.`;
-        return true;
-      } catch { if (!signal.aborted) status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; return false; }
-      finally { control.disabled = false; }
-    };
+    const havePickItem = select(HAVE_PICK, haveOf(item), '소유 여부');
     havePickItem.onchange = async () => {
-      const gone = havePickItem.value === 'gone';
-      reason.hidden = !gone;
-      if (gone) reason.focus();
-      if (await save({have: !gone}, havePickItem)) {
+      const pick = havePickItem.value;
+      havePickItem.disabled = true;
+      try {
+        if (pick === 'ignored') {
+          await run(client.rpc('item_ignore', {p_item_id: item.id}).abortSignal(signal));
+          items = items.filter(i => i.id !== item.id);
+          sources = await readSources();
+          render();
+          status.textContent = `${item.name}: "인식하지 않음"으로 옮겼습니다.`;
+          return;
+        }
+        const gone = pick === 'gone';
+        await run(client.from('items').update({have: !gone}).eq('id', item.id).abortSignal(signal));
+        item.have = !gone;
         render();
-        status.textContent = `${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다.' : '"물건"으로 옮겼습니다.'}`;
-      } else {
+        status.textContent = `${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다. 없는 사유는 고치기에서 적을 수 있어요.' : '"물건"으로 옮겼습니다.'}`;
+      } catch {
+        if (signal.aborted) return;
         havePickItem.value = haveOf(item);
-        reason.hidden = haveOf(item) !== 'gone';
-      }
+        status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
+      } finally { havePickItem.disabled = false; }
     };
-    reason.onchange = () => save({gone_reason: reason.value.trim() || null}, reason);
-    const tagInput = el('input', null, 'control');
-    tagInput.placeholder = '내 태그(쉼표로)';
-    tagInput.setAttribute('aria-label', '내 태그');
-    tagInput.value = (item.tags ?? []).join(', ');
-    tagInput.onchange = () => save({tags: splitList(tagInput.value)}, tagInput);
     const parts = splitCount(item.qty);
     const splitOne = parts ? button('하나 떼어 내기') : null;
     if (splitOne) splitOne.onclick = () => splitItem(item, splitOne);
-    edit.append(havePickItem, reason, tagInput, ...(splitOne ? [splitOne] : []), ...editButtons(product, card, item));
+    edit.append(havePickItem, ...(splitOne ? [splitOne] : []), ...editButtons(product, card, item));
     card.append(edit);
     return card;
   }
