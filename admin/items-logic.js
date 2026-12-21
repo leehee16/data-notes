@@ -39,6 +39,16 @@ export function categoryLine(product) {
   return product.subcategory ? `${product.category} › ${product.subcategory}` : product.category;
 }
 
+// 소유 시작: 직접 입력한 날 → 소유함으로 둔 날 → 주문일. {day, basis}, 없으면 null.
+export function ownedSince(item) {
+  if (!item) return null;
+  if (item.owned_on) return {day: String(item.owned_on).slice(0, 10), basis: '직접 입력'};
+  const marked = kstDay(item.owned_marked_at);
+  if (marked) return {day: marked, basis: '소유함으로 둔 날'};
+  const ordered = kstDay(item.acquired_at);
+  return ordered ? {day: ordered, basis: '주문일'} : null;
+}
+
 // 크기·개수 한 줄: "1000ml · 12개 · 한 묶음 12개입". 없으면 빈 글.
 function num(v) { const n = Number(v); return Number.isFinite(n) ? String(+n.toFixed(3)) : ''; }
 export function sizeLine(product) {

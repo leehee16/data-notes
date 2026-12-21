@@ -1,4 +1,4 @@
-import {CATEGORIES, HAVE_PICK, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, HAVE_PICK, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -130,7 +130,7 @@ export function mountItems(client) {
     }
   }
 
-  const ITEM_COLUMNS = 'id,product_id,name,kind,qty,unit,have,gone_reason,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at';
+  const ITEM_COLUMNS = 'id,product_id,name,kind,qty,unit,have,gone_reason,owned_on,owned_marked_at,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at';
   const PRODUCT_COLUMNS = 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note,size_value,size_unit,pack_count,inner_count';
   const readSources = () => readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false}));
   function setProducts(p) {
@@ -290,7 +290,9 @@ export function mountItems(client) {
     // 물건 카드에서 열면 이 물건만의 칸(없는 사유·내 태그)도 같이 고친다.
     const reason = item ? textInput(item.gone_reason, 200) : null;
     const myTags = item ? textInput((item.tags ?? []).join(', ')) : null;
-    if (item) form.append(field('없는 사유', reason), field('내 태그(쉼표로)', myTags));
+    const ownedOn = item ? textInput(item.owned_on ? String(item.owned_on).slice(0, 10) : '') : null;
+    if (ownedOn) ownedOn.type = 'date';
+    if (item) form.append(field('소유한 날(직접 입력)', ownedOn), field('없는 사유', reason), field('내 태그(쉼표로)', myTags));
     const save = button('저장', 'button items-accept');
     save.type = 'submit';
     const cancel = button('취소');
@@ -317,7 +319,7 @@ export function mountItems(client) {
         await run(client.from('item_products').update(patch).eq('id', product.id).abortSignal(signal));
         Object.assign(product, patch);
         if (item) {
-          const itemPatch = {gone_reason: reason.value.trim() || null, tags: splitList(myTags.value)};
+          const itemPatch = {owned_on: ownedOn.value || null, gone_reason: reason.value.trim() || null, tags: splitList(myTags.value)};
           await run(client.from('items').update(itemPatch).eq('id', item.id).abortSignal(signal));
           Object.assign(item, itemPatch);
         }
@@ -492,6 +494,13 @@ export function mountItems(client) {
     return card;
   }
 
+  // 소유함이면 소유 시작 날짜와 어느 날짜를 썼는지, 아니면 주문일.
+  function ownedText(item) {
+    if (haveOf(item) !== 'have') return kstDay(item.acquired_at) ? '주문 ' + kstDay(item.acquired_at) : null;
+    const o = ownedSince(item);
+    return o ? `소유 시작 ${o.day}(${o.basis})` : null;
+  }
+
   function itemCard(item) {
     const card = el('article', null, 'items-card');
     const product = products.get(item.product_id);
@@ -499,7 +508,7 @@ export function mountItems(client) {
     card.append(...productBlock(product, product?.name), ...researchBlock(product, item));
     const sum = summary.get(item.id);
     const meta = [KIND_LABEL.get(item.kind), item.qty && Number(item.qty) !== 1 ? `수량 ${Number(item.qty)}` : null,
-      kstDay(item.acquired_at), sum && sum.purchases > 1 ? `${sum.purchases}번 구매 · 마지막 ${kstDay(sum.last_bought)}` : null,
+      ownedText(item), sum && sum.purchases > 1 ? `${sum.purchases}번 구매 · 마지막 ${kstDay(sum.last_bought)}` : null,
       money(sum?.total_paid ?? item.paid_amount, item.currency)].filter(Boolean);
     card.append(el('p', meta.join(' · '), 'items-meta'));
     if (sum?.options?.length) card.append(el('p', '옵션: ' + sum.options.join(' · '), 'items-detail'));
@@ -526,6 +535,7 @@ export function mountItems(client) {
         const gone = pick === 'gone';
         await run(client.from('items').update({have: !gone}).eq('id', item.id).abortSignal(signal));
         item.have = !gone;
+        if (!gone) item.owned_marked_at = new Date().toISOString();
         render();
         status.textContent = `${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다. 없는 사유는 고치기에서 적을 수 있어요.' : '"물건"으로 옮겼습니다.'}`;
       } catch {
