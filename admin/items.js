@@ -1,4 +1,4 @@
-import {CATEGORIES, HAVE, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, HAVE, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -131,7 +131,7 @@ export function mountItems(client) {
   }
 
   const ITEM_COLUMNS = 'id,product_id,name,kind,qty,unit,have,gone_reason,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at';
-  const PRODUCT_COLUMNS = 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note';
+  const PRODUCT_COLUMNS = 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note,size_value,size_unit,pack_count,inner_count';
   const readSources = () => readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false}));
   function setProducts(p) {
     products = new Map(p.map(r => [r.id, r]));
@@ -254,6 +254,8 @@ export function mountItems(client) {
       line.append(badge);
     }
     if (line.childNodes.length) out.push(line);
+    const size = sizeLine(product);
+    if (size) out.push(el('p', '크기·개수: ' + size, 'items-meta items-size'));
     if (product.description) out.push(el('p', product.description, 'items-detail'));
     const chips = [...(product.tags ?? [])];
     if (chips.length) {
@@ -275,7 +277,15 @@ export function mountItems(client) {
     const desc = textInput(product.description, 300);
     const model = textInput(product.model, 120);
     const kind = select(KINDS, product.kind_hint ?? 'durable', '종류');
-    form.append(field('짧은 이름', shortName), field('다른 이름(쉼표로)', aliases), field('분류', cat), field('하위 분류', sub),
+    const sizeValue = textInput(product.size_value != null ? String(+Number(product.size_value)) : '', 12);
+    sizeValue.inputMode = 'decimal';
+    const sizeUnit = select([['g', 'g'], ['ml', 'ml']], product.size_unit ?? 'g', '단위');
+    const packCount = textInput(product.pack_count != null ? String(+Number(product.pack_count)) : '', 8);
+    packCount.inputMode = 'numeric';
+    const innerCount = textInput(product.inner_count != null ? String(+Number(product.inner_count)) : '', 8);
+    innerCount.inputMode = 'numeric';
+    form.append(field('짧은 이름', shortName), field('다른 이름(쉼표로)', aliases), field('분류', cat), field('품목', sub),
+      field('크기(g·ml로)', sizeValue), field('단위', sizeUnit), field('묶음 수(개)', packCount), field('한 묶음 안 개수', innerCount),
       field('태그(쉼표로)', tags), field('설명', desc), field('브랜드·모델', model), field('종류', kind));
     const save = button('저장', 'button items-accept');
     save.type = 'submit';
@@ -288,10 +298,15 @@ export function mountItems(client) {
       event.preventDefault();
       const name = shortName.value.trim();
       if (!name) { shortName.focus(); return; }
+      const nums = [[sizeValue, positiveOrNull(sizeValue.value)], [packCount, positiveOrNull(packCount.value)], [innerCount, positiveOrNull(innerCount.value)]];
+      const bad = nums.find(([, v]) => v === undefined);
+      if (bad) { status.textContent = '크기와 개수는 0보다 큰 숫자로 적어 주세요.'; bad[0].focus(); return; }
+      const [sv, pc, ic] = nums.map(([, v]) => v);
       const patch = {
         short_name: name.slice(0, 80), aliases: splitList(aliases.value), category: cat.value || null,
         subcategory: sub.value.trim() || null, tags: splitList(tags.value), description: desc.value.trim() || null,
         model: model.value.trim() || null, kind_hint: kind.value, enrich_status: 'confirmed', enrich_basis: 'user',
+        size_value: sv, size_unit: sv == null ? null : sizeUnit.value, pack_count: pc, inner_count: ic,
       };
       save.disabled = true;
       try {
