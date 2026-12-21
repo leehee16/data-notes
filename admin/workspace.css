@@ -126,7 +126,7 @@ html { scrollbar-gutter:stable; scrollbar-width:thin; }
 .clipboard-list-status:empty { display:none; }
 .clipboard-row + .clipboard-row { margin-top:.2rem; }
 .clipboard-row .clipboard-copy {
-  display:grid; box-sizing:border-box; width:100%; min-width:0; min-height:44px;
+  position:relative; display:grid; box-sizing:border-box; width:100%; min-width:0; min-height:44px;
   grid-template-columns:minmax(0,1fr); align-items:center;
   padding:.48rem .6rem; border:0; border-radius:.625rem; background:transparent;
   text-align:start; white-space:normal; justify-content:stretch; cursor:pointer;
@@ -135,6 +135,12 @@ html { scrollbar-gutter:stable; scrollbar-width:thin; }
 .clipboard-row .clipboard-copy[data-copied] {
   background:color-mix(in srgb,var(--ink) 9%,var(--panel)); color:var(--ink);
 }
+.clipboard-row .clipboard-row-copy-check {
+  position:absolute; inset-inline-end:.6rem; top:50%; transform:translateY(-50%);
+  display:none; inline-size:1.125rem; block-size:1.125rem; box-sizing:content-box;
+  padding:.2rem; border-radius:50%; background:var(--panel); color:var(--ink); pointer-events:none;
+}
+.clipboard-row .clipboard-copy[data-copied] > .clipboard-row-copy-check { display:block; }
 .clipboard-row-body { display:block; min-width:0; }
 .clipboard-text {
   display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
