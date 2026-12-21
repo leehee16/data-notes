@@ -139,3 +139,11 @@ test('크기·개수 한 줄과 숫자 칸', async () => {
   assert.equal(positiveOrNull('0'), undefined);
   assert.equal(positiveOrNull('abc'), undefined);
 });
+
+test('소유 시작 날짜 순서', async () => {
+  const {ownedSince} = await import('../admin/items-logic.js');
+  assert.deepEqual(ownedSince({owned_on: '2026-03-01', owned_marked_at: '2026-12-21T10:00:00Z', acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-03-01', basis: '직접 입력'});
+  assert.deepEqual(ownedSince({owned_on: null, owned_marked_at: '2026-12-21T16:00:00Z', acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-12-22', basis: '소유함으로 둔 날'});
+  assert.deepEqual(ownedSince({acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-01-01', basis: '주문일'});
+  assert.equal(ownedSince({}), null);
+});
