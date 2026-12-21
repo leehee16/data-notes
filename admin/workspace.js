@@ -2,6 +2,7 @@ import { authOptions, isOneTime } from './auth-session.js';
 import { mountDashboardLayout } from './dashboard-layout.js';
 import { mountParcelTracker } from './parcel-tracker.js';
 import { mountActivityTracker } from './activity-tracker.js';
+import { mountRecordGarden } from './record-garden.js';
 import { createClient } from './vendor/editor-deps.js';
 import { readPipelineStatus, openPipelineDetail } from './pipeline-monitor.js';
 import { pipelineCollectionSources } from './collection-sources.js';
@@ -256,7 +257,9 @@ function showView(view) {
   }
   else if (view === 'tracker') {
     disposeCards();
-    trackerView = mountActivityTracker(client, new URL(location.href).searchParams.get('tracker'));
+    const params = new URL(location.href).searchParams;
+    const mount = params.get('view') === 'settings' ? mountActivityTracker : mountRecordGarden;
+    trackerView = mount(client, params.get('tracker'));
     viewRoot.replaceChildren(trackerView.element);
   }
   else if (view === 'timeline') {
