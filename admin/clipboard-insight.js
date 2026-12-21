@@ -1,5 +1,5 @@
 // 클립보드 정리 결과(clipboard_item_insights) 읽기와 그리기.
-// 정리는 홈서버 n8n "클립보드 AI 정리 v2"가 5분마다 모든 항목에 대해 함. 보관함과는 상관없음.
+// 정리는 홈서버 n8n "클립보드 AI 정리 v2"(organize-v3 규칙)가 5분마다 함. 항목마다 종류·이름·할 일만 남김. 보관함과는 상관없음.
 
 export const insightColumns = 'clipboard_item_id,status,source,category,title,summary,project,commands,hosts,urls,people,tags,' +
   'action_text,depends_on,sensitivity,dedupe_key,keep,needs_context,confidence,updated_at';
@@ -150,7 +150,7 @@ export function renderInsightPanel(container, insight, copy) {
   if (insight.summary) container.append(el('p', insight.summary, 'clipboard-insight-summary'));
   if (insight.action_text || insight.depends_on) {
     const next = el('dl', null, 'clipboard-insight-next');
-    if (insight.action_text) next.append(el('dt', '다음 할 일'), el('dd', insight.action_text));
+    if (insight.action_text) next.append(el('dt', '할 일'), el('dd', insight.action_text));
     if (insight.depends_on) next.append(el('dt', '먼저 할 것'), el('dd', insight.depends_on));
     container.append(next);
   }
