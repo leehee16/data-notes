@@ -528,7 +528,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         restore.onclick = () => void moveArchiveSnapshot(row, false, restore);
         detailActions.append(restore);
       } else {
-        detailActions.append(action('휴지통으로 이동', () => {
+        detailActions.append(action('삭제', () => {
           const confirm = action('이동', null, true);
           confirm.onclick = () => void moveArchiveSnapshot(row, true, confirm);
           detailActions.replaceChildren(
