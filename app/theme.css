@@ -112,14 +112,14 @@ code, pre { font-family: var(--mono); }
 .tile:is(:hover,:focus-visible) .parcel-box { left: calc(36% - 2px); top: 66%; background: var(--field); }
 .monitor-art { display: grid; grid-template-columns: repeat(3, 1.8rem); gap: .75rem; justify-content: center; align-content: center; }
 .monitor-art span { height: 1.8rem; border-radius: .5rem; background: var(--field); }
-.tile:is(:hover,:focus-visible) .monitor-art span { background: #4f7d58; }
+.tile:is(:hover,:focus-visible) .monitor-art span { background: var(--quiet); }
 .notes-art { display: flex; flex-direction: column; justify-content: center; gap: .9rem; padding: 0 14%; }
 .notes-art .tile-line { width: 24%; }
 .tile:is(:hover,:focus-visible) .notes-art .tile-line { width: var(--grow); background: var(--hover); }
 .garden-art { display: grid; grid-template-columns: repeat(7, 1.1rem); gap: .35rem; justify-content: center; align-content: center; }
 .garden-art span { height: 1.1rem; border-radius: .25rem; background: var(--field); }
 .tile:is(:hover,:focus-visible) .garden-art span:nth-child(3n+1) { background: var(--accent); }
-.tile:is(:hover,:focus-visible) .garden-art span:nth-child(5n+2) { background: #8a5f3d; }
+.tile:is(:hover,:focus-visible) .garden-art span:nth-child(5n+2) { background: var(--quiet); }
 @media (prefers-reduced-motion: no-preference) {
   .tile-art span, .tile-art i, .timeline-rail { transition: left .6s cubic-bezier(.2,.8,.2,1), top .6s cubic-bezier(.2,.8,.2,1), bottom .6s cubic-bezier(.2,.8,.2,1), transform .9s cubic-bezier(.2,.8,.2,1), width .6s ease, background-color .4s ease; }
   /* 택배 → 물건: 올릴 땐 추적선 먼저, 뗄 땐 선반에서 먼저 빠진다. */
