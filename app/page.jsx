@@ -71,11 +71,11 @@ export default async function Home() {
       </Link>)}
     </section>}
     <h1 className="home-title">호진의 작업공간</h1>
-    <div className="tile-grid">
+    <div className="tile-frame"><div className="tile-grid">
       {homeTiles.map(tile => <Link key={tile.key} className={`tile${tile.size ? ' tile-' + tile.size : ''}`} href={tile.href}>
         <span aria-hidden="true"><Art kind={tile.key}/></span>
         <span className="tile-name">{tile.name}</span>
       </Link>)}
-    </div>
+    </div></div>
   </Shell>;
 }
