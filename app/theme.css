@@ -75,7 +75,8 @@ a { color: inherit; text-underline-offset: .25em; }
 .greeting-chip { position: relative; min-height: 40px; padding: .4rem 1rem; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--type-meta); font-weight: 600; cursor: pointer; }
 .greeting-chip > span { position: relative; }
 .greeting-chip:hover .hand-shape path, .greeting-chip:focus-visible .hand-shape path { fill: var(--field); }
-.greeting-reply { position: relative; display: flex; align-items: center; min-height: 44px; padding: .2rem 1rem; }
+/* 입력칸: 양끝을 크게 둥글리고, 말풍선 오른쪽 아래 곡선에 붙지 않게 오른쪽을 조금 줄인다. */
+.greeting-reply { position: relative; display: flex; align-items: center; min-height: 44px; margin-right: 1.4rem; padding: .2rem 1.1rem; }
 .greeting-reply input { position: relative; width: 100%; min-width: 0; padding: .35rem 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1rem; outline: none; }
 .greeting-reply:focus-within .hand-shape path { stroke-width: 3.2px; }
 @keyframes greeting-pop { from { opacity: 0; transform: translateX(-6px) rotate(-1.5deg) scale(.85); } to { opacity: 1; transform: rotate(-1.5deg); } }
