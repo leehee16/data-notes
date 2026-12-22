@@ -1,8 +1,23 @@
 // 클립보드 정리 결과(clipboard_item_insights) 읽기와 그리기.
-// 정리는 홈서버 n8n "클립보드 AI 정리 v2"(organize-v3 규칙)가 5분마다 함. 항목마다 종류·이름·할 일만 남김. 보관함과는 상관없음.
+// 정리는 홈서버 n8n "클립보드 AI 정리 v2"가 5분마다 함. 규칙으로 고를 수 있는 것만 자동으로 고르고,
+// 나머지는 '분류 전'으로 둠. 사람이 종류를 직접 고르고, 'AI로 넘기기'를 누른 항목만 LLM이 이름·할 일을 채움.
 
 export const insightColumns = 'clipboard_item_id,status,source,category,title,summary,project,commands,hosts,urls,people,tags,' +
-  'action_text,depends_on,sensitivity,dedupe_key,keep,needs_context,confidence,updated_at';
+  'action_text,depends_on,sensitivity,dedupe_key,keep,needs_context,confidence,ai_requested_at,updated_at';
+// 목록과 상세에서 보여 주는 상태 (processing은 AI 요청이 있을 때만 보임)
+const shownStatuses = ['done', 'unsorted', 'ai_requested', 'processing', 'failed'];
+// 사람이 고를 수 있는 종류 (잡음은 규칙만 붙임)
+export const pickableCategories = ['note', 'reference', 'person', 'access_info', 'command', 'link', 'personal_value'];
+const sourceLabels = {rules:'규칙으로 분류', manual:'직접 분류', llm:'AI로 정리'};
+// 상태를 한 단어로: 분류 전 / AI 정리 중 / 정리 실패 / null(정리됨)
+export function insightState(insight) {
+  if (!insight) return 'waiting';
+  if (insight.status === 'unsorted') return 'unsorted';
+  if (insight.status === 'ai_requested' || (insight.status === 'processing' && insight.ai_requested_at)) return 'ai';
+  if (insight.status === 'processing') return 'waiting';
+  if (insight.status === 'failed') return 'failed';
+  return 'done';
+}
 
 export const categoryLabels = {
   command:'명령어', access_info:'접속 정보', link:'링크', idea:'아이디어', todo:'할 일',
@@ -37,7 +52,7 @@ export async function loadInsights(client, ids, signal) {
   const unique = [...new Set(ids.filter(Boolean))];
   for (let i = 0; i < unique.length; i += 150) {
     const {data, error} = await client.from('clipboard_item_insights').select(insightColumns)
-      .in('clipboard_item_id', unique.slice(i, i + 150)).eq('status', 'done').abortSignal(signal);
+      .in('clipboard_item_id', unique.slice(i, i + 150)).in('status', shownStatuses).abortSignal(signal);
     if (error) throw error;
     for (const row of data ?? []) map.set(row.clipboard_item_id, row);
   }
@@ -103,8 +118,12 @@ export function rowTitle(insight, content) {
 }
 // 목록 한 줄의 표시: 분류·프로젝트·주의 표시를 작은 꼬리표로
 export function rowBadges(insight) {
-  if (!insight) return [el('span', '정리 대기', 'clipboard-tag clipboard-tag-quiet')];
+  const state = insightState(insight);
+  if (state === 'waiting') return [el('span', '정리 대기', 'clipboard-tag clipboard-tag-quiet')];
+  if (state === 'unsorted') return [el('span', '분류 전', 'clipboard-tag clipboard-tag-quiet')];
   const tags = [];
+  if (state === 'ai') tags.push(el('span', 'AI 정리 중', 'clipboard-tag clipboard-tag-quiet'));
+  if (state === 'failed') tags.push(el('span', '정리 실패', 'clipboard-tag clipboard-tag-warn'));
   const label = categoryLabels[insight.category];
   if (label) {
     const tag = el('span', label, 'clipboard-tag clipboard-tag-category');
@@ -133,17 +152,46 @@ function copyLine(value, copy, code = true) {
   return button;
 }
 
+// 종류 고르기와 'AI로 넘기기'. actions = {pick(category), requestAi()} (둘 다 Promise). 없으면 그리지 않음
+function insightControls(insight, actions) {
+  const box = el('div', null, 'clipboard-insight-controls');
+  const state = insightState(insight);
+  const chips = el('div', null, 'clipboard-insight-pick');
+  chips.setAttribute('role', 'group');
+  chips.setAttribute('aria-label', '종류 고르기');
+  const current = insight?.status === 'done' || insight?.source === 'manual' ? insight?.category : null;
+  const ai = el('button', state === 'ai' ? 'AI 정리 중' : 'AI로 넘기기', 'button button-ai clipboard-insight-ai');
+  ai.type = 'button';
+  ai.title = 'AI가 이 항목의 이름과 할 일을 채워요. 5분 안에 끝나요.';
+  const busy = (on) => { for (const b of box.querySelectorAll('button')) b.disabled = on || (b === ai && state === 'ai'); };
+  for (const value of pickableCategories) {
+    const chip = el('button', categoryLabels[value], 'chip clipboard-insight-pick-chip');
+    chip.type = 'button';
+    chip.setAttribute('aria-pressed', String(value === current));
+    chip.addEventListener('click', async () => { busy(true); try { await actions.pick(value); } finally { busy(false); } });
+    chips.append(chip);
+  }
+  ai.disabled = state === 'ai';
+  ai.addEventListener('click', async () => { busy(true); try { await actions.requestAi(); } finally { busy(false); } });
+  box.append(chips, ai);
+  return box;
+}
+
 // 상세 창의 정리 결과 패널
-export function renderInsightPanel(container, insight, copy) {
+export function renderInsightPanel(container, insight, copy, actions = null) {
   container.replaceChildren();
-  if (!insight) {
-    container.append(el('p', '아직 정리 전이에요. 5분 안에 정리돼요.', 'clipboard-ai-label'));
+  const state = insightState(insight);
+  if (state === 'waiting' || state === 'unsorted') {
+    container.append(el('p', state === 'unsorted' ? '규칙으로 고를 수 없는 글이에요. 종류를 고르거나 AI로 넘겨 주세요.'
+      : '아직 정리 전이에요. 5분 안에 규칙으로 고를 수 있는 건 골라 둬요.', 'clipboard-ai-label'));
+    if (actions) container.append(insightControls(insight, actions));
     return;
   }
   const head = el('div', null, 'clipboard-insight-head');
   head.append(...rowBadges(insight));
-  head.append(el('span', insight.source === 'rules' ? '규칙으로 정리' : 'AI로 정리', 'clipboard-insight-source'));
-  container.append(head, el('h3', insight.title, 'clipboard-insight-heading'));
+  if (sourceLabels[insight.source]) head.append(el('span', sourceLabels[insight.source], 'clipboard-insight-source'));
+  container.append(head);
+  if (insight.title) container.append(el('h3', insight.title, 'clipboard-insight-heading'));
   if (insight.summary) container.append(el('p', insight.summary, 'clipboard-insight-summary'));
   if (insight.action_text || insight.depends_on) {
     const next = el('dl', null, 'clipboard-insight-next');
@@ -174,6 +222,7 @@ export function renderInsightPanel(container, insight, copy) {
   }
   const tags = (insight.tags || []).filter(t => typeof t === 'string');
   if (tags.length) container.append(el('p', tags.map(t => '#' + t).join(' '), 'clipboard-insight-hashtags'));
+  if (actions) container.append(insightControls(insight, actions));
 }
 
 // 키와 값이 섞인 글에서 값만 꺼냄: "네이버메일 앱 비밀번호 abcd" → 값 "abcd"
