@@ -20,12 +20,9 @@ a { color: inherit; text-underline-offset: .25em; }
 /* 헤더는 스크롤해도 위에 붙어 따라온다. 감싼 틀은 상자를 만들지 않아야 헤더가 페이지 전체를 기준으로 붙는다. */
 .masthead-slot { display: contents; }
 .masthead { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-/* 주 메뉴(큰 화면): 전체 글·작업공간을 둥근 알약 하나로 묶고, 지금 보는 곳만 채운다. */
-.bar .site-nav { gap: .15rem; padding: .2rem; border: 1px solid var(--field); border-radius: var(--radius-pill); }
-.site-nav .nav-link { min-height: 36px; padding: .4rem .9rem; border-radius: var(--radius-pill); gap: .3rem; font-size: var(--type-meta); }
 .nav-lock { flex: none; opacity: .75; }
-/* 휴대폰 메뉴: 삐뚤빼뚤 세 줄 버튼, 누르면 손그림 칸에 홈·전체 글·작업공간이 아래로 펼쳐진다. 큰 화면에서는 숨긴다. */
-.menu-slot { display: none; position: relative; }
+/* 주 메뉴: 삐뚤빼뚤 세 줄 버튼, 누르면 손그림 칸에 홈·전체 글·작업공간이 아래로 펼쳐진다. 큰 화면·휴대폰 같다. */
+.menu-slot { position: relative; flex: none; }
 .menu-open { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; transform: rotate(-3deg); }
 .bar .site-menu { position: absolute; align-items: stretch; z-index: 20; top: calc(100% + .35rem); right: 0; display: flex; flex-direction: column; gap: .15rem; min-width: 10.5rem; padding: .6rem; transform: rotate(.6deg); }
 .bar .site-menu .nav-link { position: relative; justify-content: flex-start; min-height: 44px; padding: .5rem .8rem; gap: .35rem; border-radius: var(--radius-control); font-size: var(--type-body); }
@@ -108,10 +105,9 @@ footer { margin-top: clamp(2rem,5vw,4rem); padding-bottom: 1.5rem; font-size: .8
 @media(max-width:53.99rem) {
  .bar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.55rem; padding-block:.75rem; }
  .greeting { font-size:.92rem; padding:.42rem .85rem .46rem 1.35rem; }
- /* 휴대폰: 알약 대신 세 줄 버튼 하나라 로고+말풍선+꿈틀이 칸과 한 줄에 들어간다. */
+ /* 휴대폰: 세 줄 버튼 하나라 로고+말풍선+꿈틀이 칸과 한 줄에 들어간다. */
  .brand-hello { gap:.6rem; }
- .bar .site-nav { display:none; }
- .menu-slot { display:block; grid-column:2; grid-row:1; }
+ .menu-slot { grid-column:2; grid-row:1; }
  /* 휴대폰: 펼쳐지는 칸은 헤더 아래 가로 가득. 위쪽이라 키보드에 가리지 않는다. */
  .greeting { max-width: 11rem; }
  .archive,.admin-main:has(#login:not([hidden])) { display:block; }
