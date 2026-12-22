@@ -158,3 +158,21 @@ test('sort by time, newest or oldest, no date last', async () => {
   assert.deepEqual(sortByTime(list, x => x.at).map(x => x.id), ['c', 'a', 'd', 'b']);
   assert.deepEqual(sortByTime(list, x => x.at, 'oldest').map(x => x.id), ['d', 'a', 'c', 'b']);
 });
+
+test('where a line came from', async () => {
+  const {sourceLabel, sourceFacts} = await import('../admin/features/items/items-logic.js');
+  assert.equal(sourceLabel({source:'mail_order', platform:'aladin'}), '알라딘 주문 메일');
+  assert.equal(sourceLabel({source:'coupang_api', platform:'coupang'}), '쿠팡 주문 내역');
+  assert.equal(sourceLabel({source:'mail_order', platform:'geonworks'}), 'geonworks 주문 메일');
+  const f = sourceFacts({source:'naverpay_order', platform:'naverpay', product_name:'끈', product_detail:'', qty:1, line_amount:3000, currency:'KRW', ordered_at:'2024-02-05T03:00:00Z', delivered_at:null});
+  assert.deepEqual(f.map(([k]) => k), ['받은 곳', '상품명', '주문한 날', '금액']);
+});
+
+test('order number without storage prefixes', async () => {
+  const {orderNumber} = await import('../admin/features/items/items-logic.js');
+  assert.equal(orderNumber({order_key:'coupang_order:32000118335938', platform:'coupang'}), '32000118335938');
+  assert.equal(orderNumber({order_key:'aladin-001-A058063418', platform:'aladin'}), '001-A058063418');
+  assert.equal(orderNumber({order_key:'apple_store-W861515317', platform:'apple_store'}), 'W861515317');
+  assert.equal(orderNumber({order_key:'gmail-1a27a2ac96f95543', platform:'coupang'}), '');
+  assert.equal(orderNumber({order_key:'coupang-0c276194375b', platform:'coupang'}), '');
+});

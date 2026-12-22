@@ -44,7 +44,27 @@
 .items-add[hidden] { display:none; }
 .items-tags { display:flex; flex-wrap:wrap; gap:.3rem; }
 .items-tag { padding:.05rem .45rem; border-radius:var(--radius-pill); background:color-mix(in srgb,var(--quiet) 14%,transparent); font-size:var(--type-label); }
-.items-original { color:var(--quiet); font-size:var(--type-label) !important; }
+.items-original { margin:.1rem 0 0 !important; color:var(--quiet); font-size:var(--type-label) !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* 정보 칸: 작은 이름표 위에 값. 칸은 내용만큼, 줄이 넘치면 다음 줄로. */
+.items-facts { display:flex; flex-wrap:wrap; gap:.55rem 1.4rem; margin:.6rem 0 .2rem; }
+.items-fact { display:grid; gap:.1rem; min-width:0; }
+.items-fact dt { color:var(--quiet); font-size:var(--type-label); }
+.items-fact dd { margin:0; font-size:var(--type-small); color:var(--ink); overflow-wrap:anywhere; }
+.items-tag-mine { background:transparent; border:1px solid var(--edge); }
+
+/* 출처: 구매 줄마다 칩 하나, 누르면 그 줄 내용이 펼쳐진다. */
+.items-from { margin-top:.5rem; }
+.items-from-chips { display:flex; flex-wrap:wrap; gap:.3rem; }
+.items-from-chip { display:inline-flex; align-items:center; gap:.35rem; min-height:28px; padding:.1rem .6rem; border:1px solid var(--line); border-radius:var(--radius-pill); background:transparent; color:var(--quiet); font:inherit; font-size:var(--type-label); cursor:pointer; }
+.items-from-chip::after { content:""; inline-size:.32rem; block-size:.32rem; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:translateY(-.12rem) rotate(45deg); }
+.items-from-chip:hover { color:var(--ink); border-color:var(--edge); }
+.items-from-chip[aria-expanded="true"] { color:var(--ink); border-color:var(--accent); }
+.items-from-chip[aria-expanded="true"]::after { transform:translateY(.08rem) rotate(-135deg); }
+@media (pointer:coarse) { .items-from-chip { min-height:36px; } }
+.items-from-detail { display:grid; grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr)); gap:.5rem 1rem; margin:.45rem 0 0; padding:.6rem .7rem; border-radius:var(--radius-control); background:var(--field); }
+.items-from-detail[hidden] { display:none; }
+.items-from-detail .items-fact-wide { grid-column:1/-1; }
 .items-edit { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.5rem .75rem; margin-top:.6rem; padding:.6rem; border:1px solid var(--line); border-radius:var(--radius-control); }
 .items-edit .items-actions { grid-column:1/-1; }
 .items-field { display:grid; gap:.2rem; font-size:var(--type-label); }

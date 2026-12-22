@@ -1,4 +1,4 @@
-import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, sizeLine, positiveOrNull, haveOf, sourceLabel, sourceFacts, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 import {page, pageHead, card as uiCard, chips, status as uiStatus} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
@@ -70,7 +70,7 @@ export function mountItems(client) {
   const controller = new AbortController();
   const signal = controller.signal;
   let tab = 'pending', query = '', source = 'all', category = 'all', sort = 'newest', shown = SHOW;
-  let sources = [], items = [], summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
+  let sources = [], items = [], links = new Map(), summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
 
   const root = page({className:'items-view'});
   // 구매 기록이 없는 물건을 바로 등록. 이름과 종류만 받는다.
@@ -161,6 +161,15 @@ export function mountItems(client) {
 
   const ITEM_COLUMNS = 'id,product_id,name,kind,qty,unit,have,gone_reason,owned_on,owned_marked_at,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at';
   const PRODUCT_COLUMNS = 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note,size_value,size_unit,pack_count,inner_count';
+  // 물건 하나에 붙은 구매 줄(item_source_links): item_id → [source_id].
+  async function readLinks() {
+    const out = new Map();
+    for (const r of await readAll('item_source_links', 'item_id,source_id')) {
+      if (!out.has(r.item_id)) out.set(r.item_id, []);
+      out.get(r.item_id).push(r.source_id);
+    }
+    return out;
+  }
   const readSources = () => readAll('item_sources', 'id,source,platform,order_key,ordered_at,product_name,product_detail,qty,line_amount,currency,delivered_at,product_key,product_key_basis,times_bought,review', q => q.order('ordered_at', {ascending:false, nullsFirst:false}));
   function setProducts(p) {
     products = new Map(p.map(r => [r.id, r]));
@@ -171,15 +180,16 @@ export function mountItems(client) {
   async function load() {
     status.textContent = '불러오는 중…';
     try {
-      const [s, i, sum, p, rs] = await Promise.all([
+      const [s, i, sum, p, rs, ln] = await Promise.all([
         readSources(),
         readAll('items', ITEM_COLUMNS, q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
-        readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,options'),
+        readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,last_delivered,options'),
         readAll('item_products', PRODUCT_COLUMNS),
         readAll('item_research', 'id,product_id,item_id,status,summary,facts,sources,note,requested_at,researched_at'),
+        readLinks(),
       ]);
       if (signal.aborted) return;
-      sources = s; items = i;
+      sources = s; items = i; links = ln;
       summary = new Map(sum.map(r => [r.item_id, r]));
       setProducts(p);
       research = latestResearch(rs);
@@ -206,13 +216,14 @@ export function mountItems(client) {
   // 받은 뒤 내 물건 목록만 조용히 새로 읽기(후보 받아 오기는 다시 돌리지 않는다).
   let itemsStale = false;
   async function reloadItems() {
-    const [i, sum, p] = await Promise.all([
+    const [i, sum, p, ln] = await Promise.all([
       readAll('items', ITEM_COLUMNS, q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
-      readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,options'),
+      readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,last_delivered,options'),
       readAll('item_products', PRODUCT_COLUMNS),
+      readLinks(),
     ]);
     if (signal.aborted) return;
-    items = i;
+    items = i; links = ln;
     summary = new Map(sum.map(r => [r.item_id, r]));
     setProducts(p);
     itemsStale = false;
@@ -268,30 +279,77 @@ export function mountItems(client) {
     tabs.element.hidden = false;
   }
 
-  // 제품 보강 값 보여주기: 분류, 제안/확인 표시, 태그, 설명, 원래 이름.
-  function productBlock(product, originalName) {
-    const out = [];
-    if (!product) return out;
-    const line = el('p', null, 'items-meta items-category');
-    const cat = categoryLine(product);
-    if (cat) line.append(cat);
-    if (product.enrich_status === 'suggested') {
+  // 카드 머리: 이름, (다르면) 원래 이름 한 줄.
+  function cardHead(title, originalName) {
+    const out = [el('h2', title)];
+    if (originalName && originalName !== title) {
+      const o = el('p', originalName, 'items-original');
+      o.title = originalName;
+      out.push(o);
+    }
+    return out;
+  }
+
+  // 정보 칸: 이름표 위에 값. [이름, 값] 중 빈 값은 뺀다.
+  function facts(pairs) {
+    const dl = el('dl', null, 'items-facts');
+    for (const [k, v] of pairs) {
+      if (v == null || String(v).trim() === '') continue;
+      const cell = el('div', null, 'items-fact');
+      cell.append(el('dt', k), el('dd', String(v)));
+      dl.append(cell);
+    }
+    return dl.childNodes.length ? [dl] : [];
+  }
+
+  // 제품 보강 값 중 칸으로 보여 줄 것: 분류, 크기.
+  function productFacts(product) {
+    if (!product) return [];
+    const cat = product.subcategory ? `${product.subcategory} · ${product.category ?? ''}`.replace(/ · $/, '') : product.category;
+    return [['분류', cat], ['크기', sizeLine(product)]];
+  }
+
+  // 설명, 제안 표시, 제품 태그, 내 태그를 한 줄 꼬리표로.
+  function tagRow(product, mine = []) {
+    const row = el('p', null, 'items-tags');
+    if (product?.enrich_status === 'suggested') {
       const badge = el('span', product.enrich_basis === 'web' ? '제안 · 검색 확인' : '제안', 'items-badge');
       badge.title = '자동으로 채운 값이에요. 받거나 고치면 확정됩니다.';
-      line.append(badge);
+      row.append(badge);
     }
-    if (line.childNodes.length) out.push(line);
-    const size = sizeLine(product);
-    if (size) out.push(el('p', '크기·개수: ' + size, 'items-meta items-size'));
-    if (product.description) out.push(el('p', product.description, 'items-detail'));
-    const chips = [...(product.tags ?? [])];
-    if (chips.length) {
-      const tags = el('p', null, 'items-tags');
-      tags.append(...chips.map(t => el('span', t, 'items-tag')));
-      out.push(tags);
-    }
-    if (originalName && originalName !== product.short_name) out.push(el('p', '원래 이름: ' + originalName, 'items-original'));
+    row.append(...(product?.tags ?? []).map(t => el('span', t, 'items-tag')));
+    row.append(...mine.map(t => el('span', '# ' + t, 'items-tag items-tag-mine')));
+    const out = [];
+    if (product?.description) out.push(el('p', product.description, 'items-detail'));
+    if (row.childNodes.length) out.push(row);
     return out;
+  }
+
+  const WIDE = new Set(['상품명', '옵션']);
+  // 출처 칩: 구매 줄마다 하나. 누르면 그 줄의 내용이 아래에 펼쳐진다(다시 누르면 접힘).
+  function sourceBlock(rows) {
+    if (!rows.length) return [];
+    const wrap = el('div', null, 'items-from');
+    const chipsRow = el('div', null, 'items-from-chips');
+    const panel = el('dl', null, 'items-from-detail');
+    panel.hidden = true;
+    let open = null;
+    for (const r of sortByTime(rows, x => x.ordered_at, 'newest')) {
+      const day = kstDay(r.ordered_at);
+      const chip = button(day ? `${sourceLabel(r)} · ${day}` : sourceLabel(r), 'items-from-chip');
+      chip.setAttribute('aria-expanded', 'false');
+      chip.onclick = () => {
+        for (const c of chipsRow.children) c.setAttribute('aria-expanded', 'false');
+        if (open === r.id) { open = null; panel.hidden = true; return; }
+        open = r.id;
+        chip.setAttribute('aria-expanded', 'true');
+        panel.replaceChildren(...sourceFacts(r).filter(([k]) => k !== '받은 곳').map(([k, v]) => { const d = el('div', null, WIDE.has(k) ? 'items-fact items-fact-wide' : 'items-fact'); d.append(el('dt', k), el('dd', v)); return d; }));
+        panel.hidden = false;
+      };
+      chipsRow.append(chip);
+    }
+    wrap.append(chipsRow, panel);
+    return [wrap];
   }
 
   function productEditor(product, card, after, item = null) {
@@ -472,15 +530,16 @@ export function mountItems(client) {
   function groupCard(g, ignoredTab) {
     const card = el('article', null, 'items-card');
     const info = el('div', null, 'items-card-info');
-    info.append(el('h2', g.title));
-    info.append(...productBlock(g.product, g.name), ...researchBlock(g.product, null));
-    const meta = [g.sources.map(s => SOURCE_LABEL.get(s) ?? s).join('·'),
-      g.orders > 1 ? `${g.orders}번 구매` : null,
-      g.qty > 1 ? `${g.qty}개` : null,
-      g.lastDay ? (g.orders > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay}` : g.lastDay) : '날짜 없음',
-      g.totalPartial ? `확인된 금액 ${money(g.total, g.currency)}` : money(g.total, g.currency)].filter(Boolean);
-    info.append(el('p', meta.join(' · '), 'items-meta'));
-    if (g.options.length) info.append(el('p', '옵션: ' + optionText(g.options), 'items-detail'));
+    info.append(...cardHead(g.title, g.name));
+    const delivered = sortByTime(g.rows.filter(r => r.delivered_at), r => r.delivered_at)[0]?.delivered_at;
+    info.append(...facts([...productFacts(g.product),
+      ['수량', g.qty > 1 ? `${g.qty}개` : ''],
+      ['금액', g.total == null ? '' : (g.totalPartial ? '확인된 것만 ' : '') + money(g.total, g.currency)],
+      ['주문한 날', g.orders > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay} · ${g.orders}번` : g.lastDay],
+      ['받은 날', kstDay(delivered)],
+      ['옵션', optionText(g.options)],
+    ]));
+    info.append(...tagRow(g.product), ...researchBlock(g.product, null), ...sourceBlock(g.rows));
     if (g.basis === 'name_match' && g.orders > 1) info.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));
     const tools = el('div', null, 'items-actions items-quiet');
     let decide;
@@ -518,31 +577,26 @@ export function mountItems(client) {
     return card;
   }
 
-  // 소유함이면 소유 시작 날짜와 어느 날짜를 썼는지, 아니면 주문일.
-  function ownedText(item) {
-    if (haveOf(item) !== 'have') return kstDay(item.acquired_at) ? '주문 ' + kstDay(item.acquired_at) : null;
-    const o = ownedSince(item);
-    return o ? `소유 시작 ${o.day}(${o.basis})` : null;
-  }
-
   function itemCard(item) {
     const card = el('article', null, 'items-card');
     const info = el('div', null, 'items-card-info');
     const product = products.get(item.product_id);
-    info.append(el('h2', item.name));
-    info.append(...productBlock(product, product?.name), ...researchBlock(product, item));
+    info.append(...cardHead(product?.short_name || item.name, item.name));
     const sum = summary.get(item.id);
-    const meta = [KIND_LABEL.get(item.kind), item.qty && Number(item.qty) !== 1 ? `수량 ${Number(item.qty)}` : null,
-      ownedText(item), sum && sum.purchases > 1 ? `${sum.purchases}번 구매 · 마지막 ${kstDay(sum.last_bought)}` : null,
-      money(sum?.total_paid ?? item.paid_amount, item.currency)].filter(Boolean);
-    info.append(el('p', meta.join(' · '), 'items-meta'));
-    if (sum?.options?.length) info.append(el('p', '옵션: ' + sum.options.join(' · '), 'items-detail'));
-    if (item.gone_reason && haveOf(item) === 'gone') info.append(el('p', '없는 사유: ' + item.gone_reason, 'items-detail'));
-    if (item.tags?.length) {
-      const mine = el('p', null, 'items-tags');
-      mine.append('내 태그 ', ...item.tags.map(t => el('span', t, 'items-tag')));
-      info.append(mine);
-    }
+    const bought = sum?.last_bought ?? item.acquired_at;
+    const paid = sum?.total_paid ?? item.paid_amount;
+    info.append(...facts([...productFacts(product),
+      ['종류', KIND_LABEL.get(item.kind)],
+      ['수량', item.qty && Number(item.qty) !== 1 ? `${+Number(item.qty)}개` : ''],
+      ['금액', paid == null ? '' : money(paid, item.currency)],
+      ['주문한 날', sum && sum.purchases > 1 ? `${kstDay(bought)} · ${sum.purchases}번` : kstDay(bought)],
+      ['받은 날', kstDay(sum?.last_delivered)],
+      ['직접 적은 날', item.owned_on ? String(item.owned_on).slice(0, 10) : ''],
+      ['옵션', sum?.options?.length ? sum.options.join(' · ') : ''],
+      ['없는 사유', haveOf(item) === 'gone' ? item.gone_reason : ''],
+    ]));
+    const mySources = (links.get(item.id) ?? []).map(id => sourceById.get(id)).filter(Boolean);
+    info.append(...tagRow(product, item.tags ?? []), ...researchBlock(product, item), ...sourceBlock(mySources));
     const edit = el('div', null, 'items-actions items-quiet');
     const decide = decideGroup({current: haveOf(item), onPick: async (pick, group) => {
       setBusy(group, true);
@@ -604,7 +658,9 @@ export function mountItems(client) {
       `${g.title}: 저장하지 못해 되돌렸습니다.`);
   }
 
+  let sourceById = new Map();
   function render() {
+    sourceById = new Map(sources.map(r => [r.id, r]));
     renderTabs();
     const onItemTab = tab === 'have' || tab === 'consumable' || tab === 'gone';
     sourcePick.hidden = onItemTab;
