@@ -39,7 +39,7 @@ a { color: inherit; text-underline-offset: .25em; }
 .hand-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .hand-shape path { fill: var(--bg); stroke: var(--accent); stroke-width: 2.6px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .greeting-panel { position: absolute; top: calc(100% - .5rem); left: calc(max(var(--space-md), (100% - var(--shell-width)) / 2) + 3.4rem); width: min(22rem, calc(100% - 2 * var(--space-md))); display: grid; gap: .7rem; padding: 1rem; transform: rotate(-.6deg); }
-.greeting-chips { position: relative; display: flex; flex-wrap: wrap; gap: .5rem; }
+.greeting-chips { position: relative; display: grid; justify-items: start; gap: .5rem; }
 .greeting-chip { position: relative; min-height: 40px; padding: .4rem 1rem; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--type-meta); font-weight: 600; cursor: pointer; }
 .greeting-chip > span { position: relative; }
 .greeting-chip:hover .hand-shape path, .greeting-chip:focus-visible .hand-shape path { fill: var(--field); }
