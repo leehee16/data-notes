@@ -17,7 +17,8 @@ a { color: inherit; text-underline-offset: .25em; }
 .brand { width: fit-content; min-height: 44px; min-width: 44px; justify-content: center; }
 
 :root { --header-offset: 5rem; }
-/* 헤더는 스크롤해도 위에 붙어 따라온다. */
+/* 헤더는 스크롤해도 위에 붙어 따라온다. 감싼 틀은 상자를 만들지 않아야 헤더가 페이지 전체를 기준으로 붙는다. */
+.masthead-slot { display: contents; }
 .masthead { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 /* 주 메뉴: 홈·전체 글·작업공간을 둥근 알약 하나로 묶고, 지금 보는 곳만 채운다. */
 .bar .site-nav { gap: .15rem; padding: .2rem; border: 1px solid var(--field); border-radius: var(--radius-pill); }
