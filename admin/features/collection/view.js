@@ -1,0 +1,183 @@
+// 데이터 수집 관제 화면과, 대시보드에 올리는 모델 한도·관제 요약 카드.
+import { readPipelineStatus, openPipelineDetail } from './pipeline-monitor.js';
+import { pipelineCollectionSources } from './collection-sources.js';
+import { readDbMonitorRows } from './db-monitor.js';
+import { createCollectionMonitor } from './collection-monitor.js';
+import { createCollectionFlow } from './collection-flow.js';
+import { modelCollectionSources } from './model-collection-source.js';
+import { createQuotaCard } from './quota-card.js';
+
+const collectionDescription = 'AI 사용량, 자동화 작업(n8n·홈서버), DB 예약 작업과 표의 마지막 기록 · KST';
+
+function quotaReader(client) {
+  let quotaRequest;
+  const read = async ({statusOnly = false} = {}) => {
+    quotaRequest?.abort();
+    const request = quotaRequest = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 10000);
+    try {
+      return await client.from('model_quota_latest')
+        .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at')
+        .abortSignal(request.signal);
+    } finally {
+      clearTimeout(timeout);
+      if (quotaRequest === request) quotaRequest = null;
+    }
+  };
+  return {read, abort() { quotaRequest?.abort(); }};
+}
+
+// Quota rows, pipeline jobs and the DB reads are read separately so one failing read keeps the others' rows.
+async function readPipelineRows(client, owner, signal) {
+  const [pipeline, db] = await Promise.all([
+    readPipelineStatus(client, owner, signal).then(status => pipelineCollectionSources(status), () => null),
+    readDbMonitorRows(client, signal).catch(() => ({rows:[], failed:['hojin-apps', 'hojin-dw']})),
+  ]);
+  const missed = [...(pipeline ? [] : ['자동화 작업 목록']), ...db.failed.map(name => name + ' 예약 작업')];
+  return {
+    pipeline, db:db.rows, dbFailed:db.failed.length > 0,
+    missed,
+  };
+}
+// 한쪽 DB를 못 읽었으면 그 DB의 이전 줄은 남겨 둔다.
+function mergeKept(before, fresh, partial) {
+  if (!partial) return fresh;
+  const keys = new Set(fresh.map(row => row.key));
+  return [...fresh, ...before.filter(row => !keys.has(row.key))];
+}
+
+export function mountCollection({client, owner}) {
+  let alive = true;
+  let refreshing = false;
+  const request = new AbortController();
+  const quota = quotaReader(client);
+  let closeDetail = () => {};
+  const monitor = createCollectionMonitor({description:collectionDescription, onSelect:(row, detail) => {
+    closeDetail();
+    closeDetail = openPipelineDetail(client, owner, row, detail, () => alive);
+  }});
+  const flow = createCollectionFlow();
+  monitor.element.insertBefore(flow.element, monitor.element.querySelector('.collection-monitor-sources'));
+  let quotaRows = [];
+  let pipelineRows = [], dbRows = [], pipelineReadAt = null;
+  let loaded = false;
+  let failed = false;
+  let pipelineNote = '';
+  let busy = true;
+  const render = () => {
+    const rows = [...modelCollectionSources(quotaRows, loaded, busy), ...pipelineRows, ...dbRows];
+    monitor.render(rows, {loaded, busy, failed, note:pipelineNote});
+    flow.render(rows, busy && !loaded);
+  };
+  const load = async () => {
+    if (refreshing) return;
+    refreshing = true;
+    busy = true;
+    render();
+    try {
+      const [quotaResult, pipeline] = await Promise.all([
+        quota.read({statusOnly:true}).catch(() => ({error:true})),
+        readPipelineRows(client, owner, request.signal),
+      ]);
+      if (!alive) return;
+      // 이번 조회가 실패한 쪽은 이전 기록을 그대로 두고, 실패와 이전 조회 시각을 함께 알린다.
+      if (pipeline.pipeline) { pipelineRows = pipeline.pipeline; pipelineReadAt = new Date(); }
+      dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
+      const before = pipelineReadAt && !pipeline.pipeline
+        ? ' 이전 조회 ' + pipelineReadAt.toLocaleTimeString('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}) + ' 기준으로 표시합니다.'
+        : '';
+      pipelineNote = pipeline.missed.length
+        ? pipeline.missed.join(', ') + '을 읽지 못했습니다.' + before + ' 새로고침으로 다시 확인할 수 있습니다.'
+        : '';
+      if (quotaResult.error) throw quotaResult.error;
+      quotaRows = quotaResult.data ?? [];
+      loaded = true;
+      failed = false;
+    } catch {
+      if (alive) failed = true;
+    } finally {
+      refreshing = false;
+      if (alive) {
+        busy = false;
+        render();
+      }
+    }
+  };
+  monitor.onRefresh(load);
+  const freshnessTimer = setInterval(render, 60000);
+  void load();
+  return {element:monitor.element, dispose() {
+    alive = false;
+    request.abort();
+    quota.abort();
+    closeDetail();
+    clearInterval(freshnessTimer);
+  }};
+}
+
+// 대시보드 카드: 모델 한도(작은 칸)와 데이터 수집 관제 요약(넓은 칸). 한 번 읽어 두 카드에 같이 그린다.
+export function dashboardWidgets({client, owner, hrefOf}) {
+  let alive = true;
+  let refreshing = false;
+  const request = new AbortController();
+  const quota = quotaReader(client);
+  const card = createQuotaCard();
+  const summary = createCollectionMonitor({description:'', href:hrefOf('collection')});
+  let pipelineRows = [], dbRows = [];
+  let rows = [];
+  let loaded = false;
+  let hadError = false;
+  let busy = true;
+  const render = () => {
+    card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
+    summary.render([...modelCollectionSources(rows, loaded, busy), ...pipelineRows, ...dbRows], {loaded, busy, failed:hadError});
+  };
+  render();
+  const load = async () => {
+    if (refreshing) return;
+    refreshing = true;
+    card.setBusy(true);
+    busy = true;
+    render();
+    let feedback = '한도를 불러오지 못했습니다.';
+    try {
+      const [{data, error: readError}, pipeline] = await Promise.all([
+        quota.read(), readPipelineRows(client, owner, request.signal),
+      ]);
+      if (!alive) return;
+      if (pipeline.pipeline) pipelineRows = pipeline.pipeline;
+      dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
+      if (readError) throw readError;
+      rows = data ?? [];
+      loaded = true;
+      feedback = '';
+    } catch {
+      if (loaded) feedback = '새 값을 읽지 못해 마지막 확인값을 표시합니다.';
+    } finally {
+      if (alive) {
+        hadError = !!feedback;
+        busy = false;
+        card.setBusy(false);
+        card.setResult(feedback);
+        render();
+      }
+      refreshing = false;
+    }
+  };
+  card.onRefresh(load);
+  summary.onRefresh(load);
+  const freshnessTimer = setInterval(render, 60000);
+  void load();
+  return {
+    widgets:[
+      {key:'quota', order:10, name:'모델 한도', element:card.element, tile:true},
+      {key:'collection', order:30, name:'데이터 수집 관제', element:summary.element, wide:true},
+    ],
+    dispose() {
+      alive = false;
+      request.abort();
+      quota.abort();
+      clearInterval(freshnessTimer);
+    },
+  };
+}

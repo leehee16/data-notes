@@ -1,4 +1,4 @@
-import { createRefreshButton } from './design/refresh-button.js';
+import { createRefreshButton } from '../../design/refresh-button.js';
 
 function el(tag, text, className) {
   const n = document.createElement(tag);

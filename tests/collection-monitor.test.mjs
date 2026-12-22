@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {modelCollectionSources} from '../admin/model-collection-source.js';
+import {modelCollectionSources} from '../admin/features/collection/model-collection-source.js';
 
 const now = Date.parse('2026-01-01T00:00:00Z');
 const row = (provider,minutes,window) => ({
@@ -26,7 +26,7 @@ test('loading, read failure, absent rows and invalid timestamps differ', () => {
   assert.deepEqual(state([{provider:'openai',checked_at:'invalid'},row('anthropic',-1)]),['unknown','unknown']);
 });
 
-import {pipelineCollectionSources, orderCollectionRows} from '../admin/collection-sources.js';
+import {pipelineCollectionSources, orderCollectionRows} from '../admin/features/collection/collection-sources.js';
 
 const ago = minutes => new Date(now - minutes * 60000).toISOString();
 const job = (source_id, workflow_id, extra = {}) => ({source_id, workflow_id, name:workflow_id, active:true, expected_every_minutes:null, ...extra});

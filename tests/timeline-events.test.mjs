@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {
   addDays, amountLabel, dayHeading, fromClipboard, fromDrafts, fromParcels, fromTracker, fromWarehouse,
   groupByDay, kstDay, mergeEvents, sortEvents, timeLabel,
-} from '../admin/timeline-events.js';
+} from '../admin/features/timeline/timeline-events.js';
 
 test('KST day boundary', () => {
   assert.equal(kstDay('2026-12-19T14:59:59Z'), '2026-12-19');

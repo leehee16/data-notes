@@ -5,7 +5,7 @@
 
 ## 공통 이벤트 모양
 
-모든 출처를 같은 모양으로 바꾼 뒤 합친다. 정의와 변환 함수는 `admin/timeline-events.js`에 있다.
+모든 출처를 같은 모양으로 바꾼 뒤 합친다. 정의와 변환 함수는 `admin/features/timeline/timeline-events.js`에 있다.
 
 | 필드 | 뜻 |
 | --- | --- |
@@ -40,8 +40,8 @@
 
 ## 새 출처 붙이기
 
-- hojin-dw에 있는 출처(예: 네이버 메일 파싱 결과, '내 물건' 모델): `timeline_gold.list_events`에 `union all` 한 덩어리를 더하고, 새 묶음이면 엣지 함수의 `SOURCES`와 `admin/timeline-events.js`의 `SOURCES`·`WAREHOUSE_SOURCES`에 한 줄씩 더한다.
-- hojin-apps에 있는 출처: `admin/timeline-events.js`에 `fromXxx(rows)` 하나를 만들고 `admin/timeline.js`의 `readApps`에서 읽는다.
+- hojin-dw에 있는 출처(예: 네이버 메일 파싱 결과, '내 물건' 모델): `timeline_gold.list_events`에 `union all` 한 덩어리를 더하고, 새 묶음이면 엣지 함수의 `SOURCES`와 `admin/features/timeline/timeline-events.js`의 `SOURCES`·`WAREHOUSE_SOURCES`에 한 줄씩 더한다.
+- hojin-apps에 있는 출처: `admin/features/timeline/timeline-events.js`에 `fromXxx(rows)` 하나를 만들고 `admin/features/timeline/timeline.js`의 `readApps`에서 읽는다.
 - `ref`에 원본 테이블과 키를 넣어 두면 나중에 상세 화면이나 '내 물건'과 이을 수 있다.
 
 ## 새로 들어오는 기록

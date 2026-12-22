@@ -1,7 +1,7 @@
 import { createClipboardMemo } from './clipboard-memo.js';
 import { codeCategories, createCategoryFilter, createValueStrip, idsForCategory, loadInsights, renderInsightPanel, rowBadges, rowTitle } from './clipboard-insight.js';
-import { createListPager, listPageSize, revealPageTop } from './design/list-pager.js';
-import { createRefreshButton } from './design/refresh-button.js';
+import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
+import { createRefreshButton } from '../../design/refresh-button.js';
 
 const bytes = new TextEncoder();
 const time = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Seoul'});

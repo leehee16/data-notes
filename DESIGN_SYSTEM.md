@@ -64,4 +64,4 @@ import BrandSymbol from './design/BrandSymbol';
 
 - `createRefreshButton(label)`은 일반 버튼의 스타일과 Lucide 새로고침 아이콘을 재사용한다. 의미가 담긴 접근성 이름과 44px 터치 영역을 유지한다.
 - 갱신 중에는 아이콘만 회전한다. 동작 줄이기 환경에서는 회전 대신 흐리게 표시한다. 이전 데이터는 그대로 유지하고, 로딩 문구로 카드 높이를 바꾸지 않는다.
-- 모델 한도 카드의 표시 코드는 `admin/quota-card.js`에 있다. 세션 확인과 Supabase 조회는 `admin/workspace.js`에서 유지한다.
+- 모델 한도 카드의 표시 코드는 `admin/features/collection/quota-card.js`에 있다. Supabase 조회는 같은 폴더의 `view.js`가 맡는다.

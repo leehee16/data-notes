@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {flowNodes, flowEdges, layoutFlow, flowNodeState} from '../admin/collection-flow.js';
+import {flowNodes, flowEdges, layoutFlow, flowNodeState} from '../admin/features/collection/collection-flow.js';
 
 test('every edge joins known nodes and points to a later column', () => {
   const ids = new Set(flowNodes.map(n => n.id));

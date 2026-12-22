@@ -1,4 +1,4 @@
-import { createRefreshButton } from './design/refresh-button.js';
+import { createRefreshButton } from '../../design/refresh-button.js';
 
 const staleAfter = 60 * 60 * 1000;
 const svgNS = 'http://www.w3.org/2000/svg';

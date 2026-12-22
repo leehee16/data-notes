@@ -1,12 +1,31 @@
-import { appendFile, cp, mkdir, readFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
+import { featureFolders } from './workspace-features.mjs';
 const dest = 'public/admin-assets';
+await rm(dest, {recursive: true, force: true});
 await mkdir(dest, {recursive: true});
-for (const name of ['auth-session.js', 'face-login.js', 'editor.js', 'recovery.js', 'google-callback.js', 'workspace.js', 'dashboard-layout.js', 'compose.js', 'draft-editor.js', 'draft-manager.js', 'draft-taxonomy.js', 'workspace.css', 'quota-card.js', 'collection-monitor.js', 'collection-flow.js', 'pipeline-monitor.js', 'activity-tracker.js', 'record-garden.js', 'parcel-tracker.js', 'timeline.js', 'timeline-events.js', 'items.js', 'items-logic.js', 'home-tiles.js', 'home-manager.js', 'model-collection-source.js', 'collection-sources.js', 'db-monitor.js', 'clipboard.js', 'clipboard-memo.js', 'clipboard-insight.js', 'vendor']) {
-  await cp('admin/' + name, dest + '/' + name, {recursive: true});
-}
+// admin/ 아래 파일은 모두 그대로 복사한다. 새 파일을 만들어도 이 목록을 고칠 필요가 없다.
+// 제외: 서버가 읽는 로그인 HTML, 따로 묶는 편집기 파일, 아래에서 합쳐 만드는 작업공간 CSS.
+const skip = new Set(['index.html', 'markdown-editor.js', 'markdown-editor.css', 'workspace.css']);
+await cp('admin', dest, {recursive: true, filter: source => {
+  const name = source.replace(/\\/g, '/').replace(/^admin\/?/, '');
+  return !skip.has(name) && !(name.startsWith('features/') && name.endsWith('.css'));
+}});
 await cp('app/design', dest + '/design', {recursive:true});
 await cp('app/theme.css', dest + '/editor.css');
+
+// 작업공간 기능: admin/features/<폴더>/index.js를 메뉴 순서대로 모아 registry.js와 workspace.css를 만든다.
+const features = await featureFolders();
+await writeFile(dest + '/features/registry.js',
+  features.map((f, i) => `import f${i} from './${f.folder}/index.js';`).join('\n') +
+  `\nexport default [${features.map((f, i) => 'f' + i).join(', ')}];\n`);
+let css = await readFile('admin/workspace.css', 'utf8');
+for (const f of features) {
+  for (const name of (await readdir('admin/features/' + f.folder)).filter(n => n.endsWith('.css')).sort()) {
+    css += `\n/* features/${f.folder}/${name} */\n` + await readFile(`admin/features/${f.folder}/${name}`, 'utf8');
+  }
+}
+await writeFile(dest + '/workspace.css', css);
 
 await appendFile(dest + '/editor.css', '\n' + await readFile('admin/markdown-editor.css','utf8'));
 await build({entryPoints:['admin/markdown-editor.js'],outfile:dest+'/markdown-editor.js',bundle:true,format:'esm',minify:true,target:'es2020',legalComments:'eof'});
