@@ -16,17 +16,18 @@ export function button(text, {primary = false, onClick} = {}) {
   return node;
 }
 
-// 화면 틀: {element, head} — width는 'narrow'(기본) 또는 'wide'
+// 화면 틀. 모든 화면이 메뉴 줄과 같은 폭을 쓴다(width 옵션은 예전 호출을 위해 남겨 둠).
 export function page({className = '', width = 'narrow'} = {}) {
   const element = el('section', null, ('ui-page ' + className).trim());
   if (width === 'wide') element.dataset.width = 'wide';
   return element;
 }
 
-// 제목 줄: 제목, 오른쪽 동작들, 새로고침(onRefresh를 주면). note는 제목 아래 한 줄.
-export function pageHead(title, {actions = [], onRefresh, refreshLabel, note} = {}) {
+// 제목 줄 자리: 화면 이름은 화면에 보이지 않게(읽기 프로그램용) 두고, 설명 문구는 쓰지 않는다.
+// 오른쪽 동작·새로고침 버튼만 메뉴 줄 바로 아래 오른쪽에 남는다. note·setNote는 예전 호출을 위해 받기만 한다.
+export function pageHead(title, {actions = [], onRefresh, refreshLabel} = {}) {
   const element = el('header', null, 'ui-page-head');
-  const heading = el('h1', title);
+  const heading = el('h1', title, 'quota-sr-only');
   const right = el('div', null, 'ui-page-head-actions');
   right.append(...actions);
   let refresh = null;
@@ -35,15 +36,8 @@ export function pageHead(title, {actions = [], onRefresh, refreshLabel, note} = 
     refresh.element.addEventListener('click', onRefresh);
     right.append(refresh.element);
   }
-  element.append(heading);
-  if (right.childElementCount) element.append(right);
-  const noteLine = el('p', note, 'ui-page-note');
-  if (note) element.append(noteLine);
-  return {element, heading, actions:right, setBusy:busy => refresh?.setBusy(busy), setNote(text) {
-    noteLine.textContent = text ?? '';
-    if (text && !noteLine.isConnected) element.append(noteLine);
-    else if (!text) noteLine.remove();
-  }};
+  element.append(heading, right);
+  return {element, heading, actions:right, setBusy:busy => refresh?.setBusy(busy), setNote() {}};
 }
 
 export function card(title, {className = ''} = {}) {

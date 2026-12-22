@@ -24,21 +24,22 @@
   --type-page: clamp(1.2rem, 2.5vw, 1.55rem);
   --type-small: .85rem;
   --type-label: .78rem;
-  /* 화면 폭 2가지 */
-  --width-narrow: 44rem;
-  --width-wide: 64rem;
+  /* 화면 폭: 메뉴 줄과 같은 폭 하나. narrow/wide는 예전 이름으로 남겨 둔 같은 값 */
+  --width-page: var(--shell-width);
+  --width-narrow: var(--width-page);
+  --width-wide: var(--width-page);
   --radius-card: 1.25rem;
 }
 
-/* 화면: 폭 두 가지 중 하나, 작업공간 가운데에 놓는다 */
-.ui-page { box-sizing:border-box; width:100%; min-width:0; max-width:var(--width-narrow); margin:1rem auto 0; }
-.ui-page[data-width="wide"] { max-width:var(--width-wide); }
+/* 화면: 모든 작업공간 화면이 메뉴 줄과 같은 폭을 쓴다(좌우 끝이 메뉴와 맞음) */
+.ui-page { box-sizing:border-box; width:100%; min-width:0; max-width:var(--width-page); margin:1rem auto 0; }
 
-/* 제목 줄: 제목 + 오른쪽 동작 + 새로고침 */
-.ui-page-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem .75rem; margin-bottom:.75rem; }
-.ui-page-head > h1 { margin:0; font-size:var(--type-page); letter-spacing:-.02em; }
+/* 제목 줄 자리: 화면 이름·설명은 보이지 않고, 오른쪽 동작·새로고침만 메뉴 줄 바로 아래 오른쪽에 둔다.
+   버튼이 없으면 자리도 차지하지 않는다. */
+.ui-page-head { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.4rem; margin-bottom:.75rem; }
+.ui-page-head:not(:has(> .ui-page-head-actions:not([hidden]):not(:empty))) { margin:0; }
 .ui-page-head-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; margin-inline-start:auto; }
-.ui-page-note { margin:.15rem 0 0; flex-basis:100%; color:var(--quiet); font-size:var(--type-small); }
+.ui-page-head-actions:empty { display:none; }
 
 /* 카드 */
 .ui-card { box-sizing:border-box; min-width:0; padding:clamp(14px,3.5vw,26px); background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-card); }

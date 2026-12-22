@@ -3,6 +3,11 @@
 @import './design/motion.css';
 
 * { box-sizing: border-box; }
+/* 스크롤: 내용이 짧아도 스크롤 칸을 늘 두어, 스크롤이 생기고 없어질 때 화면이 좌우로 밀리지 않게. 막대는 얇은 무채색. */
+html { overflow-y: scroll; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--hover) transparent; }
+html::-webkit-scrollbar { width: 8px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb { background: var(--hover); border-radius: 999px; border: 2px solid var(--bg); }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: var(--type-body)/var(--leading-body) var(--sans); word-break: keep-all; overflow-wrap: anywhere; }
 a { color: inherit; text-underline-offset: .25em; }

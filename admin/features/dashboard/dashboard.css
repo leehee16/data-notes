@@ -43,7 +43,8 @@
 .dashboard-layout-toolbar { margin-top:clamp(.75rem,2vw,1.25rem); }
 .dashboard-layout-toolbar > .button { font-size:.8rem; min-height:36px; padding:.35rem .75rem; }
 @media (min-width:741px) {
-  .dashboard-layout-grid { grid-template-columns:repeat(auto-fill,minmax(16rem,19.5rem)); grid-auto-flow:row dense; }
+  /* 칸은 19.5rem 이상, 남는 폭은 칸끼리 나눠 오른쪽 끝도 메뉴 줄에 맞춘다 */
+  .dashboard-layout-grid { grid-template-columns:repeat(auto-fill,minmax(19.5rem,1fr)); grid-auto-flow:row dense; }
   .dashboard-layout-grid > .dashboard-layout-wide { grid-column:span 2; }
 }
 .dashboard-tracker-card.workspace-section { padding:1rem; }
