@@ -31,6 +31,39 @@
 
 `admin/workspace.js`, `admin/workspace.css`, `scripts/admin-assets.mjs`는 고치지 않는다. 이 세 파일을 고쳐야 한다면 틀을 바꾸는 일이라 따로 한 작업으로 한다.
 
+## 공통 부품
+
+토큰과 부품은 `app/design/parts.css`, 만드는 함수는 `app/design/ui.js`에 있다(`admin/workspace.css`가 parts.css를 불러온다). 값의 바탕은 `app/design/tokens.css`의 무채색 토큰이다.
+
+| 토큰 | 값 |
+|---|---|
+| 상태색 | `--ok`(좋음), `--warn`(주의), `--bad`(나쁨) |
+| 분류색 | `--series-green`·`blue`·`violet`·`orange`·`pink`·`teal`·`red`·`slate`(기록 잔디 팔레트) |
+| 글자 4단계 | `--type-page`(화면 제목), `--type-body`(본문), `--type-small`(작게), `--type-label`(꼬리표) |
+| 폭 2가지 | `--width-narrow` 44rem, `--width-wide` 64rem |
+| 선·눌림 | `--line`, `--edge`, `--active-surface`, 카드 모서리 `--radius-card` |
+
+| 부품 | 클래스 / 함수 |
+|---|---|
+| 화면 틀 | `.ui-page`(`data-width="wide"`) / `page()` |
+| 제목 줄 | `.ui-page-head` / `pageHead(title, {actions, onRefresh, note})` |
+| 카드 | `.ui-card` / `card(title)` |
+| 고르기 칩 | `.ui-chips` `.ui-chip[aria-pressed]` / `chips(items, {selected, onChange})` |
+| 상태 글자·점 | `.ui-status[data-tone]`, `.ui-dot` / `status()`, `dot(color)` |
+| 체크 토글 | `.ui-toggle[aria-pressed]` / `toggle()` |
+| 이전·오늘·다음 | `.ui-pager` / `pager()` |
+
+기능 CSS에는 색을 hex로 적지 않는다(`npm test`가 막는다. 그림자의 검정만 예외). 쓰는 토큰이 정의돼 있는지도 테스트가 본다.
+
+### 화면별 부품 바꾸기 (화면마다 따로, 동시에 해도 된다)
+
+자기 폴더 파일만 고친다.
+
+1. 화면 제목을 `pageHead`로, 화면 폭을 `page()`(좁게/넓게)로 바꾼다.
+2. 자체 칩(`items-tabs .chip`, `timeline-chip`, `clipboard-category-chip`, `parcel-views` 등)을 `chips()`로 바꾼다.
+3. CSS의 글자 크기를 네 토큰 중 하나로, 카드를 `.ui-card`로 바꾼다.
+4. '다시 읽기' 같은 글자 버튼은 `pageHead`의 새로고침 아이콘으로 바꾼다.
+
 ## 아직 남은 겹침
 
 - 대시보드 기록 잔디 카드(`dashboard-layout.js`)가 `tracker/activity-tracker.js`의 `recentDays`를 불러온다.

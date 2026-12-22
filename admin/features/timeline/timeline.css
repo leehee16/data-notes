@@ -35,13 +35,13 @@
 .timeline-detail { margin:.1rem 0 0; font-size:.78rem; color:var(--quiet); overflow-wrap:anywhere; }
 .timeline-dot { display:inline-block; flex:none; width:.65rem; height:.65rem; border-radius:50%; background:var(--dot); }
 [data-source] { --dot:var(--quiet); }
-[data-source="order"] { --dot:#efad76; }
-[data-source="delivery"] { --dot:#7fb8e6; }
-[data-source="life"] { --dot:#b59cf0; }
-[data-source="mail"] { --dot:#e6c35c; }
-[data-source="clipboard"] { --dot:#5fc9b8; }
-[data-source="tracker"] { --dot:#4da972; }
-[data-source="note"] { --dot:#e889a8; }
+[data-source="order"] { --dot:var(--series-orange); }
+[data-source="delivery"] { --dot:var(--series-blue); }
+[data-source="life"] { --dot:var(--series-violet); }
+[data-source="mail"] { --dot:var(--series-slate); }
+[data-source="clipboard"] { --dot:var(--series-teal); }
+[data-source="tracker"] { --dot:var(--ok); }
+[data-source="note"] { --dot:var(--series-pink); }
 .timeline-empty { padding:1rem 0; }
 @media (max-width:420px) {
   .timeline-view { --tl-time:2.7rem; --tl-gap:.4rem; padding-inline:.7rem; }

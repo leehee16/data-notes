@@ -1,4 +1,5 @@
 /* 작업공간 틀(메뉴·더보기·공통 칸)만 둔다. 화면별 CSS는 admin/features/<기능>/<기능>.css에 두고, 빌드가 이 파일 뒤에 메뉴 순서대로 붙인다. */
+@import './design/parts.css';
 html { scrollbar-gutter:stable; scrollbar-width:thin; }
 .personal-workspace { padding-block: clamp(1.5rem, 4vw, 4rem) 4rem; }
 .workspace-top,.workspace-section-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.75rem; }

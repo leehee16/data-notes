@@ -37,7 +37,7 @@ button.draft-row-title:hover { text-decoration:underline; }
   width:min(28rem,calc(100% - 2rem)); max-height:calc(100% - 2rem); overflow:auto; color:var(--ink); background:var(--panel);
   border:1px solid color-mix(in srgb,var(--quiet) 30%,transparent); border-radius:var(--radius-card,1rem); padding:1.25rem;
 }
-.draft-meta::backdrop { background:#0009; }
+.draft-meta::backdrop { background:var(--scrim); }
 .draft-meta h2 { margin:0; font-size:1.15rem; }
 .draft-meta-context { color:var(--quiet); font-size:.9rem; overflow-wrap:anywhere; }
 .draft-meta-actions { justify-content:flex-end; margin-top:.9rem; }

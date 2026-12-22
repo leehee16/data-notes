@@ -1,0 +1,82 @@
+/* 작업공간 공통 부품. 값은 tokens.css의 무채색 토큰 위에서 정한다.
+   기능 CSS는 여기 토큰(--ok, --type-small …)과 ui- 부품을 쓰고 색·글자 크기를 직접 적지 않는다. */
+:root {
+  /* 상태색: 좋음·주의·나쁨 세 가지만 */
+  --ok: #62ce91;
+  --warn: #f2bb63;
+  --bad: #f07a6a;
+  /* 분류색 8가지(기록 잔디 팔레트). 출처·카테고리 구분에만 쓴다 */
+  --series-green: #9ce38b;
+  --series-blue: #67bbff;
+  --series-violet: #d1a6ff;
+  --series-orange: #ffb37d;
+  --series-pink: #ff9aca;
+  --series-teal: #64dbca;
+  --series-red: #f28e8e;
+  --series-slate: #a5b4c6;
+  /* 선과 눌림 */
+  --line: color-mix(in srgb, var(--quiet) 24%, transparent);
+  --edge: color-mix(in srgb, var(--quiet) 36%, transparent);
+  --active-surface: color-mix(in srgb, var(--panel), var(--accent) 12%);
+  --scrim: #0009;
+  --shadow-pop: 0 .45rem 1.5rem #0005;
+  /* 글자 4단계: 화면 제목 / 본문 / 작게 / 꼬리표 */
+  --type-page: clamp(1.2rem, 2.5vw, 1.55rem);
+  --type-small: .85rem;
+  --type-label: .78rem;
+  /* 화면 폭 2가지 */
+  --width-narrow: 44rem;
+  --width-wide: 64rem;
+  --radius-card: 1.25rem;
+}
+
+/* 화면: 폭 두 가지 중 하나 */
+.ui-page { box-sizing:border-box; width:100%; min-width:0; max-width:var(--width-narrow); margin-top:1rem; }
+.ui-page[data-width="wide"] { max-width:var(--width-wide); }
+
+/* 제목 줄: 제목 + 오른쪽 동작 + 새로고침 */
+.ui-page-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem .75rem; margin-bottom:.75rem; }
+.ui-page-head > h1 { margin:0; font-size:var(--type-page); letter-spacing:-.02em; }
+.ui-page-head-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; margin-inline-start:auto; }
+.ui-page-note { margin:.15rem 0 0; flex-basis:100%; color:var(--quiet); font-size:var(--type-small); }
+
+/* 카드 */
+.ui-card { box-sizing:border-box; min-width:0; padding:clamp(14px,3.5vw,26px); background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-card); }
+.ui-card + .ui-card { margin-top:.875rem; }
+.ui-card-title { margin:0 0 .65rem; font-size:var(--type-body); font-weight:650; }
+
+/* 고르기 칩: 고른 것은 aria-pressed="true"(여럿 중 하나 켜기)나 aria-current="true"(이동)로 표시 */
+.ui-chips { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.ui-chips[data-scroll] { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+.ui-chip {
+  display:inline-flex; align-items:center; gap:.35rem; flex:none; min-height:36px; padding:0 .8rem;
+  border:1px solid var(--edge); border-radius:var(--radius-pill); background:var(--field); color:var(--ink);
+  font:inherit; font-size:var(--type-small); text-decoration:none; cursor:pointer;
+}
+.ui-chip:hover { background:var(--hover); }
+.ui-chip:is([aria-pressed="true"],[aria-current="true"],[aria-selected="true"]) { background:var(--active-surface); border-color:var(--accent); font-weight:650; }
+.ui-chip:disabled { opacity:.45; cursor:default; }
+@media (pointer:coarse) { .ui-chip { min-height:44px; } }
+
+/* 상태 글자와 점 */
+.ui-status { color:var(--quiet); font-size:var(--type-small); }
+.ui-status:empty { display:none; }
+[data-tone="ok"] { --tone:var(--ok); }
+[data-tone="warn"] { --tone:var(--warn); }
+[data-tone="bad"] { --tone:var(--bad); }
+.ui-status[data-tone], .ui-tone[data-tone] { color:var(--tone); }
+.ui-dot { display:inline-block; flex:none; width:7px; height:7px; border-radius:50%; background:var(--dot, var(--tone, var(--quiet))); }
+
+/* 꼬리표 글자 */
+.ui-label { color:var(--quiet); font-size:var(--type-label); }
+
+/* 체크 토글(기록 잔디의 체크 칸) */
+.ui-toggle { display:inline-grid; place-items:center; flex:none; width:34px; height:34px; padding:0; border:1px solid var(--edge); border-radius:8px; background:transparent; color:var(--ink); font-size:1.3rem; line-height:1; cursor:pointer; }
+.ui-toggle[aria-pressed="true"] { background:var(--active-surface); color:var(--accent); }
+.ui-toggle:disabled { opacity:.45; cursor:default; }
+
+/* 이전·오늘·다음 */
+.ui-pager { display:flex; align-items:center; gap:6px; }
+.ui-pager > button { min-width:38px; min-height:40px; padding:0 8px; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; cursor:pointer; }
+.ui-pager > button:disabled { opacity:.4; cursor:default; }
+.ui-pager > [data-today] { font-size:var(--type-small); padding-inline:12px; }
