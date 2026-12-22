@@ -38,27 +38,26 @@ function setChoices(control, label, values) {
   if (unique.includes(current)) control.value = current;
 }
 
-export function mountDraftManager(client, owner, openDraft) {
+// head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
+export function mountDraftManager(client, owner, openDraft, head) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let trash = false, page = 0, mutation = false, focusAfter = null;
   const root = el('section', null, 'draft-manager');
   root.setAttribute('aria-label','임시글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
-  const tabs = el('div', null, 'draft-manager-tabs');
+  const tabs = el('div', null, 'ui-chips draft-manager-tabs');
   tabs.setAttribute('role','group');
   tabs.setAttribute('aria-label','글 상태');
-  const activeTab = button('임시글');
-  const trashTab = button('휴지통');
+  const activeTab = button('임시글','ui-chip');
+  const trashTab = button('휴지통','ui-chip');
   tabs.append(activeTab, trashTab);
-  const reload = button('다시 불러오기');
-  reload.onclick = () => void refresh();
   const create = el('a','+','button button-primary draft-create');
   create.href = '/admin/?view=new';
   create.setAttribute('aria-label','새 글');
   create.title = '새 글';
-  const toolbarActions = el('div',null,'draft-manager-actions');
-  toolbarActions.append(reload,create);
-  toolbar.append(tabs,toolbarActions);
+  head.actions.prepend(create);
+  const setLoading = busy => head.setBusy(busy);
+  toolbar.append(tabs);
 
   const filters = el('div', null, 'draft-manager-filters');
   const search = el('input', null, 'control');
@@ -166,7 +165,7 @@ export function mountDraftManager(client, owner, openDraft) {
       }
       request++;
       controller?.abort();
-      reload.disabled = false;
+      setLoading(false);
       rows.removeAttribute('aria-busy');
       items = items.map(item => item.id === row.id ? data : item);
       render();
@@ -289,7 +288,7 @@ export function mountDraftManager(client, owner, openDraft) {
     const token = ++request;
     controller?.abort();
     const signal = (controller = new AbortController()).signal;
-    reload.disabled = true;
+    setLoading(true);
     rows.setAttribute('aria-busy','true');
     status.textContent = loaded ? '' : '목록을 불러오고 있습니다…';
     try {
@@ -313,11 +312,11 @@ export function mountDraftManager(client, owner, openDraft) {
       render();
       return true;
     } catch {
-      if (!disposed && token === request) status.textContent = '목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.';
+      if (!disposed && token === request) status.textContent = '목록을 불러오지 못했습니다. 새로고침을 눌러 주세요.';
       return false;
     } finally {
       if (!disposed && token === request) {
-        reload.disabled = false;
+        setLoading(false);
         rows.removeAttribute('aria-busy');
       }
     }
