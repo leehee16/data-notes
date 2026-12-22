@@ -8,6 +8,7 @@ import { readPipelineStatus, openPipelineDetail } from './pipeline-monitor.js';
 import { pipelineCollectionSources } from './collection-sources.js';
 import { readDbMonitorRows } from './db-monitor.js';
 import { createCollectionMonitor } from './collection-monitor.js';
+import { createCollectionFlow } from './collection-flow.js';
 import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
 import { mountClipboard } from './clipboard.js';
@@ -360,6 +361,8 @@ function showCollection() {
     closeDetail = openPipelineDetail(client, owner, row, detail, () => current === version);
   }});
   pipelinePanel = {dispose() { request.abort(); closeDetail(); }};
+  const flow = createCollectionFlow();
+  monitor.element.insertBefore(flow.element, monitor.element.querySelector('.collection-monitor-sources'));
   viewRoot.replaceChildren(monitor.element);
   let quotaRows = [];
   let pipelineRows = [], dbRows = [], pipelineReadAt = null;
@@ -367,9 +370,11 @@ function showCollection() {
   let failed = false;
   let pipelineNote = '';
   let busy = true;
-  const render = () => monitor.render([...modelCollectionSources(quotaRows, loaded, busy), ...pipelineRows, ...dbRows], {
-    loaded, busy, failed, note:pipelineNote,
-  });
+  const render = () => {
+    const rows = [...modelCollectionSources(quotaRows, loaded, busy), ...pipelineRows, ...dbRows];
+    monitor.render(rows, {loaded, busy, failed, note:pipelineNote});
+    flow.render(rows, busy && !loaded);
+  };
   const load = async () => {
     if (refreshing === current) return;
     refreshing = current;

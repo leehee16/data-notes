@@ -927,3 +927,20 @@ button.draft-row-title:hover { text-decoration:underline; }
 .record-garden .load-status:empty{display:none}
 .record-garden .toggle:disabled{opacity:.45}
 .record-garden .editor-parent-label{color:var(--quiet);font-size:.85rem}
+
+/* 수집 흐름 그래프: 원천 → 작업 → 표. 좁은 화면에서는 가로로 밀어 본다. */
+.collection-flow { margin:.75rem 0 0; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.collection-flow svg { display:block; max-width:none; }
+.collection-flow-edges path { fill:none; stroke:color-mix(in srgb,var(--quiet) 55%,transparent); stroke-width:1.2; }
+.collection-flow marker path { fill:color-mix(in srgb,var(--quiet) 70%,transparent); stroke:none; }
+.collection-flow-node rect { fill:var(--panel); stroke:color-mix(in srgb,var(--quiet) 45%,transparent); stroke-width:1.2; }
+.collection-flow-node[data-kind='source'] rect { fill:transparent; stroke-dasharray:4 3; }
+.collection-flow-name { fill:var(--ink); font:600 12px var(--sans); }
+.collection-flow-state { fill:var(--quiet); font:11px var(--sans); }
+.collection-flow-node:is([data-state='fresh'],[data-state='ok']) rect { stroke:#62ce91; }
+.collection-flow-node:is([data-state='fresh'],[data-state='ok']) .collection-flow-state { fill:#62ce91; }
+.collection-flow-node:is([data-state='delayed'],[data-state='stale']) rect { stroke:#f2bb63; }
+.collection-flow-node:is([data-state='delayed'],[data-state='stale']) .collection-flow-state { fill:#f2bb63; }
+.collection-flow-node[data-state='failed'] rect { stroke:#f07a6a; stroke-width:2; }
+.collection-flow-node[data-state='failed'] .collection-flow-state { fill:#f07a6a; }
+.collection-monitor:has(> .collection-flow) { max-width:61rem; }
