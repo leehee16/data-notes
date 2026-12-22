@@ -3,7 +3,7 @@ import { readPipelineStatus, openPipelineDetail } from './pipeline-monitor.js';
 import { pipelineCollectionSources } from './collection-sources.js';
 import { readDbMonitorRows } from './db-monitor.js';
 import { createCollectionMonitor } from './collection-monitor.js';
-import { createCollectionFlow } from './collection-flow.js';
+import { createCollectionFlow, readFlow } from './collection-flow.js';
 import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
 
@@ -75,11 +75,14 @@ export function mountCollection({client, owner}) {
     busy = true;
     render();
     try {
-      const [quotaResult, pipeline] = await Promise.all([
+      const [quotaResult, pipeline, flowMap] = await Promise.all([
         quota.read({statusOnly:true}).catch(() => ({error:true})),
         readPipelineRows(client, owner, request.signal),
+        readFlow(client, request.signal).catch(() => null),
       ]);
       if (!alive) return;
+      if (flowMap) flow.setFlow(flowMap);
+      else pipeline.missed.push('흐름도 연결 목록');
       // 이번 조회가 실패한 쪽은 이전 기록을 그대로 두고, 실패와 이전 조회 시각을 함께 알린다.
       if (pipeline.pipeline) { pipelineRows = pipeline.pipeline; pipelineReadAt = new Date(); }
       dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
