@@ -365,3 +365,10 @@
 
 /* 대시보드 클립보드 카드: 3개로 자르지 않고 카드 안에서 스크롤 */
 .workspace-tile .clipboard-scroll { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+
+/* 종류 직접 고르기와 AI로 넘기기 */
+.clipboard-insight-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.75rem; }
+.clipboard-insight-pick { display:flex; flex-wrap:wrap; gap:.3rem; flex:1 1 16rem; }
+.clipboard-insight-pick-chip { min-height:36px; padding:.3rem .7rem; cursor:pointer; }
+.clipboard-insight-pick-chip[aria-pressed="true"] { background:var(--ink); color:var(--bg); font-weight:700; }
+.clipboard-insight-ai { margin-inline-start:auto; }

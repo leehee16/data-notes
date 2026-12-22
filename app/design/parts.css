@@ -30,8 +30,8 @@
   --radius-card: 1.25rem;
 }
 
-/* 화면: 폭 두 가지 중 하나 */
-.ui-page { box-sizing:border-box; width:100%; min-width:0; max-width:var(--width-narrow); margin-top:1rem; }
+/* 화면: 폭 두 가지 중 하나, 작업공간 가운데에 놓는다 */
+.ui-page { box-sizing:border-box; width:100%; min-width:0; max-width:var(--width-narrow); margin:1rem auto 0; }
 .ui-page[data-width="wide"] { max-width:var(--width-wide); }
 
 /* 제목 줄: 제목 + 오른쪽 동작 + 새로고침 */
