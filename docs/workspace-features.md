@@ -40,12 +40,12 @@
 | 상태색 | `--ok`(좋음), `--warn`(주의), `--bad`(나쁨) |
 | 분류색 | `--series-green`·`blue`·`violet`·`orange`·`pink`·`teal`·`red`·`slate`(기록 잔디 팔레트) |
 | 글자 4단계 | `--type-page`(화면 제목), `--type-body`(본문), `--type-small`(작게), `--type-label`(꼬리표) |
-| 폭 2가지 | `--width-narrow` 44rem, `--width-wide` 64rem |
+| 폭 | `--width-page`(메뉴 줄과 같은 `--shell-width` 72rem) 하나. `--width-narrow`·`--width-wide`는 같은 값을 가리키는 예전 이름 |
 | 선·눌림 | `--line`, `--edge`, `--active-surface`, 카드 모서리 `--radius-card` |
 
 | 부품 | 클래스 / 함수 |
 |---|---|
-| 화면 틀 | `.ui-page`(`data-width="wide"`) / `page()` |
+| 화면 틀 | `.ui-page` / `page()` (모든 화면이 같은 폭, `width` 옵션은 남아 있지만 폭이 같다) |
 | 제목 줄 | `.ui-page-head` / `pageHead(title, {actions, onRefresh, note})` |
 | 카드 | `.ui-card` / `card(title)` |
 | 고르기 칩 | `.ui-chips` `.ui-chip[aria-pressed]` / `chips(items, {selected, onChange})` |
@@ -59,7 +59,7 @@
 
 자기 폴더 파일만 고친다.
 
-1. 화면 제목을 `pageHead`로, 화면 폭을 `page()`(좁게/넓게)로 바꾼다.
+1. 화면 제목을 `pageHead`로, 화면 틀을 `page()`로 바꾼다.
 2. 자체 칩(`items-tabs .chip`, `timeline-chip`, `clipboard-category-chip`, `parcel-views` 등)을 `chips()`로 바꾼다.
 3. CSS의 글자 크기를 네 토큰 중 하나로, 카드를 `.ui-card`로 바꾼다.
 4. '다시 읽기' 같은 글자 버튼은 `pageHead`의 새로고침 아이콘으로 바꾼다.

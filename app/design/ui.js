@@ -16,7 +16,7 @@ export function button(text, {primary = false, onClick} = {}) {
   return node;
 }
 
-// 화면 틀: {element, head} — width는 'narrow'(기본) 또는 'wide'
+// 화면 틀. 모든 화면이 메뉴 줄과 같은 폭을 쓴다(width 옵션은 예전 호출을 위해 남겨 둠).
 export function page({className = '', width = 'narrow'} = {}) {
   const element = el('section', null, ('ui-page ' + className).trim());
   if (width === 'wide') element.dataset.width = 'wide';

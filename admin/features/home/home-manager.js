@@ -1,4 +1,5 @@
 import { homeTiles } from '../../home-tiles.js';
+import { page, pageHead, card } from '../../design/ui.js';
 
 function el(tag, text, className) {
   const n = document.createElement(tag);
@@ -11,12 +12,14 @@ function el(tag, text, className) {
 export function mountHomeManager(client) {
   let disposed = false;
   const pinned = new Set();
-  const root = el('section', null, 'home-manager workspace-section');
-  root.append(el('h1', '홈 관리'));
+  // 공통 화면 틀 + 제목 줄 + 카드
+  const root = page({className:'home-manager'});
+  const body = card(null, {className:'home-manager-card'});
+  root.append(pageHead('홈 관리').element, body);
   const status = el('p', '고정 목록을 읽는 중…', 'home-manager-status');
   status.setAttribute('role', 'status');
   const list = el('ul', null, 'home-manager-list');
-  root.append(status, list);
+  body.append(status, list);
 
   const rows = homeTiles.map(tile => {
     const item = el('li');

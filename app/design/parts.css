@@ -24,15 +24,15 @@
   --type-page: clamp(1.2rem, 2.5vw, 1.55rem);
   --type-small: .85rem;
   --type-label: .78rem;
-  /* 화면 폭 2가지 */
-  --width-narrow: 44rem;
-  --width-wide: 64rem;
+  /* 화면 폭: 메뉴 줄과 같은 폭 하나. narrow/wide는 예전 이름으로 남겨 둔 같은 값 */
+  --width-page: var(--shell-width);
+  --width-narrow: var(--width-page);
+  --width-wide: var(--width-page);
   --radius-card: 1.25rem;
 }
 
-/* 화면: 폭 두 가지 중 하나, 작업공간 가운데에 놓는다 */
-.ui-page { box-sizing:border-box; width:100%; min-width:0; max-width:var(--width-narrow); margin:1rem auto 0; }
-.ui-page[data-width="wide"] { max-width:var(--width-wide); }
+/* 화면: 모든 작업공간 화면이 메뉴 줄과 같은 폭을 쓴다(좌우 끝이 메뉴와 맞음) */
+.ui-page { box-sizing:border-box; width:100%; min-width:0; max-width:var(--width-page); margin:1rem auto 0; }
 
 /* 제목 줄: 제목 + 오른쪽 동작 + 새로고침 */
 .ui-page-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem .75rem; margin-bottom:.75rem; }
