@@ -58,21 +58,21 @@ function Art({kind}) {
 }
 
 // 홈 카드는 누르는 링크가 아니다. 나중에 카드 안에 요소를 넣는다.
-// 맨 윗줄: 에이전트 카드(한 칸), 한 칸에 쌓인 좌우로 긴 카드 세 장, 고정한 카드, 남는 칸은 빈 격자로 둔다.
+// 맨 윗줄: 에이전트 카드(두 칸), 한 칸에 쌓인 좌우로 긴 카드 세 장, 고정한 카드, 남는 칸은 빈 격자로 둔다.
 // 에이전트 카드는 말풍선과 같은 손그림 흰 테두리의 빈 자리다. 안을 채우는 기능은 아직 없다.
 const introStrips = ['포트폴리오', '소개', '기타'];
 const span = tile => tile.size === 'wide' ? 2 : 1;
 
 export default async function Home() {
   const pins = await readPins();
-  const used = 1 + 1 + pins.reduce((sum, tile) => sum + span(tile), 0);
+  const used = 2 + 1 + pins.reduce((sum, tile) => sum + span(tile), 0);
   const empty = (3 - used % 3) % 3;
   return <Shell active="홈">
     <div className="tile-frame">
       <div className="tile-grid home-top">
-        <section className="tile-agent" aria-label="에이전트">
-          <svg className="tile-agent-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <path d="M6.2,4.9 C30,2.8 62,5.6 93.4,3.4 C96.6,3.4 97.4,6.6 97.1,11.4 C96.2,38 98.1,64 96.5,92.2 C96.4,96 94.2,97 90.6,96.5 C62,95.2 34,97.9 9.4,96.2 C5.1,96.3 3.4,93.8 3.6,89.1 C4.5,62 2.5,34 3.4,9.7 C3.5,6.2 4.1,5 6.2,4.9 Z"/>
+        <section className="tile-wide tile-agent" aria-label="에이전트">
+          <svg className="tile-agent-shape" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path d="M6.5,4.8 C48,2.6 112,5.4 192.6,3.2 C196.8,3.3 197.6,6.4 197.2,11.5 C196.4,38 198.2,64 196.6,92.4 C196.5,96.2 193.8,97.1 189.5,96.6 C130,95.4 70,97.8 9.8,96.1 C5.2,96.3 3.4,93.9 3.6,89.2 C4.4,62 2.6,34 3.4,9.6 C3.5,6.1 4.2,4.9 6.5,4.8 Z"/>
           </svg>
         </section>
         <div className="tile-strips">
