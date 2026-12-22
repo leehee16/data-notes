@@ -48,7 +48,9 @@ a { color: inherit; text-underline-offset: .25em; }
 .reply-box[data-open] .reply-open { opacity: 0; pointer-events: none; }
 .reply-worm { position: absolute; left: 1.7rem; top: 1.2rem; width: 2.2rem; height: .9rem; margin: -.45rem 0 0 -1.1rem; overflow: visible; }
 .reply-worm-line { fill: none; stroke: var(--accent); stroke-width: 2.2px; stroke-linecap: round; stroke-linejoin: round; }
-@keyframes reply-worm { from { transform: translateX(0); } to { transform: translateX(8px); } }
+/* 닫힌 칸은 크게 둥근 손그림, 펼치면 지금 상자 모양으로 바뀐다. */
+.reply-box[data-open] .reply-pill, .reply-box:not([data-open]) .reply-panel { opacity: 0; }
+/* 펼친 칸은 꼬리 없는 말풍선(B안 몸통): 오른쪽 아래가 가장 둥글다. */
 .reply-content { position: absolute; top: 0; left: 0; width: var(--reply-w, 22rem); display: grid; gap: .7rem; padding: .9rem 1rem 1rem; opacity: 0; visibility: hidden; }
 .reply-content .greeting-chips, .reply-content .greeting-full { padding-right: 2.4rem; }
 .reply-box[data-open] .reply-content { opacity: 1; visibility: visible; }
@@ -58,7 +60,8 @@ a { color: inherit; text-underline-offset: .25em; }
 .hand-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .hand-shape path { fill: var(--bg); stroke: var(--accent); stroke-width: 2.6px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 @media (prefers-reduced-motion: no-preference) {
-  .reply-box:not([data-open]):not([data-seen]) .reply-worm-line { animation: reply-worm 1.6s linear infinite; }
+  .reply-pill, .reply-panel { transition: opacity .12s .26s; }
+  .reply-box[data-open] .reply-pill, .reply-box[data-open] .reply-panel { transition: opacity .1s; }
   .reply-box { transition: width .34s cubic-bezier(.2,.8,.3,1), height .34s cubic-bezier(.2,.8,.3,1), left .34s cubic-bezier(.2,.8,.3,1), transform .34s; }
   .reply-open { transition: opacity .14s; }
   .reply-content { transition: opacity .14s, visibility 0s .14s; }
@@ -72,7 +75,8 @@ a { color: inherit; text-underline-offset: .25em; }
 .greeting-chip { position: relative; min-height: 40px; padding: .4rem 1rem; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--type-meta); font-weight: 600; cursor: pointer; }
 .greeting-chip > span { position: relative; }
 .greeting-chip:hover .hand-shape path, .greeting-chip:focus-visible .hand-shape path { fill: var(--field); }
-.greeting-reply { position: relative; display: flex; align-items: center; min-height: 44px; padding: .2rem 1rem; }
+/* 입력칸: 양끝을 크게 둥글리고, 말풍선 오른쪽 아래 곡선에 붙지 않게 오른쪽을 조금 줄인다. */
+.greeting-reply { position: relative; display: flex; align-items: center; min-height: 44px; margin-right: 1.4rem; padding: .2rem 1.1rem; }
 .greeting-reply input { position: relative; width: 100%; min-width: 0; padding: .35rem 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1rem; outline: none; }
 .greeting-reply:focus-within .hand-shape path { stroke-width: 3.2px; }
 @keyframes greeting-pop { from { opacity: 0; transform: translateX(-6px) rotate(-1.5deg) scale(.85); } to { opacity: 1; transform: rotate(-1.5deg); } }
