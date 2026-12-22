@@ -2,31 +2,28 @@
   display:flex; flex-wrap:wrap; align-items:center; gap:.4rem;
 }
 .draft-manager-toolbar { justify-content:space-between; }
-.draft-manager-filters { display:grid; grid-template-columns:2fr repeat(3,minmax(0,1fr)); gap:.75rem; margin-block:1.15rem .65rem; }
+.draft-manager-filters { display:grid; grid-template-columns:2fr repeat(3,minmax(0,1fr)); gap:.75rem; margin-block:1rem .65rem; }
 .draft-manager-filters .field { margin:0; min-width:0; }
 .draft-manager-filters .control { min-width:0; }
 .draft-manager-status,.draft-count,.draft-empty,.draft-meta-hint { font-size:var(--type-small); color:var(--quiet); }
 .draft-count { margin:.25rem 0; }
 .draft-count:empty { display:none; }
-.draft-rows { list-style:none; padding:0; margin:.4rem 0 1rem; }
+.draft-rows { list-style:none; padding:0; margin:.4rem 0 0; }
 .draft-row {
   display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1rem; align-items:start;
   padding:.85rem 0; border-top:1px solid var(--line);
 }
-.draft-row:last-child { border-bottom:1px solid var(--line); }
+.draft-row:first-child { border-top:0; }
 .draft-row-title {
   display:block; width:fit-content; max-width:100%; text-align:left; padding:0;
   background:none; color:var(--ink); border:0; font:inherit; font-weight:650; overflow-wrap:anywhere;
 }
 button.draft-row-title { cursor:pointer; }
 button.draft-row-title:hover { text-decoration:underline; }
-.draft-row-title:focus-visible,.draft-chip:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+.draft-row-title:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
 .draft-row-labels { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin-top:.35rem; }
-.draft-chip {
-  border:0; font:inherit; font-size:var(--type-label); color:var(--ink); background:var(--panel);
-  border-radius:var(--radius-pill); min-height:1.6rem; padding:.15rem .5rem; cursor:pointer; max-width:100%; overflow-wrap:anywhere;
-}
-.draft-chip:hover { text-decoration:underline; }
+/* 주제·태그 칩은 공통 ui-chip. 여기서는 작은 글자와 긴 이름 줄바꿈만 */
+.draft-chip { font-size:var(--type-label); min-height:1.6rem; padding:.15rem .55rem; max-width:100%; overflow-wrap:anywhere; }
 .draft-unclassified,.draft-row time { color:var(--quiet); font-size:var(--type-label); }
 .draft-row-side { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.55rem .9rem; }
 .draft-row time { white-space:nowrap; }
@@ -39,7 +36,10 @@ button.draft-row-title:hover { text-decoration:underline; }
 .draft-meta h2 { margin:0; font-size:var(--type-body); }
 .draft-meta-context { color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
 .draft-meta-actions { justify-content:flex-end; margin-top:.9rem; }
-.draft-back { margin-top:.25rem; }
+.draft-back { margin-bottom:.75rem; }
+/* 작업공간 글 관리: 쓰는 칸은 ui-card라 위 여백·미리보기 제목만 맞춘다 */
+.ui-page.workspace-draft #editor.ui-card { margin-top:0; }
+.ui-page.workspace-draft #editor h2 { font-size:var(--type-body); margin:1.25rem 0 .5rem; }
 @media (max-width:42rem) {
   .draft-manager-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .draft-manager-filters .field:first-child { grid-column:1/-1; }
@@ -60,5 +60,5 @@ button.draft-row-title:hover { text-decoration:underline; }
 .compose-back { min-height:44px; }
 .compose-draft { margin-top:0; }
 .draft-unsaved-note { color:var(--quiet); font-size:var(--type-small); margin:.65rem 0; }
-/* 글을 여는 동안에는 제목 줄의 새 글·새로고침을 숨긴다(draft-editor가 hidden을 단다). */
+/* 글을 여는 동안에는 위 오른쪽의 새 글(+)·새로고침을 숨긴다(draft-editor가 hidden을 단다). */
 .workspace-draft .ui-page-head-actions[hidden] { display:none; }

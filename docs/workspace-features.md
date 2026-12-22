@@ -46,7 +46,7 @@
 | 부품 | 클래스 / 함수 |
 |---|---|
 | 화면 틀 | `.ui-page` / `page()` (모든 화면이 같은 폭, `width` 옵션은 남아 있지만 폭이 같다) |
-| 제목 줄 | `.ui-page-head` / `pageHead(title, {actions, onRefresh, note})` |
+| 위 오른쪽 버튼 줄 | `.ui-page-head` / `pageHead(title, {actions, onRefresh})` — 화면 이름은 읽기 프로그램용으로만 남고 보이지 않는다. 설명 문구(note)는 쓰지 않는다 |
 | 카드 | `.ui-card` / `card(title)` |
 | 고르기 칩 | `.ui-chips` `.ui-chip[aria-pressed]` / `chips(items, {selected, onChange})` |
 | 상태 글자·점 | `.ui-status[data-tone]`, `.ui-dot` / `status()`, `dot(color)` |
@@ -59,7 +59,7 @@
 
 자기 폴더 파일만 고친다.
 
-1. 화면 제목을 `pageHead`로, 화면 틀을 `page()`로 바꾼다.
+1. 화면 틀을 `page()`로, 위 오른쪽 버튼(추가·새로고침)을 `pageHead`로 바꾼다.
 2. 자체 칩(`items-tabs .chip`, `timeline-chip`, `clipboard-category-chip`, `parcel-views` 등)을 `chips()`로 바꾼다.
 3. CSS의 글자 크기를 네 토큰 중 하나로, 카드를 `.ui-card`로 바꾼다.
 4. '다시 읽기' 같은 글자 버튼은 `pageHead`의 새로고침 아이콘으로 바꾼다.

@@ -42,7 +42,7 @@ function setChoices(control, label, values) {
 export function mountDraftManager(client, owner, openDraft, head) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let trash = false, page = 0, mutation = false, focusAfter = null;
-  const root = el('section', null, 'draft-manager');
+  const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','임시글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
   const tabs = el('div', null, 'ui-chips draft-manager-tabs');
@@ -204,7 +204,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
     }
     const labels = el('div',null,'draft-row-labels');
     const label = (value,control) => {
-      const b = button(value,'draft-chip');
+      const b = button(value,'ui-chip draft-chip');
       b.onclick = () => { control.value = value; reset(); };
       return b;
     };
