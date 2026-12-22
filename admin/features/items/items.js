@@ -303,7 +303,8 @@ export function mountItems(client) {
     const tags = textInput((product.tags ?? []).join(', '));
     const desc = textInput(product.description, 300);
     const model = textInput(product.model, 120);
-    const kind = select(KINDS, product.kind_hint ?? 'durable', '종류');
+    // 물건 카드에서 열면 종류는 이 물건의 종류(바꾸면 소유·소비재 탭도 같이 옮겨진다).
+    const kind = select(KINDS, (item ? item.kind : product.kind_hint) ?? 'durable', '종류');
     const sizeValue = textInput(product.size_value != null ? String(+Number(product.size_value)) : '', 12);
     sizeValue.inputMode = 'decimal';
     const sizeUnit = select([['g', 'g'], ['ml', 'ml']], product.size_unit ?? 'g', '단위');
@@ -346,7 +347,7 @@ export function mountItems(client) {
         await run(client.from('item_products').update(patch).eq('id', product.id).abortSignal(signal));
         Object.assign(product, patch);
         if (item) {
-          const itemPatch = {owned_on: ownedOn.value || null, gone_reason: reason.value.trim() || null, tags: splitList(myTags.value)};
+          const itemPatch = {kind: kind.value, owned_on: ownedOn.value || null, gone_reason: reason.value.trim() || null, tags: splitList(myTags.value)};
           await run(client.from('items').update(itemPatch).eq('id', item.id).abortSignal(signal));
           Object.assign(item, itemPatch);
         }
