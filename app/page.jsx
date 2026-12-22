@@ -58,22 +58,34 @@ function Art({kind}) {
   }
 }
 
+// 맨 윗줄: 소개 카드(세 칸) 다음에 고정한 카드, 남는 칸은 빈 격자로 둔다.
+const introStrips = ['포트폴리오', '소개', '기타'];
+const span = tile => tile.size === 'wide' ? 2 : 1;
+
 export default async function Home() {
   const pins = await readPins();
+  const used = 1 + pins.reduce((sum, tile) => sum + span(tile), 0);
+  const empty = (3 - used % 3) % 3;
   return <Shell active="홈">
-    {pins.length > 0 && <section className="home-pins" aria-label="고정한 전시">
-      {pins.map(tile => <Link key={tile.key} className="tile tile-pinned" href={tile.href}>
-        <span className="tile-pin">고정</span>
-        <span className="tile-name">{tile.name}</span>
-        <span className={`tile-pinned-art art-${tile.size || 'square'}`} aria-hidden="true"><Art kind={tile.key}/></span>
-      </Link>)}
-    </section>}
     <h1 className="home-title">호진의 작업공간</h1>
-    <div className="tile-frame"><div className="tile-grid">
-      {homeTiles.map(tile => <Link key={tile.key} className={`tile${tile.size ? ' tile-' + tile.size : ''}`} href={tile.href}>
-        <span aria-hidden="true"><Art kind={tile.key}/></span>
-        <span className="tile-name">{tile.name}</span>
-      </Link>)}
-    </div></div>
+    <div className="tile-frame">
+      <div className="tile-grid home-top">
+        <div className="tile tile-strips">
+          {introStrips.map(name => <span key={name} className="tile-strip">{name}</span>)}
+        </div>
+        {pins.map(tile => <Link key={tile.key} className={`tile tile-pinned${tile.size === 'wide' ? ' tile-wide' : ''}`} href={tile.href}>
+          <span className="tile-pin">고정</span>
+          <span aria-hidden="true"><Art kind={tile.key}/></span>
+          <span className="tile-name">{tile.name}</span>
+        </Link>)}
+        {repeat(empty, i => <span key={i} className="tile tile-empty" aria-hidden="true"/>)}
+      </div>
+      <div className="tile-grid">
+        {homeTiles.map(tile => <Link key={tile.key} className={`tile${tile.size ? ' tile-' + tile.size : ''}`} href={tile.href}>
+          <span aria-hidden="true"><Art kind={tile.key}/></span>
+          <span className="tile-name">{tile.name}</span>
+        </Link>)}
+      </div>
+    </div>
   </Shell>;
 }
