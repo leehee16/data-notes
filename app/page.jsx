@@ -74,6 +74,13 @@ export default async function Home() {
           <svg className="tile-agent-shape" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
             <path d="M6.5,4.8 C48,2.6 112,5.4 192.6,3.2 C196.8,3.3 197.6,6.4 197.2,11.5 C196.4,38 198.2,64 196.6,92.4 C196.5,96.2 193.8,97.1 189.5,96.6 C130,95.4 70,97.8 9.8,96.1 C5.2,96.3 3.4,93.9 3.6,89.2 C4.4,62 2.6,34 3.4,9.6 C3.5,6.1 4.2,4.9 6.5,4.8 Z"/>
           </svg>
+          {/* 떠 있는 유리 느낌의 채팅 입력창. 아직 화면만 있고 보내는 곳은 없다. */}
+          <div className="agent-chat">
+            <input className="agent-chat-input" type="text" aria-label="에이전트에게 말 걸기" placeholder="말 걸기" autoComplete="off"/>
+            <button className="agent-chat-send" type="button" aria-label="보내기">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+            </button>
+          </div>
         </section>
         <div className="tile-strips">
           {introStrips.map(name => <span key={name} className="tile-strip">{name}</span>)}
