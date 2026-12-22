@@ -1,4 +1,4 @@
-import { groupByCategory, categoryOf, loadCategories, loadInsights, uncategorized } from './clipboard-data.js';
+import { categoryOf, categoryTabs, rowsIn, loadCategories, loadInsights, uncategorized } from './clipboard-data.js';
 import { createCategoryDialog } from './clipboard-categories.js';
 import { createRefreshButton } from '../../design/refresh-button.js';
 import { pageHead } from '../../design/ui.js';
@@ -22,7 +22,7 @@ const updatedTime = new Intl.DateTimeFormat('ko-KR', {
 });
 // 대시보드 카드는 안에서 스크롤해 최근 항목을 더 봄
 const dashboardPageSize = 20;
-// 클립보드 화면은 분류별로 묶어 한 번에 보여 줌
+// 클립보드 화면은 분류별로 골라 볼 수 있게 한 번에 읽음
 const screenLimit = 500;
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
@@ -218,8 +218,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   const pageTitle = quick ? pageHead('클립보드', {actions:[updated, refreshButton.element]}) : null;
   (pageTitle?.heading ?? title).id = 'clipboard-heading';
 
-  // 목록 상자: 화면에서는 분류별 묶음(h3 + ul)이, 대시보드에서는 ul 하나가 들어간다.
-  const list = node('div', null, 'clipboard-groups');
+  // 목록 상자: 화면에서는 왼쪽 분류 목록 + 항목 ul, 대시보드에서는 ul 하나가 들어간다.
+  const list = node('div', null, 'clipboard-body');
   const listStatus = node('p', '저장한 항목을 불러오는 중입니다.', 'clipboard-list-status');
   listStatus.setAttribute('role', 'status');
   const copyMessage = node('p', null, 'clipboard-copy-message');
@@ -230,7 +230,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   scroll.append(listStatus, copyMessage, list);
 
   // 보기: 전체(all) · 보관함(archive) · 휴지통(trash) · 휴지통의 보관본(archive-trash)
-  let mode = 'all', term = '', categories = [], categoryDialog, setView = () => {};
+  // selected: 왼쪽에서 고른 분류. null은 전체, ''은 분류 전
+  let mode = 'all', term = '', categories = [], selected = null, latest = [], categoryDialog, setView = () => {};
   const detail = quick ? createDetail() : null;
   if (quick) {
     const search = node('input', null, 'control clipboard-search');
@@ -247,26 +248,26 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     });
     const viewName = node('h2', null, 'clipboard-view-name');
     const back = link('← 전체', () => setView('all'));
-    const manage = link('분류 관리', () => categoryDialog.open());
     const archiveLink = link('보관함', () => setView('archive'));
     const trashLink = link('휴지통', () => setView('trash'));
     const originalTrash = link('원문', () => setView('trash'));
     const archiveTrash = link('보관본', () => setView('archive-trash'));
     const bar = node('div', null, 'clipboard-viewbar');
-    bar.append(back, viewName, originalTrash, archiveTrash, manage, archiveLink, trashLink);
+    bar.append(back, viewName, originalTrash, archiveTrash, archiveLink, trashLink);
     categoryDialog = createCategoryDialog(client, {getCategories:() => categories, onChange:async () => {
       categories = await loadCategories(client, AbortSignal.timeout(10000));
       refresh();
     }});
     setView = next => {
       mode = next;
+      selected = null;
       const inTrash = next === 'trash' || next === 'archive-trash';
       back.hidden = viewName.hidden = next === 'all';
       viewName.textContent = inTrash ? '휴지통' : next === 'archive' ? '보관함' : '';
       originalTrash.hidden = archiveTrash.hidden = !inTrash;
       originalTrash.setAttribute('aria-pressed', String(next === 'trash'));
       archiveTrash.setAttribute('aria-pressed', String(next === 'archive-trash'));
-      manage.hidden = archiveLink.hidden = trashLink.hidden = next !== 'all';
+      archiveLink.hidden = trashLink.hidden = next !== 'all';
       resetList();
       refresh();
     };
@@ -321,6 +322,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     top.append(heading, action('닫기', () => { if (!busy) dialog.close(); }));
     const edit = node('form', null, 'clipboard-edit');
     const titleInput = node('input', null, 'control');
+    titleInput.name = 'title';
     titleInput.maxLength = 60;
     const category = node('select', null, 'control');
     const content = node('textarea', null, 'control clipboard-edit-input');
@@ -693,8 +695,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     const body = node('span', null, 'clipboard-row-body');
     const meta = node('span', null, 'clipboard-row-meta');
     meta.append(stamp);
-    // 분류 묶음 제목이 없는 보기(대시보드·휴지통)에서는 분류를 시간 옆에 적음
-    if (!quick || mode === 'trash' || mode === 'archive-trash') {
+    // 분류 하나를 골라 본 게 아니면(전체·대시보드·휴지통) 분류를 시간 옆에 적음
+    if (!quick || selected === null) {
       const category = categoryOf(row, categories);
       if (category) meta.append(node('span', category.name, 'clipboard-source'));
     }
@@ -725,10 +727,37 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     return entry;
   }
 
+  // 왼쪽 분류 목록. 누르면 다시 읽지 않고 그 분류만 그린다.
+  function createSide(rows) {
+    const side = node('nav', null, 'clipboard-side');
+    side.setAttribute('aria-label', '분류');
+    for (const tab of categoryTabs(rows, categories, selected)) {
+      const button = node('button', null, 'clipboard-side-item');
+      button.type = 'button';
+      button.dataset.key = tab.key ?? '*';
+      button.setAttribute('aria-current', String(tab.key === selected));
+      button.append(node('span', tab.name, 'clipboard-side-name'), node('span', String(tab.count), 'clipboard-side-count'));
+      button.addEventListener('click', () => {
+        if (selected === tab.key) return;
+        selected = tab.key;
+        render(latest);
+        list.querySelector(`.clipboard-side-item[data-key="${CSS.escape(tab.key ?? '*')}"]`)?.focus({preventScroll:true});
+      });
+      side.append(button);
+    }
+    if (mode === 'all') side.append(link('분류 관리', () => categoryDialog.open()));
+    return side;
+  }
+
   function render(rows) {
+    latest = rows;
     const visible = rows.filter(row => !pendingTrash.has(row.id));
+    const split = quick && (mode === 'all' || mode === 'archive');
+    // 지운 분류를 고른 채였으면 전체로
+    if (selected && !categories.some(c => c.key === selected)) selected = null;
+    const shownRows = split ? rowsIn(visible, categories, selected) : visible;
     // 바뀐 것이 없으면 다시 그리지 않음 (밀던 줄·복사 표시가 풀리지 않게)
-    const next = JSON.stringify([mode, categories.map(c => [c.key, c.name]), visible.map(row =>
+    const next = JSON.stringify([mode, selected, categories.map(c => [c.key, c.name]), visible.map(row =>
       [row.id, row.content, row.updated_at, row.deleted_at, row.archived, row.insight?.category, row.insight?.title])]);
     if (next !== shown) {
       shown = next;
@@ -738,21 +767,14 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       copyMessage.textContent = '';
       for (const observer of swipeObservers) observer.disconnect();
       swipeObservers.clear();
-      const listOf = (entries, label) => {
-        const ul = node('ul', null, 'clipboard-list');
-        if (label) ul.setAttribute('aria-label', label);
-        ul.append(...entries.map(createRow));
-        return ul;
-      };
-      if (quick && (mode === 'all' || mode === 'archive')) {
-        list.replaceChildren(...groupByCategory(visible, categories).map(group => {
-          const section = node('section', null, 'clipboard-group');
-          const heading = node('h3', group.name, 'clipboard-group-name');
-          heading.append(node('span', String(group.rows.length), 'clipboard-group-count'));
-          section.append(heading, listOf(group.rows, group.name));
-          return section;
-        }));
-      } else list.replaceChildren(listOf(visible));
+      const entries = node('ul', null, 'clipboard-list');
+      entries.append(...shownRows.map(createRow));
+      if (split) {
+        const main = node('div', null, 'clipboard-main');
+        main.append(entries);
+        if (visible.length && !shownRows.length) main.append(node('p', '이 분류에는 항목이 없습니다.', 'clipboard-list-status'));
+        list.replaceChildren(createSide(visible), main);
+      } else list.replaceChildren(entries);
       alignTracks();
     }
     listStatus.textContent = visible.length ? '' : term ? '검색 결과가 없습니다.' :
@@ -865,6 +887,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         else if (field.value.startsWith(content)) field.value = field.value.slice(content.length).replace(/^\n+/, '');
         message.dataset.kind = 'success';
         message.textContent = field.value ? '저장했습니다. 남은 입력은 Enter로 저장하세요.' : '저장했습니다.';
+        selected = null;
         refresh();
       }
     } catch {

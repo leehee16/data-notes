@@ -24,11 +24,19 @@ export async function loadCategories(client, signal) {
 
 export const categoryOf = (row, categories) => categories.find(c => c.key === row.insight?.category) ?? null;
 
-// 분류별 묶음. '분류 전'(분류가 없거나 지운 분류)이 맨 위, 그다음 만든 순서. 빈 묶음은 뺀다.
-// 묶음 안 순서는 들어온 순서(최신순) 그대로.
-export function groupByCategory(rows, categories) {
-  const groups = [{key:'', name:uncategorized, rows:[]}, ...categories.map(c => ({key:c.key, name:c.name, rows:[]}))];
-  const byKey = new Map(groups.map(group => [group.key, group]));
-  for (const row of rows) (byKey.get(row.insight?.category) ?? groups[0]).rows.push(row);
-  return groups.filter(group => group.rows.length);
+// 왼쪽 분류 목록. key null은 '전체', ''은 '분류 전'(분류가 없거나 지운 분류). 만든 분류는 0건이어도 보인다.
+// '분류 전'은 항목이 있거나 고른 상태일 때만 보인다.
+export function categoryTabs(rows, categories, selected = null) {
+  const counts = new Map();
+  for (const row of rows) {
+    const key = categoryOf(row, categories)?.key ?? '';
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const tabs = [{key:null, name:'전체', count:rows.length}];
+  if (counts.has('') || selected === '') tabs.push({key:'', name:uncategorized, count:counts.get('') ?? 0});
+  return tabs.concat(categories.map(c => ({key:c.key, name:c.name, count:counts.get(c.key) ?? 0})));
 }
+
+// 고른 분류의 항목. 들어온 순서(최신순) 그대로.
+export const rowsIn = (rows, categories, selected) => selected === null ? rows
+  : rows.filter(row => (categoryOf(row, categories)?.key ?? '') === selected);
