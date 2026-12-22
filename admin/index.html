@@ -33,6 +33,7 @@ permalink: /admin/
 </head><body{% if site.next_app %} data-app="next"{% endif %} data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
 {% if site.next_app %}
 <script type="module" src="{{ '/brand-gaze.js' | relative_url }}"></script>
+<script type="module" src="{{ '/site-menu.js' | relative_url }}"></script>
 {{ site.header_html }}
 <main class="wrap admin-main" id="content" tabindex="-1"><div class="login-intro"><h1><span class="signed-out">로그인</span><span class="signed-in">글 쓰기</span></h1><p class="login-caption signed-out">내 작업공간</p></div>
 {% else %}
