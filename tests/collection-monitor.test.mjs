@@ -90,3 +90,19 @@ test('a canceled or waiting latest run is not shown as healthy, and the last suc
   assert.equal(failed.state, 'failed');
   assert.equal(failed.successAt, now - 5 * 60000);
 });
+
+import {orderByLatest, stateText} from '../admin/features/collection/collection-sources.js';
+
+test('rows show how long ago, with a word only for problems, newest first', () => {
+  const at = minutes => now - minutes * 60000;
+  assert.equal(stateText({state:'fresh', checkedAt:at(0)}, now), '방금');
+  assert.equal(stateText({state:'ok', checkedAt:at(3)}, now), '3분 전');
+  assert.equal(stateText({state:'stale', checkedAt:at(5), successAt:at(180)}, now), '지연 · 3시간 전');
+  assert.equal(stateText({state:'failed', checkedAt:at(5), successAt:at(3000)}, now), '실패 · 5분 전');
+  assert.equal(stateText({state:'missing', checkedAt:null}, now), '기록 없음');
+  const order = orderByLatest([
+    {name:'old', state:'stale', checkedAt:at(3000)}, {name:'none', state:'missing', checkedAt:null},
+    {name:'new', state:'fresh', checkedAt:at(1)}, {name:'mid', state:'failed', checkedAt:at(30)},
+  ]).map(r => r.name);
+  assert.deepEqual(order, ['new','mid','old','none']);
+});

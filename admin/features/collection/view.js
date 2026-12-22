@@ -118,7 +118,7 @@ export function mountCollection({client, owner}) {
   }};
 }
 
-// 대시보드 카드: 모델 한도(작은 칸)와 데이터 수집 관제 요약(넓은 칸). 한 번 읽어 두 카드에 같이 그린다.
+// 대시보드 카드: 모델 한도와 데이터 수집 관제 요약(각 한 칸). 한 번 읽어 두 카드에 같이 그린다.
 export function dashboardWidgets({client, owner, hrefOf}) {
   let alive = true;
   let refreshing = false;
@@ -174,7 +174,7 @@ export function dashboardWidgets({client, owner, hrefOf}) {
   return {
     widgets:[
       {key:'quota', order:10, name:'모델 한도', element:card.element, tile:true},
-      {key:'collection', order:30, name:'데이터 수집 관제', element:summary.element, wide:true},
+      {key:'collection', order:30, name:'데이터 수집 관제', element:summary.element, tile:true},
     ],
     dispose() {
       alive = false;

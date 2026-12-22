@@ -68,6 +68,34 @@ export function pipelineCollectionSources({inventory = [], latest = new Map(), l
   });
 }
 
+// 줄에 보이는 시각: 실패면 그 실행 시각, 아니면 마지막 성공(없으면 마지막 확인) 시각.
+export function lastAt(row) {
+  return (row.state === 'failed' ? row.checkedAt : row.successAt ?? row.checkedAt) ?? null;
+}
+
+export function ago(ts, now = Date.now()) {
+  const minutes = Math.floor((now - ts) / minute);
+  if (minutes < 1) return '방금';
+  if (minutes < 60) return minutes + '분 전';
+  if (minutes < 1440) return Math.floor(minutes / 60) + '시간 전';
+  return Math.floor(minutes / 1440) + '일 전';
+}
+
+// 잘 될 때는 시각만, 문제가 있으면 앞에 그 말을 붙인다. 색은 data-state가 정한다.
+const stateWords = {delayed:'지연', stale:'지연', failed:'실패', canceled:'취소', waiting:'대기', inactive:'비활성'};
+
+export function stateText(row, now = Date.now()) {
+  const ts = lastAt(row);
+  if (ts === null || row.state === 'running' || row.state === 'loading') return stateNames[row.state] ?? stateNames.unknown;
+  const word = stateWords[row.state];
+  return (word ? word + ' · ' : '') + ago(ts, now);
+}
+
+// 가장 최근에 갱신된 것부터. 시각이 없는 줄은 맨 뒤.
+export function orderByLatest(rows) {
+  return [...rows].sort((a, b) => (lastAt(b) ?? -Infinity) - (lastAt(a) ?? -Infinity) || a.name.localeCompare(b.name, 'ko'));
+}
+
 // Problems first, then healthy jobs, each group by name.
 export function orderCollectionRows(rows) {
   const rank = state => {
