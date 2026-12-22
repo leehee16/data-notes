@@ -1,4 +1,4 @@
-import { createRefreshButton } from '../../design/refresh-button.js';
+import { card, chips, page, pageHead } from '../../design/ui.js';
 
 function el(tag, text, className) {
   const n = document.createElement(tag);
@@ -83,10 +83,10 @@ export function mountParcelTracker(client) {
   const controller = new AbortController();
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
-  const root = el('section', null, 'parcel-tracker workspace-section');
-  const head = el('div', null, 'parcel-head');
-  const refresh = createRefreshButton('택배 목록 새로고침');
-  head.append(el('h1', '택배 추적'), refresh.element);
+  // 공통 화면 틀(좁게) 안에 제목 줄(제목·새로고침)과 카드 하나
+  const root = page({className:'parcel-tracker'});
+  const head = pageHead('택배 추적', {onRefresh:() => void load(true), refreshLabel:'택배 목록 새로고침'});
+  const body = card(null, {className:'parcel-card'});
 
   const form = el('form', null, 'parcel-form');
   const input = el('input', null, 'control'), check = el('input'), label = el('label', null, 'parcel-autostart'), submit = el('button', '조회', 'button');
@@ -98,20 +98,21 @@ export function mountParcelTracker(client) {
   status.setAttribute('role', 'status');
   const bar = el('div', null, 'parcel-bar');
   const counts = el('span', null, 'parcel-counts');
-  const views = el('div', null, 'clipboard-views parcel-views');
-  const allTab = button('전체', () => changeMode('all'));
-  const trashTab = button('휴지통', () => changeMode('trash'));
-  allTab.setAttribute('aria-pressed', 'true'); trashTab.setAttribute('aria-pressed', 'false'); trashTab.hidden = true;
-  views.append(allTab, trashTab);
-  bar.append(counts, views);
+  // 보기 버튼(전체·휴지통): 공통 칩
+  const views = chips([{value:'all', label:'전체'}, {value:'trash', label:'휴지통'}], {label:'택배 보기', onChange:value => changeMode(value)});
+  views.element.classList.add('parcel-views');
+  const trashTab = views.element.querySelector('[data-value="trash"]');
+  trashTab.hidden = true;
+  bar.append(counts, views.element);
   const list = el('div', null, 'parcel-list');
 
-  const undoBar = el('div', null, 'clipboard-undo'), undoText = el('span', null, 'clipboard-undo-text');
+  const undoBar = el('div', null, 'parcel-undo'), undoText = el('span', null, 'parcel-undo-text');
   undoText.setAttribute('role', 'status');
   undoBar.append(undoText, button('되돌리기', () => cancelMove()));
   undoBar.hidden = true;
 
-  root.append(head, form, status, bar, list, undoBar);
+  body.append(form, status, bar, list);
+  root.append(head.element, body, undoBar);
 
   function say(text, error = false) { status.textContent = text; status.toggleAttribute('data-error', error); }
   async function call(op) { const r = await op; if (r.error) throw r.error; return r.data; }
@@ -148,7 +149,7 @@ export function mountParcelTracker(client) {
     if (controller.signal.aborted) return;
     if (loading) { refreshAgain = true; return; }
     loading = true;
-    refresh.setBusy(true);
+    head.setBusy(true);
     try {
       rows = await fetchRows();
       if (disposed) return;
@@ -158,7 +159,7 @@ export function mountParcelTracker(client) {
       if (!controller.signal.aborted) say('목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.', true);
     } finally {
       loading = false;
-      refresh.setBusy(false);
+      head.setBusy(false);
       if (refreshAgain) { refreshAgain = false; void load(true); }
     }
   }
@@ -166,8 +167,7 @@ export function mountParcelTracker(client) {
   function changeMode(next) {
     if (mode === next) return;
     mode = next;
-    allTab.setAttribute('aria-pressed', String(next === 'all'));
-    trashTab.setAttribute('aria-pressed', String(next === 'trash'));
+    views.set(next);
     draw(true);
   }
 
@@ -204,7 +204,7 @@ export function mountParcelTracker(client) {
       if (extra) top.append(extra);
       box.append(top);
     }
-    const ul = el('ul', null, 'clipboard-list parcel-rows');
+    const ul = el('ul', null, 'parcel-rows');
     ul.append(...items.map(render));
     box.append(ul);
     return box;
@@ -218,7 +218,7 @@ export function mountParcelTracker(client) {
     const {selected, events, last, carrier, at} = parcelSummary(row);
     const trashed = Boolean(row.deleted_at);
     const stamp = trashed ? row.deleted_at : at;
-    const entry = el('li', null, 'clipboard-row parcel-row');
+    const entry = el('li', null, 'parcel-row');
     entry.dataset.rowId = row.id;
     entry.dataset.state = row.state;
     const line = el('div', null, 'parcel-line');
@@ -260,18 +260,18 @@ export function mountParcelTracker(client) {
     fillDetail(detail, row, selected, events, trashed);
 
     if (trashed) {
-      const back = button(null, () => void restore(row, back), 'clipboard-archive-action parcel-restore');
+      const back = button(null, () => void restore(row, back), 'parcel-icon-action parcel-restore');
       back.title = '되살리기';
       back.setAttribute('aria-label', `${row.number} 되살리기`);
-      back.append(icon('clipboard-archive-icon', restoreIcon));
+      back.append(icon('parcel-icon', restoreIcon));
       line.append(back);
     } else if (trashSupported) {
       // 컴퓨터: 마우스를 올리면 휴지통 아이콘 / 터치: 오른쪽으로 밀기
-      const hover = el('span', null, 'clipboard-hover-actions');
-      const bin = button(null, () => queueTrash(row), 'clipboard-archive-action');
+      const hover = el('span', null, 'parcel-hover-actions');
+      const bin = button(null, () => queueTrash(row), 'parcel-icon-action');
       bin.title = '휴지통';
       bin.setAttribute('aria-label', `${row.number} 휴지통으로`);
-      bin.append(icon('clipboard-archive-icon', trashIcon));
+      bin.append(icon('parcel-icon', trashIcon));
       hover.append(bin);
       line.append(hover);
       wrapSwipe(entry, line, main, row);
@@ -343,25 +343,25 @@ export function mountParcelTracker(client) {
 
   // 밀어서 휴지통(오른쪽으로 밀기): 행마다 가로 스크롤 트랙 [휴지통 | 내용]
   function alignTrack(track) {
-    const content = track.querySelector('.clipboard-swipe-content');
+    const content = track.querySelector('.parcel-swipe-content');
     if (content && !track.hasAttribute('data-committed')) track.scrollLeft = content.offsetLeft;
   }
   const trackResize = 'ResizeObserver' in window
-    ? new ResizeObserver(() => { for (const t of list.querySelectorAll('.clipboard-swipe-track')) alignTrack(t); }) : null;
+    ? new ResizeObserver(() => { for (const t of list.querySelectorAll('.parcel-swipe-track')) alignTrack(t); }) : null;
   trackResize?.observe(list);
 
   function wrapSwipe(entry, line, main, row) {
-    const track = el('div', null, 'clipboard-swipe-track');
+    const track = el('div', null, 'parcel-swipe-track');
     track.dataset.noPageSwipe = '';
-    const content = el('div', null, 'clipboard-swipe-content');
-    const side = el('div', null, 'clipboard-swipe-side');
+    const content = el('div', null, 'parcel-swipe-content');
+    const side = el('div', null, 'parcel-swipe-side');
     side.dataset.op = 'trash';
     side.setAttribute('aria-hidden', 'true');
-    side.append(icon('clipboard-swipe-icon', trashIcon), el('span', '휴지통'));
+    side.append(icon('parcel-swipe-icon', trashIcon), el('span', '휴지통'));
     line.replaceChild(track, main);
     content.append(main);
     track.append(side, content);
-    entry.classList.add('clipboard-swipe-row');
+    entry.classList.add('parcel-swipe-row');
     requestAnimationFrame(() => alignTrack(track));
     // 사람이 이 행을 만진 직후에만 확정 (다시 그리며 저절로 붙는 경우 막기)
     let touchedAt = 0;
@@ -525,7 +525,6 @@ export function mountParcelTracker(client) {
       submit.disabled = false;
     }
   };
-  refresh.element.addEventListener('click', () => void load(true));
   void load(true);
   // 밀거나 입력하는 중에는 다시 그리지 않음
   const busy = () => pending || list.querySelector('[data-swipe], [data-dragging], details[open]') || list.contains(document.activeElement);
