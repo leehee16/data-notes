@@ -1,6 +1,6 @@
 import { authOptions } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
-import { mountDraftEditor } from './draft-editor.js';
+import { mountDraftEditor } from './features/editor/draft-editor.js';
 
 const access = document.querySelector('#access-status');
 const root = document.querySelector('#private-workspace');

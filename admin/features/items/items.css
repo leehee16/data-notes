@@ -1,0 +1,38 @@
+/* 물건 대장 */
+.items-view { width:100%; max-width:44rem; margin-top:1rem; padding:clamp(.75rem,3vw,1.05rem); }
+.items-view h1 { margin:0 0 .35rem; font-size:clamp(1.2rem,2.5vw,1.55rem); }
+.items-tabs, .items-tools, .items-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.items-tabs { margin:.5rem 0 .75rem; }
+.items-tabs .chip { padding:.4rem .8rem; font-size:.85rem; }
+.items-tabs [aria-selected="true"] { background:var(--ink); color:var(--bg); }
+.items-tools .control[type="search"] { flex:1 1 12rem; min-width:0; }
+.items-list { display:grid; gap:0; overflow-wrap:anywhere; }
+.items-card { padding:.7rem 0; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+.items-card h2 { margin:0; font-size:.95rem; }
+.items-card p { margin:.2rem 0; font-size:.85rem; }
+.items-meta, .items-detail { color:var(--quiet); }
+.items-note { color:var(--quiet); font-style:italic; }
+.items-actions { margin-top:.45rem; }
+.items-actions .control { flex:0 1 auto; min-width:0; }
+.items-actions input.control { flex:1 1 9rem; }
+.items-accept { background:var(--ink); color:var(--bg); }
+.items-more { margin-top:.75rem; }
+.items-category { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.items-badge { padding:.05rem .4rem; border:1px solid color-mix(in srgb,var(--quiet) 45%,transparent); border-radius:999px; font-size:.72rem; }
+.items-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+.items-head h1 { margin-bottom:0; }
+.items-add { margin:.5rem 0 0; }
+.items-add[hidden] { display:none; }
+.items-tags { display:flex; flex-wrap:wrap; gap:.3rem; }
+.items-tag { padding:.05rem .45rem; border-radius:999px; background:color-mix(in srgb,var(--quiet) 14%,transparent); font-size:.75rem; }
+.items-original { color:var(--quiet); font-size:.78rem !important; }
+.items-edit { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.5rem .75rem; margin-top:.6rem; padding:.6rem; border:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); border-radius:.5rem; }
+.items-edit .items-actions { grid-column:1/-1; }
+.items-field { display:grid; gap:.2rem; font-size:.8rem; }
+.items-research { margin:.4rem 0; padding:.45rem .6rem; border:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); border-radius:.5rem; font-size:.85rem; }
+.items-research summary { cursor:pointer; min-height:32px; display:flex; align-items:center; }
+.items-spec { display:grid; grid-template-columns:max-content 1fr; gap:.15rem .75rem; margin:.3rem 0; }
+.items-spec dt { color:var(--quiet); }
+.items-spec dd { margin:0; }
+.items-sources { margin:.3rem 0 0; padding-left:1.1rem; }
+.items-actions [hidden] { display:none; }

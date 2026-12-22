@@ -1,4 +1,4 @@
-import { createRefreshButton } from './design/refresh-button.js';
+import { createRefreshButton } from '../../design/refresh-button.js';
 import { stateNames, runNames, orderCollectionRows } from './collection-sources.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {

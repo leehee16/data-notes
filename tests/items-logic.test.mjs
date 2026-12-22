@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {defaultKind, groupCandidates, kstDay, matches, money} from '../admin/items-logic.js';
+import {defaultKind, groupCandidates, kstDay, matches, money} from '../admin/features/items/items-logic.js';
 
 const rows = [
   {id:'a', source:'coupang_api', platform:'coupang', product_key:'coupang:1', product_key_basis:'platform_ref', product_name:'원두 1kg', product_detail:'홀빈', ordered_at:'2026-01-01T00:00:00Z', line_amount:23400, currency:'KRW', delivered_at:'2026-01-02T00:00:00Z', times_bought:3},
@@ -37,7 +37,7 @@ test('money and KST day', () => {
 });
 
 test('product enrichment: title, kind hint, search and category filter', async () => {
-  const {CATEGORIES, categoryLine, itemMatches, splitList} = await import('../admin/items-logic.js');
+  const {CATEGORIES, categoryLine, itemMatches, splitList} = await import('../admin/features/items/items-logic.js');
   const product = {name:'杜克RS2棘轮螺丝刀', short_name:'라쳇 드라이버', aliases:['Duke RS2'], category:'공구', subcategory:'수공구', tags:['드라이버'], kind_hint:'durable'};
   const [g] = groupCandidates([rows[2]], key => key === 'name:케이스' ? product : null);
   assert.equal(g.title, '라쳇 드라이버');
@@ -58,7 +58,7 @@ test('product enrichment: title, kind hint, search and category filter', async (
 });
 
 test('have or gone with a free-text reason, and split count', async () => {
-  const {haveOf, splitCount, itemMatches, HAVE} = await import('../admin/items-logic.js');
+  const {haveOf, splitCount, itemMatches, HAVE} = await import('../admin/features/items/items-logic.js');
   assert.deepEqual(HAVE.map(h => h[1]), ['소유함', '소유하지 않음']);
   assert.equal(haveOf({have:true}), 'have');
   assert.equal(haveOf({have:false}), 'gone');
@@ -74,7 +74,7 @@ test('have or gone with a free-text reason, and split count', async () => {
 });
 
 test('research helpers', async () => {
-  const {latestResearch, warrantyUntil, safeUrl} = await import('../admin/items-logic.js');
+  const {latestResearch, warrantyUntil, safeUrl} = await import('../admin/features/items/items-logic.js');
   const m = latestResearch([
     {product_id:'p1', requested_at:'2026-12-01T00:00:00Z', status:'done'},
     {product_id:'p1', requested_at:'2026-12-10T00:00:00Z', status:'requested'},
@@ -91,7 +91,7 @@ test('research helpers', async () => {
 });
 
 test('one order with two option lines is one purchase of two pieces', async () => {
-  const {groupCandidates, optionText, defaultKind} = await import('../admin/items-logic.js');
+  const {groupCandidates, optionText, defaultKind} = await import('../admin/features/items/items-logic.js');
   const tee = [
     {id:'a', source:'taobao', order_key:'taobao-1', ordered_at:'2026-12-05T01:00:00Z', product_name:'T恤', product_detail:'水洗黑;M', qty:1, line_amount:42.41, currency:'CNY', product_key:'name:t恤'},
     {id:'b', source:'taobao', order_key:'taobao-1', ordered_at:'2026-12-05T01:00:00Z', product_name:'T恤', product_detail:'水洗黑;L', qty:1, line_amount:42.41, currency:'CNY', product_key:'name:t恤'},
@@ -130,7 +130,7 @@ test('unknown amounts are not shown as 0원 or a full total (#69)', () => {
 });
 
 test('크기·개수 한 줄과 숫자 칸', async () => {
-  const {sizeLine, positiveOrNull} = await import('../admin/items-logic.js');
+  const {sizeLine, positiveOrNull} = await import('../admin/features/items/items-logic.js');
   assert.equal(sizeLine({size_value: '1000', size_unit: 'ml', pack_count: '12', inner_count: null}), '1000ml · 12개');
   assert.equal(sizeLine({size_value: '8.500', size_unit: 'g', pack_count: null, inner_count: '12'}), '8.5g · 한 묶음 12개입');
   assert.equal(sizeLine({size_value: null, pack_count: null, inner_count: null}), '');
@@ -141,7 +141,7 @@ test('크기·개수 한 줄과 숫자 칸', async () => {
 });
 
 test('소유 시작 날짜 순서', async () => {
-  const {ownedSince} = await import('../admin/items-logic.js');
+  const {ownedSince} = await import('../admin/features/items/items-logic.js');
   assert.deepEqual(ownedSince({owned_on: '2026-03-01', owned_marked_at: '2026-12-21T10:00:00Z', acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-03-01', basis: '직접 입력'});
   assert.deepEqual(ownedSince({owned_on: null, owned_marked_at: '2026-12-21T16:00:00Z', acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-12-22', basis: '소유함으로 둔 날'});
   assert.deepEqual(ownedSince({acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-01-01', basis: '주문일'});

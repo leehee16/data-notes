@@ -1,4 +1,4 @@
-import {recentDays} from './activity-tracker.js';
+import {recentDays} from '../tracker/activity-tracker.js';
 const defaults=['quota','clipboard','collection'];
 const valid=new Set(defaults);
 const tracker=/^tracker:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

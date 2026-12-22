@@ -1,0 +1,40 @@
+# 작업공간 기능 폴더
+
+작업공간 화면은 `admin/features/<기능>/` 폴더에 하나씩 있다. 여러 작업이 동시에 화면을 고쳐도 서로 같은 파일을 건드리지 않게 하려고 나눴다.
+
+## 폴더 하나에 들어가는 것
+
+| 파일 | 하는 일 |
+|---|---|
+| `index.js` | 등록: `key`(폴더 이름과 같게), `label`(메뉴 이름), `group`(`모으기`·`기록`·`살림`·`글`, 대시보드만 `null`), `order`(메뉴 순서, 겹치지 않게), `href`(주소), `module`(화면 코드를 불러오는 함수), `mount(mod, ctx)` |
+| 화면 코드 | `mount`가 돌려주는 `{element, dispose()}`를 만든다. 다시 보일 때 `show()`, 떠날 때 `leave()`를 둘 수 있다 |
+| `<기능>.css` | 이 화면에만 쓰는 CSS. 빌드가 `admin/workspace.css` 뒤에 메뉴 순서대로 붙인다 |
+
+`index.js`는 다른 파일을 바로 불러오지 않는다(`module`이 함수). 그래서 빌드와 테스트가 Node에서 등록 정보만 읽을 수 있다.
+
+`ctx`에는 `client`, `owner`, `params`(지금 주소의 쿼리), `hrefOf(key)`(다른 화면 주소), `features`(등록된 기능 목록), `label`이 들어 있다.
+
+## 고르는 동작
+
+- `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다.
+- `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
+- `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
+- `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다(기록 잔디 ↔ 연동 설정).
+- `match(url)`: 주소 판별을 직접 할 때(글 관리 `/admin/?view=editor`).
+- `teardown(mod)`: 로그아웃할 때 정리(클립보드 실시간 채널).
+
+## 새 화면 붙이기
+
+1. `admin/features/<기능>/index.js`와 화면 코드, CSS를 만든다.
+2. 주소가 새로 생기면 `app/<주소>/route.js`를 만든다(다른 화면 라우트처럼 `renderWorkspace('<이름>')`).
+3. `npm test`가 key·주소·순서 겹침과 라우트를 확인한다.
+
+`admin/workspace.js`, `admin/workspace.css`, `scripts/admin-assets.mjs`는 고치지 않는다. 이 세 파일을 고쳐야 한다면 틀을 바꾸는 일이라 따로 한 작업으로 한다.
+
+## 아직 남은 겹침
+
+- 대시보드 기록 잔디 카드(`dashboard-layout.js`)가 `tracker/activity-tracker.js`의 `recentDays`를 불러온다.
+- 택배 추적 화면이 클립보드 CSS(밀어서 보관·되돌리기 줄)를 같이 쓴다.
+- `admin/home-tiles.js`는 공개 홈(`app/page.jsx`)도 읽어서 기능 폴더 밖에 둔다.
+
+공통 부품(칩·카드·제목 줄·상태색·글자 단계)을 `app/design/`으로 옮길 때 위 두 겹침(recentDays, 클립보드 줄 CSS)도 공통 부품으로 뺀다.

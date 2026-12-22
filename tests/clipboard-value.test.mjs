@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitKeyValue } from '../admin/clipboard-insight.js';
+import { splitKeyValue } from '../admin/features/clipboard/clipboard-insight.js';
 
 test('copies the value, not the key, from mixed key/value text', () => {
   assert.deepEqual(splitKeyValue('네이버메일 앱 비밀번호 abcd1234efgh', '네이버메일 앱 비밀번호', '비밀번호'),

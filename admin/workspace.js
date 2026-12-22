@@ -1,80 +1,38 @@
+// 작업공간의 틀: 로그인 확인, 메뉴, 화면 바꾸기만 맡는다.
+// 화면은 admin/features/<기능>/index.js가 각자 등록하고, 빌드가 features/registry.js로 모은다.
+// 새 기능을 붙일 때 이 파일은 고치지 않는다.
 import { authOptions, isOneTime } from './auth-session.js';
-import { mountDashboardLayout } from './dashboard-layout.js';
-import { mountParcelTracker } from './parcel-tracker.js';
-import { mountActivityTracker } from './activity-tracker.js';
-import { mountRecordGarden } from './record-garden.js';
 import { createClient } from './vendor/editor-deps.js';
-import { readPipelineStatus, openPipelineDetail } from './pipeline-monitor.js';
-import { pipelineCollectionSources } from './collection-sources.js';
-import { readDbMonitorRows } from './db-monitor.js';
-import { createCollectionMonitor } from './collection-monitor.js';
-import { createCollectionFlow } from './collection-flow.js';
-import { modelCollectionSources } from './model-collection-source.js';
-import { createQuotaCard } from './quota-card.js';
-import { mountClipboard } from './clipboard.js';
-import { mountTimeline } from './timeline.js';
-import { mountItems } from './items.js';
-import { mountHomeManager } from './home-manager.js';
+import features from './features/registry.js';
 
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
 const { url, key } = document.body.dataset;
 const signIn = '/admin/';
-const workspaceUrl = '/workspace/';
-const quickUrl = '/clipboard/';
-const parcelUrl = '/parcels/';
-const trackerUrl = '/trackers/';
-const collectionUrl = '/collection/';
-const timelineUrl = '/timeline/';
-const itemsUrl = '/items/';
-const homeUrl = '/home-manage/';
-const views = new Map([
-  ['dashboard', ['대시보드', workspaceUrl]],
-  ['timeline', ['타임라인', timelineUrl]],
-  ['items', ['물건', itemsUrl]],
-  ['parcels', ['택배 추적', parcelUrl]],
-  ['tracker', ['기록 잔디', trackerUrl]],
-  ['collection', ['데이터 수집 관제', collectionUrl]],
-  ['clipboard', ['클립보드', quickUrl]],
-  ['editor', ['글 관리', '/admin/?view=editor']],
-  ['home', ['홈 관리', homeUrl]],
-]);
+const groups = ['모으기', '기록', '살림', '글'];
+const byKey = new Map(features.map(feature => [feature.key, feature]));
+const hrefOf = name => byKey.get(name)?.href;
 const returnKey = 'data-notes-return-to-workspace-view';
-function locationView(url = new URL(location.href)) {
-  if (url.origin !== location.origin) return null;
-  const path = url.pathname.replace(/\/$/, '') + '/';
-  if (path === workspaceUrl) return 'dashboard';
-  if (path === quickUrl) return 'clipboard';
-  if (path === parcelUrl) return 'parcels';
-  if (path === trackerUrl) return 'tracker';
-  if (path === collectionUrl) return 'collection';
-  if (path === timelineUrl) return 'timeline';
-  if (path === itemsUrl) return 'items';
-  if (path === homeUrl) return 'home';
-  const view = url.searchParams.get('view');
-  if (path === signIn && view === 'editor') return view;
+
+function samePath(href, target) {
+  const own = new URL(href, location.origin);
+  return !own.search && own.pathname.replace(/\/$/, '') + '/' === target.pathname.replace(/\/$/, '') + '/';
+}
+function locationView(target = new URL(location.href)) {
+  if (target.origin !== location.origin) return null;
+  for (const feature of features) {
+    if (feature.match ? feature.match(target) : samePath(feature.href, target)) return feature.key;
+  }
   return null;
 }
-let trackerView, clipboard, client, owner, activeView, trackerLocation = null, version = 0, quotaRequest, dashboardRequest, refreshing, freshnessTimer;
-let viewRoot, cardPanel, cardView, menu, navHandler, historyHandler, editorListDirty = true, closed = false;
-const draftPanels = new Map();
-let clipboardChannel, clipboardConnection;
-const clipboardWatchers = new Set();
 
-function watchClipboard(refresh, connectionChanged) {
-  const watcher = {refresh, connectionChanged};
-  clipboardWatchers.add(watcher);
-  if (!clipboardChannel) {
-    clipboardChannel = client.channel('clipboard:' + owner, {config:{private:true}});
-    clipboardChannel.on('broadcast', {event:'changed'}, () => {
-      for (const listener of clipboardWatchers) listener.refresh();
-    }).subscribe(state => {
-      clipboardConnection = state;
-      for (const listener of clipboardWatchers) listener.connectionChanged(state);
-    });
-  } else if (clipboardConnection) connectionChanged(clipboardConnection);
-  return () => { clipboardWatchers.delete(watcher); };
-}
+let client, owner, activeView, activeLocation = null, closed = false;
+let viewRoot, menu, navHandler, historyHandler, navigation = 0;
+// current: 지금 보이는 화면. persistentViews: 한 번 연 persistent 화면(글 관리).
+// behind: persistent 화면을 보는 동안 세워 둔 keepBehindPersistent 화면 하나(대시보드·클립보드).
+let current = null, behind = null;
+const persistentViews = new Map();
+const loadedModules = new Map();
 
 function el(tag, content, className) {
   const result = document.createElement(tag);
@@ -92,42 +50,34 @@ function link(text, href, primary = false) {
   a.href = href;
   return a;
 }
-function dashboardTile(section) {
-  const tile = el('div', null, 'workspace-tile');
-  const heading = section.querySelector('h2');
-  heading.classList.add('workspace-tile-label');
-  tile.append(section, heading);
-  return tile;
-}
-function disposeCards() {
-  pipelinePanel?.dispose();
-  pipelinePanel = null;
-  trackerView?.dispose();
-  trackerView = null;
-  version++;
-  quotaRequest?.abort();
-  dashboardRequest?.abort();
-  dashboardRequest = null;
-  clipboard?.dispose();
-  clipboard = null;
-  clearInterval(freshnessTimer);
-  cardPanel = null;
-}
-function clear() {
-  disposeCards();
-  if (clipboardChannel) {
-    const channel = clipboardChannel;
-    clipboardChannel = clipboardConnection = null;
-    void client.removeChannel(channel).catch(() => {});
+function loadModule(feature) {
+  if (!loadedModules.has(feature.key)) {
+    const pending = feature.module();
+    loadedModules.set(feature.key, pending);
+    pending.catch(() => { if (loadedModules.get(feature.key) === pending) loadedModules.delete(feature.key); });
   }
-  clipboardWatchers.clear();
+  return loadedModules.get(feature.key);
+}
+function dispose(view) {
+  try { view?.instance?.dispose?.(); } catch {}
+}
+
+function clear() {
+  navigation++;
+  dispose(current);
+  dispose(behind);
+  for (const view of persistentViews.values()) dispose(view);
+  current = behind = null;
+  persistentViews.clear();
+  for (const feature of features) {
+    const pending = feature.teardown && loadedModules.get(feature.key);
+    if (pending) void pending.then(mod => feature.teardown(mod)).catch(() => {});
+  }
   owner = null;
   activeView = null;
   root.hidden = true;
   root.removeEventListener('click', navHandler);
   window.removeEventListener('popstate', historyHandler);
-  for (const panel of draftPanels.values()) panel.controller?.dispose();
-  draftPanels.clear();
   root.replaceChildren();
 }
 function requireLogin(remember = true) {
@@ -140,6 +90,31 @@ function requireLogin(remember = true) {
   clear();
   location.replace(remember ? signIn : signIn + '?signed_out=1');
 }
+
+// 메뉴: 묶음 없는 화면(대시보드)을 맨 앞에, 나머지는 groups 순서로 묶는다.
+function buildNav() {
+  const nav = el('nav', null, 'workspace-nav');
+  nav.setAttribute('aria-label', '작업공간 메뉴');
+  menu = [];
+  const item = feature => {
+    const a = link(feature.label, feature.href);
+    a.dataset.workspaceView = feature.key;
+    menu.push(a);
+    return a;
+  };
+  for (const feature of features) if (!feature.group) nav.append(item(feature));
+  for (const name of groups) {
+    const members = features.filter(feature => feature.group === name);
+    if (!members.length) continue;
+    const group = el('div', null, 'workspace-nav-group');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', name);
+    group.append(...members.map(item));
+    nav.append(group);
+  }
+  return nav;
+}
+
 async function showWorkspace() {
   const { data: auth, error } = await client.auth.getUser();
   if (closed) return;
@@ -170,23 +145,16 @@ async function showWorkspace() {
       location.replace('/admin/?view=new');
       return;
     }
-    if (initial === 'dashboard' && views.has(returnTo || (oldClipboard ? 'clipboard' : ''))) {
+    if (initial === 'dashboard' && byKey.has(returnTo || (oldClipboard ? 'clipboard' : ''))) {
       initial = returnTo || 'clipboard';
-      history.replaceState(history.state, '', views.get(initial)[1]);
+      history.replaceState(history.state, '', hrefOf(initial));
     }
   } catch {}
 
   const toolbar = el('div', null, 'workspace-top');
   const actions = el('div', null, 'workspace-actions');
   const out = button('로그아웃');
-  const nav = el('nav', null, 'workspace-nav');
-  nav.setAttribute('aria-label', '작업공간 메뉴');
-  menu = [...views].map(([name, [label, url]]) => {
-    const item = link(label, url);
-    item.dataset.workspaceView = name;
-    return item;
-  });
-  nav.append(...menu);
+  const nav = buildNav();
   const passkey = location.origin === 'https://hojinlee.com' && window.PublicKeyCredential && !isOneTime() ? button('패스키 등록') : null;
   actions.append(nav);
   // 자주 안 쓰는 계정 동작은 "더보기" 안으로
@@ -234,268 +202,79 @@ async function showWorkspace() {
     if (!view) return;
     event.preventDefault();
     const target = anchor.pathname + anchor.search;
-    if (view === activeView && !trackerChanged(view, target)) return;
+    if (view === activeView && !queryChanged(view, target) && !current?.instance?.broken) return;
     history.pushState(null, '', target);
     showView(view, true);
   };
   historyHandler = () => {
     const view = locationView();
-    if (view) showView(view, trackerChanged(view, location.pathname + location.search));
+    if (view) showView(view, queryChanged(view, location.pathname + location.search));
   };
   root.addEventListener('click', navHandler);
   window.addEventListener('popstate', historyHandler);
   showView(initial);
+  // 다른 화면의 코드도 미리 받아 두어 메뉴를 누르면 바로 열린다.
+  for (const feature of features) void loadModule(feature).catch(() => {});
 }
 
-// 기록 잔디와 연동 설정은 같은 화면 키(tracker)를 쓰고 쿼리로만 갈리므로, 주소가 바뀌었는지도 본다.
-function trackerChanged(view, target) {
-  return view === 'tracker' && activeView === 'tracker' && target !== trackerLocation;
+// 같은 화면 키를 쓰고 쿼리로만 갈리는 화면(reloadOnQuery)은 주소가 바뀌었는지도 본다.
+function queryChanged(view, target) {
+  return Boolean(byKey.get(view)?.reloadOnQuery) && activeView === view && target !== activeLocation;
 }
 
-function showView(view, force = false) {
-  if (!owner || (activeView === view && !force)) return;
+// 화면을 떠날 때: persistent 화면은 남기고, keepBehindPersistent 화면은 persistent 화면으로 갈 때만 세워 둔다.
+function leaveCurrent(next) {
+  const view = current;
+  current = null;
+  if (!view?.instance) return;
+  try { view.instance.leave?.(); } catch {}
+  const feature = byKey.get(view.key);
+  if (feature.persistent && view.key !== next.key) persistentViews.set(view.key, view);
+  else if (next.persistent && feature.keepBehindPersistent) { dispose(behind); behind = view; }
+  else dispose(view);
+}
+
+async function showView(view, force = false) {
+  const feature = byKey.get(view);
+  if (!owner || !feature) return;
+  if (activeView === view && !force && !current?.instance?.broken) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
-  draftPanels.get(activeView)?.controller?.leave();
-  if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels' || activeView === 'timeline' || activeView === 'items' || activeView === 'home') disposeCards();
+  leaveCurrent(feature);
+  if (behind && behind.key !== view && !feature.persistent) { dispose(behind); behind = null; }
   activeView = view;
-  trackerLocation = view === 'tracker' ? location.pathname + location.search : null;
-  const [label] = views.get(view);
-  document.title = label;
+  activeLocation = feature.reloadOnQuery ? location.pathname + location.search : null;
+  document.title = feature.label;
   for (const item of menu) {
     if (item.dataset.workspaceView === view) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
-  if (view === 'editor') showDraftView(view);
-  else if (view === 'parcels') {
-    disposeCards();
-    trackerView = mountParcelTracker(client);
-    viewRoot.replaceChildren(trackerView.element);
+  const ticket = ++navigation;
+  let entry = persistentViews.get(view) ?? (behind?.key === view ? behind : null);
+  persistentViews.delete(view);
+  if (entry === behind) behind = null;
+  if (entry?.instance?.broken) { dispose(entry); entry = null; }
+  if (entry) {
+    current = entry;
+    viewRoot.replaceChildren(entry.instance.element);
+    try { entry.instance.show?.(); } catch {}
+  } else {
+    const placeholder = current = {key:view, instance:null};
+    viewRoot.replaceChildren();
+    try {
+      const mod = await loadModule(feature);
+      if (ticket !== navigation) return;
+      const ctx = {client, owner, hrefOf, features, label:feature.label, params:new URL(location.href).searchParams};
+      const instance = await feature.mount(mod, ctx);
+      if (ticket !== navigation || current !== placeholder) { try { instance?.dispose?.(); } catch {} return; }
+      placeholder.instance = instance;
+      viewRoot.replaceChildren(instance.element);
+    } catch {
+      if (ticket !== navigation || current !== placeholder) return;
+      placeholder.instance = {element:el('p', '화면을 열지 못했습니다. 메뉴를 다시 눌러 주세요.', 'workspace-empty'), broken:true};
+      viewRoot.replaceChildren(placeholder.instance.element);
+    }
   }
-  else if (view === 'tracker') {
-    disposeCards();
-    const params = new URL(location.href).searchParams;
-    const mount = params.get('view') === 'settings' ? mountActivityTracker : mountRecordGarden;
-    trackerView = mount(client, params.get('tracker'));
-    viewRoot.replaceChildren(trackerView.element);
-  }
-  else if (view === 'timeline') {
-    disposeCards();
-    trackerView = mountTimeline(client);
-    viewRoot.replaceChildren(trackerView.element);
-  }
-  else if (view === 'items') {
-    disposeCards();
-    trackerView = mountItems(client);
-    viewRoot.replaceChildren(trackerView.element);
-  }
-  else if (view === 'home') {
-    disposeCards();
-    trackerView = mountHomeManager(client);
-    viewRoot.replaceChildren(trackerView.element);
-  }
-  else if (view === 'collection') showCollection();
-  else showCards(view === 'clipboard');
   if (focusWasInView) menu.find(item => item.dataset.workspaceView === view)?.focus({preventScroll:true});
-}
-
-function showDraftView(view) {
-  let panel = draftPanels.get(view);
-  if (!panel) {
-    const element = el('section', null, 'workspace-draft');
-    element.dataset.editorView = view;
-    element.append(el('h1', views.get(view)[0], 'quota-sr-only'), document.querySelector('#draft-panel-template').content.cloneNode(true));
-    const account = owner;
-    panel = {element, controller:null};
-    draftPanels.set(view, panel);
-    import('./draft-editor.js').then(({mountDraftEditor}) => {
-      if (owner !== account || draftPanels.get(view) !== panel) return;
-      panel.controller = mountDraftEditor(element, client, account, view, () => { editorListDirty = true; });
-      if (view === 'editor') refreshDraftList(panel);
-    }).catch(() => {
-      if (draftPanels.get(view) !== panel) return;
-      element.querySelector('#draft-status').textContent = '편집기를 열지 못했습니다. 메뉴를 다시 열어 주세요.';
-      draftPanels.delete(view);
-      activeView = null;
-    });
-  }
-  viewRoot.replaceChildren(panel.element);
-  if (view === 'editor' && editorListDirty && panel.controller) refreshDraftList(panel);
-}
-function refreshDraftList(panel) {
-  editorListDirty = false;
-  void panel.controller.refresh().then(ok => { if (!ok) editorListDirty = true; });
-}
-
-async function readModelQuota({statusOnly = false} = {}) {
-  quotaRequest?.abort();
-  const request = quotaRequest = new AbortController();
-  const timeout = setTimeout(() => request.abort(), 10000);
-  try {
-    return await client.from('model_quota_latest')
-      .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at')
-      .abortSignal(request.signal);
-  } finally {
-    clearTimeout(timeout);
-    if (quotaRequest === request) quotaRequest = null;
-  }
-}
-
-let pipelinePanel;
-const collectionDescription = 'AI 사용량, 자동화 작업(n8n·홈서버), DB 예약 작업과 표의 마지막 기록 · KST';
-// Quota rows, pipeline jobs and the DB reads are read separately so one failing read keeps the others' rows.
-async function readPipelineRows(signal) {
-  const [pipeline, db] = await Promise.all([
-    readPipelineStatus(client, owner, signal).then(status => pipelineCollectionSources(status), () => null),
-    readDbMonitorRows(client, signal).catch(() => ({rows:[], failed:['hojin-apps', 'hojin-dw']})),
-  ]);
-  const missed = [...(pipeline ? [] : ['자동화 작업 목록']), ...db.failed.map(name => name + ' 예약 작업')];
-  return {
-    pipeline, db:db.rows, dbFailed:db.failed.length > 0,
-    missed,
-  };
-}
-// 한쪽 DB를 못 읽었으면 그 DB의 이전 줄은 남겨 둔다.
-function mergeKept(before, fresh, partial) {
-  if (!partial) return fresh;
-  const keys = new Set(fresh.map(row => row.key));
-  return [...fresh, ...before.filter(row => !keys.has(row.key))];
-}
-function showCollection() {
-  disposeCards();
-  const current = version;
-  const request = new AbortController();
-  let closeDetail = () => {};
-  const monitor = createCollectionMonitor({description:collectionDescription, onSelect:(row, detail) => {
-    closeDetail();
-    closeDetail = openPipelineDetail(client, owner, row, detail, () => current === version);
-  }});
-  pipelinePanel = {dispose() { request.abort(); closeDetail(); }};
-  const flow = createCollectionFlow();
-  monitor.element.insertBefore(flow.element, monitor.element.querySelector('.collection-monitor-sources'));
-  viewRoot.replaceChildren(monitor.element);
-  let quotaRows = [];
-  let pipelineRows = [], dbRows = [], pipelineReadAt = null;
-  let loaded = false;
-  let failed = false;
-  let pipelineNote = '';
-  let busy = true;
-  const render = () => {
-    const rows = [...modelCollectionSources(quotaRows, loaded, busy), ...pipelineRows, ...dbRows];
-    monitor.render(rows, {loaded, busy, failed, note:pipelineNote});
-    flow.render(rows, busy && !loaded);
-  };
-  const load = async () => {
-    if (refreshing === current) return;
-    refreshing = current;
-    busy = true;
-    render();
-    try {
-      const [quota, pipeline] = await Promise.all([
-        readModelQuota({statusOnly:true}).catch(() => ({error:true})),
-        readPipelineRows(request.signal),
-      ]);
-      if (current !== version) return;
-      // 이번 조회가 실패한 쪽은 이전 기록을 그대로 두고, 실패와 이전 조회 시각을 함께 알린다.
-      if (pipeline.pipeline) { pipelineRows = pipeline.pipeline; pipelineReadAt = new Date(); }
-      dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
-      const before = pipelineReadAt && !pipeline.pipeline
-        ? ' 이전 조회 ' + pipelineReadAt.toLocaleTimeString('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}) + ' 기준으로 표시합니다.'
-        : '';
-      pipelineNote = pipeline.missed.length
-        ? pipeline.missed.join(', ') + '을 읽지 못했습니다.' + before + ' 새로고침으로 다시 확인할 수 있습니다.'
-        : '';
-      if (quota.error) throw quota.error;
-      quotaRows = quota.data ?? [];
-      loaded = true;
-      failed = false;
-    } catch {
-      if (current === version) failed = true;
-    } finally {
-      if (refreshing === current) refreshing = null;
-      if (current === version) {
-        busy = false;
-        render();
-      }
-    }
-  };
-  monitor.onRefresh(load);
-  freshnessTimer = setInterval(render, 60000);
-  void load();
-}
-
-async function showCards(quick) {
-  if (cardPanel && cardView === quick) {
-    viewRoot.replaceChildren(cardPanel);
-    return;
-  }
-  disposeCards();
-  const current = version;
-  cardView = quick;
-  cardPanel = el('div', null, quick ? 'clipboard-quick' : '');
-
-  clipboard = mountClipboard(client, owner, {quick, historyUrl:quickUrl, watchChanges:watchClipboard});
-  const cards = el('div', null, 'workspace-cards');
-  if (quick) {
-    cards.append(clipboard.element);
-    cardPanel.append(cards);
-    viewRoot.replaceChildren(cardPanel);
-    return;
-  }
-
-  const card = createQuotaCard();
-  const summary = createCollectionMonitor({description:'', href:collectionUrl});
-  let pipelineRows = [], dbRows = [];
-  dashboardRequest = new AbortController();
-  cardPanel.append(mountDashboardLayout({client,owner,trackerUrl,signal:dashboardRequest.signal,widgets:[
-    ['quota',{name:'모델 한도',element:dashboardTile(card.element)}],
-    ['clipboard',{name:'클립보드',element:dashboardTile(clipboard.element)}],
-    ['collection',{name:'데이터 수집 관제',element:summary.element,wide:true}],
-  ]}));
-  viewRoot.replaceChildren(cardPanel);
-  let rows = [];
-  let loaded = false;
-  let hadError = false;
-  let busy = true;
-  const render = () => {
-    card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
-    summary.render([...modelCollectionSources(rows, loaded, busy), ...pipelineRows, ...dbRows], {loaded, busy, failed:hadError});
-  };
-  render();
-  const load = async () => {
-    if (refreshing === current) return;
-    refreshing = current;
-    card.setBusy(true);
-    busy = true;
-    render();
-    let feedback = '한도를 불러오지 못했습니다.';
-    try {
-      const [{data, error: readError}, pipeline] = await Promise.all([
-        readModelQuota(), readPipelineRows(dashboardRequest?.signal),
-      ]);
-      if (current !== version) return;
-      if (pipeline.pipeline) pipelineRows = pipeline.pipeline;
-      dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
-      if (readError) throw readError;
-      rows = data ?? [];
-      loaded = true;
-      feedback = '';
-    } catch {
-      if (loaded) feedback = '새 값을 읽지 못해 마지막 확인값을 표시합니다.';
-    } finally {
-      if (current === version) {
-        hadError = !!feedback;
-        busy = false;
-        card.setBusy(false);
-        card.setResult(feedback);
-        render();
-      }
-      if (refreshing === current) refreshing = null;
-    }
-  };
-  card.onRefresh(load);
-  summary.onRefresh(load);
-  freshnessTimer = setInterval(render, 60000);
-  await load();
 }
 
 window.addEventListener('pagehide', () => { closed = true; clear(); });

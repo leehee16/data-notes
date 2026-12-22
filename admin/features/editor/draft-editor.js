@@ -1,6 +1,6 @@
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
-import { MarkdownIt } from './vendor/editor-deps.js';
+import { MarkdownIt } from '../../vendor/editor-deps.js';
 
 export function mountDraftEditor(panel, client, owner, view, onSaved) {
   const element = id => panel.querySelector('#' + id);
@@ -30,7 +30,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     }
     if (markdownLoading) return;
     const account = owner;
-    const pending = import('./markdown-editor.js');
+    const pending = import('../../markdown-editor.js');
     markdownLoading = pending;
     try {
       const { mountMarkdownEditor } = await pending;

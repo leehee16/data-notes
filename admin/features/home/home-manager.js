@@ -1,4 +1,4 @@
-import { homeTiles } from './home-tiles.js';
+import { homeTiles } from '../../home-tiles.js';
 
 function el(tag, text, className) {
   const n = document.createElement(tag);

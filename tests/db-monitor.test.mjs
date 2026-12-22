@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {dbMonitorRow} from '../admin/db-monitor.js';
+import {dbMonitorRow} from '../admin/features/collection/db-monitor.js';
 
 const now = Date.parse('2026-01-01T00:00:00Z');
 const ago = m => new Date(now - m * 60000).toISOString();

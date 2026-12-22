@@ -1,0 +1,6 @@
+/* 홈 관리 */
+.home-manager { width:100%; max-width:40rem; margin-top:1rem; }
+.home-manager > h1 { margin:0 0 .35rem; font-size:clamp(1.2rem,2.5vw,1.55rem); }
+.home-manager-list { margin:.75rem 0 0; padding:0; list-style:none; }
+.home-manager-list li { display:flex; justify-content:space-between; align-items:center; gap:.75rem; min-height:52px; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
+.home-manager-list [aria-pressed="true"] { background:var(--ink); color:var(--bg); }

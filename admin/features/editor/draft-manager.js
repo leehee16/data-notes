@@ -1,4 +1,4 @@
-import { createListPager, listPageSize, revealPageTop } from './design/list-pager.js';
+import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
 import { normalizeSearch, parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 
 const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at';
