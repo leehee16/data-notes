@@ -663,11 +663,12 @@ export function mountItems(client) {
     sourceById = new Map(sources.map(r => [r.id, r]));
     renderTabs();
     const onItemTab = tab === 'have' || tab === 'consumable' || tab === 'gone';
-    sourcePick.hidden = onItemTab;
     let cards;
     if (onItemTab) {
       const q = query.trim().toLowerCase();
-      const hits = sortByTime(items.filter(i => itemMatches(i, products.get(i.product_id), q, category, tab)), i => i.acquired_at, sort);
+      // 출처 고르기: 이 물건에 붙은 구매 줄 중 하나라도 그 출처면 보인다.
+      const fromSource = i => source === 'all' || (links.get(i.id) ?? []).some(id => sourceById.get(id)?.source === source);
+      const hits = sortByTime(items.filter(i => fromSource(i) && itemMatches(i, products.get(i.product_id), q, category, tab)), i => i.acquired_at, sort);
       cards = hits.slice(0, shown).map(itemCard);
       more.hidden = hits.length <= shown;
       if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '소유한 물건이 없습니다. "후보"에서 소유를 누르면 여기에 모입니다.' : tab === 'consumable' ? '가지고 있는 소비재가 없습니다.' : '소유하지 않은 물건이 없습니다.', 'workspace-empty')];
