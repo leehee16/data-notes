@@ -52,10 +52,10 @@ a { color: inherit; text-underline-offset: .25em; }
 .greeting-menu > summary::-webkit-details-marker { display: none; }
 .hand-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .hand-shape path { fill: var(--bg); stroke: var(--accent); stroke-width: 2.6px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-/* 펼친 상자는 커서 칸 자리에서 시작해 그 칸이 커지듯 열린다. 커서 칸은 상자 왼쪽 위 모서리에 남아 다시 누르면 닫힌다. */
+/* 펼친 상자는 꿈틀이 칸 자리에서 시작해 그 칸을 덮으며 커진다. 바깥을 누르거나 Esc로 닫는다(public/greeting-menu.js). */
 .greeting-menu { position: relative; }
 .greeting-menu > summary { position: relative; z-index: 2; }
-.greeting-panel { position: absolute; z-index: 1; top: -.3rem; left: -.3rem; width: min(22rem, calc(100vw - 2 * var(--space-md))); display: grid; gap: .7rem; padding: 3rem 1rem 1rem; transform-origin: 1.7rem 1.2rem; }
+.greeting-panel { position: absolute; z-index: 3; top: -.3rem; left: -.3rem; width: min(22rem, calc(100vw - 2 * var(--space-md))); display: grid; gap: .7rem; padding: 1rem; transform-origin: 1.7rem 1.2rem; }
 .greeting-full { position: relative; margin: 0; max-height: 7.5em; overflow-y: auto; color: var(--ink); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .greeting-panel > :not(.hand-shape) { transition: opacity .15s; }
 .greeting-chips { position: relative; display: grid; justify-items: start; gap: .5rem; }
@@ -112,7 +112,7 @@ footer { margin-top: clamp(2rem,5vw,4rem); padding-bottom: 1.5rem; font-size: .8
  .bar:has(.greeting) .site-nav .nav-link { flex:1; }
  /* 휴대폰: 펼쳐지는 칸은 헤더 아래 가로 가득. 위쪽이라 키보드에 가리지 않는다. */
  .greeting-menu { position: static; }
- .greeting-panel { left: var(--space-md); right: var(--space-md); width: auto; top: calc(100% + .2rem); padding-top: 1rem; transform-origin: 9rem 0; }
+ .greeting-panel { left: var(--space-md); right: var(--space-md); width: auto; top: calc(100% + .2rem); transform-origin: 9rem 0; }
  .greeting { max-width: 11rem; }
  .archive,.admin-main:has(#login:not([hidden])) { display:block; }
  .archive form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }.archive label { margin:0; }.archive form label:first-child,.archive form button { grid-column:1/-1; }
