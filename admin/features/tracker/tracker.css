@@ -4,9 +4,9 @@
 .tracker-grid[hidden],.tracker-view [hidden] { display:none; }
 .tracker-grid { display:grid; grid-auto-flow:column; grid-template-columns:repeat(12,minmax(0,1fr)); grid-template-rows:repeat(7,auto); gap:2px; max-width:24rem; }
 .tracker-day { padding:0; min-width:0; width:100%; aspect-ratio:1; border:1px solid var(--quiet); color:var(--ink); background:var(--panel); cursor:pointer; border-radius:.2rem; }
-.tracker-day[data-recorded=true] { background:#62ce91; border-color:#62ce91; }
+.tracker-day[data-recorded=true] { background:var(--ok); border-color:var(--ok); }
 .tracker-day[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:-2px; }
-.tracker-day:focus-visible { outline:2px solid #f2bb63; outline-offset:-2px; }
+.tracker-day:focus-visible { outline:2px solid var(--warn); outline-offset:-2px; }
 .tracker-entries { margin:.5rem 0; padding:0; list-style:none; }
 .tracker-entries li { display:flex; gap:.4rem; justify-content:space-between; align-items:center; min-height:44px; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); }
 
@@ -22,14 +22,14 @@
 
 /* Tracker page days look like the dashboard's dots. */
 .tracker-day { border:0; background:color-mix(in srgb,var(--ink) 12%,transparent); border-radius:2px; }
-.tracker-day[data-recorded=true] { background:#4da972; }
+.tracker-day[data-recorded=true] { background:var(--ok); }
 .tracker-grid { gap:3px; }
 .tracker-view > form { align-items:flex-end; }
 .tracker-view > form > label { flex:1 1 14rem; }
 .tracker-view > form > label > .control { flex:1 1 100%; }
 
 /* Record garden */
-.record-garden{color-scheme:dark;--card:var(--panel);--line:color-mix(in srgb,var(--quiet) 24%,transparent);--edge:color-mix(in srgb,var(--quiet) 36%,transparent);--active-surface:color-mix(in srgb,var(--panel),var(--accent) 12%);--p:clamp(14px,3.5vw,26px);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.record-garden{color-scheme:dark;--card:var(--panel);--p:clamp(14px,3.5vw,26px);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 .record-garden *{box-sizing:border-box}
 .record-garden{margin:0;background:var(--bg);color:var(--ink);font-size:16px}
 .record-garden button,.record-garden input{font:inherit}

@@ -4,7 +4,9 @@ root.innerHTML='\n<section class="card" aria-labelledby="rg-record-title">\n<div
 
 const $=id=>root.querySelector('#rg-'+id);
 const colorKeys=['green','blue','violet','orange','pink','teal','red','slate'];
-const palette=['#9ce38b','#67bbff','#d1a6ff','#ffb37d','#ff9aca','#64dbca','#f28e8e','#a5b4c6'];
+// 색 값은 공통 부품(design/parts.css)의 --series-* 토큰에서 읽는다. 저장되는 값은 그대로 hex.
+const rootStyle=getComputedStyle(document.documentElement);
+const palette=['#9ce38b','#67bbff','#d1a6ff','#ffb37d','#ff9aca','#64dbca','#f28e8e','#a5b4c6'].map((fallback,i)=>{const v=rootStyle.getPropertyValue('--series-'+colorKeys[i]).trim();return /^#[0-9a-f]{6}$/i.test(v)?v:fallback});
 let groups=[];
 const dateFmt=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 const getDate=()=>{const p=Object.fromEntries(dateFmt.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};

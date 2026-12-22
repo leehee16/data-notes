@@ -42,7 +42,7 @@
 .clipboard-message {
   display:block; min-block-size:1.1rem; margin:.25rem .2rem 0; line-height:1.4;
 }
-.clipboard-message[data-kind="error"], .clipboard-copy-message[data-error] { color:#f2bb63; }
+.clipboard-message[data-kind="error"], .clipboard-copy-message[data-error] { color:var(--warn); }
 .clipboard-saved { min-width:0; }
 .clipboard-card .clipboard-pane-title { margin:0; font-size:.83rem; }
 .clipboard-pane-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 .4rem; }
@@ -100,7 +100,7 @@
   position:fixed; z-index:1000; box-sizing:border-box; margin:0; padding:.65rem .8rem;
   inline-size:max-content; max-inline-size:min(30rem, calc(100vw - 16px)); overflow:auto;
   color:var(--ink); background:var(--panel); border:1px solid var(--quiet); border-radius:.6rem;
-  box-shadow:0 .45rem 1.5rem #0005; font-size:.9rem; line-height:1.4;
+  box-shadow:var(--shadow-pop); font-size:.9rem; line-height:1.4;
   white-space:pre-wrap; overflow-wrap:anywhere;
 }
 .clipboard-hover-preview[hidden] { display:none; }
@@ -124,8 +124,8 @@
 .clipboard-archive-keep[data-glyph="cross"] .clipboard-glyph-cross { opacity:1; transform:scale(1); }
 .clipboard-archive-action:hover,.clipboard-archive-action:focus-visible,
 .clipboard-archive-keep[data-glyph="check"] { color:var(--ink); }
-.clipboard-archive-keep[data-glyph="ring"] { color:#62ce91; }
-.clipboard-archive-keep[data-glyph="cross"] { color:#f2bb63; }
+.clipboard-archive-keep[data-glyph="ring"] { color:var(--ok); }
+.clipboard-archive-keep[data-glyph="cross"] { color:var(--warn); }
 .clipboard-archive-keep[aria-disabled="true"] { cursor:default; }
 .clipboard-archive-keep[data-state="saving"] { opacity:.55; }
 .clipboard-ai-result:not([hidden]) { margin:.6rem 0; padding:.5rem .7rem; border-inline-start:2px solid var(--quiet); }
@@ -140,7 +140,7 @@
   padding:1.2rem; color:var(--ink); background:var(--panel); border:1px solid var(--quiet);
   border-radius:.8rem;
 }
-.clipboard-detail::backdrop { background:#0009; }
+.clipboard-detail::backdrop { background:var(--scrim); }
 .clipboard-detail h2 { font-size:1rem; display:inline-block; margin:0 .8rem .6rem 0; }
 
 .clipboard-detail .clipboard-detail-field {
@@ -203,7 +203,7 @@
 }
 .clipboard-tag-category { border-color:color-mix(in srgb,var(--accent) 60%,transparent); color:var(--accent); }
 .clipboard-tag-quiet { color:var(--quiet); }
-.clipboard-tag-warn { border-color:color-mix(in srgb,#f2bb63 55%,transparent); color:#f2bb63; }
+.clipboard-tag-warn { border-color:color-mix(in srgb,var(--warn) 55%,transparent); color:var(--warn); }
 .clipboard-row[data-keep="merge"] .clipboard-row-body,.clipboard-row[data-keep="discard"] .clipboard-row-body { opacity:.6; }
 .clipboard-row[data-keep] .clipboard-copy:is(:hover,:focus-visible) .clipboard-row-body { opacity:1; }
 /* 작은 대시보드 카드에서는 세 줄이 보이도록 제목과 꼬리표를 숨김 */
@@ -244,7 +244,7 @@
 .clipboard-insight-copy-icon { opacity:.6; }
 .clipboard-insight-copy-check { opacity:0; transform:scale(.6); }
 [data-copied] > .clipboard-insight-copy-mark .clipboard-insight-copy-icon { opacity:0; transform:scale(.8); }
-[data-copied] > .clipboard-insight-copy-mark .clipboard-insight-copy-check { opacity:1; transform:scale(1); color:#62ce91; }
+[data-copied] > .clipboard-insight-copy-mark .clipboard-insight-copy-check { opacity:1; transform:scale(1); color:var(--ok); }
 @media (prefers-reduced-motion: reduce) {
   .clipboard-insight-copy-icon,.clipboard-insight-copy-check { transition:none; }
 }
