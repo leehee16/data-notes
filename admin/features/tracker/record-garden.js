@@ -1,7 +1,10 @@
-export function mountRecordGarden(client,initialTracker){
-const root=document.createElement('section');root.className='record-garden';
-root.innerHTML='\n<section class="card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 id="rg-record-title">기록</h2></div>\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 최근 7일 체크 기록" id="rg-plot"></svg></div>\n\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span><div class="pager" aria-label="날짜 이동"><button id="rg-older" aria-label="이전 7일">‹</button><button class="today" id="rg-today">오늘</button><button id="rg-newer" aria-label="다음 7일">›</button></div></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</section>\n<section class="card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><div><h2 id="rg-manage-title">트래커 관리</h2><p class="muted"></p></div><button type="button" class="soft" id="rg-new-group">+ 카테고리</button></header>\n<div id="rg-manage" class="tree"></div>\n<p class="muted action-note" id="rg-manager-note"></p>\n<details id="rg-archive" class="archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n<dialog class="editor" id="rg-editor" aria-labelledby="rg-editor-title">\n<form id="rg-editor-form">\n<div class="editor-heading"><h2 id="rg-editor-title"></h2><p id="rg-editor-desc" class="muted"></p></div>\n<label class="field">이름<input id="rg-editor-name" autocomplete="off" maxlength="30" required></label>\n<label class="field" id="rg-parent-field">카테고리<select id="rg-editor-parent"></select></label>\n<div class="field" id="rg-color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="rg-editor-colors"></div></div>\n<p class="move-note" id="rg-move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>\n<p class="error" id="rg-editor-error" role="alert"></p>\n<div class="editor-actions"><button type="button" class="soft archive-btn" id="rg-archive-btn">보관</button><button type="button" class="soft" id="rg-editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>\n</form>\n</dialog>\n<p role="status" class="status" id="rg-status"></p>\n';
+import {page,pageHead} from '../../design/ui.js';
 
+export function mountRecordGarden(client,initialTracker){
+const root=page({width:'wide',className:'record-garden'});
+root.innerHTML='\n<section class="ui-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 최근 7일 체크 기록" id="rg-plot"></svg></div>\n\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span><div class="ui-pager" aria-label="날짜 이동"><button id="rg-older" aria-label="이전 7일">‹</button><button data-today id="rg-today">오늘</button><button id="rg-newer" aria-label="다음 7일">›</button></div></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><div><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2><p class="muted"></p></div><button type="button" class="soft" id="rg-new-group">+ 카테고리</button></header>\n<div id="rg-manage" class="tree"></div>\n<p class="muted action-note" id="rg-manager-note"></p>\n<details id="rg-archive" class="archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n<dialog class="editor" id="rg-editor" aria-labelledby="rg-editor-title">\n<form id="rg-editor-form">\n<div class="editor-heading"><h2 class="ui-card-title" id="rg-editor-title"></h2><p id="rg-editor-desc" class="muted"></p></div>\n<label class="field">이름<input id="rg-editor-name" autocomplete="off" maxlength="30" required></label>\n<label class="field" id="rg-parent-field">카테고리<select id="rg-editor-parent"></select></label>\n<div class="field" id="rg-color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="rg-editor-colors"></div></div>\n<p class="move-note" id="rg-move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>\n<p class="error" id="rg-editor-error" role="alert"></p>\n<div class="editor-actions"><button type="button" class="soft archive-btn" id="rg-archive-btn">보관</button><button type="button" class="soft" id="rg-editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>\n</form>\n</dialog>\n<p role="status" class="status" id="rg-status"></p>\n';
+
+root.prepend(pageHead('기록 잔디').element);
 const $=id=>root.querySelector('#rg-'+id);
 const colorKeys=['green','blue','violet','orange','pink','teal','red','slate'];
 // 색 값은 공통 부품(design/parts.css)의 --series-* 토큰에서 읽는다. 저장되는 값은 그대로 hex.
@@ -18,7 +21,7 @@ const expanded=new Set();
 let logs=new Map(),entries=new Map(),generation=0,writing=false,reading=false,recordsReady=false;
 const controller=new AbortController(), signal=controller.signal;
 const pageStatus=makeStatus();
-function makeStatus(){const node=document.createElement('p');node.className='load-status';node.setAttribute('role','status');root.insertBefore(node,root.querySelector('section'));return node}
+function makeStatus(){const node=document.createElement('p');node.className='load-status ui-status';node.setAttribute('role','status');root.insertBefore(node,root.querySelector('section'));return node}
 function status(text){if(!signal.aborted)pageStatus.textContent=text}
 const check=res=>{if(res.error)throw res.error;return res.data??[]};
 async function readAll(makePage){
@@ -94,7 +97,7 @@ const shade=(color,index)=>{
 const trackDots=g=>g.tracks.map((t,i)=>({...t,color:shade(g.color,i)}));
 const all=()=>groups.flatMap(trackDots);
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
-const dot=t=>{const d=make('span',null,'dot');d.style.setProperty('--dot',t.color);d.setAttribute('aria-hidden','true');return d};
+const dot=t=>{const d=make('span',null,'ui-dot');d.style.setProperty('--dot',t.color);d.setAttribute('aria-hidden','true');return d};
 const button=(txt,label,fn,cl)=>{const b=make('button',txt,cl);b.type='button';if(label)b.setAttribute('aria-label',label);b.addEventListener('click',fn);return b};
 const notice=txt=>{$('status').textContent=txt};
 
@@ -180,7 +183,7 @@ function renderRecord(focus){
         if(isOn)check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).in('id',manual.map(r=>r.id)).abortSignal(signal));
         else check(await client.from('tracker_entries').insert({tracker_id:g.id,category_id:t.id,record_date:date}).abortSignal(signal));
        },async()=>{await loadRecords();if(selected===date)renderRecord(t.id)}).finally(()=>{if(action.isConnected)action.disabled=automatedOnly||reading||!recordsReady});
-     },'toggle'+(isOn?' done':''));action.dataset.track=t.id;
+     },'ui-toggle');action.setAttribute('aria-pressed',String(isOn));action.dataset.track=t.id;
      action.disabled=automatedOnly||reading||!recordsReady;
      row.append(name,action);rows.append(row);
    }
