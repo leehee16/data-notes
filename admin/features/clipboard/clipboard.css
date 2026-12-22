@@ -312,7 +312,6 @@
 
 /* 종류 직접 고르기와 AI로 넘기기 */
 .clipboard-insight-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.75rem; }
-.clipboard-insight-pick { display:flex; flex-wrap:wrap; gap:.3rem; flex:1 1 16rem; }
-.clipboard-insight-pick-chip { min-height:36px; padding:.3rem .7rem; cursor:pointer; }
-.clipboard-insight-pick-chip[aria-pressed="true"] { background:var(--ink); color:var(--bg); font-weight:700; }
+/* 종류 칩은 공통 칩(.ui-chip) */
+.clipboard-insight-pick { gap:.3rem; flex:1 1 16rem; }
 .clipboard-insight-ai { margin-inline-start:auto; }
