@@ -421,7 +421,7 @@ export function mountItems(client) {
     if (!product) return [];
     const r = research.get(product.id);
     if (r?.status === 'requested') return [];
-    const b = button(r?.status === 'done' ? '다시 조사' : '조사 요청');
+    const b = button(r?.status === 'done' ? '다시 조사' : '조사 요청', 'button button-ai');
     b.title = 'Claude가 사양, 관리법, 소모품 주기, 보증, 지금 가격을 찾아 출처와 함께 남겨요.';
     b.onclick = () => requestResearch(product, item, b);
     return [b];
