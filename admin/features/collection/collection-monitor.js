@@ -21,6 +21,20 @@ function every(minutes) {
   return minutes + '분마다';
 }
 
+// 관제 화면은 한 줄에 항목 하나, 값마다 칸을 나눈다. 대시보드 카드는 이름·상태만 있는 목록.
+const columns = ['이름', '출처', '상태', '마지막 기록', '주기'];
+
+function cellRole(node, role = 'cell') {
+  node.setAttribute('role', role);
+  return node;
+}
+
+function headerRow() {
+  const row = cellRole(el('li', null, 'collection-monitor-source collection-monitor-columns'), 'row');
+  row.append(...columns.map(label => cellRole(el('span', label), 'columnheader')));
+  return row;
+}
+
 // Every collected source in one list: AI usage written by n8n and every job in
 // pipeline_inventory, whatever its source. onSelect opens a job's detail.
 export function createCollectionMonitor({description, href, onSelect}) {
@@ -58,12 +72,18 @@ export function createCollectionMonitor({description, href, onSelect}) {
     element.append(head.element, body);
     setBusy = head.setBusy;
   }
+  const table = !href;
+  if (table) {
+    sources.classList.add('collection-monitor-table');
+    sources.setAttribute('role', 'table');
+    sources.setAttribute('aria-label', '수집 항목');
+  }
   let selected = null;
 
   function render(sourceRows, {loaded, busy, failed, note = ''}) {
     // 대시보드 카드는 최신 갱신순, 관제 화면은 문제 있는 것부터.
     const order = href ? orderByLatest : orderCollectionRows;
-    sources.replaceChildren(...order(sourceRows).map(source => {
+    sources.replaceChildren(...(table ? [headerRow()] : []), ...order(sourceRows).map(source => {
       const item = el('li', null, 'collection-monitor-source');
       const nameBox = el('span', null, 'collection-monitor-name');
       const name = onSelect && source.pipeline
@@ -80,7 +100,8 @@ export function createCollectionMonitor({description, href, onSelect}) {
         };
       }
       nameBox.append(name);
-      if (source.source) nameBox.append(el('span', source.source, 'collection-monitor-tag'));
+      const tag = source.source ? el('span', source.source, 'collection-monitor-tag') : null;
+      if (tag && !table) nameBox.append(tag);
       const state = el('span', stateText(source), 'collection-monitor-state');
       state.dataset.state = source.state;
       const last = el('span', null, 'collection-monitor-last');
@@ -92,15 +113,24 @@ export function createCollectionMonitor({description, href, onSelect}) {
         last.append(' / 마지막 성공: ');
         if (source.successAt != null) last.append(stamp(source.successAt)); else last.append('—');
       } else if (source.checkedAt !== null) {
-        const time = el('time', date.format(source.checkedAt));
-        time.dateTime = new Date(source.checkedAt).toISOString();
-        last.append('마지막 ', time);
+        if (!table) last.append('마지막 ');
+        last.append(stamp(source.checkedAt));
       } else {
-        last.textContent = '마지막 —';
+        last.textContent = table ? '—' : '마지막 —';
       }
-      if (source.every) last.append(' · ' + every(source.every));
-      if (source.state === 'failed' && source.detail) last.append(' · ' + source.detail);
-      item.append(nameBox, state, last);
+      const failDetail = source.state === 'failed' ? source.detail : '';
+      if (!table) {
+        if (source.every) last.append(' · ' + every(source.every));
+        if (failDetail) last.append(' · ' + failDetail);
+        item.append(nameBox, state, last);
+        return item;
+      }
+      cellRole(item, 'row');
+      const sourceCell = el('span', null, 'collection-monitor-origin');
+      sourceCell.append(tag ?? '—');
+      const period = el('span', every(source.every) || '—', 'collection-monitor-every');
+      item.append(...[nameBox, sourceCell, state, last, period].map(node => cellRole(node)));
+      if (failDetail) item.append(cellRole(el('span', failDetail, 'collection-monitor-error')));
       return item;
     }));
     const feedback = busy ? '수집 상태를 조회하고 있습니다.'
