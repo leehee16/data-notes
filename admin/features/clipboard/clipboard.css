@@ -115,13 +115,23 @@
 .clipboard-link:hover,.clipboard-link:focus-visible,.clipboard-link[aria-pressed="true"] { color:var(--ink); }
 .clipboard-link[aria-pressed="true"] { font-weight:650; }
 
-/* 분류별 묶음 */
-.clipboard-group + .clipboard-group { margin-top:1rem; }
-.clipboard-group-name {
-  display:flex; align-items:baseline; gap:.4rem; margin:0; padding:.35rem .8rem;
-  font-size:var(--type-small); font-weight:650; border-bottom:1px solid var(--edge);
+/* 왼쪽 분류 목록 + 항목 */
+.clipboard-quick .clipboard-body { margin-top:.25rem; }
+.clipboard-quick .clipboard-body:has(> .clipboard-side) {
+  display:grid; grid-template-columns:clamp(5.75rem,22%,11rem) minmax(0,1fr); gap:clamp(.4rem,2vw,1rem); align-items:start;
 }
-.clipboard-group-count { font-size:var(--type-label); font-weight:400; color:var(--quiet); font-variant-numeric:tabular-nums; }
+.clipboard-main { min-width:0; }
+.clipboard-side { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+.clipboard-side-item {
+  display:flex; align-items:center; justify-content:space-between; gap:.35rem; min-height:44px; padding:.45rem .6rem;
+  border:0; border-radius:var(--radius-control); background:transparent; color:var(--quiet);
+  font:inherit; font-size:var(--type-small); text-align:start; cursor:pointer;
+}
+.clipboard-side-item:hover { background:var(--hover); color:var(--ink); }
+.clipboard-side-item[aria-current="true"] { background:var(--active-surface); color:var(--ink); font-weight:650; }
+.clipboard-side-name { min-width:0; overflow-wrap:anywhere; }
+.clipboard-side-count { font-size:var(--type-label); font-weight:400; font-variant-numeric:tabular-nums; }
+.clipboard-side > .clipboard-link { margin-top:.35rem; text-align:start; border-top:1px solid var(--line); border-radius:0; }
 
 /* 목록 한 줄: 타이틀 → 원문 → 시각·적은 곳 */
 .clipboard-title {
@@ -185,3 +195,10 @@
 
 /* 대시보드 클립보드 카드: 3개로 자르지 않고 카드 안에서 스크롤 */
 .workspace-tile .clipboard-scroll { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+
+@media (max-width:550px) {
+  .clipboard-quick .clipboard-row .clipboard-copy { gap:0; padding-inline:.4rem; }
+  .clipboard-quick .clipboard-copy-feedback { min-width:1.2rem; }
+  .clipboard-quick .clipboard-copy:not([data-copied]) .clipboard-copy-feedback { display:none; }
+  .clipboard-quick .clipboard-archive-action { width:36px; flex-basis:36px; }
+}
