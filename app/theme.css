@@ -33,14 +33,23 @@ a { color: inherit; text-underline-offset: .25em; }
 @media (prefers-reduced-motion: no-preference) {
   .greeting { animation: greeting-pop .45s cubic-bezier(.2,.9,.3,1.25) .35s both; }
 }
-/* 말풍선 옆 답장 입력창: 말풍선과 같은 손그림 흰 테두리. 말풍선을 누르면 이 칸으로 간다. 아직 보내는 곳은 없다. */
-.greeting { cursor: text; }
-.greeting-reply { position: relative; display: flex; align-items: center; width: 15rem; min-height: 40px; padding: .2rem 1rem; transform: rotate(.8deg); }
-.greeting-reply-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.greeting-reply-shape path { fill: var(--bg); stroke: var(--accent); stroke-width: 2.6px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* 말풍선을 누르면 헤더 아래로 펼쳐지는 칸: 칩 두 개 + 빈 입력칸. 모두 말풍선과 같은 손그림 흰 테두리. */
+.greeting-menu > summary { display: block; list-style: none; cursor: pointer; }
+.greeting-menu > summary::-webkit-details-marker { display: none; }
+.hand-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.hand-shape path { fill: var(--bg); stroke: var(--accent); stroke-width: 2.6px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.greeting-panel { position: absolute; top: calc(100% - .5rem); left: calc(max(var(--space-md), (100% - var(--shell-width)) / 2) + 3.4rem); width: min(22rem, calc(100% - 2 * var(--space-md))); display: grid; gap: .7rem; padding: 1rem; transform: rotate(-.6deg); }
+.greeting-chips { position: relative; display: flex; flex-wrap: wrap; gap: .5rem; }
+.greeting-chip { position: relative; min-height: 40px; padding: .4rem 1rem; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--type-meta); font-weight: 600; cursor: pointer; }
+.greeting-chip > span { position: relative; }
+.greeting-chip:hover .hand-shape path, .greeting-chip:focus-visible .hand-shape path { fill: var(--field); }
+.greeting-reply { position: relative; display: flex; align-items: center; min-height: 44px; padding: .2rem 1rem; }
 .greeting-reply input { position: relative; width: 100%; min-width: 0; padding: .35rem 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1rem; outline: none; }
-.greeting-reply input::placeholder { color: var(--quiet); }
-.greeting-reply:focus-within .greeting-reply-shape path { stroke-width: 3.2px; }
+.greeting-reply:focus-within .hand-shape path { stroke-width: 3.2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .greeting-menu[open] .greeting-panel { animation: greeting-panel-pop .3s cubic-bezier(.2,.9,.3,1.25) both; transform-origin: top left; }
+}
+@keyframes greeting-panel-pop { from { opacity: 0; transform: translateY(-6px) rotate(-.6deg) scale(.96); } to { opacity: 1; transform: rotate(-.6deg); } }
 @keyframes greeting-pop { from { opacity: 0; transform: translateX(-6px) rotate(-1.5deg) scale(.85); } to { opacity: 1; transform: rotate(-1.5deg); } }
 h1, h2, .post a { letter-spacing: -.055em; line-height: 1.2; }
 h1, .reading h2 { font-family: var(--display); }
@@ -77,9 +86,8 @@ footer { margin-top: clamp(2rem,5vw,4rem); padding-bottom: 1.5rem; font-size: .8
  .bar:has(.greeting) { grid-template-columns:1fr; row-gap:.5rem; }
  .bar:has(.greeting) nav { grid-column:1; grid-row:2; }
  .bar:has(.greeting) .site-nav .nav-link { flex:1; }
- /* 휴대폰: 헤더가 좁아 답장 칸은 숨겨 두고, 말풍선을 누르면 헤더 바로 아래로 펼친다(키보드에 가리지 않게 위쪽). */
- .greeting-reply { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
- .greeting-reply:focus-within { left: var(--space-md); right: var(--space-md); top: calc(100% + .4rem); width: auto; height: auto; min-height: 44px; padding: .2rem 1rem; overflow: visible; clip-path: none; }
+ /* 휴대폰: 펼쳐지는 칸은 헤더 아래 가로 가득. 위쪽이라 키보드에 가리지 않는다. */
+ .greeting-panel { left: var(--space-md); right: var(--space-md); width: auto; top: calc(100% + .2rem); }
  .archive,.admin-main:has(#login:not([hidden])) { display:block; }
  .archive form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }.archive label { margin:0; }.archive form label:first-child,.archive form button { grid-column:1/-1; }
  .archive [role=status] { margin:1rem 0 .55rem; }
