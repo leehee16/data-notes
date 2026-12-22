@@ -1,4 +1,4 @@
-import {CATEGORIES, HAVE_PICK, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 import {page, pageHead, card as uiCard, chips, status as uiStatus} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
@@ -23,6 +23,31 @@ function button(text, className = 'button') {
   const b = el('button', text, className);
   b.type = 'button';
   return b;
+}
+// 소유 / 소유하지 않음 / 인식하지 않음: 한 줄로 붙은 세 칸. 누른 칸(또는 primary)만 채운다.
+const DECIDE = [['have', '소유'], ['gone', '소유하지 않음'], ['ignored', '인식하지 않음']];
+const DECIDE_TITLE = {
+  have: '지금 가지고 있어요.',
+  gone: '샀지만 지금은 없어요(선물·버림·다 씀 등).',
+  ignored: '물건으로 치지 않아요(배달 음식·서비스 등).',
+};
+function decideGroup({current = null, primary = null, onPick}) {
+  const group = el('div', null, 'items-decide');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', '소유 여부');
+  for (const [value, text] of DECIDE) {
+    const b = button(text, 'items-decide-btn');
+    b.dataset.value = value;
+    b.title = DECIDE_TITLE[value];
+    if (current) b.setAttribute('aria-pressed', String(value === current));
+    if (value === primary) b.dataset.primary = '';
+    b.onclick = () => { if (value !== current) onPick(value, group); };
+    group.append(b);
+  }
+  return group;
+}
+function setBusy(group, busy) {
+  for (const b of group.querySelectorAll('button')) b.disabled = busy;
 }
 function select(options, value, label) {
   const s = el('select', null, 'control');
@@ -234,7 +259,7 @@ export function mountItems(client) {
     const counts = {pending: 0, ignored: 0};
     for (const r of sources) if (r.review in counts) counts[r.review]++;
     const owned = items.filter(i => haveOf(i) === 'have').length;
-    const labels = {pending:`후보 ${counts.pending}`, have:`물건 ${owned}`, gone:`소유하지 않음 ${items.length - owned}`, ignored:`인식하지 않음 ${counts.ignored}`};
+    const labels = {pending:`후보 ${counts.pending}`, have:`소유 ${owned}`, gone:`소유하지 않음 ${items.length - owned}`, ignored:`인식하지 않음 ${counts.ignored}`};
     // 칩은 그대로 두고 숫자만 바꾼다(누른 칩의 포커스가 남게).
     for (const node of tabs.element.children) node.textContent = labels[node.dataset.value];
     tabs.set(tab);
@@ -443,54 +468,50 @@ export function mountItems(client) {
 
   function groupCard(g, ignoredTab) {
     const card = el('article', null, 'items-card');
-    card.append(el('h2', g.title));
-    card.append(...productBlock(g.product, g.name), ...researchBlock(g.product, null));
+    const info = el('div', null, 'items-card-info');
+    info.append(el('h2', g.title));
+    info.append(...productBlock(g.product, g.name), ...researchBlock(g.product, null));
     const meta = [g.sources.map(s => SOURCE_LABEL.get(s) ?? s).join('·'),
       g.orders > 1 ? `${g.orders}번 구매` : null,
       g.qty > 1 ? `${g.qty}개` : null,
       g.lastDay ? (g.orders > 1 && g.firstDay !== g.lastDay ? `${g.firstDay} ~ ${g.lastDay}` : g.lastDay) : '날짜 없음',
       g.totalPartial ? `확인된 금액 ${money(g.total, g.currency)}` : money(g.total, g.currency)].filter(Boolean);
-    card.append(el('p', meta.join(' · '), 'items-meta'));
-    if (g.options.length) card.append(el('p', '옵션: ' + optionText(g.options), 'items-detail'));
-    if (g.basis === 'name_match' && g.orders > 1) card.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));
-    const actions = el('div', null, 'items-actions');
+    info.append(el('p', meta.join(' · '), 'items-meta'));
+    if (g.options.length) info.append(el('p', '옵션: ' + optionText(g.options), 'items-detail'));
+    if (g.basis === 'name_match' && g.orders > 1) info.append(el('p', '이름이 같아서 묶었어요. 다른 물건이면 따로 받으세요.', 'items-note'));
+    const tools = el('div', null, 'items-actions items-quiet');
+    let decide;
     if (ignoredTab) {
-      const undo = button('되돌리기');
+      decide = el('div', null, 'items-decide items-decide-one');
+      const undo = button('후보로 되돌리기', 'items-decide-btn');
       undo.onclick = () => setReview(g, 'pending');
-      actions.append(undo);
+      decide.append(undo);
     } else {
       const kind = select(KINDS, defaultKind(g), '종류');
-      const own = button('물건', 'button items-accept');
-      own.title = '지금 가지고 있는 물건이에요.';
-      own.onclick = () => acceptGroup(g, kind.value, null, true);
-      const notOwn = button('소유하지 않음');
-      notOwn.title = '물건이지만 지금은 없어요(선물·버림·다 씀 등). "소유하지 않음"으로 갑니다.';
-      notOwn.onclick = () => acceptGroup(g, kind.value, null, false);
-      const ignore = button('인식하지 않음');
-      ignore.title = '물건으로 치지 않아요(배달 음식·서비스 등). "인식하지 않음"으로 갑니다.';
-      ignore.onclick = () => setReview(g, 'ignored');
-      actions.append(own, notOwn, ignore, kind);
+      decide = decideGroup({primary:'have', onPick: value => value === 'ignored' ? setReview(g, 'ignored') : acceptGroup(g, kind.value, null, value === 'have')});
+      tools.append(kind);
       const parts = splitCount(g.qty);
       if (parts) {
-        const splitAccept = button(`${parts}개로 나눠 받기`);
+        const splitAccept = button(`${parts}개로 나눠 소유`);
         splitAccept.title = '한 개씩 따로 물건으로 받아요. 하나는 선물로 준 경우처럼 따로 관리할 때 씁니다.';
         splitAccept.onclick = () => acceptGroup(g, kind.value, null, true, true);
-        actions.append(splitAccept);
+        tools.append(splitAccept);
       }
       const existing = itemForProduct(g.key);
       if (existing) {
         const attach = button('기존 물건에 붙이기');
         attach.onclick = () => acceptGroup(g, null, existing.id, true);
-        actions.append(attach);
+        tools.append(attach);
       }
       if (g.count > 1) {
         const split = button('한 줄씩 보기');
         split.onclick = () => card.replaceWith(...g.rows.map(r => groupCard(groupCandidates([{...r, product_key:'row:' + r.id}], () => g.product)[0], false)));
-        actions.append(split);
+        tools.append(split);
       }
-      actions.append(...editButtons(g.product, card));
+      tools.append(...editButtons(g.product, card));
     }
-    card.append(actions);
+    card.append(info, decide);
+    if (tools.childNodes.length) card.append(tools);
     return card;
   }
 
@@ -503,26 +524,25 @@ export function mountItems(client) {
 
   function itemCard(item) {
     const card = el('article', null, 'items-card');
+    const info = el('div', null, 'items-card-info');
     const product = products.get(item.product_id);
-    card.append(el('h2', item.name));
-    card.append(...productBlock(product, product?.name), ...researchBlock(product, item));
+    info.append(el('h2', item.name));
+    info.append(...productBlock(product, product?.name), ...researchBlock(product, item));
     const sum = summary.get(item.id);
     const meta = [KIND_LABEL.get(item.kind), item.qty && Number(item.qty) !== 1 ? `수량 ${Number(item.qty)}` : null,
       ownedText(item), sum && sum.purchases > 1 ? `${sum.purchases}번 구매 · 마지막 ${kstDay(sum.last_bought)}` : null,
       money(sum?.total_paid ?? item.paid_amount, item.currency)].filter(Boolean);
-    card.append(el('p', meta.join(' · '), 'items-meta'));
-    if (sum?.options?.length) card.append(el('p', '옵션: ' + sum.options.join(' · '), 'items-detail'));
-    if (item.gone_reason && haveOf(item) === 'gone') card.append(el('p', '없는 사유: ' + item.gone_reason, 'items-detail'));
+    info.append(el('p', meta.join(' · '), 'items-meta'));
+    if (sum?.options?.length) info.append(el('p', '옵션: ' + sum.options.join(' · '), 'items-detail'));
+    if (item.gone_reason && haveOf(item) === 'gone') info.append(el('p', '없는 사유: ' + item.gone_reason, 'items-detail'));
     if (item.tags?.length) {
       const mine = el('p', null, 'items-tags');
       mine.append('내 태그 ', ...item.tags.map(t => el('span', t, 'items-tag')));
-      card.append(mine);
+      info.append(mine);
     }
-    const edit = el('div', null, 'items-actions');
-    const havePickItem = select(HAVE_PICK, haveOf(item), '소유 여부');
-    havePickItem.onchange = async () => {
-      const pick = havePickItem.value;
-      havePickItem.disabled = true;
+    const edit = el('div', null, 'items-actions items-quiet');
+    const decide = decideGroup({current: haveOf(item), onPick: async (pick, group) => {
+      setBusy(group, true);
       try {
         if (pick === 'ignored') {
           await run(client.rpc('item_ignore', {p_item_id: item.id}).abortSignal(signal));
@@ -537,18 +557,19 @@ export function mountItems(client) {
         item.have = !gone;
         if (!gone) item.owned_marked_at = new Date().toISOString();
         render();
-        status.textContent = `${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다. 없는 사유는 고치기에서 적을 수 있어요.' : '"물건"으로 옮겼습니다.'}`;
+        status.textContent = `${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다. 없는 사유는 고치기에서 적을 수 있어요.' : '"소유"로 옮겼습니다.'}`;
       } catch {
         if (signal.aborted) return;
-        havePickItem.value = haveOf(item);
         status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
-      } finally { havePickItem.disabled = false; }
-    };
+        setBusy(group, false);
+      }
+    }});
     const parts = splitCount(item.qty);
     const splitOne = parts ? button('하나 떼어 내기') : null;
     if (splitOne) splitOne.onclick = () => splitItem(item, splitOne);
-    edit.append(havePickItem, ...(splitOne ? [splitOne] : []), ...editButtons(product, card, item));
-    card.append(edit);
+    edit.append(...(splitOne ? [splitOne] : []), ...editButtons(product, card, item));
+    card.append(info, decide);
+    if (edit.childNodes.length) card.append(edit);
     return card;
   }
 
@@ -565,7 +586,7 @@ export function mountItems(client) {
 
   function acceptGroup(g, kind, itemId, have, split = false) {
     const ids = g.ids;
-    const label = itemId ? '기존 물건에 붙였습니다' : split ? `${g.qty}개로 나눠 물건으로 넣었습니다` : have ? '물건으로 넣었습니다' : '소유하지 않음으로 넣었습니다';
+    const label = itemId ? '기존 물건에 붙였습니다' : split ? `${g.qty}개로 나눠 소유로 넣었습니다` : have ? '소유로 넣었습니다' : '소유하지 않음으로 넣었습니다';
     status.textContent = `${g.title}: ${label}.`;
     enqueue(sources.filter(r => ids.includes(r.id)), 'accepted',
       () => client.rpc('item_accept', {p_source_ids: ids, p_item_id: itemId, p_name: null, p_kind: kind, p_split: split, p_have: have}),
@@ -590,7 +611,7 @@ export function mountItems(client) {
       const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category, tab));
       cards = hits.slice(0, shown).map(itemCard);
       more.hidden = hits.length <= shown;
-      if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '물건이 없습니다. "후보"에서 물건을 누르면 여기에 모입니다.' : '소유하지 않은 물건이 없습니다.', 'workspace-empty')];
+      if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '소유한 물건이 없습니다. "후보"에서 소유를 누르면 여기에 모입니다.' : '소유하지 않은 물건이 없습니다.', 'workspace-empty')];
     } else {
       const groups = groupCandidates(sources.filter(r => r.review === tab), key => productsByKey.get(key)).filter(g => matches(g, query, source, category));
       cards = groups.slice(0, shown).map(g => groupCard(g, tab === 'ignored'));
