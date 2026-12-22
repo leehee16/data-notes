@@ -1,0 +1,27 @@
+/* 구매 연결 */
+.purchases-view .ui-chips { margin-bottom:.5rem; }
+.purchases-view .ui-status { margin:.25rem 0 .5rem; }
+.purchases-date { position:sticky; top:0; z-index:1; margin:0; padding:.6rem 0 .4rem; background:var(--panel); font-size:var(--type-small); font-weight:700; }
+.purchases-card { padding:.75rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.purchases-top { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.25rem .75rem; }
+.purchases-title { margin:0; font-size:.95rem; font-weight:650; }
+.purchases-sum { margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; font-size:var(--type-small); }
+.purchases-section { margin-top:.5rem; }
+.purchases-label { margin:0 0 .15rem; color:var(--quiet); font-size:var(--type-label); font-weight:600; }
+.purchases-rows, .purchases-members, .purchases-candidates { list-style:none; margin:0; padding:0; display:grid; gap:.3rem; font-size:var(--type-small); }
+.purchases-member, .purchases-candidate { padding:.35rem .5rem; border:1px solid var(--line); border-radius:var(--radius-control); }
+.purchases-candidate { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem; }
+.purchases-member-line { margin:0; }
+.purchases-member-kind { font-weight:600; }
+.purchases-quiet, .purchases-basis { color:var(--quiet); }
+.purchases-basis { margin:.1rem 0 0; font-size:var(--type-label); }
+.purchases-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.35rem; }
+.purchases-actions .button, .purchases-candidate .button { font-size:var(--type-label); }
+.purchases-candidate-box:empty { display:none; }
+.purchases-candidate-box { margin-top:.4rem; display:grid; gap:.4rem; }
+.purchases-candidate-box p { margin:0; font-size:var(--type-label); }
+.purchases-badge { padding:.05rem .45rem; border:1px solid var(--edge); border-radius:var(--radius-pill); font-size:var(--type-label); }
+.purchases-badge[data-tone] { border-color:var(--tone); color:var(--tone); }
+.purchases-cancelled { text-decoration:line-through; color:var(--quiet); }
+.purchases-more { width:100%; margin:.75rem 0; }
+.purchases-more[hidden] { display:none; }

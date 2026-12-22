@@ -1,5 +1,6 @@
 // 클립보드 화면과 대시보드 클립보드 카드. 실시간 변경 알림 채널 하나를 둘이 같이 쓴다.
 import { mountClipboard } from './clipboard.js';
+import { page } from '../../design/ui.js';
 
 let channel, connection, channelClient;
 const watchers = new Set();
@@ -34,12 +35,9 @@ export function teardown() {
 
 export function mountClipboardView({client, owner, hrefOf}) {
   const clipboard = mountClipboard(client, owner, {quick:true, historyUrl:hrefOf('clipboard'), watchChanges:watcher(client, owner)});
-  const element = document.createElement('div');
-  element.className = 'clipboard-quick';
-  const cards = document.createElement('div');
-  cards.className = 'workspace-cards';
-  cards.append(clipboard.element);
-  element.append(cards);
+  // 공통 화면 틀(넓게) 안에 제목 줄과 카드
+  const element = page({className:'clipboard-quick', width:'wide'});
+  element.append(clipboard.head, clipboard.element);
   return {element, dispose() { clipboard.dispose(); }};
 }
 

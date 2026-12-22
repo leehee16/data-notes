@@ -68,34 +68,26 @@ export async function idsForCategory(client, category, signal) {
 }
 
 // 분류 칩 줄: 개수가 있는 분류만, 휴대폰에서는 옆으로 밀어서 봄
-export function createCategoryFilter(client, onChange) {
+// chips는 공통 부품 함수(app/design/ui.js). 이 파일은 Node 테스트가 읽어서 직접 불러오지 않고 받는다.
+export function createCategoryFilter(client, onChange, chips) {
+  // 겉 상자는 그대로 두고(숨기기용) 안에 공통 칩을 그린다. 숫자가 바뀌면 칩을 새로 그림.
   const bar = el('div', null, 'clipboard-categories');
-  bar.setAttribute('role', 'group');
-  bar.setAttribute('aria-label', '분류로 거르기');
   let current = '';
   let counts = new Map();
-  function chip(value, label, count) {
-    const button = el('button', null, 'chip clipboard-category-chip');
-    button.type = 'button';
-    button.dataset.value = value;
-    button.append(el('span', label));
-    if (count != null) button.append(el('span', String(count), 'clipboard-category-count'));
-    button.setAttribute('aria-pressed', String(value === current));
-    button.addEventListener('click', () => {
-      if (value === current) return;
-      current = value;
-      for (const b of bar.children) b.setAttribute('aria-pressed', String(b.dataset.value === current));
-      onChange(value);
-    });
-    return button;
-  }
   function draw() {
-    const chips = [chip('', '전체')];
+    const items = [{value:'', label:'전체'}];
     for (const [value, label] of Object.entries(categoryLabels)) {
       const n = counts.get(value) || 0;
-      if (n || value === current) chips.push(chip(value, label, n));
+      if (n || value === current) items.push({value, label, count:n});
     }
-    bar.replaceChildren(...chips);
+    const group = chips(items, {selected:current, label:'분류로 거르기', scroll:true, onChange:value => {
+      current = value;
+      onChange(value);
+    }});
+    items.forEach((item, i) => {
+      if (item.count != null) group.element.children[i].append(el('span', String(item.count), 'clipboard-category-count'));
+    });
+    bar.replaceChildren(group.element);
   }
   draw();
   return {
@@ -164,7 +156,7 @@ function copyLine(value, copy, code = true) {
 function insightControls(insight, actions) {
   const box = el('div', null, 'clipboard-insight-controls');
   const state = insightState(insight);
-  const chips = el('div', null, 'clipboard-insight-pick');
+  const chips = el('div', null, 'ui-chips clipboard-insight-pick');
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', '종류 고르기');
   const current = insight?.status === 'done' || insight?.source === 'manual' ? insight?.category : null;
@@ -173,7 +165,7 @@ function insightControls(insight, actions) {
   ai.title = 'AI가 이 항목의 이름과 할 일을 채워요. 5분 안에 끝나요.';
   const busy = (on) => { for (const b of box.querySelectorAll('button')) b.disabled = on || (b === ai && state === 'ai'); };
   for (const value of pickableCategories) {
-    const chip = el('button', categoryLabels[value], 'chip clipboard-insight-pick-chip');
+    const chip = el('button', categoryLabels[value], 'ui-chip');
     chip.type = 'button';
     chip.setAttribute('aria-pressed', String(value === current));
     chip.addEventListener('click', async () => { busy(true); try { await actions.pick(value); } finally { busy(false); } });

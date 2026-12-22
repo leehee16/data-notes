@@ -2,6 +2,7 @@ import { createClipboardMemo } from './clipboard-memo.js';
 import { categoryLabels, codeCategories, createCategoryFilter, createValueStrip, idsForCategory, loadInsights, renderInsightPanel, rowBadges, rowTitle } from './clipboard-insight.js';
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
 import { createRefreshButton } from '../../design/refresh-button.js';
+import { chips, pageHead } from '../../design/ui.js';
 
 const bytes = new TextEncoder();
 const time = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Seoul'});
@@ -75,6 +76,14 @@ function action(label, onClick, primary = false) {
   const button = node('button', label, primary ? 'button button-primary' : 'button');
   button.type = 'button';
   if (onClick) button.addEventListener('click', onClick);
+  return button;
+}
+
+// 보기 탭(전체·보관함·휴지통): 공통 칩 모양. 누른 탭은 aria-pressed로 표시.
+function tab(label, onClick) {
+  const button = node('button', label, 'ui-chip');
+  button.type = 'button';
+  button.addEventListener('click', onClick);
   return button;
 }
 
@@ -189,11 +198,11 @@ function createRowPreview() {
 }
 
 export function mountClipboard(client, owner, {quick = false, historyUrl = '/clipboard/', watchChanges} = {}) {
-  const element = node('section', null, 'workspace-section clipboard-card');
+  // 클립보드 화면은 공통 카드, 대시보드 칸은 대시보드 틀(workspace-section) 그대로.
+  const element = node('section', null, quick ? 'ui-card clipboard-card' : 'workspace-section clipboard-card');
   element.id = 'clipboard';
   element.setAttribute('aria-labelledby', 'clipboard-heading');
-  const title = node(quick ? 'h1' : 'h2', '클립보드', quick ? 'quota-sr-only' : undefined);
-  title.id = 'clipboard-heading';
+  const title = quick ? null : node('h2', '클립보드');
   const head = node('div', null, 'workspace-section-head');
   const updated = node('span', null, 'clipboard-updated');
   const updatedValue = node('time', '—');
@@ -216,8 +225,12 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   const message = node('span', null, 'clipboard-message');
   message.setAttribute('role', 'status');
   form.append(field, send);
-  head.append(title, form);
+  if (title) head.append(title);
+  head.append(form);
   if (!quick) head.append(refreshButton.element);
+  // 클립보드 화면: 제목 줄은 공통 부품(제목 · 마지막 갱신 · 새로고침)
+  const pageTitle = quick ? pageHead('클립보드', {actions:[updated, refreshButton.element]}) : null;
+  (pageTitle?.heading ?? title).id = 'clipboard-heading';
 
   const list = node('ul', null, 'clipboard-list');
   const listStatus = node('p', '저장한 항목을 불러오는 중입니다.', 'clipboard-list-status');
@@ -231,10 +244,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   const copyTitle = node(quick ? 'h2' : 'h3', quick ? '복사 목록' : '최근 항목', 'clipboard-pane-title');
   copyTitle.id = 'clipboard-copy-heading';
   const copyHead = node('div', null, 'clipboard-pane-head');
-  const copyActions = node('div', null, 'workspace-actions');
   if (quick) {
-    copyActions.append(updated, refreshButton.element);
-    copyHead.append(copyTitle, copyActions);
+    copyHead.append(copyTitle);
   } else {
     copyTitle.classList.add('quota-sr-only');
     copyHead.append(copyTitle);
@@ -289,24 +300,24 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       detailStatus.textContent = '';
       detailStatus.removeAttribute('data-error');
     });
-    const views = node('div', null, 'clipboard-views');
+    const views = node('div', null, 'ui-chips clipboard-view-tabs');
     views.setAttribute('role', 'group');
     views.setAttribute('aria-label', '클립보드 보기');
-    const allTab = action('전체', () => changeView('all'));
-    const archiveTab = action('보관함', () => changeView('archive'));
-    trashTab = action('휴지통', () => changeView('trash'));
+    const allTab = tab('전체', () => changeView('all'));
+    const archiveTab = tab('보관함', () => changeView('archive'));
+    trashTab = tab('휴지통', () => changeView('trash'));
     trashTab.hidden = true;
     allTab.setAttribute('aria-pressed', 'true');
     archiveTab.setAttribute('aria-pressed', 'false');
     trashTab.setAttribute('aria-pressed', 'false');
     views.append(allTab, archiveTab, trashTab);
     saved.append(views);
-    const trashViews = node('div', null, 'clipboard-views');
+    const trashViews = node('div', null, 'ui-chips clipboard-view-tabs');
     trashViews.setAttribute('role', 'group');
     trashViews.setAttribute('aria-label', '휴지통 구분');
     trashViews.hidden = true;
-    const originalTrash = action('클립보드 원문', () => changeView('trash'));
-    const archiveTrash = action('보관함 사본', () => changeView('archive-trash'));
+    const originalTrash = tab('클립보드 원문', () => changeView('trash'));
+    const archiveTrash = tab('보관함 사본', () => changeView('archive-trash'));
     trashViews.append(originalTrash, archiveTrash);
     saved.append(trashViews);
     const search = node('input', null, 'control clipboard-search');
@@ -351,7 +362,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       categoryFilter = value;
       resetList();
       refresh();
-    });
+    }, chips);
     valueStrip = createValueStrip(client, copyText);
     saved.append(valueStrip.element, search, categoryBar.element);
 
@@ -1242,7 +1253,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   refresh();
   connect();
 
-  return {element, dispose() {
+  return {element, head:pageTitle?.element ?? null, dispose() {
     if (pendingMove) void commitMove(pendingMove);
     for (const observer of swipeObservers) observer.disconnect();
     trackResize?.disconnect();

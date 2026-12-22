@@ -57,7 +57,7 @@ export function mountCollection({client, owner}) {
     closeDetail = openPipelineDetail(client, owner, row, detail, () => alive);
   }});
   const flow = createCollectionFlow();
-  monitor.element.insertBefore(flow.element, monitor.element.querySelector('.collection-monitor-sources'));
+  monitor.body.prepend(flow.element);
   let quotaRows = [];
   let pipelineRows = [], dbRows = [], pipelineReadAt = null;
   let loaded = false;

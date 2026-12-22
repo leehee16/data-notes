@@ -1,4 +1,5 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
+import { page, pageHead, card } from '../../design/ui.js';
 import { stateNames, runNames, orderCollectionRows } from './collection-sources.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {
@@ -23,25 +24,40 @@ function every(minutes) {
 // Every collected source in one list: AI usage written by n8n and every job in
 // pipeline_inventory, whatever its source. onSelect opens a job's detail.
 export function createCollectionMonitor({description, href, onSelect}) {
-  const element = el('section', null, 'workspace-section collection-monitor');
-  const title = el(href ? 'h2' : 'h1', href ? '' : '데이터 수집 관제');
-  if (href) {
-    const link = el('a', '데이터 수집 관제');
-    link.href = href;
-    title.append(link);
-  }
-  title.id = 'collection-monitor-title';
-  element.setAttribute('aria-labelledby', title.id);
-  const head = el('header', null, 'workspace-section-head collection-monitor-head');
-  const subtitle = description ? el('p', description, 'collection-monitor-subtitle') : document.createDocumentFragment();
-  const refresh = createRefreshButton('수집 상태 새로고침');
-  head.append(title, refresh.element);
   const sources = el('ul', null, 'collection-monitor-sources');
   const status = el('p', null, 'collection-monitor-feedback');
   status.setAttribute('role', 'status');
   const detail = el('div', null, 'collection-monitor-detail');
   detail.setAttribute('aria-live', 'polite');
-  element.append(head, subtitle, sources, status, detail);
+  let element, body, setBusy, refreshHandlers = [];
+  if (href) {
+    // 대시보드 카드: 대시보드 칸 모양(workspace-section)을 그대로 쓴다.
+    element = el('section', null, 'workspace-section collection-monitor');
+    const title = el('h2');
+    const link = el('a', '데이터 수집 관제');
+    link.href = href;
+    title.append(link);
+    title.id = 'collection-monitor-title';
+    element.setAttribute('aria-labelledby', title.id);
+    const head = el('header', null, 'workspace-section-head collection-monitor-head');
+    const refresh = createRefreshButton('수집 상태 새로고침');
+    refresh.element.addEventListener('click', () => refreshHandlers.forEach(fn => fn()));
+    head.append(title, refresh.element);
+    element.append(head, sources, status, detail);
+    body = element;
+    setBusy = busy => refresh.setBusy(busy);
+  } else {
+    // 관제 화면: 공통 화면 틀 + 제목 줄(새로고침 아이콘) + 카드.
+    element = page({className:'collection-monitor', width:'wide'});
+    const head = pageHead('데이터 수집 관제', {note:description, refreshLabel:'수집 상태 새로고침',
+      onRefresh:() => refreshHandlers.forEach(fn => fn())});
+    head.heading.id = 'collection-monitor-title';
+    element.setAttribute('aria-labelledby', head.heading.id);
+    body = card(null, {className:'collection-monitor-card'});
+    body.append(sources, status, detail);
+    element.append(head.element, body);
+    setBusy = head.setBusy;
+  }
   let selected = null;
 
   function render(sourceRows, {loaded, busy, failed, note = ''}) {
@@ -89,7 +105,7 @@ export function createCollectionMonitor({description, href, onSelect}) {
       : failed ? loaded ? '새 기록을 읽지 못해 저장된 기록의 마지막 시각을 표시합니다.'
         : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : note;
     if (status.textContent !== feedback) status.textContent = feedback;
-    refresh.setBusy(busy);
+    setBusy(busy);
   }
-  return {element, render, onRefresh:fn => refresh.element.addEventListener('click', fn)};
+  return {element, body, render, onRefresh:fn => { refreshHandlers.push(fn); }};
 }
