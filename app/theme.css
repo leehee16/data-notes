@@ -48,24 +48,18 @@ a { color: inherit; text-underline-offset: .25em; }
 .reply-box[data-open] .reply-open { opacity: 0; pointer-events: none; }
 .reply-worm { position: absolute; left: 1.7rem; top: 1.2rem; width: 2.2rem; height: .9rem; margin: -.45rem 0 0 -1.1rem; overflow: visible; }
 .reply-worm-line { fill: none; stroke: var(--accent); stroke-width: 2.2px; stroke-linecap: round; stroke-linejoin: round; }
-/* 꿈틀이: 높낮이는 그대로 두고 물결 모양이 한 파장(16)씩 옆으로 흘러간다. */
-@keyframes reply-worm { from { transform: translateX(0); } to { transform: translateX(16px); } }
 /* 닫힌 칸은 크게 둥근 손그림, 펼치면 지금 상자 모양으로 바뀐다. */
 .reply-box[data-open] .reply-pill, .reply-box:not([data-open]) .reply-panel { opacity: 0; }
-/* 펼친 칸은 말풍선(B안): 위 왼쪽에 부드럽게 휜 꼬리가 꿈틀이 자리에서 나오고, 몸통은 오른쪽 아래가 가장 둥글다.
-   꼬리는 크기가 고정이라 늘어나지 않고, 꼬리 밑동의 칠이 몸통 윗선을 덮어 하나로 이어 보인다. */
-.hand-shape.reply-body { top: 1.2rem; height: auto; }
-.hand-shape.reply-tail { inset: auto; top: 0; left: .35rem; width: 2.6rem; height: 1.9rem; }
-.reply-content { position: absolute; top: 0; left: 0; width: var(--reply-w, 22rem); display: grid; gap: .7rem; padding: 2.05rem 1rem 1rem; opacity: 0; visibility: hidden; }
+/* 펼친 칸은 꼬리 없는 말풍선(B안 몸통): 오른쪽 아래가 가장 둥글다. */
+.reply-content { position: absolute; top: 0; left: 0; width: var(--reply-w, 22rem); display: grid; gap: .7rem; padding: .9rem 1rem 1rem; opacity: 0; visibility: hidden; }
 .reply-content .greeting-chips, .reply-content .greeting-full { padding-right: 2.4rem; }
 .reply-box[data-open] .reply-content { opacity: 1; visibility: visible; }
 /* X: 칩 줄이 위로 올라오며 X를 덮어 눌리지 않던 것을 z-index로 막고, 누르는 범위를 44px로 넓힌다. */
-.reply-close { position: absolute; z-index: 2; top: 1.35rem; right: .2rem; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--accent); cursor: pointer; transform: rotate(-4deg); }
+.reply-close { position: absolute; z-index: 2; top: .2rem; right: .2rem; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--accent); cursor: pointer; transform: rotate(-4deg); }
 
 .hand-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .hand-shape path { fill: var(--bg); stroke: var(--accent); stroke-width: 2.6px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 @media (prefers-reduced-motion: no-preference) {
-  .reply-box:not([data-open]):not([data-seen]) .reply-worm-line { animation: reply-worm 1.4s linear infinite; }
   .reply-pill, .reply-panel { transition: opacity .12s .26s; }
   .reply-box[data-open] .reply-pill, .reply-box[data-open] .reply-panel { transition: opacity .1s; }
   .reply-box { transition: width .34s cubic-bezier(.2,.8,.3,1), height .34s cubic-bezier(.2,.8,.3,1), left .34s cubic-bezier(.2,.8,.3,1), transform .34s; }

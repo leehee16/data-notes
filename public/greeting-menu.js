@@ -9,13 +9,16 @@ function measure(box) {
   const shift = Math.min(0, document.documentElement.clientWidth - GAP - slot.left - width);
   box.style.setProperty('--reply-w', width + 'px');
   box.style.setProperty('--reply-x', shift + 'px');
-  box.style.setProperty('--reply-h', content.scrollHeight + 'px');
+  // 손그림 선이 칸 끝에 걸려 잘려 보이지 않게 아래로 조금 여유를 둔다.
+  box.style.setProperty('--reply-h', content.scrollHeight + 6 + 'px');
 }
 
 function open(box) {
   measure(box);
   box.dataset.open = '';
   box.dataset.seen = '';
+  // 한 번 열면 꿈틀이는 멈춘다(전과 같음).
+  box.querySelector('.reply-worm')?.pauseAnimations?.();
   box.querySelector('.reply-content').inert = false;
   box.querySelector('.reply-open').setAttribute('aria-expanded', 'true');
 }
@@ -52,5 +55,7 @@ function refresh() {
   document.querySelectorAll('.reply-box[data-open]').forEach(measure);
 }
 refresh();
+// 움직임 줄이기를 켠 기기에서는 꿈틀이를 처음부터 멈춰 둔다.
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('.reply-worm').forEach(svg => svg.pauseAnimations?.());
 addEventListener('resize', refresh);
 new MutationObserver(refresh).observe(document.body, {childList: true, subtree: true});
