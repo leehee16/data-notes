@@ -1,27 +1,81 @@
+import Link from 'next/link';
 import {Shell} from './Shell';
-import RecordReplay from './RecordReplay';
-import {RecordSummary, PlaygroundCard} from './HomeSections';
-import {getPosts} from '../lib/posts';
+import {homeTiles, pinnedTiles} from '../admin/home-tiles.js';
+import {publicSettings} from '../lib/settings';
 
 export const dynamic = 'force-dynamic';
-export const metadata = {title: '홈', description: '최근 공개 기록과 블로그, 쿼리 실험실, 클립보드를 둘러보세요.'};
+export const metadata = {title: '홈', description: '호진의 작업공간에서 만들어 쓰는 기능을 둘러보세요.'};
+
+// 작업공간 홈 관리에서 고정한 카드. 못 읽으면 고정 영역 없이 격자만 그린다.
+async function readPins() {
+  try {
+    const settings = await publicSettings();
+    const endpoint = new URL('/rest/v1/home_pins', settings.url);
+    endpoint.search = new URLSearchParams({select:'tile_key', order:'pinned_at.asc'});
+    const response = await fetch(endpoint, {headers:{apikey:settings.publishable_key}, cache:'no-store'});
+    return response.ok ? pinnedTiles(await response.json()) : [];
+  } catch {
+    return [];
+  }
+}
+
+const repeat = (count, render) => Array.from({length: count}, (_, i) => render(i));
+
+function Art({kind}) {
+  switch (kind) {
+    case 'clipboard':
+      return <div className="tile-art">
+        {repeat(3, i => <span key={'b' + i} className="clip-bin" style={{top: `${22 + i * 19}%`}}/>)}
+        {repeat(3, i => <span key={'c' + i} className={`clip-chip c${i + 1}`}/>)}
+      </div>;
+    case 'timeline':
+      return <div className="tile-art timeline-art"><div className="timeline-rail">
+        {repeat(24, i => <span key={i} className="tile-line" style={{width: `${45 + (i * 37) % 40}%`}}/>)}
+      </div></div>;
+    case 'parcels':
+      return <div className="tile-art">
+        <span className="parcel-track"/>
+        <span className="parcel-dots">{repeat(4, i => <i key={i}/>)}</span>
+        <span className="parcel-box"/>
+      </div>;
+    case 'items':
+      return <div className="tile-art">
+        <span className="items-shelf"/>
+        {repeat(3, i => <span key={i} className={`items-box b${i + 1}`}/>)}
+      </div>;
+    case 'collection':
+      return <div className="tile-art monitor-art">
+        {repeat(9, i => <span key={i} style={{transitionDelay: `${i * 70}ms`}}/>)}
+      </div>;
+    case 'notes':
+      return <div className="tile-art notes-art">
+        {[92, 78, 86, 54].map((width, i) => <span key={i} className="tile-line" style={{'--grow': `${width}%`}}/>)}
+      </div>;
+    case 'garden':
+      return <div className="tile-art garden-art">
+        {repeat(28, i => <span key={i} style={{transitionDelay: `${(i * 53) % 600}ms`}}/>)}
+      </div>;
+    default:
+      return null;
+  }
+}
 
 export default async function Home() {
-  const posts = await getPosts();
+  const pins = await readPins();
   return <Shell active="홈">
-    <h1 className="sr">홈</h1>
-    <div className="record-overview">
-      <RecordSummary posts={posts}/>
-      <RecordReplay/>
+    {pins.length > 0 && <section className="home-pins" aria-label="고정한 전시">
+      {pins.map(tile => <Link key={tile.key} className="tile tile-pinned" href={tile.href}>
+        <span className="tile-pin">고정</span>
+        <span className="tile-name">{tile.name}</span>
+        <span className={`tile-pinned-art art-${tile.size || 'square'}`} aria-hidden="true"><Art kind={tile.key}/></span>
+      </Link>)}
+    </section>}
+    <h1 className="home-title">호진의 작업공간</h1>
+    <div className="tile-grid">
+      {homeTiles.map(tile => <Link key={tile.key} className={`tile${tile.size ? ' tile-' + tile.size : ''}`} href={tile.href}>
+        <span aria-hidden="true"><Art kind={tile.key}/></span>
+        <span className="tile-name">{tile.name}</span>
+      </Link>)}
     </div>
-    <section className="playground">
-      <h2>둘러보기</h2>
-      <div className="playground-grid">
-        <PlaygroundCard title="블로그" href="/notes/"
-          meta={posts[0]?.title} symbol="journal"/>
-        <PlaygroundCard title="쿼리 실험실" symbol="terminal"/>
-        <PlaygroundCard title="클립보드" symbol="copy" href="/clipboard/" meta="로그인 필요"/>
-      </div>
-    </section>
   </Shell>;
 }
