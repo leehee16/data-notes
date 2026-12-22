@@ -32,16 +32,14 @@ function Art({kind}) {
       return <div className="tile-art timeline-art"><div className="timeline-rail">
         {repeat(24, i => <span key={i} className="tile-line" style={{width: `${45 + (i * 37) % 40}%`}}/>)}
       </div></div>;
-    case 'parcels':
+    case 'parcel-items':
+      // 택배가 추적선을 끝까지 간 뒤 오른쪽 선반에 물건으로 꽂힌다(물건 그림을 시계 방향으로 돌린 모양).
       return <div className="tile-art">
         <span className="parcel-track"/>
         <span className="parcel-dots">{repeat(4, i => <i key={i}/>)}</span>
-        <span className="parcel-box"/>
-      </div>;
-    case 'items':
-      return <div className="tile-art">
         <span className="items-shelf"/>
-        {repeat(3, i => <span key={i} className={`items-box b${i + 1}`}/>)}
+        {[3.2, 4.4, 2.6].map((length, i) => <span key={i} className={`items-box b${i + 1}`} style={{'--len': `${length}rem`}}/>)}
+        <span className="parcel-ride"><span className="parcel-box"/></span>
       </div>;
     case 'collection':
       return <div className="tile-art monitor-art">

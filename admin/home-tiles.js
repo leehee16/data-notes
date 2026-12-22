@@ -3,10 +3,9 @@
 export const homeTiles = [
   {key:'clipboard', name:'클립보드 AI 정리', href:'/clipboard/', size:'wide'},
   {key:'timeline', name:'타임라인', href:'/timeline/', size:'tall'},
-  {key:'parcels', name:'택배 추적', href:'/parcels/'},
-  {key:'items', name:'물건', href:'/items/'},
   {key:'collection', name:'데이터 수집 관제', href:'/collection/'},
   {key:'notes', name:'글', href:'/notes/'},
+  {key:'parcel-items', name:'택배 추적 · 물건', href:'/parcels/', size:'wide'},
   {key:'garden', name:'기록 잔디', href:'/trackers/'},
 ];
 
