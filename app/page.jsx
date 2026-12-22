@@ -58,7 +58,7 @@ function Art({kind}) {
   }
 }
 
-// 맨 윗줄: 소개 카드(세 칸) 다음에 고정한 카드, 남는 칸은 빈 격자로 둔다.
+// 맨 윗줄: 한 칸에 쌓인 좌우로 긴 카드 세 장 다음에 고정한 카드, 남는 칸은 빈 격자로 둔다.
 const introStrips = ['포트폴리오', '소개', '기타'];
 const span = tile => tile.size === 'wide' ? 2 : 1;
 
@@ -70,7 +70,7 @@ export default async function Home() {
     <h1 className="home-title">호진의 작업공간</h1>
     <div className="tile-frame">
       <div className="tile-grid home-top">
-        <div className="tile tile-strips">
+        <div className="tile-strips">
           {introStrips.map(name => <span key={name} className="tile-strip">{name}</span>)}
         </div>
         {pins.map(tile => <Link key={tile.key} className={`tile tile-pinned${tile.size === 'wide' ? ' tile-wide' : ''}`} href={tile.href}>
