@@ -1,4 +1,4 @@
-import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, itemTab, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 import {page, pageHead, card as uiCard, chips, status as uiStatus} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
@@ -89,7 +89,7 @@ export function mountItems(client) {
   addOpen.onclick = () => { addForm.hidden = false; addOpen.hidden = true; addName.focus(); };
   addCancel.onclick = () => { addForm.hidden = true; addOpen.hidden = false; addName.value = ''; };
   const head = pageHead('물건', {actions:[addOpen]});
-  const TAB_KEYS = ['pending', 'have', 'gone', 'ignored'];
+  const TAB_KEYS = ['pending', 'have', 'consumable', 'gone', 'ignored'];
   const tabs = chips(TAB_KEYS.map(value => ({value, label:value})), {selected:tab, label:'물건 분류', onChange:value => { tab = value; shown = SHOW; render(); }});
   tabs.element.classList.add('items-tabs');
   tabs.element.hidden = true; // 첫 목록을 읽기 전에는 숫자가 없어서 숨긴다
@@ -258,8 +258,9 @@ export function mountItems(client) {
   function renderTabs() {
     const counts = {pending: 0, ignored: 0};
     for (const r of sources) if (r.review in counts) counts[r.review]++;
-    const owned = items.filter(i => haveOf(i) === 'have').length;
-    const labels = {pending:`후보 ${counts.pending}`, have:`소유 ${owned}`, gone:`소유하지 않음 ${items.length - owned}`, ignored:`인식하지 않음 ${counts.ignored}`};
+    const byTab = {have: 0, consumable: 0, gone: 0};
+    for (const i of items) byTab[itemTab(i)]++;
+    const labels = {pending:`후보 ${counts.pending}`, have:`소유 ${byTab.have}`, consumable:`소비재 ${byTab.consumable}`, gone:`소유하지 않음 ${byTab.gone}`, ignored:`인식하지 않음 ${counts.ignored}`};
     // 칩은 그대로 두고 숫자만 바꾼다(누른 칩의 포커스가 남게).
     for (const node of tabs.element.children) node.textContent = labels[node.dataset.value];
     tabs.set(tab);
@@ -603,15 +604,15 @@ export function mountItems(client) {
 
   function render() {
     renderTabs();
-    const itemTab = tab === 'have' || tab === 'gone';
-    sourcePick.hidden = itemTab;
+    const onItemTab = tab === 'have' || tab === 'consumable' || tab === 'gone';
+    sourcePick.hidden = onItemTab;
     let cards;
-    if (itemTab) {
+    if (onItemTab) {
       const q = query.trim().toLowerCase();
       const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category, tab));
       cards = hits.slice(0, shown).map(itemCard);
       more.hidden = hits.length <= shown;
-      if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '소유한 물건이 없습니다. "후보"에서 소유를 누르면 여기에 모입니다.' : '소유하지 않은 물건이 없습니다.', 'workspace-empty')];
+      if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '소유한 물건이 없습니다. "후보"에서 소유를 누르면 여기에 모입니다.' : tab === 'consumable' ? '가지고 있는 소비재가 없습니다.' : '소유하지 않은 물건이 없습니다.', 'workspace-empty')];
     } else {
       const groups = groupCandidates(sources.filter(r => r.review === tab), key => productsByKey.get(key)).filter(g => matches(g, query, source, category));
       cards = groups.slice(0, shown).map(g => groupCard(g, tab === 'ignored'));

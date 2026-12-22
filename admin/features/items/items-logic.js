@@ -166,9 +166,16 @@ export function matches(group, query, source, category = 'all') {
     .some(t => String(t).toLowerCase().includes(q));
 }
 
+// 소비재: 소모품과 식품(음식). 가지고 있는 소비재는 '소유'가 아니라 '소비재' 탭에 모인다.
+export const CONSUMABLE_KINDS = new Set(['consumable', 'food']);
+// 물건 탭 나누기: 없으면 gone, 있으면 소비재는 consumable, 나머지는 have.
+export function itemTab(item) {
+  if (haveOf(item) === 'gone') return 'gone';
+  return CONSUMABLE_KINDS.has(item?.kind) ? 'consumable' : 'have';
+}
 export function itemMatches(item, product, query, category = 'all', have = 'all') {
   if (category && category !== 'all' && (product?.category ?? '') !== category) return false;
-  if (have && have !== 'all' && haveOf(item) !== have) return false;
+  if (have && have !== 'all' && itemTab(item) !== have) return false;
   const q = (query || '').trim().toLowerCase();
   if (!q) return true;
   return [item.name, item.gone_reason, item.note, ...(item.tags ?? []), ...productText(product)]

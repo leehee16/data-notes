@@ -64,6 +64,10 @@ test('have or gone with a free-text reason, and split count', async () => {
   assert.equal(haveOf({have:false}), 'gone');
   assert.ok(itemMatches({name:'티셔츠', have:false, gone_reason:'동생 선물'}, null, '선물', 'all', 'gone'));
   assert.ok(!itemMatches({name:'티셔츠', have:false}, null, '', 'all', 'have'));
+  assert.ok(itemMatches({name:'즉석밥', have:true, kind:'food'}, null, '', 'all', 'consumable'));
+  assert.ok(itemMatches({name:'휴지', have:true, kind:'consumable'}, null, '', 'all', 'consumable'));
+  assert.ok(!itemMatches({name:'즉석밥', have:true, kind:'food'}, null, '', 'all', 'have'));
+  assert.ok(itemMatches({name:'즉석밥', have:false, kind:'food'}, null, '', 'all', 'gone'));
   assert.equal(splitCount(2), 2);
   assert.equal(splitCount(10), 10);
   assert.equal(splitCount(11), 0);
