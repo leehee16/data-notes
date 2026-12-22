@@ -64,6 +64,10 @@ test('have or gone with a free-text reason, and split count', async () => {
   assert.equal(haveOf({have:false}), 'gone');
   assert.ok(itemMatches({name:'티셔츠', have:false, gone_reason:'동생 선물'}, null, '선물', 'all', 'gone'));
   assert.ok(!itemMatches({name:'티셔츠', have:false}, null, '', 'all', 'have'));
+  assert.ok(itemMatches({name:'즉석밥', have:true, kind:'food'}, null, '', 'all', 'consumable'));
+  assert.ok(itemMatches({name:'휴지', have:true, kind:'consumable'}, null, '', 'all', 'consumable'));
+  assert.ok(!itemMatches({name:'즉석밥', have:true, kind:'food'}, null, '', 'all', 'have'));
+  assert.ok(itemMatches({name:'즉석밥', have:false, kind:'food'}, null, '', 'all', 'gone'));
   assert.equal(splitCount(2), 2);
   assert.equal(splitCount(10), 10);
   assert.equal(splitCount(11), 0);
@@ -146,4 +150,29 @@ test('소유 시작 날짜 순서', async () => {
   assert.deepEqual(ownedSince({owned_on: null, owned_marked_at: '2026-12-21T16:00:00Z', acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-12-22', basis: '소유함으로 둔 날'});
   assert.deepEqual(ownedSince({acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-01-01', basis: '주문일'});
   assert.equal(ownedSince({}), null);
+});
+
+test('sort by time, newest or oldest, no date last', async () => {
+  const {sortByTime} = await import('../admin/features/items/items-logic.js');
+  const list = [{id:'a', at:'2026-01-02T00:00:00Z'}, {id:'b', at:null}, {id:'c', at:'2026-03-01T00:00:00Z'}, {id:'d', at:'2025-12-31T00:00:00Z'}];
+  assert.deepEqual(sortByTime(list, x => x.at).map(x => x.id), ['c', 'a', 'd', 'b']);
+  assert.deepEqual(sortByTime(list, x => x.at, 'oldest').map(x => x.id), ['d', 'a', 'c', 'b']);
+});
+
+test('where a line came from', async () => {
+  const {sourceLabel, sourceFacts} = await import('../admin/features/items/items-logic.js');
+  assert.equal(sourceLabel({source:'mail_order', platform:'aladin'}), '알라딘 주문 메일');
+  assert.equal(sourceLabel({source:'coupang_api', platform:'coupang'}), '쿠팡 주문 내역');
+  assert.equal(sourceLabel({source:'mail_order', platform:'geonworks'}), 'geonworks 주문 메일');
+  const f = sourceFacts({source:'naverpay_order', platform:'naverpay', product_name:'끈', product_detail:'', qty:1, line_amount:3000, currency:'KRW', ordered_at:'2024-02-05T03:00:00Z', delivered_at:null});
+  assert.deepEqual(f.map(([k]) => k), ['받은 곳', '상품명', '주문한 날', '금액']);
+});
+
+test('order number without storage prefixes', async () => {
+  const {orderNumber} = await import('../admin/features/items/items-logic.js');
+  assert.equal(orderNumber({order_key:'coupang_order:32000118335938', platform:'coupang'}), '32000118335938');
+  assert.equal(orderNumber({order_key:'aladin-001-A058063418', platform:'aladin'}), '001-A058063418');
+  assert.equal(orderNumber({order_key:'apple_store-W861515317', platform:'apple_store'}), 'W861515317');
+  assert.equal(orderNumber({order_key:'gmail-1a27a2ac96f95543', platform:'coupang'}), '');
+  assert.equal(orderNumber({order_key:'coupang-0c276194375b', platform:'coupang'}), '');
 });

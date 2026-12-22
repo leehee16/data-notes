@@ -4,8 +4,11 @@
 .items-tabs[hidden] { display:none; }
 .items-body > .items-add:first-child { margin-top:0; }
 .items-tools .control[type="search"] { flex:1 1 12rem; min-width:0; }
+.items-tools select.control { width:auto; flex:0 1 auto; }
 .items-list { display:grid; gap:0; overflow-wrap:anywhere; }
-.items-card { padding:.7rem 0; border-top:1px solid var(--line); }
+.items-card { display:grid; grid-template-columns:minmax(0,1fr) 21rem; align-items:start; gap:.5rem 1.25rem; padding:.85rem 0; border-top:1px solid var(--line); }
+.items-card > :not(.items-card-info, .items-decide) { grid-column:1/-1; }
+.items-card-info { min-width:0; }
 .items-card h2 { margin:0; font-size:var(--type-body); }
 .items-card p { margin:.2rem 0; font-size:var(--type-small); }
 .items-meta, .items-detail { color:var(--quiet); }
@@ -14,6 +17,26 @@
 .items-actions .control { flex:0 1 auto; min-width:0; }
 .items-actions input.control { flex:1 1 9rem; }
 .items-accept { background:var(--ink); color:var(--bg); }
+
+/* 소유 / 소유하지 않음 / 인식하지 않음: 카드 오른쪽 같은 자리에 붙은 세 칸. 다음 카드도 같은 자리라 연달아 누르기 쉽다. */
+.items-decide { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; padding:3px; border:1px solid var(--edge); border-radius:var(--radius-control); }
+.items-decide-one { grid-template-columns:1fr; }
+.items-decide-btn { min-height:var(--control-height); padding:0 .5rem; border:0; border-radius:calc(var(--radius-control) - 3px); background:transparent; color:var(--quiet); font:inherit; font-size:var(--type-small); font-weight:600; white-space:nowrap; cursor:pointer; }
+.items-decide-btn:hover { background:var(--hover); color:var(--ink); }
+.items-decide-btn:is([data-primary],[aria-pressed="true"]) { background:var(--ink); color:var(--bg); }
+.items-decide-btn[aria-pressed="true"] { cursor:default; }
+.items-decide-btn:disabled { opacity:.5; cursor:progress; }
+
+/* 그 밖의 버튼(종류·나눠 소유·조사·고치기 등)은 배경 없는 작은 글자 버튼으로 한 줄에. */
+.items-quiet { gap:.15rem .35rem; margin-top:0; }
+.items-quiet .button { min-height:34px; padding:.3rem .6rem; background:transparent; color:var(--quiet); font-size:var(--type-small); font-weight:500; }
+.items-quiet .button:hover { background:var(--field); color:var(--ink); }
+.items-quiet .control { width:auto; min-height:34px; padding:.3rem .5rem; background:transparent; border:1px solid var(--line); color:var(--quiet); font-size:var(--type-small); }
+@media (pointer:coarse) { .items-quiet .button, .items-quiet .control { min-height:44px; } }
+@media (max-width:40rem) {
+  .items-card { grid-template-columns:minmax(0,1fr); }
+  .items-decide-btn { min-height:var(--touch-height); }
+}
 .items-more { margin-top:.75rem; }
 .items-category { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
 .items-badge { padding:.05rem .4rem; border:1px solid var(--edge); border-radius:var(--radius-pill); font-size:var(--type-label); }
@@ -21,7 +44,27 @@
 .items-add[hidden] { display:none; }
 .items-tags { display:flex; flex-wrap:wrap; gap:.3rem; }
 .items-tag { padding:.05rem .45rem; border-radius:var(--radius-pill); background:color-mix(in srgb,var(--quiet) 14%,transparent); font-size:var(--type-label); }
-.items-original { color:var(--quiet); font-size:var(--type-label) !important; }
+.items-original { margin:.1rem 0 0 !important; color:var(--quiet); font-size:var(--type-label) !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* 정보 칸: 작은 이름표 위에 값. 칸은 내용만큼, 줄이 넘치면 다음 줄로. */
+.items-facts { display:flex; flex-wrap:wrap; gap:.55rem 1.4rem; margin:.6rem 0 .2rem; }
+.items-fact { display:grid; gap:.1rem; min-width:0; }
+.items-fact dt { color:var(--quiet); font-size:var(--type-label); }
+.items-fact dd { margin:0; font-size:var(--type-small); color:var(--ink); overflow-wrap:anywhere; }
+.items-tag-mine { background:transparent; border:1px solid var(--edge); }
+
+/* 출처: 구매 줄마다 칩 하나, 누르면 그 줄 내용이 펼쳐진다. */
+.items-from { margin-top:.5rem; }
+.items-from-chips { display:flex; flex-wrap:wrap; gap:.3rem; }
+.items-from-chip { display:inline-flex; align-items:center; gap:.35rem; min-height:28px; padding:.1rem .6rem; border:1px solid var(--line); border-radius:var(--radius-pill); background:transparent; color:var(--quiet); font:inherit; font-size:var(--type-label); cursor:pointer; }
+.items-from-chip::after { content:""; inline-size:.32rem; block-size:.32rem; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:translateY(-.12rem) rotate(45deg); }
+.items-from-chip:hover { color:var(--ink); border-color:var(--edge); }
+.items-from-chip[aria-expanded="true"] { color:var(--ink); border-color:var(--accent); }
+.items-from-chip[aria-expanded="true"]::after { transform:translateY(.08rem) rotate(-135deg); }
+@media (pointer:coarse) { .items-from-chip { min-height:36px; } }
+.items-from-detail { display:grid; grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr)); gap:.5rem 1rem; margin:.45rem 0 0; padding:.6rem .7rem; border-radius:var(--radius-control); background:var(--field); }
+.items-from-detail[hidden] { display:none; }
+.items-from-detail .items-fact-wide { grid-column:1/-1; }
 .items-edit { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.5rem .75rem; margin-top:.6rem; padding:.6rem; border:1px solid var(--line); border-radius:var(--radius-control); }
 .items-edit .items-actions { grid-column:1/-1; }
 .items-field { display:grid; gap:.2rem; font-size:var(--type-label); }

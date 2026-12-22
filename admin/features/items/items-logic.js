@@ -166,9 +166,61 @@ export function matches(group, query, source, category = 'all') {
     .some(t => String(t).toLowerCase().includes(q));
 }
 
+// 데이터가 어디서 왔는지: 쇼핑몰 이름 + 받은 방식(주문 내역 / 주문 메일 / 주문 파일).
+export const PLATFORM_LABEL = new Map([
+  ['coupang', '쿠팡'], ['naverpay', '네이버페이'], ['aladin', '알라딘'], ['taobao', '타오바오'], ['ssg', 'SSG'],
+  ['apple_store', 'Apple Store'], ['kyobo', '교보문고'], ['11st', '11번가'], ['casetify', 'CASETiFY'],
+]);
+const SOURCE_KIND = new Map([['coupang_api', '주문 내역'], ['naverpay_order', '주문 내역'], ['mail_order', '주문 메일'], ['taobao', '주문 파일'], ['manual', '직접 등록']]);
+export function sourceLabel(row) {
+  const shop = PLATFORM_LABEL.get(row?.platform) ?? row?.platform ?? '';
+  const how = SOURCE_KIND.get(row?.source) ?? SOURCE_LABEL.get(row?.source) ?? row?.source ?? '';
+  return [shop, how].filter(Boolean).join(' ');
+}
+// 주문 번호: 저장 키에서 앞 글자(coupang_order:, aladin- 등)를 떼고, 메일 id나 만든 키(16진 12자리)는 번호가 아니라 뺀다.
+export function orderNumber(row) {
+  const key = String(row?.order_key ?? '');
+  if (!key || key.startsWith('gmail-')) return '';
+  const n = key.replace(/^[a-z_]+:/, '').replace(new RegExp('^' + String(row?.platform ?? '').replace(/[^a-z0-9_]/gi, '') + '-'), '');
+  return /^[0-9a-f]{12}$/.test(n) ? '' : n;
+}
+// 출처 한 줄을 펼쳤을 때 보여 줄 [이름, 값]. 빈 값은 뺀다.
+export function sourceFacts(row) {
+  const parcels = Array.isArray(row?.parcels) ? row.parcels.length : 0;
+  return [
+    ['받은 곳', sourceLabel(row)],
+    ['상품명', row?.product_name],
+    ['옵션', row?.product_detail],
+    ['판매자', row?.seller],
+    ['주문한 날', kstDay(row?.ordered_at)],
+    ['받은 날', kstDay(row?.delivered_at)],
+    ['수량', row?.qty != null && Number(row.qty) !== 1 ? String(+Number(row.qty)) : ''],
+    ['금액', row?.line_amount != null && row.line_amount !== '' ? money(row.line_amount, row.currency) : ''],
+    ['상태', row?.status_hint],
+    ['택배', parcels ? `${parcels}개` : ''],
+    ['주문 번호', orderNumber(row)],
+  ].filter(([, v]) => v != null && String(v).trim() !== '');
+}
+// 시간순 정렬: newest(최신순) / oldest(오래된 순). 날짜 없는 것은 늘 맨 뒤.
+export const SORTS = [['newest', '최신순'], ['oldest', '오래된 순']];
+export function sortByTime(list, timeOf, order = 'newest') {
+  const t = x => { const v = Date.parse(timeOf(x) ?? ''); return Number.isFinite(v) ? v : null; };
+  return [...list].sort((a, b) => {
+    const ta = t(a), tb = t(b);
+    if (ta === null || tb === null) return (ta === null) - (tb === null);
+    return order === 'oldest' ? ta - tb : tb - ta;
+  });
+}
+// 소비재: 소모품과 식품(음식). 가지고 있는 소비재는 '소유'가 아니라 '소비재' 탭에 모인다.
+export const CONSUMABLE_KINDS = new Set(['consumable', 'food']);
+// 물건 탭 나누기: 없으면 gone, 있으면 소비재는 consumable, 나머지는 have.
+export function itemTab(item) {
+  if (haveOf(item) === 'gone') return 'gone';
+  return CONSUMABLE_KINDS.has(item?.kind) ? 'consumable' : 'have';
+}
 export function itemMatches(item, product, query, category = 'all', have = 'all') {
   if (category && category !== 'all' && (product?.category ?? '') !== category) return false;
-  if (have && have !== 'all' && haveOf(item) !== have) return false;
+  if (have && have !== 'all' && itemTab(item) !== have) return false;
   const q = (query || '').trim().toLowerCase();
   if (!q) return true;
   return [item.name, item.gone_reason, item.note, ...(item.tags ?? []), ...productText(product)]
