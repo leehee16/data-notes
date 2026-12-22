@@ -106,7 +106,6 @@ code, pre { font-family: var(--mono); }
 .tile-strips { display: grid; grid-template-rows: repeat(3, minmax(0,1fr)); gap: .75rem; }
 .tile-strip { display: flex; align-items: center; padding: 0 1.25rem; font-size: 1.05rem; background: var(--panel); border: 1px solid var(--field); border-radius: var(--radius); font-weight: 700; }
 .tile-strip:hover { border-color: var(--hover); }
-.tile-pinned { border-color: var(--accent); }
 .tile-empty { background: transparent; border-style: dashed; }
 /* 에이전트 카드: 헤더 말풍선과 같은 손그림 흰 테두리, 안은 배경색. */
 .tile-agent { position: relative; transform: rotate(-.4deg); }
