@@ -1,4 +1,4 @@
-import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, itemTab, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 import {page, pageHead, card as uiCard, chips, status as uiStatus} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
@@ -69,7 +69,7 @@ const SYNC_KEY = 'data-notes-items-candidates-full-v1';
 export function mountItems(client) {
   const controller = new AbortController();
   const signal = controller.signal;
-  let tab = 'pending', query = '', source = 'all', category = 'all', shown = SHOW;
+  let tab = 'pending', query = '', source = 'all', category = 'all', sort = 'newest', shown = SHOW;
   let sources = [], items = [], summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
 
   const root = page({className:'items-view'});
@@ -100,7 +100,8 @@ export function mountItems(client) {
   search.setAttribute('aria-label', '물건 이름으로 찾기');
   const sourcePick = select([['all', '모든 출처'], ...[...SOURCE_LABEL].filter(([k]) => k !== 'manual')], 'all', '출처');
   const categoryPick = select([['all', '모든 분류'], ...CATEGORIES.map(c => [c, c])], 'all', '분류');
-  tools.append(search, sourcePick, categoryPick);
+  const sortPick = select(SORTS, sort, '시간순 정렬');
+  tools.append(search, sourcePick, categoryPick, sortPick);
   const status = uiStatus().element;
   status.classList.add('items-status');
   const list = el('div', null, 'items-list');
@@ -609,12 +610,12 @@ export function mountItems(client) {
     let cards;
     if (onItemTab) {
       const q = query.trim().toLowerCase();
-      const hits = items.filter(i => itemMatches(i, products.get(i.product_id), q, category, tab));
+      const hits = sortByTime(items.filter(i => itemMatches(i, products.get(i.product_id), q, category, tab)), i => i.acquired_at, sort);
       cards = hits.slice(0, shown).map(itemCard);
       more.hidden = hits.length <= shown;
       if (!hits.length) cards = [el('p', query ? '찾는 물건이 없습니다.' : tab === 'have' ? '소유한 물건이 없습니다. "후보"에서 소유를 누르면 여기에 모입니다.' : tab === 'consumable' ? '가지고 있는 소비재가 없습니다.' : '소유하지 않은 물건이 없습니다.', 'workspace-empty')];
     } else {
-      const groups = groupCandidates(sources.filter(r => r.review === tab), key => productsByKey.get(key)).filter(g => matches(g, query, source, category));
+      const groups = sortByTime(groupCandidates(sources.filter(r => r.review === tab), key => productsByKey.get(key)).filter(g => matches(g, query, source, category)), g => g.rows[0]?.ordered_at, sort);
       cards = groups.slice(0, shown).map(g => groupCard(g, tab === 'ignored'));
       more.hidden = groups.length <= shown;
       if (!groups.length) cards = [el('p', tab === 'ignored' ? '인식하지 않음으로 둔 줄이 없습니다.' : '확인할 후보가 없습니다.', 'workspace-empty')];
@@ -648,6 +649,7 @@ export function mountItems(client) {
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value; shown = SHOW; render(); }, 200); };
   sourcePick.onchange = () => { source = sourcePick.value; shown = SHOW; render(); };
   categoryPick.onchange = () => { category = categoryPick.value; shown = SHOW; render(); };
+  sortPick.onchange = () => { sort = sortPick.value; shown = SHOW; render(); };
   more.onclick = () => { shown += SHOW; render(); };
   void load();
   return {element: root, dispose() { clearTimeout(timer); controller.abort(); }};

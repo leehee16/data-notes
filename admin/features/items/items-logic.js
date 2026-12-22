@@ -166,6 +166,16 @@ export function matches(group, query, source, category = 'all') {
     .some(t => String(t).toLowerCase().includes(q));
 }
 
+// 시간순 정렬: newest(최신순) / oldest(오래된 순). 날짜 없는 것은 늘 맨 뒤.
+export const SORTS = [['newest', '최신순'], ['oldest', '오래된 순']];
+export function sortByTime(list, timeOf, order = 'newest') {
+  const t = x => { const v = Date.parse(timeOf(x) ?? ''); return Number.isFinite(v) ? v : null; };
+  return [...list].sort((a, b) => {
+    const ta = t(a), tb = t(b);
+    if (ta === null || tb === null) return (ta === null) - (tb === null);
+    return order === 'oldest' ? ta - tb : tb - ta;
+  });
+}
 // 소비재: 소모품과 식품(음식). 가지고 있는 소비재는 '소유'가 아니라 '소비재' 탭에 모인다.
 export const CONSUMABLE_KINDS = new Set(['consumable', 'food']);
 // 물건 탭 나누기: 없으면 gone, 있으면 소비재는 consumable, 나머지는 have.

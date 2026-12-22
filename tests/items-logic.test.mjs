@@ -151,3 +151,10 @@ test('소유 시작 날짜 순서', async () => {
   assert.deepEqual(ownedSince({acquired_at: '2026-01-01T00:00:00Z'}), {day: '2026-01-01', basis: '주문일'});
   assert.equal(ownedSince({}), null);
 });
+
+test('sort by time, newest or oldest, no date last', async () => {
+  const {sortByTime} = await import('../admin/features/items/items-logic.js');
+  const list = [{id:'a', at:'2026-01-02T00:00:00Z'}, {id:'b', at:null}, {id:'c', at:'2026-03-01T00:00:00Z'}, {id:'d', at:'2025-12-31T00:00:00Z'}];
+  assert.deepEqual(sortByTime(list, x => x.at).map(x => x.id), ['c', 'a', 'd', 'b']);
+  assert.deepEqual(sortByTime(list, x => x.at, 'oldest').map(x => x.id), ['d', 'a', 'c', 'b']);
+});
