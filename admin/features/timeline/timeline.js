@@ -3,6 +3,7 @@ import {
   fromDrafts, fromParcels, fromTracker, fromWarehouse, groupByDay, kindLabel, kstDay, mergeEvents, originLabel,
   sortEvents, timeLabel,
 } from './timeline-events.js';
+import { card, dot, page, pageHead, status as statusLine } from '../../design/ui.js';
 
 // hojin-dw의 읽기 창구. 배포 전이면 404가 오고, 화면은 작업공간 출처만 보여 준다.
 const WAREHOUSE_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/timeline-events';
@@ -43,13 +44,11 @@ export function mountTimeline(client) {
   let busy = false;
   let parcels = null, trackers = null, trackerItems = null;
 
-  const root = el('section', null, 'timeline-view workspace-section');
-  const head = el('div', null, 'timeline-head');
-  const title = el('h1', '타임라인');
-  const range = el('p', null, 'timeline-range');
-  head.append(title, range);
+  const root = page({className:'timeline-view'});
+  const head = pageHead('타임라인');
+  const frame = card(null, {className:'timeline-card'});
   const tools = el('div', null, 'timeline-tools');
-  const filters = el('div', null, 'timeline-filters');
+  const filters = el('div', null, 'ui-chips timeline-filters');
   filters.setAttribute('role', 'group');
   filters.setAttribute('aria-label', '보일 기록');
   const order = button('');
@@ -60,21 +59,20 @@ export function mountTimeline(client) {
   jump.setAttribute('aria-label', '달로 이동');
   jumpLabel.append(jump);
   tools.append(order, jumpLabel);
-  const status = el('p', null, 'status timeline-status');
-  status.setAttribute('role', 'status');
+  const status = statusLine();
   const earlier = button('이전 30일 더 보기', 'button timeline-more');
   const later = button('이후 30일 더 보기', 'button timeline-more');
   const list = el('ol', null, 'timeline');
   list.setAttribute('aria-label', '날짜별 기록');
-  root.append(head, filters, tools, status, list);
+  root.append(head.element, frame);
 
   function renderFilters() {
     const counts = countBySource(events);
     filters.replaceChildren(...SOURCES.map(([key, label]) => {
-      const chip = button('', 'chip timeline-chip');
+      const chip = button('', 'ui-chip timeline-chip');
       chip.dataset.source = key;
       const waiting = WAREHOUSE_SOURCES.includes(key) && warehouse !== 'ok' && warehouse !== 'unknown';
-      chip.append(el('span', null, 'timeline-dot'), label + (waiting ? ' · 연결 전' : ' ' + (counts.get(key) ?? 0)));
+      chip.append(dot(), label + (waiting ? ' · 연결 전' : ' ' + (counts.get(key) ?? 0)));
       chip.setAttribute('aria-pressed', String(!hidden.has(key)));
       chip.disabled = waiting;
       chip.onclick = () => {
@@ -108,7 +106,7 @@ export function mountTimeline(client) {
     const extra = [e.detail, amountLabel(e.amount, e.currency)].filter(Boolean);
     if (e.ref?.estimated) extra.push('날짜 추정');
     if (extra.length) body.append(el('p', extra.join(' · '), 'timeline-detail'));
-    item.append(el('span', null, 'timeline-dot'), time, body);
+    item.append(el('span', null, 'ui-dot timeline-dot'), time, body);
     return item;
   }
 
@@ -116,7 +114,7 @@ export function mountTimeline(client) {
     renderFilters();
     order.textContent = newestFirst ? '최신 순 ↑' : '오래된 순 ↓';
     order.setAttribute('aria-label', newestFirst ? '지금 최신 순. 오래된 순으로 바꾸기' : '지금 오래된 순. 최신 순으로 바꾸기');
-    range.textContent = from + ' ~ ' + addDays(to, -1) + ' · KST';
+    head.setNote(from + ' ~ ' + addDays(to, -1) + ' · KST');
     const visible = sortEvents(events.filter(e => !hidden.has(e.source)), newestFirst);
     const groups = groupByDay(visible);
     const before = keepScroll ? document.documentElement.scrollHeight : 0;
@@ -133,7 +131,7 @@ export function mountTimeline(client) {
     const top = newestFirst ? later : earlier;
     const bottom = newestFirst ? earlier : later;
     list.replaceChildren(...rows);
-    root.replaceChildren(head, filters, tools, status, top, list, bottom);
+    frame.replaceChildren(filters, tools, status.element, top, list, bottom);
     if (keepScroll === 'top') window.scrollBy(0, document.documentElement.scrollHeight - before);
   }
 
@@ -197,8 +195,7 @@ export function mountTimeline(client) {
     if (busy) return;
     busy = true;
     for (const b of [earlier, later]) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
-    status.dataset.state = 'loading';
-    status.textContent = f + ' ~ ' + addDays(t, -1) + ' 기록을 읽는 중…';
+    status.set(f + ' ~ ' + addDays(t, -1) + ' 기록을 읽는 중…');
     if (replace) render();
     try {
       const [apps, dw] = await Promise.all([
@@ -211,8 +208,7 @@ export function mountTimeline(client) {
       if (apps.failed) notes.push('작업공간 기록(클립보드·택배·기록 잔디·글)을 읽지 못했습니다.');
       if (dw.failed || warehouse === 'failed') notes.push('주문·쇼핑몰 배송·생활 기록·메일을 읽지 못했습니다.');
       if (warehouse === 'missing') notes.push('주문·쇼핑몰 배송·생활 기록·메일은 아직 연결 전이라 보이지 않습니다.');
-      status.dataset.state = apps.failed || dw.failed || warehouse === 'failed' ? 'error' : '';
-      status.textContent = notes.join(' ');
+      status.set(notes.join(' '), apps.failed || dw.failed || warehouse === 'failed' ? 'bad' : undefined);
     } finally {
       busy = false;
       for (const b of [earlier, later]) { b.disabled = false; b.removeAttribute('aria-busy'); }
