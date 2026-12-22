@@ -67,19 +67,18 @@ export default async function Home() {
   const used = 1 + pins.reduce((sum, tile) => sum + span(tile), 0);
   const empty = (3 - used % 3) % 3;
   return <Shell active="홈">
-    <h1 className="home-title">호진의 작업공간</h1>
     <div className="tile-frame">
       <div className="tile-grid home-top">
         <div className="tile-strips">
           {introStrips.map(name => <span key={name} className="tile-strip">{name}</span>)}
         </div>
         {pins.map(tile => <Link key={tile.key} className={`tile tile-pinned${tile.size === 'wide' ? ' tile-wide' : ''}`} href={tile.href}>
-          <span className="tile-pin">고정</span>
           <span aria-hidden="true"><Art kind={tile.key}/></span>
           <span className="tile-name">{tile.name}</span>
         </Link>)}
         {repeat(empty, i => <span key={i} className="tile tile-empty" aria-hidden="true"/>)}
       </div>
+      <hr className="home-divider"/>
       <div className="tile-grid">
         {homeTiles.map(tile => <Link key={tile.key} className={`tile${tile.size ? ' tile-' + tile.size : ''}`} href={tile.href}>
           <span aria-hidden="true"><Art kind={tile.key}/></span>
