@@ -1,0 +1,66 @@
+/* 클립보드와 택배 추적이 같이 쓰는 줄 부품.
+   택배 추적(admin/features/parcels/parcel-tracker.js)이 이 클래스를 그대로 쓴다:
+   clipboard-list · clipboard-row · clipboard-archive-action/-icon · clipboard-swipe-* · clipboard-undo(-text) · clipboard-views.
+   clipboard-views(보기 버튼 묶음)는 이제 택배만 쓴다. 클립보드 보기 탭은 공통 칩(.ui-chip)으로 바꿨다.
+   택배 화면을 공통 부품으로 바꿀 때 이 파일을 택배 쪽이나 app/design/으로 옮기거나 지운다.
+   이름이 clipboard.css보다 먼저 정렬돼 빌드에서 먼저 붙는다(클립보드 쪽 덮어쓰기가 그대로 이긴다). */
+
+/* 목록과 줄 */
+.clipboard-list { list-style:none; margin:0; padding:.15rem .2rem .3rem; }
+.clipboard-row + .clipboard-row { margin-top:.2rem; }
+/* 항목 사이 구분선 (대시보드 타일과 같은 선) */
+.clipboard-list .clipboard-row + .clipboard-row {
+  border-top:1px solid color-mix(in srgb, var(--quiet) 24%, transparent);
+  margin-top:.25rem; padding-top:.25rem;
+}
+.clipboard-row { display:flex; align-items:center; gap:.15rem; }
+
+/* 보기 버튼 묶음(택배 추적) */
+.clipboard-views { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:.25rem 0; }
+.clipboard-views [aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+.clipboard-views [hidden] { display:none; }
+
+/* 줄 끝 아이콘 버튼(보관·휴지통·되살리기) */
+.clipboard-archive-action {
+  width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center;
+  padding:0; border:0; background:transparent; color:var(--quiet); cursor:pointer; border-radius:50%;
+}
+.clipboard-archive-icon { width:17px; height:17px; }
+.clipboard-archive-action:hover,.clipboard-archive-action:focus-visible { color:var(--ink); }
+
+/* 밀어서 보관(왼쪽)·휴지통(오른쪽): 행마다 가로 스크롤 트랙 [휴지통 | 내용 | 보관] */
+.clipboard-swipe-track {
+  display:flex; flex:1; min-width:0; overflow-x:auto; overflow-y:hidden;
+  scroll-snap-type:x mandatory; overscroll-behavior-x:none; scroll-behavior:auto;
+  scrollbar-width:none; border-radius:.625rem;
+}
+.clipboard-swipe-track::-webkit-scrollbar { display:none; }
+.clipboard-swipe-side,.clipboard-swipe-content { flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
+.clipboard-swipe-content { display:flex; align-items:center; gap:.15rem; background:var(--panel); }
+.clipboard-swipe-side {
+  box-sizing:border-box; display:flex; align-items:center; gap:.45rem; padding:0 1.1rem;
+  font-size:.85rem; font-weight:600; color:var(--quiet); transition:background-color .2s ease, color .2s ease;
+}
+.clipboard-swipe-side[data-op="trash"] { justify-content:flex-end; background:color-mix(in srgb, var(--error) 16%, var(--panel)); }
+.clipboard-swipe-side[data-op="archive"] { justify-content:flex-start; background:color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.clipboard-swipe-icon { width:1.3rem; height:1.3rem; flex:none; transition:transform .2s ease; }
+.clipboard-swipe-row[data-swipe-ready] .clipboard-swipe-side[data-op="trash"] { color:var(--error); background:color-mix(in srgb, var(--error) 32%, var(--panel)); }
+.clipboard-swipe-row[data-swipe-ready] .clipboard-swipe-side[data-op="archive"] { color:var(--accent); background:color-mix(in srgb, var(--accent) 32%, var(--panel)); }
+.clipboard-swipe-row[data-swipe-ready] .clipboard-swipe-icon { transform:scale(1.33); }
+.clipboard-swipe-track[data-dragging] { cursor:grabbing; user-select:none; }
+.clipboard-row[hidden] { display:none; }
+@media (prefers-reduced-motion: reduce) {
+  .clipboard-swipe-icon,.clipboard-swipe-side { transition:none; }
+}
+
+/* 되돌리기 */
+.clipboard-undo {
+  position:fixed; inset-inline:0; bottom:max(1rem, env(safe-area-inset-bottom)); z-index:20;
+  display:flex; align-items:center; gap:.75rem; width:max-content; max-width:calc(100vw - 2rem);
+  margin-inline:auto; padding:.35rem .4rem .35rem 1rem;
+  background:var(--field); color:var(--ink); border:1px solid color-mix(in srgb, var(--quiet) 30%, transparent);
+  border-radius:var(--radius-pill); box-shadow:0 6px 24px #0008; font-size:.88rem;
+}
+.clipboard-undo[hidden] { display:none; }
+.clipboard-undo .button { min-height:var(--control-height); color:var(--accent); }
+
