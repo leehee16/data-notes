@@ -7,8 +7,8 @@
   min-width:0;
   padding:.7rem 0;
 }
-.quota-provider + .quota-provider { border-top:1px solid color-mix(in srgb, var(--quiet) 24%, transparent); }
-.quota-provider h3 { margin:0; font-size:.92rem; }
+.quota-provider + .quota-provider { border-top:1px solid var(--line); }
+.quota-provider h3 { margin:0; font-size:var(--type-body); }
 .quota-ring { display:grid; place-items:center; width:100%; aspect-ratio:1; color:inherit; }
 .quota-ring svg,.quota-value { grid-area:1/1; }
 .quota-ring svg { display:block; width:100%; height:100%; stroke-width:3.4; }
@@ -17,7 +17,7 @@
 .quota-value { font-size:.95rem; font-weight:700; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
 [data-low] > .quota-ring,.quota-state { color:var(--warn); }
 [data-stale] > .quota-ring { color:var(--quiet); }
-.quota-kicker,.quota-reset,.quota-secondary,.quota-state { margin:.16rem 0 0; font-size:.78rem; line-height:1.4; }
+.quota-kicker,.quota-reset,.quota-secondary,.quota-state { margin:.16rem 0 0; font-size:var(--type-label); line-height:1.4; }
 .quota-kicker { font-weight:600; }
 .quota-reset,.quota-secondary { color:var(--quiet); }
 .quota-secondary { margin-top:.32rem; }
@@ -28,18 +28,17 @@
 .quota-reset-stale { color:var(--warn); }
 .workspace-tile .quota-card > .workspace-section-head { justify-content:flex-end; }
 
-/* Collection health is independent of remaining model quota. */
-.collection-monitor {
+/* Collection health is independent of remaining model quota.
+   관제 화면은 공통 틀(.ui-page·.ui-page-head·.ui-card), 대시보드 카드는 workspace-section 칸을 쓴다. */
+.workspace-section.collection-monitor {
   width:100%; max-width:40rem; min-width:0; box-sizing:border-box;
   margin-top:1rem; padding:clamp(.75rem,3vw,1.05rem);
 }
 .collection-monitor-head { justify-content:space-between; align-items:center; }
-.collection-monitor-head :is(h1,h2) { margin:0; }
-.collection-monitor-head h1 { font-size:clamp(1.2rem,2.5vw,1.55rem); }
-.collection-monitor-head h2 { font-size:1rem; }
+.collection-monitor-head h2 { margin:0; font-size:var(--type-body); }
 .collection-monitor-head h2 a { text-underline-offset:.2em; }
-.collection-monitor-subtitle,.collection-monitor-last,.collection-monitor-feedback {
-  margin:0; color:var(--quiet); font-size:.79rem; line-height:1.45;
+.collection-monitor-last,.collection-monitor-feedback {
+  margin:0; color:var(--quiet); font-size:var(--type-small); line-height:1.45;
 }
 .collection-monitor-sources {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
@@ -48,10 +47,10 @@
 .collection-monitor-source {
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline;
   gap:.15rem .35rem; padding:.4rem 0;
-  border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent);
+  border-top:1px solid var(--line);
 }
-.collection-monitor-provider { font-size:.85rem; }
-.collection-monitor-state { font-size:.76rem; white-space:normal; text-align:right; color:var(--quiet); }
+.collection-monitor-provider { font-size:var(--type-small); }
+.collection-monitor-state { font-size:var(--type-label); white-space:normal; text-align:right; color:var(--quiet); }
 .collection-monitor-state[data-state='fresh'] { color:var(--ok); }
 .collection-monitor-state[data-state='delayed'], .collection-monitor-state[data-state='stale'] { color:var(--warn); }
 .collection-monitor-last { grid-column:1 / -1; font-variant-numeric:tabular-nums; }
@@ -64,11 +63,11 @@
 .collection-monitor-sources { grid-template-columns:repeat(auto-fill,minmax(15rem,1fr)); }
 .collection-monitor-name { display:flex; align-items:baseline; flex-wrap:wrap; gap:.2rem .45rem; min-width:0; }
 .collection-monitor-tag {
-  font-size:.68rem; line-height:1.4; padding:0 .4rem; border-radius:999px; color:var(--quiet);
-  border:1px solid color-mix(in srgb,var(--quiet) 40%,transparent); white-space:nowrap;
+  font-size:var(--type-label); line-height:1.4; padding:0 .4rem; border-radius:var(--radius-pill); color:var(--quiet);
+  border:1px solid var(--edge); white-space:nowrap;
 }
 .collection-monitor-open {
-  padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:.85rem; font-weight:600; line-height:inherit; text-align:start;
+  padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:var(--type-small); font-weight:600; line-height:inherit; text-align:start;
   cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb,var(--quiet) 50%,transparent); text-underline-offset:.2em;
 }
 .collection-monitor-open::after { content:''; position:absolute; inset:0; }
@@ -77,11 +76,11 @@
 .collection-monitor-open:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
 .collection-monitor-state[data-state='ok'] { color:var(--ok); }
 .collection-monitor-state:is([data-state='failed']) { color:var(--bad); }
-.collection-monitor-detail:not(:empty) { margin-top:.75rem; padding-top:.5rem; border-top:1px solid color-mix(in srgb,var(--quiet) 24%,transparent); overflow-wrap:anywhere; }
-.collection-monitor-detail h3 { margin:.3rem 0; font-size:.95rem; }
-.collection-monitor-detail h4 { margin:.9rem 0 .3rem; font-size:.85rem; }
-.collection-monitor-detail p { margin:.2rem 0; font-size:.85rem; }
-.collection-monitor-detail details { margin:.35rem 0; font-size:.85rem; }
+.collection-monitor-detail:not(:empty) { margin-top:.75rem; padding-top:.5rem; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.collection-monitor-detail h3 { margin:.3rem 0; font-size:var(--type-body); }
+.collection-monitor-detail h4 { margin:.9rem 0 .3rem; font-size:var(--type-small); }
+.collection-monitor-detail p { margin:.2rem 0; font-size:var(--type-small); }
+.collection-monitor-detail details { margin:.35rem 0; font-size:var(--type-small); }
 .collection-monitor-detail summary { cursor:pointer; min-height:32px; display:flex; align-items:center; }
 .collection-monitor-detail details ul { margin:.25rem 0; padding-inline-start:1.1rem; color:var(--quiet); }
 .collection-monitor-detail details p { color:var(--quiet); }
@@ -109,4 +108,3 @@
 .collection-flow-head[data-tone='good'] path { fill:var(--ok); }
 .collection-flow-head[data-tone='warn'] path { fill:var(--warn); }
 .collection-flow-head[data-tone='bad'] path { fill:var(--bad); }
-.collection-monitor:has(> .collection-flow) { max-width:66rem; }

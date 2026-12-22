@@ -1,21 +1,19 @@
-.draft-manager { max-width:64rem; }
-.draft-manager-toolbar, .draft-manager-tabs, .draft-row-actions, .draft-meta-actions {
+.draft-manager-toolbar, .draft-row-actions, .draft-meta-actions {
   display:flex; flex-wrap:wrap; align-items:center; gap:.4rem;
 }
 .draft-manager-toolbar { justify-content:space-between; }
-.draft-manager-tabs [aria-pressed="true"] { background:var(--ink); color:var(--bg); }
 .draft-manager-filters { display:grid; grid-template-columns:2fr repeat(3,minmax(0,1fr)); gap:.75rem; margin-block:1.15rem .65rem; }
 .draft-manager-filters .field { margin:0; min-width:0; }
 .draft-manager-filters .control { min-width:0; }
-.draft-manager-status,.draft-count,.draft-empty,.draft-meta-hint { font-size:.83rem; color:var(--quiet); }
+.draft-manager-status,.draft-count,.draft-empty,.draft-meta-hint { font-size:var(--type-small); color:var(--quiet); }
 .draft-count { margin:.25rem 0; }
 .draft-count:empty { display:none; }
 .draft-rows { list-style:none; padding:0; margin:.4rem 0 1rem; }
 .draft-row {
   display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1rem; align-items:start;
-  padding:.85rem 0; border-top:1px solid color-mix(in srgb,var(--quiet) 27%,transparent);
+  padding:.85rem 0; border-top:1px solid var(--line);
 }
-.draft-row:last-child { border-bottom:1px solid color-mix(in srgb,var(--quiet) 27%,transparent); }
+.draft-row:last-child { border-bottom:1px solid var(--line); }
 .draft-row-title {
   display:block; width:fit-content; max-width:100%; text-align:left; padding:0;
   background:none; color:var(--ink); border:0; font:inherit; font-weight:650; overflow-wrap:anywhere;
@@ -25,21 +23,21 @@ button.draft-row-title:hover { text-decoration:underline; }
 .draft-row-title:focus-visible,.draft-chip:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
 .draft-row-labels { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin-top:.35rem; }
 .draft-chip {
-  border:0; font:inherit; font-size:.78rem; color:var(--ink); background:var(--panel);
-  border-radius:999px; min-height:1.6rem; padding:.15rem .5rem; cursor:pointer; max-width:100%; overflow-wrap:anywhere;
+  border:0; font:inherit; font-size:var(--type-label); color:var(--ink); background:var(--panel);
+  border-radius:var(--radius-pill); min-height:1.6rem; padding:.15rem .5rem; cursor:pointer; max-width:100%; overflow-wrap:anywhere;
 }
 .draft-chip:hover { text-decoration:underline; }
-.draft-unclassified,.draft-row time { color:var(--quiet); font-size:.78rem; }
+.draft-unclassified,.draft-row time { color:var(--quiet); font-size:var(--type-label); }
 .draft-row-side { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.55rem .9rem; }
 .draft-row time { white-space:nowrap; }
-.draft-row-actions .button { font-size:.78rem; padding:.4rem .64rem; }
+.draft-row-actions .button { font-size:var(--type-label); padding:.4rem .64rem; }
 .draft-meta {
   width:min(28rem,calc(100% - 2rem)); max-height:calc(100% - 2rem); overflow:auto; color:var(--ink); background:var(--panel);
-  border:1px solid color-mix(in srgb,var(--quiet) 30%,transparent); border-radius:var(--radius-card,1rem); padding:1.25rem;
+  border:1px solid var(--line); border-radius:var(--radius-card); padding:1.25rem;
 }
 .draft-meta::backdrop { background:var(--scrim); }
-.draft-meta h2 { margin:0; font-size:1.15rem; }
-.draft-meta-context { color:var(--quiet); font-size:.9rem; overflow-wrap:anywhere; }
+.draft-meta h2 { margin:0; font-size:var(--type-body); }
+.draft-meta-context { color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
 .draft-meta-actions { justify-content:flex-end; margin-top:.9rem; }
 .draft-back { margin-top:.25rem; }
 @media (max-width:42rem) {
@@ -54,12 +52,13 @@ button.draft-row-title:hover { text-decoration:underline; }
 .draft-taxonomy-fields .field { min-width:0; margin-bottom:0; }
 @media (max-width:42rem) { .draft-taxonomy-fields { grid-template-columns:minmax(0,1fr); } }
 
-.draft-manager-actions { display:flex; align-items:center; gap:.5rem; }
-.draft-manager-actions .draft-create {
+.draft-create {
   display:inline-grid; place-items:center; min-width:44px; min-height:44px;
   padding:0; font-size:1.35rem; line-height:1;
 }
 .compose-page { padding-top:clamp(1.25rem,3vw,2.5rem); }
 .compose-back { min-height:44px; }
 .compose-draft { margin-top:0; }
-.draft-unsaved-note { color:var(--quiet); font-size:.8rem; margin:.65rem 0; }
+.draft-unsaved-note { color:var(--quiet); font-size:var(--type-small); margin:.65rem 0; }
+/* 글을 여는 동안에는 제목 줄의 새 글·새로고침을 숨긴다(draft-editor가 hidden을 단다). */
+.workspace-draft .ui-page-head-actions[hidden] { display:none; }

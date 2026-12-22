@@ -2,7 +2,8 @@ import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
 import { MarkdownIt } from '../../vendor/editor-deps.js';
 
-export function mountDraftEditor(panel, client, owner, view, onSaved) {
+// head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다.
+export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   const element = id => panel.querySelector('#' + id);
   const editor = element('editor');
   const saveButton = element('save');
@@ -98,9 +99,10 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
     element('list').hidden = true;
     manager = mountDraftManager(client, owner, row => {
       manager.element.hidden = true;
+      if (head) head.actions.hidden = true;
       back.hidden = false;
       showDraft(row);
-    });
+    }, head);
     back = document.createElement('button');
     back.type = 'button';
     back.className = 'button draft-back';
@@ -111,6 +113,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved) {
       clearEditor();
       back.hidden = true;
       manager.element.hidden = false;
+      if (head) head.actions.hidden = false;
       manager.element.querySelector('input[type="search"]').focus();
       void manager.refresh();
     };
