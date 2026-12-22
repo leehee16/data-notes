@@ -28,3 +28,14 @@ document.addEventListener('keydown', event => {
     menu.querySelector('summary')?.focus();
   }
 });
+
+// 말풍선 말이 잘렸을 때만(…로 끝날 때) 펼친 상자 맨 위에 전체 말을 작고 옅게 한 번 보인다.
+function markCut() {
+  for (const text of document.querySelectorAll('.greeting-text')) {
+    const menu = text.closest('.brand-hello')?.querySelector('.greeting-menu');
+    if (menu) menu.toggleAttribute('data-cut', text.scrollWidth > text.clientWidth + 1);
+  }
+}
+markCut();
+addEventListener('resize', markCut);
+new MutationObserver(markCut).observe(document.body, {childList: true, subtree: true});

@@ -56,7 +56,9 @@ a { color: inherit; text-underline-offset: .25em; }
 .greeting-menu { position: relative; }
 .greeting-menu > summary { position: relative; z-index: 2; }
 .greeting-panel { position: absolute; z-index: 3; top: -.3rem; left: -.3rem; width: min(22rem, calc(100vw - 2 * var(--space-md))); display: grid; gap: .7rem; padding: 1rem; transform-origin: 1.7rem 1.2rem; }
-.greeting-full { position: relative; margin: 0; max-height: 7.5em; overflow-y: auto; color: var(--ink); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+/* 상자는 답하는 곳이라 에이전트 말은 기본으로 넣지 않는다. 말풍선 말이 잘렸을 때만 맨 위에 작고 옅게 전체를 보인다. */
+.greeting-full { display: none; position: relative; margin: 0; max-height: 7.5em; overflow-y: auto; color: var(--quiet); font-size: var(--type-meta); line-height: 1.5; overflow-wrap: anywhere; }
+.greeting-menu[data-cut] .greeting-full { display: block; }
 .greeting-panel > :not(.hand-shape) { transition: opacity .15s; }
 .greeting-chips { position: relative; display: grid; justify-items: start; gap: .5rem; }
 .greeting-chip { position: relative; min-height: 40px; padding: .4rem 1rem; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--type-meta); font-weight: 600; cursor: pointer; }
