@@ -47,10 +47,11 @@ a { color: inherit; text-underline-offset: .25em; }
 .reply-worm { position: absolute; left: 1.7rem; top: 1.2rem; width: 2.2rem; height: .9rem; margin: -.45rem 0 0 -1.1rem; overflow: visible; }
 .reply-worm-line { fill: none; stroke: var(--accent); stroke-width: 2.2px; stroke-linecap: round; stroke-linejoin: round; }
 @keyframes reply-worm { from { transform: translateX(0); } to { transform: translateX(8px); } }
-.reply-content { position: absolute; top: 0; left: 0; width: var(--reply-w, 22rem); display: grid; gap: .7rem; padding: 2.6rem 1rem 1rem; opacity: 0; visibility: hidden; }
+.reply-content { position: absolute; top: 0; left: 0; width: var(--reply-w, 22rem); display: grid; gap: .7rem; padding: .9rem 1rem 1rem; opacity: 0; visibility: hidden; }
+.reply-content .greeting-chips, .reply-content .greeting-full { padding-right: 2.4rem; }
 .reply-box[data-open] .reply-content { opacity: 1; visibility: visible; }
-.reply-close { position: absolute; top: .55rem; right: .55rem; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--quiet); cursor: pointer; }
-.reply-close:hover, .reply-close:focus-visible { color: var(--ink); background: var(--field); }
+.reply-close { position: absolute; top: .55rem; right: .55rem; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--accent); cursor: pointer; transform: rotate(-4deg); }
+.reply-close:hover, .reply-close:focus-visible { background: var(--field); }
 .hand-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .hand-shape path { fill: var(--bg); stroke: var(--accent); stroke-width: 2.6px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 @media (prefers-reduced-motion: no-preference) {
