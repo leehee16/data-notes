@@ -31,9 +31,10 @@
 /* Collection health is independent of remaining model quota.
    관제 화면은 공통 틀(.ui-page·.ui-page-head·.ui-card), 대시보드 카드는 workspace-section 칸을 쓴다. */
 .workspace-section.collection-monitor {
-  width:100%; max-width:40rem; min-width:0; box-sizing:border-box;
-  margin-top:1rem; padding:clamp(.75rem,3vw,1.05rem);
+  width:100%; min-width:0; box-sizing:border-box;
+  margin:0; padding:clamp(.75rem,3vw,1.05rem);
 }
+.workspace-tile .collection-monitor > .workspace-section-head { justify-content:flex-end; }
 .collection-monitor-head { justify-content:space-between; align-items:center; }
 .collection-monitor-head h2 { margin:0; font-size:var(--type-body); }
 .collection-monitor-head h2 a { text-underline-offset:.2em; }

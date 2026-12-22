@@ -1,6 +1,6 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import { page, pageHead, card } from '../../design/ui.js';
-import { stateNames, runNames, orderCollectionRows } from './collection-sources.js';
+import { runNames, stateText, orderByLatest, orderCollectionRows } from './collection-sources.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone:'Asia/Seoul', month:'numeric', day:'numeric',
@@ -61,7 +61,9 @@ export function createCollectionMonitor({description, href, onSelect}) {
   let selected = null;
 
   function render(sourceRows, {loaded, busy, failed, note = ''}) {
-    sources.replaceChildren(...orderCollectionRows(sourceRows).map(source => {
+    // 대시보드 카드는 최신 갱신순, 관제 화면은 문제 있는 것부터.
+    const order = href ? orderByLatest : orderCollectionRows;
+    sources.replaceChildren(...order(sourceRows).map(source => {
       const item = el('li', null, 'collection-monitor-source');
       const nameBox = el('span', null, 'collection-monitor-name');
       const name = onSelect && source.pipeline
@@ -79,7 +81,7 @@ export function createCollectionMonitor({description, href, onSelect}) {
       }
       nameBox.append(name);
       if (source.source) nameBox.append(el('span', source.source, 'collection-monitor-tag'));
-      const state = el('span', stateNames[source.state] ?? stateNames.unknown, 'collection-monitor-state');
+      const state = el('span', stateText(source), 'collection-monitor-state');
       state.dataset.state = source.state;
       const last = el('span', null, 'collection-monitor-last');
       const stamp = ts => { const t = el('time', date.format(ts)); t.dateTime = new Date(ts).toISOString(); return t; };
