@@ -70,108 +70,65 @@ code, pre { font-family: var(--mono); }
 @media (min-width:54rem) { .admin-main:has(#login:not([hidden])) { margin-top: clamp(1rem, 6vh, 4rem); } }
 @media (max-width:53.99rem) { .admin-main:has(#login:not([hidden])) .login-intro { margin-bottom: var(--space-lg); } }
 
-.record-overview, .playground-grid {
-  display: grid;
-  gap: var(--space-md);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.record-overview {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3rem;
-  margin-block: clamp(2rem, 5vw, 4.5rem);
-}
-.playground h2 { margin: 0 0 1.4rem; font-size: var(--type-section); }
-.recent-records { grid-column: 1; grid-row: 1; min-width: 0; }
-.recent-records ol { list-style: none; margin: 0; padding: 0; }
-.recent-records li {
-  display: flex; align-items: center; height: 2.5rem;
-}
-.replay-time {
-  flex: none; min-width: calc(5ch + 1rem + 1px); white-space: nowrap; color: var(--quiet); font: .84rem var(--mono); padding-right: 1rem;
-  border-right: 1px solid var(--hover); margin-right: 1rem;
-}
-.playground-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.replay-bar { display: flex; align-items: center; justify-content: space-between; height: 44px; }
-.replay-bar span, .record-summary dt { font: 500 .78rem/1.4 var(--mono); letter-spacing: .04em; }
-.replay-bar span, .record-summary dt span { color: var(--accent); }
-.replay-bar button { background: none; border: none; color: var(--quiet); cursor: pointer; min-height: 44px; padding: 0 .5rem; }
-.replay-bar button:hover { color: var(--ink); }
-.replay-category { flex: none; color: var(--ink); font-weight: 550; }
-.replay-silhouette {
-  height: .72rem; width: 20%; margin-inline: 1rem .5rem;
-  background: repeating-linear-gradient(90deg, #aca89f 0 7px, transparent 7px 10px,
-    #d7d2c8 10px 19px, transparent 19px 25px, #b5b1ac 25px 38px, transparent 38px 46px);
-  opacity: .54; filter: blur(3px);
-}
-.replay-silhouette[data-size="2"] { width: 36%; }
-.replay-silhouette[data-size="3"] { width: 57%; }
-.replay-window { height: 12.5rem; overflow: hidden; mask-image: linear-gradient(black 55%, transparent); }
-.record-summary { align-self: center; }
-.hourly-chart {
-  display: grid; grid-template-columns: repeat(24, 1fr); gap: clamp(3px, .42vw, 7px);
-  height: 5rem; margin-bottom: 3rem;
-}
-.hourly-chart > div { position: relative; display: flex; align-items: end; background: linear-gradient(var(--hover),var(--hover)) bottom / 100% 1px no-repeat; }
-.hourly-chart i { width: 100%; background: var(--ink); border-radius: 2px 2px 0 0; }
-.hourly-chart span {
-  position: absolute; top: calc(100% + .4rem); left: 50%; transform: translateX(-50%);
-  color: var(--quiet); font: .72rem var(--mono); white-space: nowrap;
-}
-.hourly-chart > div:first-child span { left: 0; transform: none; }
-.hourly-chart > div:last-child span { left: auto; right: 0; transform: none; }
-.record-summary dl { display: grid; grid-template-columns: repeat(2, 1fr); margin: 0; }
-.record-summary dt, .record-summary p, .playground-card p { color: var(--quiet); }
-.record-summary dd {
-  font: 500 clamp(2.5rem, 4vw, 3.6rem)/1.15 var(--sans); letter-spacing: -.05em;
-  margin: .25rem 0 0; font-variant-numeric: tabular-nums;
-}
+/* 메인 홈: 맨 윗줄(소개 세 칸 카드 + 고정 칸)과 같은 크기 카드 격자. 카드 안 그림은 커서를 올리거나 포커스하면 움직인다. */
+.home-title { margin: clamp(2rem,5vw,3.5rem) 0 1.25rem; font-size: clamp(1.8rem,4vw,2.6rem); }
+.tile-frame { container-type: inline-size; }
+.tile-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); grid-auto-rows: calc((100cqw - 1.5rem) / 3); grid-auto-flow: dense; gap: .75rem; }
+.tile { position: relative; display: block; overflow: hidden; background: var(--panel); border: 1px solid var(--field); border-radius: var(--radius); color: var(--ink); text-decoration: none; }
+.tile:hover { border-color: var(--hover); }
+.tile-wide { grid-column: span 2; }
+.tile-tall { grid-row: span 2; }
+.tile-name { position: absolute; left: 1.1rem; bottom: .9rem; font-weight: 500; }
+.tile-art { position: absolute; inset: 0 0 3rem 0; }
+.tile-art span, .tile-art i { display: block; }
+.tile-line { height: 10px; border-radius: 5px; background: var(--field); }
+.home-top { margin-bottom: 2rem; }
+.tile-strips { display: grid; grid-template-rows: repeat(3, 1fr); }
+.tile-strip { display: flex; align-items: center; padding: 0 1.1rem; font-weight: 500; }
+.tile-strip + .tile-strip { border-top: 1px solid var(--field); }
+.tile-pinned { border-color: var(--accent); }
+.tile-pin { position: absolute; left: 1.1rem; top: .9rem; color: var(--accent); font-size: var(--type-meta); }
+.tile-empty { background: transparent; border-style: dashed; }
 
-.record-summary p { margin: 1rem 0 0; font-size: .82rem; }
-.record-summary .chart-caption { margin: 0 0 .7rem; }
-.latest-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; }
-.latest-note a { color: var(--ink); display: inline-flex; align-items: center; min-height: var(--touch-height); }
-.latest-note a:hover { color: var(--accent); }
-.playground-card {
-  display: flex; flex-direction: column; position: relative; min-width: 0;
-  padding: clamp(1.25rem, 2.2vw, 2rem); text-decoration: none;
-}
-.card-symbol { position: relative; width: 26px; height: 26px; color: var(--accent); }
-.card-symbol::before, .card-symbol::after { content: ""; position: absolute; }
-.journal::before, .copy::before {
-  inset: 1px 4px 1px 1px; border: 2px solid; border-radius: 4px;
-}
-.journal::after { inset: 7px 9px auto 6px; height: 2px; background: currentColor; box-shadow: 0 5px; }
-.copy::before { inset: 6px 0 0 7px; }
-.copy::after {
-  inset: 0 6px 6px 1px; border: 2px solid; border-radius: 4px;
-  clip-path: polygon(0 0,100% 0,100% 20%,20% 20%,20% 100%,0 100%);
-}
-.terminal::before {
-  width: 11px; height: 11px; left: 0; top: 6px;
-  border-top: 2px solid; border-right: 2px solid; transform: rotate(45deg);
-}
-.terminal::after { inset: auto 0 3px 13px; height: 2px; background: currentColor; }
-.playground-card h3 { margin: 1.6rem 0 .2rem; font-size: 1.4rem; letter-spacing: -.04em; }
-.playground-card p { margin: 0 0 1.8rem; font-size: .95rem; }
-.playground-card small { margin-top: auto; font-size: .84rem; }
-a.playground-card small { color: var(--accent); }
-a.playground-card:hover { background: var(--field); }
-.playground-card > span { position: absolute; top: 1.2rem; right: 1.5rem; font-size: 1.45rem; }
+.clip-bin { position: absolute; left: 68%; width: 24%; height: 12%; border: 1px dashed var(--hover); border-radius: .6rem; }
+.clip-chip { position: absolute; width: 18%; height: 10%; border-radius: .55rem; background: var(--field); }
+.clip-chip.c1 { left: 8%; top: 36%; }.clip-chip.c2 { left: 9%; top: 40%; }.clip-chip.c3 { left: 10%; top: 44%; }
+.tile:is(:hover,:focus-visible) .clip-chip { left: 69%; }
+.tile:is(:hover,:focus-visible) .clip-chip.c1 { top: 23%; }.tile:is(:hover,:focus-visible) .clip-chip.c2 { top: 42%; }.tile:is(:hover,:focus-visible) .clip-chip.c3 { top: 61%; }
+.timeline-art { inset: 1.5rem 1.5rem 3.5rem 2.5rem; overflow: hidden; border-left: 2px solid var(--hover); }
+.timeline-rail { display: flex; flex-direction: column; gap: 1.4rem; padding: 1.2rem 0 0 1.1rem; }
+.tile:is(:hover,:focus-visible) .timeline-rail { transform: translateY(-35%); }
+.parcel-track { position: absolute; left: 7%; width: 52%; top: 50%; height: 2px; background: var(--field); }
+.parcel-dots { position: absolute; left: 6%; width: 54%; top: calc(50% - 7px); display: flex !important; justify-content: space-between; }
+.parcel-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--hover); }
+.parcel-dots i:last-child { background: var(--accent); }
+.items-shelf { position: absolute; left: 90%; top: 10%; bottom: 10%; width: 2px; background: var(--hover); }
+.items-box { position: absolute; left: 66%; width: var(--len); height: 1.8rem; border-radius: .45rem; background: var(--field); }
+.items-box.b1 { top: 12%; }.items-box.b2 { top: 30%; background: var(--hover); }.items-box.b3 { top: 48%; }
+.tile:is(:hover,:focus-visible) .items-box { left: calc(90% - var(--len) - 2px); }
+/* 바깥은 추적선을 따라 가로로, 안쪽 상자는 그다음 선반 빈칸(66%)으로 간다. */
+.tile-art .parcel-ride { position: absolute; inset: 0; }
+.parcel-box { position: absolute; left: 6%; top: calc(50% - 3rem); width: 2.2rem; height: 1.8rem; border-radius: .45rem; background: var(--accent); }
+.tile:is(:hover,:focus-visible) .parcel-ride { transform: translateX(calc(54% - 2.2rem)); }
+.tile:is(:hover,:focus-visible) .parcel-box { left: calc(36% - 2px); top: 66%; background: var(--field); }
+.monitor-art { display: grid; grid-template-columns: repeat(3, 1.8rem); gap: .75rem; justify-content: center; align-content: center; }
+.monitor-art span { height: 1.8rem; border-radius: .5rem; background: var(--field); }
+.tile:is(:hover,:focus-visible) .monitor-art span { background: #4f7d58; }
+.notes-art { display: flex; flex-direction: column; justify-content: center; gap: .9rem; padding: 0 14%; }
+.notes-art .tile-line { width: 24%; }
+.tile:is(:hover,:focus-visible) .notes-art .tile-line { width: var(--grow); background: var(--hover); }
+.garden-art { display: grid; grid-template-columns: repeat(7, 1.1rem); gap: .35rem; justify-content: center; align-content: center; }
+.garden-art span { height: 1.1rem; border-radius: .25rem; background: var(--field); }
+.tile:is(:hover,:focus-visible) .garden-art span:nth-child(3n+1) { background: var(--accent); }
+.tile:is(:hover,:focus-visible) .garden-art span:nth-child(5n+2) { background: #8a5f3d; }
 @media (prefers-reduced-motion: no-preference) {
-  .recent-records li { animation: record-slide .30s ease-out; }
-  .recent-records li:first-child { animation-name: record-arrive; }
+  .tile-art span, .tile-art i, .timeline-rail { transition: left .6s cubic-bezier(.2,.8,.2,1), top .6s cubic-bezier(.2,.8,.2,1), bottom .6s cubic-bezier(.2,.8,.2,1), transform .9s cubic-bezier(.2,.8,.2,1), width .6s ease, background-color .4s ease; }
+  /* 택배 → 물건: 올릴 땐 추적선 먼저, 뗄 땐 선반에서 먼저 빠진다. */
+  .tile-art .parcel-ride { transition: transform .6s cubic-bezier(.4,0,.2,1) .6s; }
+  .tile:is(:hover,:focus-visible) .parcel-ride { transition-delay: 0s; }
+  .tile:is(:hover,:focus-visible) .parcel-box, .tile:is(:hover,:focus-visible) .items-box { transition-delay: .6s; }
 }
-@keyframes record-slide { from { transform: translateY(-2.5rem); } }
-@keyframes record-arrive { from { opacity: 0; transform: translateY(-.8rem); filter: blur(3px); } }
 @media (max-width: 54rem) {
-  .record-overview, .playground-grid { grid-template-columns: minmax(0, 1fr); }
-  .record-overview { gap: 2rem; margin-block: 1.6rem 2rem; }
-  .recent-records { grid-row: auto; }
-  .playground h2 { margin-bottom: 1rem; font-size: 1.25rem; }
-  .record-summary dd { font-size: clamp(1.85rem, 9vw, 2.5rem); }
-  .record-summary dt { font-size: clamp(.68rem, 3vw, .78rem); letter-spacing: 0; }
-  .replay-category { font-size: .875rem; }
-  .replay-time { min-width: calc(5ch + .65rem + 1px); font-size: .75rem; margin-right: .65rem; padding-right: .65rem; }
-  .playground-card h3 { margin-top: .75rem; }
-  .playground-card p { margin-bottom: .85rem; }
+  .tile-grid { grid-template-columns: repeat(2, minmax(0,1fr)); grid-auto-rows: calc((100cqw - .75rem) / 2); }
+  .tile-tall { grid-row: auto; }
 }

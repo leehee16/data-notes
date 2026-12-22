@@ -14,6 +14,7 @@ import { createQuotaCard } from './quota-card.js';
 import { mountClipboard } from './clipboard.js';
 import { mountTimeline } from './timeline.js';
 import { mountItems } from './items.js';
+import { mountHomeManager } from './home-manager.js';
 
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
@@ -26,6 +27,7 @@ const trackerUrl = '/trackers/';
 const collectionUrl = '/collection/';
 const timelineUrl = '/timeline/';
 const itemsUrl = '/items/';
+const homeUrl = '/home-manage/';
 const views = new Map([
   ['dashboard', ['대시보드', workspaceUrl]],
   ['timeline', ['타임라인', timelineUrl]],
@@ -35,6 +37,7 @@ const views = new Map([
   ['collection', ['데이터 수집 관제', collectionUrl]],
   ['clipboard', ['클립보드', quickUrl]],
   ['editor', ['글 관리', '/admin/?view=editor']],
+  ['home', ['홈 관리', homeUrl]],
 ]);
 const returnKey = 'data-notes-return-to-workspace-view';
 function locationView(url = new URL(location.href)) {
@@ -47,6 +50,7 @@ function locationView(url = new URL(location.href)) {
   if (path === collectionUrl) return 'collection';
   if (path === timelineUrl) return 'timeline';
   if (path === itemsUrl) return 'items';
+  if (path === homeUrl) return 'home';
   const view = url.searchParams.get('view');
   if (path === signIn && view === 'editor') return view;
   return null;
@@ -252,7 +256,7 @@ function showView(view, force = false) {
   if (!owner || (activeView === view && !force)) return;
   const focusWasInView = viewRoot.contains(document.activeElement);
   draftPanels.get(activeView)?.controller?.leave();
-  if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels' || activeView === 'timeline' || activeView === 'items') disposeCards();
+  if (activeView === 'collection' || activeView === 'tracker' || activeView === 'parcels' || activeView === 'timeline' || activeView === 'items' || activeView === 'home') disposeCards();
   activeView = view;
   trackerLocation = view === 'tracker' ? location.pathname + location.search : null;
   const [label] = views.get(view);
@@ -282,6 +286,11 @@ function showView(view, force = false) {
   else if (view === 'items') {
     disposeCards();
     trackerView = mountItems(client);
+    viewRoot.replaceChildren(trackerView.element);
+  }
+  else if (view === 'home') {
+    disposeCards();
+    trackerView = mountHomeManager(client);
     viewRoot.replaceChildren(trackerView.element);
   }
   else if (view === 'collection') showCollection();
