@@ -1,4 +1,5 @@
 import {CATEGORIES, HAVE_PICK, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {page, pageHead, card as uiCard, chips, status as uiStatus} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -46,9 +47,7 @@ export function mountItems(client) {
   let tab = 'pending', query = '', source = 'all', category = 'all', shown = SHOW;
   let sources = [], items = [], summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
 
-  const root = el('section', null, 'items-view workspace-section');
-  const head = el('div', null, 'items-head');
-  head.append(el('h1', '물건'));
+  const root = page({className:'items-view'});
   // 구매 기록이 없는 물건을 바로 등록. 이름과 종류만 받는다.
   const addOpen = button('물건 직접 등록');
   const addForm = el('form', null, 'items-actions items-add');
@@ -64,9 +63,11 @@ export function mountItems(client) {
   addForm.append(addName, addKind, addSave, addCancel);
   addOpen.onclick = () => { addForm.hidden = false; addOpen.hidden = true; addName.focus(); };
   addCancel.onclick = () => { addForm.hidden = true; addOpen.hidden = false; addName.value = ''; };
-  head.append(addOpen);
-  const tabs = el('div', null, 'items-tabs');
-  tabs.setAttribute('role', 'tablist');
+  const head = pageHead('물건', {actions:[addOpen]});
+  const TAB_KEYS = ['pending', 'have', 'gone', 'ignored'];
+  const tabs = chips(TAB_KEYS.map(value => ({value, label:value})), {selected:tab, label:'물건 분류', onChange:value => { tab = value; shown = SHOW; render(); }});
+  tabs.element.classList.add('items-tabs');
+  tabs.element.hidden = true; // 첫 목록을 읽기 전에는 숫자가 없어서 숨긴다
   const tools = el('div', null, 'items-tools');
   const search = el('input', null, 'control');
   search.type = 'search';
@@ -75,11 +76,13 @@ export function mountItems(client) {
   const sourcePick = select([['all', '모든 출처'], ...[...SOURCE_LABEL].filter(([k]) => k !== 'manual')], 'all', '출처');
   const categoryPick = select([['all', '모든 분류'], ...CATEGORIES.map(c => [c, c])], 'all', '분류');
   tools.append(search, sourcePick, categoryPick);
-  const status = el('p', null, 'status items-status');
-  status.setAttribute('role', 'status');
+  const status = uiStatus().element;
+  status.classList.add('items-status');
   const list = el('div', null, 'items-list');
   const more = button('더 보기', 'button items-more');
-  root.append(head, addForm, tabs, tools, status, list, more);
+  const body = uiCard(null, {className:'items-body'});
+  body.append(addForm, tabs.element, tools, status, list, more);
+  root.append(head.element, body);
 
   const run = async op => {
     const r = await op;
@@ -231,14 +234,11 @@ export function mountItems(client) {
     const counts = {pending: 0, ignored: 0};
     for (const r of sources) if (r.review in counts) counts[r.review]++;
     const owned = items.filter(i => haveOf(i) === 'have').length;
-    const defs = [['pending', `후보 ${counts.pending}`], ['have', `물건 ${owned}`], ['gone', `소유하지 않음 ${items.length - owned}`], ['ignored', `인식하지 않음 ${counts.ignored}`]];
-    tabs.replaceChildren(...defs.map(([key, label]) => {
-      const b = button(label, 'chip');
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', String(tab === key));
-      b.onclick = () => { tab = key; shown = SHOW; render(); };
-      return b;
-    }));
+    const labels = {pending:`후보 ${counts.pending}`, have:`물건 ${owned}`, gone:`소유하지 않음 ${items.length - owned}`, ignored:`인식하지 않음 ${counts.ignored}`};
+    // 칩은 그대로 두고 숫자만 바꾼다(누른 칩의 포커스가 남게).
+    for (const node of tabs.element.children) node.textContent = labels[node.dataset.value];
+    tabs.set(tab);
+    tabs.element.hidden = false;
   }
 
   // 제품 보강 값 보여주기: 분류, 제안/확인 표시, 태그, 설명, 원래 이름.
