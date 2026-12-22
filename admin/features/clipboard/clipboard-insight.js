@@ -156,7 +156,7 @@ function copyLine(value, copy, code = true) {
 function insightControls(insight, actions) {
   const box = el('div', null, 'clipboard-insight-controls');
   const state = insightState(insight);
-  const chips = el('div', null, 'clipboard-insight-pick');
+  const chips = el('div', null, 'ui-chips clipboard-insight-pick');
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', '종류 고르기');
   const current = insight?.status === 'done' || insight?.source === 'manual' ? insight?.category : null;
@@ -165,7 +165,7 @@ function insightControls(insight, actions) {
   ai.title = 'AI가 이 항목의 이름과 할 일을 채워요. 5분 안에 끝나요.';
   const busy = (on) => { for (const b of box.querySelectorAll('button')) b.disabled = on || (b === ai && state === 'ai'); };
   for (const value of pickableCategories) {
-    const chip = el('button', categoryLabels[value], 'chip clipboard-insight-pick-chip');
+    const chip = el('button', categoryLabels[value], 'ui-chip');
     chip.type = 'button';
     chip.setAttribute('aria-pressed', String(value === current));
     chip.addEventListener('click', async () => { busy(true); try { await actions.pick(value); } finally { busy(false); } });
