@@ -88,19 +88,25 @@
 .pipeline-runs { list-style:none; margin:0; padding:0; }
 .dashboard-layout-cell .collection-monitor-last { display:none; }
 
-/* 수집 흐름 그래프: 원천 → 작업 → 표. 좁은 화면에서는 가로로 밀어 본다. */
+/* 수집 흐름: 원천 → fact 정제 → 활용. 상태는 화살표 색으로 보인다. 좁은 화면에서는 가로로 밀어 본다. */
 .collection-flow { margin:.75rem 0 0; overflow-x:auto; -webkit-overflow-scrolling:touch; }
 .collection-flow svg { display:block; max-width:none; }
-.collection-flow-edges path { fill:none; stroke:color-mix(in srgb,var(--quiet) 55%,transparent); stroke-width:1.2; }
-.collection-flow marker path { fill:color-mix(in srgb,var(--quiet) 70%,transparent); stroke:none; }
-.collection-flow-node rect { fill:var(--panel); stroke:color-mix(in srgb,var(--quiet) 45%,transparent); stroke-width:1.2; }
-.collection-flow-node[data-kind='source'] rect { fill:transparent; stroke-dasharray:4 3; }
+.collection-flow-stages text { fill:var(--quiet); font:600 11px var(--sans); }
+.collection-flow-node rect { fill:var(--panel); stroke:color-mix(in srgb,var(--quiet) 40%,transparent); stroke-width:1; }
 .collection-flow-name { fill:var(--ink); font:600 12px var(--sans); }
-.collection-flow-state { fill:var(--quiet); font:11px var(--sans); }
-.collection-flow-node:is([data-state='fresh'],[data-state='ok']) rect { stroke:#62ce91; }
-.collection-flow-node:is([data-state='fresh'],[data-state='ok']) .collection-flow-state { fill:#62ce91; }
-.collection-flow-node:is([data-state='delayed'],[data-state='stale']) rect { stroke:#f2bb63; }
-.collection-flow-node:is([data-state='delayed'],[data-state='stale']) .collection-flow-state { fill:#f2bb63; }
-.collection-flow-node[data-state='failed'] rect { stroke:#f07a6a; stroke-width:2; }
-.collection-flow-node[data-state='failed'] .collection-flow-state { fill:#f07a6a; }
-.collection-monitor:has(> .collection-flow) { max-width:61rem; }
+.collection-flow-detail { fill:var(--quiet); font:10px var(--mono); }
+.collection-flow-edge path { fill:none; stroke:color-mix(in srgb,var(--quiet) 55%,transparent); stroke-width:1.5; stroke-dasharray:4 4; }
+.collection-flow-edge-name { fill:var(--quiet); font:11px var(--sans); }
+.collection-flow-runner { fill:var(--panel); stroke:color-mix(in srgb,var(--quiet) 55%,transparent); stroke-width:1; }
+.collection-flow-runner-text { fill:var(--ink); font:600 11px var(--mono); }
+.collection-flow-edge[data-tone='good'] path { stroke:#62ce91; stroke-width:3; stroke-dasharray:none; }
+.collection-flow-edge[data-tone='warn'] path { stroke:#f2bb63; stroke-width:3; stroke-dasharray:none; }
+.collection-flow-edge[data-tone='bad'] path { stroke:#f07a6a; stroke-width:3; stroke-dasharray:none; }
+.collection-flow-edge[data-tone='good'] .collection-flow-runner { stroke:#62ce91; }
+.collection-flow-edge[data-tone='warn'] .collection-flow-runner { stroke:#f2bb63; }
+.collection-flow-edge[data-tone='bad'] .collection-flow-runner { stroke:#f07a6a; }
+.collection-flow-head path { fill:color-mix(in srgb,var(--quiet) 70%,transparent); }
+.collection-flow-head[data-tone='good'] path { fill:#62ce91; }
+.collection-flow-head[data-tone='warn'] path { fill:#f2bb63; }
+.collection-flow-head[data-tone='bad'] path { fill:#f07a6a; }
+.collection-monitor:has(> .collection-flow) { max-width:66rem; }
