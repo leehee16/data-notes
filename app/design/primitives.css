@@ -38,3 +38,12 @@
 @media (prefers-reduced-motion:reduce) {
   .button-refresh[data-busy] .button-refresh-icon { animation:none; opacity:.55; }
 }
+
+/* AI에 맡기는 버튼은 어디서든 같은 반짝이 아이콘(클립보드 'AI로 넘기기', 물건 '조사 요청'). */
+.button.button-ai { gap:.4rem; }
+.button.button-ai::before {
+  content:""; flex:none;
+  inline-size:1rem; block-size:1rem;
+  background:currentColor;
+  mask:url("./icons/sparkles.svg") center / contain no-repeat;
+}

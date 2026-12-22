@@ -1,5 +1,5 @@
 import { createClipboardMemo } from './clipboard-memo.js';
-import { codeCategories, createCategoryFilter, createValueStrip, idsForCategory, loadInsights, renderInsightPanel, rowBadges, rowTitle } from './clipboard-insight.js';
+import { categoryLabels, codeCategories, createCategoryFilter, createValueStrip, idsForCategory, loadInsights, renderInsightPanel, rowBadges, rowTitle } from './clipboard-insight.js';
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
 import { createRefreshButton } from '../../design/refresh-button.js';
 
@@ -265,7 +265,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     detailCopyStatus.setAttribute('role', 'status');
     detailMemo = createClipboardMemo(client, owner);
     detailResult = node('section', null, 'clipboard-note-panel');
-    const aiHeading = node('h3', 'AI 정리');
+    const aiHeading = node('h3', '정리');
     aiHeading.id = 'clipboard-ai-memo-heading';
     detailResult.setAttribute('aria-labelledby', aiHeading.id);
     detailAiBody = node('div', null, 'clipboard-ai-result');
@@ -435,7 +435,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     detailAiBody.replaceChildren();
     detail.showModal();
     void detailMemo.open(row.clipboard_item_id || row.id, Boolean(row.deleted_at));
-    renderInsightPanel(detailAiBody, row.insight, copyText);
+    renderInsightPanel(detailAiBody, row.insight, copyText, insightActions(row));
     // 예전(v1) 보관함 AI 결과는 정리 결과가 없을 때만 보여줌
     if (row.insight || !row.archiveId || !row.ai_state) return;
     const controller = detailRequest = new AbortController();
@@ -469,6 +469,34 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         detailAiBody.append(node('p', 'AI 결과를 불러오지 못했습니다.'));
       }
     } finally { clearTimeout(timeout); }
+  }
+  // 종류 직접 고르기, AI로 넘기기 (휴지통·보관 휴지통 항목은 안 함)
+  function insightActions(row) {
+    if (row.deleted_at) return null;
+    const itemId = row.clipboard_item_id || row.id;
+    const redraw = () => { if (openRow === row && detail.open) renderInsightPanel(detailAiBody, row.insight, copyText, insightActions(row)); };
+    async function call(fn, args, patch, done) {
+      detailStatus.removeAttribute('data-error');
+      detailStatus.textContent = '저장하는 중…';
+      try {
+        const {data, error} = await client.rpc(fn, args);
+        if (error || data !== true) throw error || new Error('refused');
+        row.insight = {...(row.insight || {clipboard_item_id:itemId}), ...patch};
+        detailStatus.textContent = done;
+        redraw();
+        void refresh();
+      } catch {
+        detailStatus.dataset.error = 'true';
+        detailStatus.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
+      }
+    }
+    return {
+      pick: (category) => call('set_clipboard_item_category', {p_item_id:itemId, p_category:category},
+        {status: ['ai_requested', 'processing'].includes(row.insight?.status) ? row.insight.status : 'done', source:'manual', category, keep:'keep'},
+        `'${categoryLabels[category]}' 종류로 골랐어요.`),
+      requestAi: () => call('request_clipboard_item_ai', {p_item_id:itemId},
+        {status:'ai_requested', ai_requested_at:new Date().toISOString()}, 'AI로 넘겼어요. 5분 안에 이름과 할 일이 채워져요.'),
+    };
   }
   async function copyText(value, button) {
     try {
