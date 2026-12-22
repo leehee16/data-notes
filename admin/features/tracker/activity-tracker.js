@@ -1,3 +1,5 @@
+import {page,pageHead,card} from '../../design/ui.js';
+
 const DAY=86400000;
 const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'});
 const dateAt=n=>new Date(n).toISOString().slice(0,10);
@@ -11,9 +13,9 @@ const button=(label,type='button')=>{const b=make('button',label);b.className='b
 const label=(name,control)=>{const x=make('label',name+' ');x.append(control);return x;};
 
 export function mountActivityTracker(client,initialTracker){
- const element=make('section');element.className='tracker-view workspace-section';
- const title=make('h1','기록 잔디'), feedback=make('p');feedback.setAttribute('role','status');
- const desc=make('p','최근 12주에 남긴 기록입니다. 표시가 없는 날은 기록이 없다는 뜻입니다.');
+ const element=page({className:'tracker-settings'}), body=card(null,{className:'tracker-view'});
+ const head=pageHead('기록 잔디',{note:'최근 12주에 남긴 기록입니다. 표시가 없는 날은 기록이 없다는 뜻입니다.'});
+ const feedback=make('p');feedback.setAttribute('role','status');
  const creation=make('form'), name=make('input');
  name.required=true;name.maxLength=80;name.className='control';
  creation.append(label('트래커 이름',name),button('+ 트래커','submit'));
@@ -24,7 +26,8 @@ export function mountActivityTracker(client,initialTracker){
  date.type='date';date.className='control';date.required=true;
  const details=make('ul');details.className='tracker-entries';
  entry.append(label('기록 날짜',date),label('카테고리',entryCategory),today,save);
- element.append(title,desc,feedback,creation,selectLabel,management,filterLabel,grid,entry,details);
+ body.append(feedback,creation,selectLabel,management,filterLabel,grid,entry,details);
+ element.append(head.element,body);
  let categories=[], sources=[], rules=[]; let tracks=[], busy=false, disposed=false, ctrl, selected='';
  const todayDate=fmt.format(new Date());
  const days=recentDays(todayDate);
