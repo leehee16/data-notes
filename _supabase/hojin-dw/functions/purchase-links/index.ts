@@ -3,6 +3,8 @@
 // 엣지 함수에 기본으로 들어 있는 SUPABASE_DB_URL로 timeline_gold.purchase_* 함수만 부른다.
 //
 // POST {"op":"board","from":"YYYY-MM-DD","to":"YYYY-MM-DD","issues":bool}  → {"purchases":[...]}
+// POST {"op":"feed","before":"YYYY-MM-DD","filter":"all|no_order|no_delivery|issues","since":"YYYY-MM-DD"?}
+//   → {"purchases":[...],"next_before":"YYYY-MM-DD"|null,"counts":{...}}  (2주씩)
 // POST {"op":"candidates","order_key":"..."}                                 → {"candidates":[...]}
 // POST {"op":"decide","action":"attach|detach|confirm|reset","order_key":"...","target":"..."?} → {"result":{...}}
 
@@ -15,6 +17,7 @@ const OWNER = "5b797113-584b-42dd-9347-f527b4a45589"; // 작업공간 소유자 
 const MAX_DAYS = 400;
 const ACTIONS = new Set(["attach", "detach", "confirm", "reset"]);
 const KEY = /^\S{3,200}$/;
+const FILTERS = new Set(["all", "no_order", "no_delivery", "issues"]);
 const ORIGINS = [
   /^https:\/\/hojinlee\.com$/,
   /^https:\/\/www\.hojinlee\.com$/,
@@ -74,6 +77,13 @@ Deno.serve(async (req) => {
       if (days <= 0 || days > MAX_DAYS) return json(400, { error: "range" }, origin);
       const [row] = await sql`select timeline_gold.purchase_board(${from}::date, ${to}::date, ${body.issues === true}) as v`;
       return json(200, { purchases: row.v }, origin);
+    }
+    if (body.op === "feed") {
+      const { before, filter, since } = body;
+      if (!isDay(before) || (since != null && !isDay(since))) return json(400, { error: "range" }, origin);
+      if (typeof filter !== "string" || !FILTERS.has(filter)) return json(400, { error: "filter" }, origin);
+      const [row] = await sql`select timeline_gold.purchase_feed(${before}::date, ${filter}, ${(since as string) ?? null}::date) as v`;
+      return json(200, row.v, origin);
     }
     if (body.op === "candidates") {
       if (typeof body.order_key !== "string" || !KEY.test(body.order_key)) return json(400, { error: "order_key" }, origin);
