@@ -170,7 +170,10 @@ function buildNav() {
 }
 
 async function showWorkspace() {
+  const checking = createNotice(root.parentElement);
+  checking.busy('로그인 상태를 확인하고 있습니다.');
   const { data: auth, error } = await client.auth.getUser();
+  checking.clear();
   if (closed) return;
   if (error && ![401,403].includes(error.status) && error.name !== 'AuthSessionMissingError') {
     access.replaceChildren('로그인 상태를 확인하지 못했습니다. ', link('로그인 화면', signIn));

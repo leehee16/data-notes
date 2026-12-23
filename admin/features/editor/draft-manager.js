@@ -169,16 +169,16 @@ export function mountDraftManager(client, owner, openDraft, head) {
   async function open(row, control) {
     const token = ++opening;
     control.disabled = true;
-    status.textContent = '글을 열고 있습니다…';
+    loadNotice.busy('글을 열고 있습니다…');
     try {
       const {data,error} = await client.from('blog_drafts').select('id,title,category,body,topics,revision')
         .eq('author_id',owner).eq('id',row.id).is('trashed_at',null).maybeSingle();
       if (disposed || token !== opening) return;
-      status.textContent = '';
+      loadNotice.clear();
       if (error || !data) throw error ?? new Error();
       openDraft(data);
     } catch {
-      if (!disposed && token === opening) { status.textContent = ''; notice.bad('글을 열지 못했습니다. 목록을 다시 불러와 주세요.'); }
+      if (!disposed && token === opening) { loadNotice.clear(); notice.bad('글을 열지 못했습니다. 목록을 다시 불러와 주세요.'); }
     } finally { control.disabled = false; }
   }
   function rowElement(row) {
@@ -263,6 +263,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
   function switchTo(next) {
     if (next === trash) return;
     opening++;
+    loadNotice.clear();
     status.textContent = '';
     trash = next;
     // 휴지통에서는 첫 정렬이 실제로 휴지통으로 옮긴 순서라 이름도 그렇게 보인다.
@@ -280,7 +281,8 @@ export function mountDraftManager(client, owner, openDraft, head) {
     const signal = (controller = new AbortController()).signal;
     setLoading(true);
     rows.setAttribute('aria-busy','true');
-    status.textContent = loaded ? '' : '목록을 불러오고 있습니다…';
+    status.textContent = '';
+    if (!loaded) loadNotice.busy('목록을 불러오고 있습니다…');
     try {
       const found = [];
       let after = null;

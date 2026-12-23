@@ -17,11 +17,12 @@ export function mountHomeManager(client) {
   const root = page({className:'home-manager'});
   const body = card(null, {className:'home-manager-card'});
   root.append(pageHead('홈 관리').element, body);
-  const status = el('p', '고정 목록을 읽는 중…', 'home-manager-status');
+  const status = el('p', '', 'home-manager-status');
   status.setAttribute('role', 'status');
   const list = el('ul', null, 'home-manager-list');
   body.append(status, list);
-  const notice = createNotice(root);
+  const notice = createNotice(root), loadNotice = createNotice(root);
+  loadNotice.busy('고정 목록을 읽는 중…');
 
   const rows = homeTiles.map(tile => {
     const item = el('li');
@@ -62,6 +63,7 @@ export function mountHomeManager(client) {
   paint();
   client.from('home_pins').select('tile_key').then(({data, error}) => {
     if (disposed) return;
+    loadNotice.clear();
     if (error) { status.textContent = ''; notice.bad('고정 목록을 읽지 못했어요.'); return; }
     for (const row of data) pinned.add(row.tile_key);
     paint();

@@ -94,6 +94,7 @@ export function clearNotice() {
 // 화면마다 하나씩 만든다. owner: 그 화면의 맨 바깥 요소(화면에서 빠진 뒤의 늦은 결과는 띄우지 않는다).
 export function createNotice(owner) {
   const from = {};
+  let latest = 0; // 늦게 띄우는 사이에 지웠거나 바뀐 안내는 띄우지 않는다.
   function whenShown(show) {
     if (!build()) return;
     if (owner.isConnected !== false) show();
@@ -101,9 +102,11 @@ export function createNotice(owner) {
   }
   const say = (text, tone) => {
     if (!text) { clear(); return; }
-    whenShown(() => { message = {text, tone, from}; paint(); });
+    const turn = ++latest;
+    whenShown(() => { if (turn !== latest) return; message = {text, tone, from}; paint(); });
   };
   function clear(tone) {
+    if (!tone) latest++;
     if (message?.from !== from || (tone && message.tone !== tone)) return;
     message = null;
     paint();
