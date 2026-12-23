@@ -461,7 +461,10 @@ export function mountItems(client) {
     return [wrap];
   }
 
+  // 고치기: 팝업(dialog). Esc·취소·바깥 누르면 닫힌다.
   function productEditor(product, card, after, item = null) {
+    const dialog = el('dialog', null, 'items-dialog');
+    dialog.setAttribute('aria-label', '고치기');
     const form = el('form', null, 'items-edit');
     const shortName = textInput(product.short_name ?? product.name, 80);
     const aliases = textInput((product.aliases ?? []).join(', '));
@@ -494,7 +497,10 @@ export function mountItems(client) {
     const row = el('div', null, 'items-actions');
     row.append(save, cancel);
     form.append(row);
-    cancel.onclick = () => form.remove();
+    const close = () => { dialog.close(); dialog.remove(); };
+    cancel.onclick = close;
+    dialog.onclose = () => dialog.remove();
+    dialog.onclick = event => { if (event.target === dialog) close(); };
     form.onsubmit = async event => {
       event.preventDefault();
       const name = shortName.value.trim();
@@ -522,12 +528,17 @@ export function mountItems(client) {
           else void reloadEvents(item.id).then(() => render()).catch(() => {});
         }
         status.textContent = `${name}: 저장했습니다.`;
+        close();
         after();
       } catch {
         if (!signal.aborted) { status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; save.disabled = false; }
       }
     };
-    card.append(form);
+    const head = el('div', null, 'items-dialog-head');
+    head.append(el('h2', product.short_name ?? product.name), ...(item && item.name !== (product.short_name ?? product.name) ? [el('p', item.name, 'items-original')] : []));
+    dialog.append(head, form);
+    root.append(dialog);
+    dialog.showModal();
     shortName.focus();
   }
 
@@ -629,7 +640,7 @@ export function mountItems(client) {
     if (!product) return [];
     const out = [...researchButton(product, item)];
     const edit = button('고치기');
-    edit.onclick = () => { if (!card.querySelector('.items-edit')) productEditor(product, card, render, item); };
+    edit.onclick = () => { if (!root.querySelector('.items-dialog[open]')) productEditor(product, card, render, item); };
     out.push(edit);
     if (product.enrich_status === 'suggested') {
       const ok = button('제안 맞음');
