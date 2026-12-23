@@ -3,7 +3,7 @@ import {createNotice} from '../../design/notice.js';
 
 export function mountRecordGarden(client,initialTracker){
 const root=page({width:'wide',className:'record-garden'});
-root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="record-split">\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 누적 체크 기록" id="rg-plot"></svg></div>\n<div class="record-entry">\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span><div class="ui-pager" aria-label="날짜 이동"><button id="rg-older" aria-label="이전 7일">‹</button><button data-today id="rg-today">오늘</button><button id="rg-newer" aria-label="다음 7일">›</button></div></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</div>\n</div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><div><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2><p class="muted"></p></div><button type="button" class="soft" id="rg-new-group">+ 카테고리</button></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n<dialog class="editor" id="rg-editor" aria-labelledby="rg-editor-title">\n<form id="rg-editor-form">\n<div class="editor-heading"><h2 class="ui-card-title" id="rg-editor-title"></h2><p id="rg-editor-desc" class="muted"></p></div>\n<label class="field">이름<input id="rg-editor-name" autocomplete="off" maxlength="30" required></label>\n<label class="field" id="rg-parent-field">카테고리<select id="rg-editor-parent"></select></label>\n<div class="field" id="rg-color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="rg-editor-colors"></div></div>\n<div class="unit-fields" id="rg-unit-field"><label class="field">단위<input id="rg-editor-unit" autocomplete="off" maxlength="10" placeholder="건"></label><label class="field">+ 한 번에 더할 금액(원)<input id="rg-editor-price" type="number" inputmode="numeric" min="1" max="100000000" step="1" placeholder="없음"></label></div>\n<p class="move-note" id="rg-move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>\n<p class="error" id="rg-editor-error" role="alert"></p>\n<div class="editor-actions"><button type="button" class="soft archive-btn" id="rg-archive-btn">보관</button><button type="button" class="soft" id="rg-editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>\n</form>\n</dialog>\n';
+root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="record-split">\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 누적 체크 기록" id="rg-plot"></svg></div>\n<div class="record-entry">\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span><div class="ui-pager" aria-label="날짜 이동"><button id="rg-older" aria-label="이전 7일">‹</button><button data-today id="rg-today">오늘</button><button id="rg-newer" aria-label="다음 7일">›</button></div></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</div>\n</div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><div><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2><p class="muted"></p></div><button type="button" class="soft" id="rg-new-group">+ 카테고리</button></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n<dialog class="editor" id="rg-editor" aria-labelledby="rg-editor-title">\n<form id="rg-editor-form">\n<div class="editor-heading"><h2 class="ui-card-title" id="rg-editor-title"></h2><p id="rg-editor-desc" class="muted"></p></div>\n<label class="field">이름<input id="rg-editor-name" autocomplete="off" maxlength="30" required></label>\n<label class="field" id="rg-parent-field">카테고리<select id="rg-editor-parent"></select></label>\n<div class="field" id="rg-color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="rg-editor-colors"></div></div>\n<div class="unit-fields" id="rg-unit-field"><label class="field">세는 단위<input id="rg-editor-unit" autocomplete="off" maxlength="10" placeholder="건"></label><label class="field">1번당 규모<input id="rg-editor-price" type="number" inputmode="numeric" min="1" max="100000000" step="1" placeholder="없음"></label><label class="field">규모 단위<input id="rg-editor-size-unit" autocomplete="off" maxlength="10" placeholder="원"></label></div>\n<p class="move-note" id="rg-move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>\n<p class="error" id="rg-editor-error" role="alert"></p>\n<div class="editor-actions"><button type="button" class="soft archive-btn" id="rg-archive-btn">보관</button><button type="button" class="soft" id="rg-editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>\n</form>\n</dialog>\n';
 
 root.prepend(pageHead('기록 잔디').element);
 const $=id=>root.querySelector('#rg-'+id);
@@ -37,11 +37,11 @@ function pickColor(key,index=0){const i=colorKeys.indexOf(key);return palette[i>
 async function loadCatalog(){
  const [roots,children]=await Promise.all([
   readAll(()=>client.from('trackers').select('id,name,color,parent_tracker_id').is('parent_tracker_id',null).order('name').order('id')),
-  readAll(()=>client.from('tracker_categories').select('id,tracker_id,name,archived_at,unit,unit_price').order('name').order('id')),
+  readAll(()=>client.from('tracker_categories').select('id,tracker_id,name,archived_at,unit,unit_price,size_unit').order('name').order('id')),
  ]);
  groups=roots.map((g,index)=>({id:g.id,name:g.name,color:pickColor(g.color,index),tracks:[]}));
  const byId=new Map(groups.map(g=>[g.id,g]));
- for(const row of children)byId.get(row.tracker_id)?.tracks.push({id:row.id,name:row.name,archived:Boolean(row.archived_at),unit:row.unit??'',price:row.unit_price??null});
+ for(const row of children)byId.get(row.tracker_id)?.tracks.push({id:row.id,name:row.name,archived:Boolean(row.archived_at),unit:row.unit??'',price:row.unit_price??null,sizeUnit:row.size_unit??''});
  if(!expanded.size&&groups.length)expanded.add(initialTracker&&byId.has(initialTracker)?initialTracker:groups[0].id);
 }
 function indexRecords(rows){
@@ -196,16 +196,15 @@ function renderRecord(focus){
  $('selected').dateTime=selected;$('selected').textContent=fmt(selected,{month:'long',day:'numeric',weekday:'short'});
  const visibleGroups=groups.map(g=>({g,items:trackDots(g).filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
  const empty=make('p',recordsReady?'트래커 없음':'','muted');
- const scrolled=new Map([...$('checks').querySelectorAll('.track-list')].map(e=>[e.dataset.group,e.scrollLeft]));
  $('checks').replaceChildren(...(visibleGroups.length?visibleGroups.map(({g,items})=>{
-   const box=make('section',null,'group'),rows=make('div',null,'track-list');rows.dataset.group=g.id;box.append(make('h3',g.name),rows);
+   const box=make('section',null,'group'),rows=make('div',null,'track-list');box.append(make('h3',g.name),rows);
    for(const t of items){
-     const row=make('div',null,'track'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name+(g.archived||t.archived?' · 보관됨':'')));
+     const row=make('div',null,'track'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name+(g.archived||t.archived?' · 보관됨':''),'track-text'));
      const date=selected;
      const saved=entries.get(date+'/'+t.id)??[];
      const manual=saved.filter(r=>!r.source_id);
      const sum=saved.reduce((total,r)=>total+(r.amount??0),0);
-     const total=make('span',saved.length?saved.length.toLocaleString('ko-KR')+(t.unit??'')+(sum?' · '+sum.toLocaleString('ko-KR')+'원':''):'','track-total');
+     const total=make('span',saved.length?saved.length.toLocaleString('ko-KR')+(t.unit??'')+(sum?' · '+sum.toLocaleString('ko-KR')+(t.sizeUnit??''):''):'','track-total');
      const closed=g.archived||t.archived;
      const step=(sign,label,off,work)=>{
        const action=button(sign,t.name+label,()=>{
@@ -218,11 +217,10 @@ function renderRecord(focus){
      // −는 손으로 넣은 마지막 한 번만 뺀다. 누를 때의 금액을 기록에 남겨 나중에 금액을 바꿔도 지난 기록은 그대로다.
      const minus=step('−',' 한 번 빼기',!manual.length,async()=>check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
      const plus=step('+',' 한 번 더하기',closed,async()=>check(await client.from('tracker_entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount:t.price}).abortSignal(signal)));
-     row.append(name,total,minus,plus);rows.append(row);
+     name.lastChild.append(total);row.append(name,minus,plus);rows.append(row);
    }
    return box;
  }):[empty]));
- for(const e of $('checks').querySelectorAll('.track-list'))e.scrollLeft=scrolled.get(e.dataset.group)??0;
  if(focus&&!focus.startsWith('day:')) $('checks').querySelector('[data-key="'+focus+'"]')?.focus({preventScroll:true});
 }
 function renderManage(){
@@ -240,7 +238,7 @@ function renderManage(){
   if(!active.length)body.append(make('p','아직 트래커가 없습니다.','muted tree-empty'));
   for(const t of active){
    const row=make('div',null,'tree-child'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name));
-   const setting=[t.unit,t.price?'한 번에 '+t.price.toLocaleString('ko-KR')+'원':''].filter(Boolean).join(' · ');
+   const setting=[t.unit,t.price?'1번당 '+t.price.toLocaleString('ko-KR')+t.sizeUnit:''].filter(Boolean).join(' · ');
    if(setting)name.append(make('span',setting,'muted'));
    row.append(name,button('편집',g.name+'의 '+t.name+' 편집',()=>openEditor('child',g,t),'soft'));body.append(row);
   }
@@ -289,7 +287,7 @@ function openEditor(kind,g,t){
  $('editor-desc').textContent=kind==='group'?'트래커의 색과 집계가 이 카테고리를 따릅니다.':'날짜별로 체크합니다. 색은 카테고리를 따릅니다.';
  $('editor-name').value=existing?.name??'';
  $('editor-error').textContent='';
- $('unit-field').hidden=kind==='group';$('editor-unit').value=t?.unit??'';$('editor-price').value=t?.price??'';
+ $('unit-field').hidden=kind==='group';$('editor-unit').value=t?.unit??'';$('editor-price').value=t?.price??'';$('editor-size-unit').value=t?.sizeUnit??'';
  $('color-field').hidden=kind!=='group';$('parent-field').hidden=kind==='group';$('move-note').hidden=true;
  $('archive-btn').hidden=kind==='group'||!existing;
  $('editor-parent').replaceChildren(...validGroups().map(parent=>{
@@ -313,8 +311,8 @@ $('editor-form').onsubmit=e=>{
  if(kind==='child'&&(!target||duplicate(target.tracks.filter(x=>!x.historical),name,t))){
   $('editor-error').textContent=target?'이 카테고리에 같은 이름의 트래커가 있습니다.':'카테고리를 선택해 주세요.';return;
  }
- const unit=$('editor-unit').value.trim()||null,priceText=$('editor-price').value.trim(),price=priceText?Number(priceText):null;
- if(kind==='child'&&($('editor-price').validity.badInput||(price!==null&&!(Number.isInteger(price)&&price>=1&&price<=100000000)))){$('editor-error').textContent='금액은 1 이상의 숫자로 적어 주세요.';return}
+ const sizeUnit=$('editor-size-unit').value.trim()||null,unit=$('editor-unit').value.trim()||null,priceText=$('editor-price').value.trim(),price=priceText?Number(priceText):null;
+ if(kind==='child'&&($('editor-price').validity.badInput||(price!==null&&!(Number.isInteger(price)&&price>=1&&price<=100000000)))){$('editor-error').textContent='규모는 1 이상의 정수로 적어 주세요.';return}
  let groupId=target?.id??null,colorWarning=false;
  void write(async()=>{
   if(kind==='group'){
@@ -326,8 +324,8 @@ $('editor-form').onsubmit=e=>{
     const res=await client.from('trackers').update({color:colorKey}).eq('id',groupId).select('id').single().abortSignal(signal);
     colorWarning=Boolean(res.error);
    }
-  }else if(t)check(await client.from('tracker_categories').update({name,unit,unit_price:price}).eq('id',t.id).select('id').single().abortSignal(signal));
-  else check(await client.from('tracker_categories').insert({tracker_id:groupId,name,unit,unit_price:price}).abortSignal(signal));
+  }else if(t)check(await client.from('tracker_categories').update({name,unit,unit_price:price,size_unit:sizeUnit}).eq('id',t.id).select('id').single().abortSignal(signal));
+  else check(await client.from('tracker_categories').insert({tracker_id:groupId,name,unit,unit_price:price,size_unit:sizeUnit}).abortSignal(signal));
  },async()=>{$('editor').close();await apply(groupId,colorWarning?name+' 추가했습니다. 색은 다시 선택해 주세요.':name+' 저장했습니다.')});
 };
 $('archive-btn').onclick=()=>{

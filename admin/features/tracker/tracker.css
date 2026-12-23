@@ -62,18 +62,19 @@
 .record-garden .day:disabled{opacity:.45}
 .record-garden .day-heading{margin:18px 0 10px;padding-top:16px;border-top:1px solid var(--line)}
 .record-garden .day-heading time{font-size:var(--type-body);font-weight:650}
-/* 카테고리마다 한 줄: 이름 옆에 트래커를 나란히, 넘치면 옆으로 넘긴다. */
+/* 카테고리 이름 옆에 트래커를 한 줄에 2개씩 놓고, 넘치면 아래로 내린다. 좁으면 1개씩. */
 .record-garden .groups{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
 .record-garden .group{min-width:0;display:grid;grid-template-columns:5.5rem minmax(0,1fr);align-items:center;gap:8px}
 .record-garden .group h3{color:var(--quiet);font-weight:500;overflow-wrap:anywhere}
-.record-garden .track-list{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:5px}
-.record-garden .track{flex:none;white-space:nowrap}
+.record-garden .track-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(12rem,calc(50% - 3px)),1fr));gap:6px;padding:5px 0}
+.record-garden .track{min-width:0}
 .record-garden .track{min-height:43px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:5px 7px 5px 10px}
 .record-garden .track,.record-garden .track-name{display:flex;align-items:center;gap:8px}
-.record-garden .track{justify-content:space-between}
-.record-garden .track-total{font-size:var(--type-small);font-variant-numeric:tabular-nums;color:var(--quiet)}
+.record-garden .track .track-name{flex:1}
+.record-garden .track-text{display:grid;min-width:0}
+.record-garden .track-total{font-size:var(--type-label);font-variant-numeric:tabular-nums;color:var(--quiet)}
 .record-garden .track-total:empty{display:none}
-.record-garden .unit-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.record-garden .unit-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .record-garden .tree-child .track-name{flex-wrap:wrap}
 .record-garden .track-name{min-width:0;font-size:var(--type-small);overflow-wrap:anywhere}
 .record-garden .status{position:absolute;clip-path:inset(50%);white-space:nowrap}
