@@ -2,6 +2,7 @@ import { createListPager, listPageSize, revealPageTop } from '../../design/list-
 import { chips, controls, filter, searchBox, sorter, addButton } from '../../design/ui.js';
 import { matchesWords, searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
+import {createNotice} from '../../design/notice.js';
 
 const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at';
 
@@ -56,6 +57,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
 
   const status = el('p',null,'status draft-manager-status');
   status.setAttribute('role','status');
+  const notice = createNotice(root), loadNotice = createNotice(root);
   const summary = el('p',null,'draft-count');
   summary.setAttribute('aria-live','polite');
   const rows = el('ul',null,'draft-rows');
@@ -135,7 +137,9 @@ export function mountDraftManager(client, owner, openDraft, head) {
     if (mutation || disposed) return false;
     mutation = true;
     status.textContent = '';
-    feedback.textContent = '저장 중…';
+    // 창 안에서 누른 저장은 창 안에, 목록에서 누른 동작은 말풍선에 알린다.
+    const tell = (text, tone) => { if (feedback === status) notice[tone](text); else feedback.textContent = text; };
+    tell('저장 중…', 'busy');
     try {
       let query = client.from('blog_drafts').update({...fields,revision:row.revision+1})
         .eq('author_id',owner).eq('id',row.id).eq('revision',row.revision);
@@ -145,7 +149,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
       if (error) throw error;
       if (!data) {
         await refresh();
-        feedback.textContent = '다른 곳에서 글이 바뀌었습니다. 목록에서 다시 선택해 주세요.';
+        tell('다른 곳에서 글이 바뀌었습니다. 목록에서 다시 선택해 주세요.', 'bad');
         return false;
       }
       request++;
@@ -155,10 +159,10 @@ export function mountDraftManager(client, owner, openDraft, head) {
       items = items.map(item => item.id === row.id ? data : item);
       render();
       feedback.textContent = '';
-      status.textContent = success;
+      notice.ok(success);
       return true;
     } catch {
-      if (!disposed) feedback.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
+      if (!disposed) tell('저장하지 못했습니다. 다시 시도해 주세요.', 'bad');
       return false;
     } finally { mutation = false; }
   }
@@ -174,7 +178,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
       if (error || !data) throw error ?? new Error();
       openDraft(data);
     } catch {
-      if (!disposed && token === opening) status.textContent = '글을 열지 못했습니다. 목록을 다시 불러와 주세요.';
+      if (!disposed && token === opening) { status.textContent = ''; notice.bad('글을 열지 못했습니다. 목록을 다시 불러와 주세요.'); }
     } finally { control.disabled = false; }
   }
   function rowElement(row) {
@@ -295,10 +299,11 @@ export function mountDraftManager(client, owner, openDraft, head) {
       items = found;
       loaded = true;
       status.textContent = '';
+      loadNotice.clear();
       render();
       return true;
     } catch {
-      if (!disposed && token === request) status.textContent = '목록을 불러오지 못했습니다. 새로고침을 눌러 주세요.';
+      if (!disposed && token === request) { status.textContent = ''; loadNotice.bad('목록을 불러오지 못했습니다. 새로고침을 눌러 주세요.'); }
       return false;
     } finally {
       if (!disposed && token === request) {

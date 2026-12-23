@@ -34,20 +34,15 @@
 }
 .clipboard-send:disabled { opacity:.35; }
 .clipboard-send-arrow { width:1.05rem; height:1.05rem; }
-.clipboard-message,.clipboard-date,.clipboard-list-status,.clipboard-copy-message,.clipboard-source {
+.clipboard-date,.clipboard-list-status,.clipboard-copy-message,.clipboard-source {
   font-size:var(--type-label); color:var(--quiet);
 }
-.clipboard-message {
-  display:block; min-block-size:1.1rem; margin:.25rem .2rem 0; line-height:1.4;
-}
-.clipboard-message[data-kind="error"], .clipboard-copy-message[data-error] { color:var(--warn); }
 .clipboard-saved { min-width:0; }
 .clipboard-scroll { min-width:0; max-block-size:12rem; overflow:auto; scrollbar-width:thin; }
 .clipboard-quick .clipboard-scroll { max-block-size:none; overflow:visible; }
 .clipboard-all { display:inline-flex; align-items:center; min-height:44px; margin-inline:.6rem; font-size:var(--type-label); color:var(--quiet); }
 .clipboard-all:hover,.clipboard-all:focus-visible { color:var(--ink); }
-.clipboard-copy-message { margin:.35rem .25rem; }
-.clipboard-copy-message:not([data-error]) { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.clipboard-copy-message { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .clipboard-list-status { margin:.5rem .25rem; }
 .clipboard-list-status:empty { display:none; }
 .clipboard-row .clipboard-copy {
@@ -154,7 +149,6 @@
   .workspace-tile .clipboard-card { padding-block:.38rem .5rem; }
 }
 .workspace-tile .clipboard-card .button-refresh { display:none; }
-.workspace-tile .clipboard-card .clipboard-message:empty { display:none; }
 .workspace-tile .clipboard-list .clipboard-row + .clipboard-row { margin-top:.15rem; padding-top:.15rem; }
 
 /* 밀어서 보관: 원문 칸 위치를 그 줄 안에서 재도록(클립보드만) */

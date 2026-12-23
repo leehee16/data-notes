@@ -1,4 +1,5 @@
 import {recentDays} from '../tracker/activity-tracker.js';
+import {createNotice} from '../../design/notice.js';
 const defaults=['quota','clipboard','collection'];
 const valid=new Set(defaults);
 const tracker=/^tracker:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -9,8 +10,8 @@ export function normalizeLayout(value){
 function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
 function btn(text,action){const b=node('button',text,'button');b.type='button';b.onclick=action;return b;}
 export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
- const panel=node('div',null,'dashboard-layout'),bar=node('div',null,'dashboard-layout-toolbar'),status=node('span',null,'dashboard-layout-status'),grid=node('div',null,'workspace-cards dashboard-layout-grid'),tools=node('div',null,'dashboard-layout-editor');
- status.setAttribute('role','status');panel.append(bar,tools,grid);
+ const panel=node('div',null,'dashboard-layout'),bar=node('div',null,'dashboard-layout-toolbar'),grid=node('div',null,'workspace-cards dashboard-layout-grid'),tools=node('div',null,'dashboard-layout-editor');
+ const notice=createNotice(panel);panel.append(bar,tools,grid);
  let saved=[...defaults],draft=[...saved],editing=false,ready=false,loading=false,writing=false,dragged=null,seq=0;
  const options=new Map(widgets), cache=new Map();
  if(signal)signal.addEventListener('abort',()=>cache.clear(),{once:true});
@@ -18,21 +19,21 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
  function render(focus){
   if(signal?.aborted)return;
   const edit=btn('대시보드 편집',()=>{editing=true;draft=[...saved];render('add');});edit.disabled=!ready||writing;
-  bar.replaceChildren(status,...(editing?[]:[edit]));tools.hidden=!editing;tools.replaceChildren();
+  bar.replaceChildren(...(editing?[]:[edit]));tools.hidden=!editing;tools.replaceChildren();
   if(editing){
    const select=node('select');select.className='control';select.setAttribute('aria-label','추가할 카드');select.dataset.layoutFocus='add';
    select.append(new Option('추가할 카드 선택',''));for(const [key,w] of options)if(!draft.includes(key))select.append(new Option(w.name,key));
    const add=btn('추가',()=>{if(select.value&&draft.length<24){draft.push(select.value);render('add');}});add.disabled=writing||draft.length>=24||select.options.length<2;
    const save=btn('배치 저장',async()=>{
-    writing=true;status.textContent='저장 중…';render();
+    writing=true;notice.busy('저장 중…');render();
     try{
      const response=await client.from('workspace_dashboard_layouts').upsert({user_id:owner,layout:{version:1,items:draft}},{onConflict:'user_id'}).abortSignal(signal);
      if(response.error)throw response.error;
-     saved=[...draft];editing=false;status.textContent='배치를 저장했습니다.';
-    }catch{status.textContent='저장하지 못했습니다. 다시 시도해 주세요.';}
+     saved=[...draft];editing=false;notice.ok('배치를 저장했습니다.');
+    }catch{notice.bad('저장하지 못했습니다. 다시 시도해 주세요.');}
     finally{writing=false;render('edit');}
    });save.disabled=writing;edit.dataset.layoutFocus='edit';
-   const cancel=btn('취소',()=>{editing=false;draft=[...saved];status.textContent='';render('edit');});cancel.disabled=writing;
+   const cancel=btn('취소',()=>{editing=false;draft=[...saved];notice.clear();render('edit');});cancel.disabled=writing;
    select.disabled=writing;tools.append(select,add,save,cancel);
   } else edit.dataset.layoutFocus='edit';
   const layout=editing?draft:saved;
@@ -105,7 +106,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
  signal?.addEventListener('abort',()=>observer.disconnect(),{once:true});
  async function init(){
   if(loading)return;
-  loading=true;ready=false;status.textContent='';render();
+  loading=true;ready=false;notice.clear();render();
   const token=++seq;
   const [p,r]=await Promise.allSettled([
    client.from('workspace_dashboard_layouts').select('layout').eq('user_id',owner).maybeSingle().abortSignal(signal),
@@ -118,7 +119,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
   if(p.status==='fulfilled'&&!p.value.error){
    saved=normalizeLayout(p.value.data?.layout?.version===1?p.value.data.layout.items:null);
    ready=true;
-  }else status.textContent='저장된 배치를 읽지 못해 기본 배치를 표시합니다.';
+  }else notice.bad('저장된 배치를 읽지 못해 기본 배치를 표시합니다.');
   render();if(!ready)bar.append(btn('다시 읽기',init));
  }
  render();void init();return panel;

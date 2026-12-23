@@ -4,6 +4,7 @@ import {
   sortEvents, timeLabel,
 } from './timeline-events.js';
 import { card, controls, filter, page, pageHead, sorter, status as statusLine, summary as summaryLine } from '../../design/ui.js';
+import {createNotice} from '../../design/notice.js';
 
 // hojin-dw의 읽기 창구. 배포 전이면 404가 오고, 화면은 작업공간 출처만 보여 준다.
 const WAREHOUSE_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/timeline-events';
@@ -56,6 +57,7 @@ export function mountTimeline(client) {
   jump.max = today.slice(0, 7);
   jump.setAttribute('aria-label', '달로 이동');
   const status = statusLine();
+  const notice = createNotice(root);
   const earlier = button('이전 30일 더 보기', 'button timeline-more');
   const later = button('이후 30일 더 보기', 'button timeline-more');
   const list = el('ol', null, 'timeline');
@@ -206,7 +208,9 @@ export function mountTimeline(client) {
       if (apps.failed) notes.push('작업공간 기록(클립보드·택배·기록 잔디·글)을 읽지 못했습니다.');
       if (dw.failed || warehouse === 'failed') notes.push('주문·쇼핑몰 배송·생활 기록·메일을 읽지 못했습니다.');
       if (warehouse === 'missing') notes.push('주문·쇼핑몰 배송·생활 기록·메일은 아직 연결 전이라 보이지 않습니다.');
-      status.set(notes.join(' '), apps.failed || dw.failed || warehouse === 'failed' ? 'bad' : undefined);
+      const failed = apps.failed || dw.failed || warehouse === 'failed';
+      status.set(failed ? '' : notes.join(' '));
+      if (failed) notice.bad(notes.join(' ')); else notice.clear();
     } finally {
       busy = false;
       for (const b of [earlier, later]) { b.disabled = false; b.removeAttribute('aria-busy'); }

@@ -1,0 +1,110 @@
+// 안내 문구는 로고 옆 에이전트 말풍선에서 보여 준다. 한 번에 하나.
+// 색: 성공 초록 · 실패 빨강 · 되돌리기 하늘색 · 그 밖(진행·알림) 흰색. 모양은 parts.css.
+// 성공·알림은 잠깐 떴다 사라지고, 실패는 다음 안내나 화면을 옮길 때까지 남는다.
+// 되돌리기가 떠 있는 동안 온 다른 안내는 되돌리기가 끝난 뒤에 보인다.
+const SHOW_MS = 3000;
+const NS = 'http://www.w3.org/2000/svg';
+let region, bubble, shape, outline, check, label, button, timer;
+let message = null; // {text, tone, from}
+let undo = null; // {text, run, from}
+
+function svg(tag, attributes) {
+  const element = document.createElementNS(NS, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  return element;
+}
+
+// 헤더가 있으면 로고 옆, 없으면(작성기 창) 화면 아래.
+function mount() {
+  if (typeof document === 'undefined' || !document.body?.append || !document.createElementNS) return false;
+  const host = document.querySelector('.masthead .brand-hello') ?? document.body;
+  if (region?.parentElement === host) return true;
+  region?.remove();
+  region = document.createElement('div');
+  region.className = host === document.body ? 'notice notice-loose' : 'notice';
+  region.setAttribute('role', 'status');
+  bubble = document.createElement('div');
+  bubble.className = 'notice-bubble';
+  bubble.hidden = true;
+  shape = svg('svg', {class:'notice-shape', 'aria-hidden':'true', preserveAspectRatio:'none'});
+  outline = svg('path', {});
+  shape.append(outline);
+  check = svg('svg', {class:'notice-check', viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':'2.6',
+    'stroke-linecap':'round', 'stroke-linejoin':'round', 'aria-hidden':'true'});
+  check.append(svg('path', {d:'m20 6-11 11-5-5'}));
+  label = document.createElement('span');
+  label.className = 'notice-text';
+  button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'notice-undo';
+  button.textContent = '되돌리기';
+  button.addEventListener('click', () => undo?.run());
+  bubble.append(shape, check, label, button);
+  region.append(bubble);
+  host.append(region);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(draw).observe(bubble);
+  return true;
+}
+
+// 손그림 선을 말풍선 실제 크기로 그린다(늘려 그리면 긴 말에서 꼬리가 같이 커진다).
+function draw() {
+  const w = bubble.offsetWidth, h = bubble.offsetHeight;
+  if (!w || !h) return;
+  const m = h / 2;
+  shape.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  outline.setAttribute('d', `M16,4 C${w * .3},1.5 ${w * .65},3.8 ${w - 9},2.4 C${w - 3},2.2 ${w - 1.5},6 ${w - 2},11 `
+    + `C${w - 1},${m} ${w - 3},${h - 11} ${w - 2.4},${h - 7} C${w - 2.8},${h - 3} ${w - 7},${h - 1.6} ${w - 14},${h - 2.4} `
+    + `C${w * .62},${h - 1.2} ${w * .36},${h - 3.6} 18,${h - 2} C12,${h - 1.6} 10,${h - 5} 10.4,${h - 9} `
+    + `L10,${m + 6} L1.5,${m + 1} L10,${m - 5} C9,11 9,5 16,4 Z`);
+}
+
+function paint() {
+  clearTimeout(timer);
+  const now = undo ? {text:undo.text, tone:'undo'} : message;
+  bubble.hidden = !now;
+  if (!now) { label.textContent = ''; return; }
+  bubble.dataset.tone = now.tone;
+  check.toggleAttribute('hidden', now.tone !== 'ok');
+  button.hidden = now.tone !== 'undo';
+  label.textContent = now.text;
+  draw();
+  if (now.tone === 'ok' || now.tone === 'info') timer = setTimeout(() => { message = null; paint(); }, SHOW_MS);
+}
+
+// 화면을 옮기면 앞 화면의 안내는 지운다.
+export function clearNotice() {
+  message = undo = null;
+  if (bubble) paint();
+}
+
+// 화면마다 하나씩 만든다. owner: 그 화면의 맨 바깥 요소(화면에서 빠진 뒤의 늦은 결과는 띄우지 않는다).
+export function createNotice(owner) {
+  const from = {};
+  function whenShown(show) {
+    if (!mount()) return;
+    if (owner.isConnected !== false) show();
+    else setTimeout(() => { if (owner.isConnected) show(); }, 0);
+  }
+  const say = (text, tone) => {
+    if (!text) { clear(); return; }
+    whenShown(() => { message = {text, tone, from}; paint(); });
+  };
+  function clear(tone) {
+    if (message?.from !== from || (tone && message.tone !== tone)) return;
+    message = null;
+    paint();
+  }
+  return {
+    ok:text => say(text, 'ok'),
+    bad:text => say(text, 'bad'),
+    info:text => say(text, 'info'),
+    busy:text => say(text, 'busy'),
+    clear,
+    undo(text, run) { whenShown(() => { undo = {text, run, from}; paint(); }); },
+    endUndo() {
+      if (undo?.from !== from) return;
+      undo = null;
+      paint();
+    },
+  };
+}

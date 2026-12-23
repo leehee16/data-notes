@@ -1,6 +1,6 @@
 /* 클립보드와 택배 추적이 같이 쓰는 줄 부품.
    택배 추적(admin/features/parcels/parcel-tracker.js)이 이 클래스를 그대로 쓴다:
-   clipboard-list · clipboard-row · clipboard-archive-action/-icon · clipboard-swipe-* · clipboard-undo(-text) · clipboard-views.
+   clipboard-list · clipboard-row · clipboard-archive-action/-icon · clipboard-swipe-* · clipboard-views.
    clipboard-views(보기 버튼 묶음)는 이제 택배만 쓴다. 클립보드 보기 탭은 공통 칩(.ui-chip)으로 바꿨다.
    택배 화면을 공통 부품으로 바꿀 때 이 파일을 택배 쪽이나 app/design/으로 옮기거나 지운다.
    이름이 clipboard.css보다 먼저 정렬돼 빌드에서 먼저 붙는다(클립보드 쪽 덮어쓰기가 그대로 이긴다). */
@@ -52,15 +52,4 @@
 @media (prefers-reduced-motion: reduce) {
   .clipboard-swipe-icon,.clipboard-swipe-side { transition:none; }
 }
-
-/* 되돌리기 */
-.clipboard-undo {
-  position:fixed; inset-inline:0; bottom:max(1rem, env(safe-area-inset-bottom)); z-index:20;
-  display:flex; align-items:center; gap:.75rem; width:max-content; max-width:calc(100vw - 2rem);
-  margin-inline:auto; padding:.35rem .4rem .35rem 1rem;
-  background:var(--field); color:var(--ink); border:1px solid color-mix(in srgb, var(--quiet) 30%, transparent);
-  border-radius:var(--radius-pill); box-shadow:0 6px 24px #0008; font-size:.88rem;
-}
-.clipboard-undo[hidden] { display:none; }
-.clipboard-undo .button { min-height:var(--control-height); color:var(--accent); }
 

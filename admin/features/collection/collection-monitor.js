@@ -1,6 +1,7 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import {page, pageHead, card, controls, filter, sorter, summary} from '../../design/ui.js';
 import { runNames, stateText, orderByLatest, sortRows, filterRows, sortChoices, stateChoices } from './collection-sources.js';
+import {createNotice} from '../../design/notice.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone:'Asia/Seoul', month:'numeric', day:'numeric',
@@ -40,6 +41,7 @@ function headerRow() {
 export function createCollectionMonitor({description, href}) {
   const sources = el('ul', null, 'collection-monitor-sources');
   const status = el('p', null, 'collection-monitor-feedback');
+  let notice, shownProblem = '';
   status.setAttribute('role', 'status');
   let element, body, toolbar = null, setBusy, picks = null, shown = null, refreshHandlers = [];
   if (href) {
@@ -77,6 +79,7 @@ export function createCollectionMonitor({description, href}) {
     element.append(head.element, body);
     setBusy = head.setBusy;
   }
+  notice = createNotice(element);
   const table = !href;
   if (table) {
     sources.classList.add('collection-monitor-table');
@@ -150,7 +153,11 @@ export function createCollectionMonitor({description, href}) {
       : failed ? loaded ? '새 기록을 읽지 못해 저장된 기록의 마지막 시각을 표시합니다.'
         : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.'
       : note || (sourceRows.length && !rows.length ? '고른 조건에 맞는 항목이 없습니다.' : '');
-    if (status.textContent !== feedback) status.textContent = feedback;
+    // 읽기 실패는 말풍선, 조회 중·빈 결과는 카드 안.
+    const problem = !busy && (failed || note) ? feedback : '';
+    const inline = problem ? '' : feedback;
+    if (status.textContent !== inline) status.textContent = inline;
+    if (problem !== shownProblem) { shownProblem = problem; if (problem) notice.bad(problem); else if (!busy) notice.clear(); }
     setBusy(busy);
   }
   return {element, body, toolbar, render, onRefresh:fn => { refreshHandlers.push(fn); }};

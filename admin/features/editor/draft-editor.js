@@ -1,6 +1,7 @@
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
 import { MarkdownIt } from '../../vendor/editor-deps.js';
+import {createNotice} from '../../design/notice.js';
 
 // head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다.
 export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
@@ -8,6 +9,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   const editor = element('editor');
   const saveButton = element('save');
   const saveStatus = element('save-status');
+  const notice = createNotice(panel);
   let current, manager, back;
   let dirty = false;
   const warning = '저장하지 않은 변경사항이 사라집니다. 이 페이지를 나갈까요?';
@@ -129,12 +131,13 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     const topics = parseTags(submittedTags);
     const fields = {title: editor.elements.title.value.trim(), category: submittedCategory.trim(),
       body: editor.elements.body.value, topics};
-    if (!fields.title) { saveStatus.dataset.state = 'error'; saveStatus.textContent = '제목을 입력해 주세요.'; return; }
-    if (!validTags(topics)) { saveStatus.dataset.state = 'error'; saveStatus.textContent = tagLimitMessage; return; }
+    if (!fields.title) { notice.bad('제목을 입력해 주세요.'); return; }
+    if (!validTags(topics)) { notice.bad(tagLimitMessage); return; }
     saveButton.setAttribute('aria-disabled', 'true');
     saveButton.setAttribute('aria-busy', 'true');
-    saveStatus.dataset.state = 'loading';
-    saveStatus.textContent = '저장 중…';
+    delete saveStatus.dataset.state;
+    saveStatus.textContent = '';
+    notice.busy('저장 중…');
     const submittedTitle = editor.elements.title.value;
     try {
       const drafts = client.from('blog_drafts');
@@ -145,8 +148,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       if (owner !== account) return;
       if (error) throw error;
       if (!data) {
-        saveStatus.dataset.state = 'error';
-        saveStatus.textContent = '다른 곳에서 변경된 글입니다. 현재 입력은 그대로 남아 있어요.';
+        notice.bad('다른 곳에서 변경된 글입니다. 현재 입력은 그대로 남아 있어요.');
         return;
       }
       if (current === row) {
@@ -159,14 +161,12 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
           editor.elements.category.value = data.category;
           editor.elements.tags.value = (data.topics ?? []).join(', ');
         }
-        delete saveStatus.dataset.state;
-        saveStatus.textContent = dirty ? '이전 내용 저장 완료 · 새 변경사항은 임시저장해 주세요.' : '임시저장 완료';
+        notice.ok(dirty ? '이전 내용 저장 완료 · 새 변경사항은 임시저장해 주세요.' : '임시저장 완료');
       }
       onSaved();
     } catch {
       if (owner === account && current === row) {
-        saveStatus.dataset.state = 'error';
-        saveStatus.textContent = '임시저장을 확인하지 못했습니다. 입력 내용은 편집기에 남아 있습니다.';
+        notice.bad('임시저장을 확인하지 못했습니다. 입력 내용은 편집기에 남아 있습니다.');
       }
     } finally { if (owner === account) { saveButton.removeAttribute('aria-disabled'); saveButton.removeAttribute('aria-busy'); } }
   };
@@ -177,7 +177,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       const row = current;
       const output = element('publish-status');
       if (!owner || !row?.revision || dirty || saveButton.getAttribute('aria-disabled') === 'true') {
-        output.textContent = '먼저 현재 내용을 임시저장해 주세요.';
+        notice.bad('먼저 현재 내용을 임시저장해 주세요.');
         return;
       }
       if (!confirm('저장한 버전을 공개 글로 발행할까요?')) return;
@@ -191,7 +191,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
         link.textContent = '발행한 글 보기';
         output.replaceChildren(link);
       } catch {
-        if (current === row) output.textContent = '발행하지 못했습니다. 저장 버전을 확인해 주세요.';
+        if (current === row) notice.bad('발행하지 못했습니다. 저장 버전을 확인해 주세요.');
       } finally { publishButton.disabled = false; }
     };
   }
