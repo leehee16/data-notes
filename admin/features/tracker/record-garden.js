@@ -1,6 +1,6 @@
 import {page,pageHead} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
-import {colorKeys,pickColor,shade,trackChip,trackerPalette} from './today-checks.js';
+import {colorKeys,daysSince,pickColor,shade,trackChip,trackerPalette} from './today-checks.js';
 
 export function mountRecordGarden(client,initialTracker){
 const root=page({width:'wide',className:'record-garden'});
@@ -85,6 +85,12 @@ const validTracks=g=>g.tracks.filter(t=>!t.archived);
 const getLogs=d=>logs.get(d)||new Set();
 const trackDots=g=>g.tracks.map((t,i)=>({...t,color:shade(g.color,i)}));
 const all=()=>groups.flatMap(trackDots);
+// 트래커마다 마지막으로 기록한 날. 고른 날짜와 상관없이 오늘까지의 모든 기록에서 찾는다.
+function lastDays(){
+ const last=new Map();
+ for(const [day,ids] of logs)for(const id of ids)if(!(last.get(id)>=day))last.set(id,day);
+ return last;
+}
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 const dot=t=>{const d=make('span',null,'ui-dot');d.style.setProperty('--dot',t.color);d.setAttribute('aria-hidden','true');return d};
 const button=(txt,label,fn,cl)=>{const b=make('button',txt,cl);b.type='button';if(label)b.setAttribute('aria-label',label);b.addEventListener('click',fn);return b};
@@ -180,7 +186,7 @@ function renderPlot(){
 }
 function renderRecord(focus){
  renderDates(focus);renderPlot();renderTotals(aggregates());
- const hits=getLogs(selected);
+ const hits=getLogs(selected),last=lastDays();
  $('selected').dateTime=selected;$('selected').textContent=fmt(selected,{month:'long',day:'numeric',weekday:'short'});
  const visibleGroups=groups.map(g=>({g,items:trackDots(g).filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
  const empty=make('p',recordsReady?'트래커 없음':'','muted');
@@ -190,7 +196,7 @@ function renderRecord(focus){
      const date=selected,closed=g.archived||t.archived;
      const saved=entries.get(date+'/'+t.id)??[];
      const manual=saved.filter(r=>!r.source_id);
-     const {row,minus,plus,done}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit},saved);
+     const {row,minus,plus,done}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit,since:closed?null:daysSince(last.get(t.id),today)},saved);
      const step=(action,sign,off,work)=>{
        action.addEventListener('click',()=>{
          if(writing||reading||!recordsReady)return;
