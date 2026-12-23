@@ -621,20 +621,7 @@ export function mountItems(client) {
     }
   }
 
-  // 조사: 요청 버튼, 요청 표시, 끝난 조사 보기(내 물건이면 보증 끝 날·다시 살 주기 넣기).
-  async function requestResearch(product, item, control) {
-    control.disabled = true;
-    try {
-      const rows = await run(client.from('item_research').insert({product_id: product.id, item_id: item?.id ?? null})
-        .select('id,product_id,item_id,status,summary,facts,sources,note,requested_at,researched_at').abortSignal(signal));
-      research.set(product.id, rows[0]);
-      notice.ok(`${product.short_name ?? product.name}: 조사를 요청했습니다.`);
-      render();
-    } catch {
-      if (!signal.aborted) { notice.bad('조사를 요청하지 못했습니다. 이미 요청한 제품인지 새로고침해 확인해 주세요.'); control.disabled = false; }
-    }
-  }
-
+  // 조사: 요청 표시, 끝난 조사 보기(내 물건이면 보증 끝 날·다시 살 주기 넣기). 요청 버튼은 뺐다(2026-12).
   function researchBlock(product, item) {
     const r = product ? research.get(product.id) : null;
     if (!r || r.status !== 'done') return r?.status === 'requested' ? [el('p', '조사 요청됨 · ' + kstDay(r.requested_at), 'items-meta items-research-wait')] : [];
@@ -693,19 +680,9 @@ export function mountItems(client) {
     }
   }
 
-  function researchButton(product, item) {
-    if (!product) return [];
-    const r = research.get(product.id);
-    if (r?.status === 'requested') return [];
-    const b = button(r?.status === 'done' ? '다시 조사' : '조사 요청', 'button button-ai');
-    b.title = 'Claude가 사양, 관리법, 소모품 주기, 보증, 지금 가격을 찾아 출처와 함께 남겨요.';
-    b.onclick = () => requestResearch(product, item, b);
-    return [b];
-  }
-
   function editButtons(product, card, item = null) {
     if (!product) return [];
-    const out = [...researchButton(product, item)];
+    const out = [];
     const edit = button('고치기');
     edit.onclick = () => { if (!root.querySelector('.items-dialog[open]')) productEditor(product, card, render, item); };
     out.push(edit);
