@@ -1,8 +1,8 @@
-.draft-manager-toolbar, .draft-row-actions, .draft-meta-actions {
+.draft-manager-toolbar, .draft-row-actions {
   display:flex; flex-wrap:wrap; align-items:center; gap:.4rem;
 }
 .draft-manager-toolbar { justify-content:space-between; }
-.draft-manager-status,.draft-count,.draft-empty,.draft-meta-hint { font-size:var(--type-small); color:var(--quiet); }
+.draft-count { font-size:var(--type-small); color:var(--quiet); }
 .draft-count { margin:.25rem 0; }
 .draft-count:empty { display:none; }
 .draft-rows { list-style:none; padding:0; margin:.4rem 0 0; }
@@ -24,15 +24,7 @@ button.draft-row-title:hover { text-decoration:underline; }
 .draft-unclassified,.draft-row time { color:var(--quiet); font-size:var(--type-label); }
 .draft-row-side { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.55rem .9rem; }
 .draft-row time { white-space:nowrap; }
-.draft-row-actions .button { font-size:var(--type-label); padding:.4rem .64rem; }
-.draft-meta {
-  width:min(28rem,calc(100% - 2rem)); max-height:calc(100% - 2rem); overflow:auto; color:var(--ink); background:var(--panel);
-  border:1px solid var(--line); border-radius:var(--radius-card); padding:1.25rem;
-}
-.draft-meta::backdrop { background:var(--scrim); }
-.draft-meta h2 { margin:0; font-size:var(--type-body); }
 .draft-meta-context { color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
-.draft-meta-actions { justify-content:flex-end; margin-top:.9rem; }
 .draft-back { margin-bottom:.75rem; }
 /* 작업공간 글 관리: 쓰는 칸은 ui-card라 위 여백·미리보기 제목만 맞춘다 */
 .ui-page.workspace-draft #editor.ui-card { margin-top:0; }
@@ -41,7 +33,7 @@ button.draft-row-title:hover { text-decoration:underline; }
   .draft-row { grid-template-columns:minmax(0,1fr); gap:.5rem; }
   .draft-row-side { justify-content:space-between; } }
 @media (pointer:coarse) {
-  .draft-row-actions .button,.draft-chip,.draft-row-title:is(button) { min-height:44px; } }
+  .draft-chip,.draft-row-title:is(button) { min-height:44px; } }
 
 .draft-taxonomy-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:.75rem; }
 .draft-taxonomy-fields .field { min-width:0; margin-bottom:0; }
@@ -50,6 +42,8 @@ button.draft-row-title:hover { text-decoration:underline; }
 .compose-page { padding-top:clamp(1.25rem,3vw,2.5rem); }
 .compose-back { min-height:44px; }
 .compose-draft { margin-top:0; }
-.draft-unsaved-note { color:var(--quiet); font-size:var(--type-small); margin:.65rem 0; }
+/* 쓰는 칸의 이름도 다른 화면처럼 칸 위에 작은 회색 */
+.workspace-draft #editor .field { color:var(--quiet); font-size:var(--type-label); font-weight:500; }
+.workspace-draft #editor .field > .control { font-size:var(--type-body); font-weight:400; }
 /* 글을 여는 동안에는 위 오른쪽의 새 글(+)·새로고침을 숨긴다(draft-editor가 hidden을 단다). */
 .workspace-draft .ui-page-head-actions[hidden] { display:none; }

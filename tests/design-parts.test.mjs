@@ -29,3 +29,27 @@ test('작업공간 CSS가 쓰는 토큰은 모두 정의돼 있다', async () =>
     assert.deepEqual([...new Set(missing)], [], `${sources[i]}: 정의 안 된 토큰`);
   }
 });
+
+// 다시 설계하는 중이라 아직 공통 부품으로 옮기지 않은 화면. 옮기면 여기서 뺀다.
+const waiting = new Set(['items', 'timeline', 'purchases']);
+const featureJs = async () => {
+  const files = ['admin/workspace.js', 'admin/compose.js'];
+  for (const folder of await readdir('admin/features')) {
+    if (waiting.has(folder)) continue;
+    for (const name of (await readdir('admin/features/' + folder).catch(() => []))) if (name.endsWith('.js')) files.push(`admin/features/${folder}/${name}`);
+  }
+  return Promise.all(files.map(async file => [file, await readFile(file, 'utf8')]));
+};
+
+test('팝업과 되묻기는 공통 부품(design/popup.js)으로만 만든다', async () => {
+  for (const [file, text] of await featureJs()) {
+    assert.doesNotMatch(text, /showModal\(|<dialog|(?<![.\w])confirm\(|window\.confirm|(?<![.\w])alert\(/, file);
+  }
+});
+
+test('안내 말투는 했어요 하나다', async () => {
+  for (const [file, text] of await featureJs()) {
+    const words = text.split('\n').filter(line => !line.trim().startsWith('//')).join('\n').match(/[가-힣]*(습니다|입니다|합니다|습니까)/g);
+    assert.equal(words, null, `${file}: ${words}`);
+  }
+});

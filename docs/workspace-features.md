@@ -41,9 +41,10 @@
 
 | 토큰 | 값 |
 |---|---|
-| 상태색 | `--ok`(좋음), `--warn`(주의), `--bad`(나쁨) |
+| 상태색 | `--ok`(좋음), `--warn`(주의), `--bad`(실패), `--info`(되돌리기). 값은 tokens.css |
 | 분류색 | `--series-green`·`blue`·`violet`·`orange`·`pink`·`teal`·`red`·`slate`(기록 잔디 팔레트) |
 | 글자 4단계 | `--type-page`(화면 제목), `--type-body`(본문), `--type-small`(작게), `--type-label`(꼬리표) |
+| 모서리 | `--radius-control`(버튼·입력칸·안쪽 상자), `--radius-card`(카드·팝업), `--radius-pill`(칩) |
 | 입력칸 폭 | `--width-field`(한 줄 입력·고르기 22rem), `--width-field-long`(제목·붙여넣기 36rem). `.ui-page` 안 `.control`에 저절로 걸린다 |
 | 폭 | `--width-page`(`--shell-width` 72rem) 하나. `--width-narrow`·`--width-wide`는 같은 값을 가리키는 예전 이름 |
 | 선·눌림 | `--line`, `--edge`, `--active-surface`, 카드 모서리 `--radius-card` |
@@ -58,26 +59,27 @@
 | 안내 문구(저장·실패·되돌리기) | `design/notice.js` `createNotice(화면)` — 로고 옆 말풍선. 성공 초록·실패 빨강·되돌리기 하늘색. 불러오는 중은 `busy()`로 말풍선에 띄우고 끝나면 `clear()`, 빈 목록 같은 상태 글은 화면 안에 둔다 |
 | 검색·필터·정렬 한 줄 | `.ui-controls`(`app/design/controls.css`) / `controls(searchBox('○○') 또는 summary(), filter().element, sorter([[값, 글]]).element)` |
 | 보기 탭 | `.ui-tabs` `.ui-tab[aria-pressed]` / `chips(…, {tabs:true})` |
-| 체크 토글 | `.ui-toggle[aria-pressed]` / `toggle()` |
+| 체크 칸 | `.ui-toggle[aria-pressed]` (기록 잔디 `trackChip`) |
 | 이전·오늘·다음 | `.ui-pager` / `pager()` |
+| 버튼 | `.button`(44px), `.button-small`(36px, 손가락 화면은 44px) / `button(글, {primary, small, submit, onClick})`, `iconButton(이름, 그림)` |
+| 팝업 | `design/popup.js` `popup({title, wide, changed, onSubmit, onClose})`. 제목과 X / `body` / `foot`(지우기는 `ui-popup-start`로 왼쪽 끝, 취소, 저장은 오른쪽 끝). 폭은 고치기 30rem, 자세히 보기(`wide`) 44rem. 휴대폰에서는 아래에서 올라온다. X·Esc·바깥 누르기로 닫히고, 쓰던 내용이 있으면 버튼 줄에서 한 번 묻는다 |
+| 되묻기 | 팝업 안에서는 `box.ask(물음, 버튼)`(같은 창의 버튼 줄), 열린 창이 없으면 `ask(물음, 버튼)`. 브라우저 `confirm()`은 쓰지 않는다 |
+| 이름 붙은 입력칸·고르기 | `field(이름, 칸)`, `pick([[값, 글]])`. 칸 여럿과 버튼 한 줄은 `.ui-form-row` |
+| 이름표 | `design/tip.js` `tip(버튼, 글)`. `iconButton`·`addButton`·새로고침에는 저절로 붙는다 |
+| 꼬리표·빈 목록·묶음 접기 | `.ui-tag`, `empty(글)`, `fold(제목)`. 접기는 묶음에만 쓰고 자세히 보기는 팝업으로 연다 |
+| 밀어서 옮기는 줄 | `design/swipe-row.js` `swipeRow(줄, 내용, {left, right, onSwipe})`, 줄 끝 아이콘 버튼 `.ui-row-action` |
 
 검색·필터·정렬은 모든 화면에서 **[검색] [필터] [정렬] 한 줄**이다. 검색이 없는 화면은 그 자리에 '○건 · 전체'를 둔다. 필터는 줄에 늘어놓지 않고 필터 판 안에 둔다. 검색칸 안내 글은 '○○ 검색'이고, 띄어 쓴 단어가 모두 있으면 찾는다(`admin/search.js`). 정렬은 고르기 하나이고 '최신순'·'오래된순'으로 쓴다. 목록을 바꾸는 보기(휴지통·보관함·분류 탭)는 그 위의 탭 줄에 둔다.
 
+안내(저장·실패·기다림·되돌리기)는 모두 말풍선이다. 팝업이 열려 있으면 말풍선이 창 위에 뜬다. 말투는 '저장했어요' 하나이고, 기다리는 말은 '불러오는 중…'과 '저장 중…'만 쓴다. 실패는 무엇이 안 됐고 무엇을 하면 되는지 적는다.
+
+지울 때: 되살릴 수 있으면(휴지통·보관) 묻지 않고 하고 5초 동안 되돌리기를 띄운다. 되살릴 수 없으면 먼저 묻는다. 지우는 말은 '휴지통으로'·'지우기'·'되살리기' 셋만 쓴다.
+
+물건·타임라인·구매 연결은 다시 설계하는 중이라 아직 이 부품으로 옮기지 않았다(`tests/design-parts.test.mjs`의 `waiting`). 필터 창(`filter()`)은 이 화면들도 같이 써서 예전 모양(`.ui-sheet`)이다.
+
 기능 CSS에는 색을 hex로 적지 않는다(`npm test`가 막는다. 그림자의 검정만 예외). 쓰는 토큰이 정의돼 있는지도 테스트가 본다.
-
-### 화면별 부품 바꾸기 (화면마다 따로, 동시에 해도 된다)
-
-자기 폴더 파일만 고친다.
-
-1. 화면 틀을 `page()`로, 추가·새로고침 버튼은 `pageHead`로 만들어 카드 첫 줄 오른쪽 끝에 붙인다(첫 줄이 탭뿐이면 `.ui-card-tabs`).
-2. 자체 칩(`items-tabs .chip`, `timeline-chip`, `clipboard-category-chip`, `parcel-views` 등)을 `chips()`로 바꾼다.
-3. CSS의 글자 크기를 네 토큰 중 하나로, 카드를 `.ui-card`로 바꾼다.
-4. '다시 읽기' 같은 글자 버튼은 `pageHead`의 새로고침 아이콘으로 바꾼다.
 
 ## 아직 남은 겹침
 
 - 대시보드 기록 잔디 카드(`dashboard-layout.js`)가 `tracker/today-checks.js`의 `todayChecks`를 불러온다.
-- 택배 추적 화면이 클립보드 CSS(밀어서 보관·되돌리기 줄)를 같이 쓴다.
 - `admin/home-tiles.js`는 공개 홈(`app/page.jsx`)도 읽어서 기능 폴더 밖에 둔다.
-
-공통 부품(칩·카드·제목 줄·상태색·글자 단계)을 `app/design/`으로 옮길 때 위 두 겹침(recentDays, 클립보드 줄 CSS)도 공통 부품으로 뺀다.

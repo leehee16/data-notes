@@ -9,7 +9,7 @@
   scrollbar-width:thin;
 }
 .workspace-tile-label {
-  margin:.6rem 0 0; text-align:center; font-size:.8rem; font-weight:500; color:var(--quiet);
+  margin:.6rem 0 0; text-align:center; font-size:var(--type-label); font-weight:500; color:var(--quiet);
 }
 @media (max-width: 740px) {
   .workspace-cards { grid-template-columns:minmax(0,19.5rem); }
@@ -22,6 +22,7 @@
 .dashboard-layout-toolbar,.dashboard-layout-editor,.dashboard-layout-controls{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .dashboard-layout-toolbar{justify-content:space-between;margin-bottom:.75rem}
 .dashboard-layout-editor{margin-bottom:1rem}
+@media (max-width:40rem){.dashboard-layout-editor>select{flex:1 1 100%}}
 .dashboard-layout-editor[hidden]{display:none}
 .dashboard-layout-grid{margin-top:0}
 .dashboard-layout-cell{min-width:0}
@@ -35,23 +36,20 @@
 
 /* Dashboard: fill the row on wide screens; edit button sits apart from the logout button. */
 .dashboard-layout-toolbar { margin-top:clamp(.75rem,2vw,1.25rem); }
-.dashboard-layout-toolbar > .button { font-size:.8rem; min-height:36px; padding:.35rem .75rem; }
 @media (min-width:741px) {
   /* 칸은 18rem 이상(사이드바 옆에서도 3칸), 남는 폭은 칸끼리 나눈다 */
   .dashboard-layout-grid { grid-template-columns:repeat(auto-fill,minmax(18rem,1fr)); grid-auto-flow:row dense; }
   .dashboard-layout-grid > .dashboard-layout-wide { grid-column:span 2; }
 }
 .dashboard-tracker-card.workspace-section { padding:1rem; }
-.dashboard-tracker-body > p { margin:0 0 .4rem; font-size:.8rem; color:var(--quiet); }
-.dashboard-tracker-card > a { font-size:.8rem; color:var(--quiet); }
+.dashboard-tracker-body > p { margin:0 0 .4rem; font-size:var(--type-label); color:var(--quiet); }
+.dashboard-tracker-card > a { font-size:var(--type-label); color:var(--quiet); }
 
 /* 대시보드 정리: 카드 이름은 위에 또렷하게, 덜 쓰는 버튼과 설명은 숨김 */
 .workspace-tile { display:flex; flex-direction:column; }
 .workspace-tile-label {
   order:-1; margin:0 0 .45rem .15rem; text-align:start;
-  font-size:.95rem; font-weight:650; color:var(--ink);
+  font-size:var(--type-body); font-weight:650; color:var(--ink);
 }
-.dashboard-layout-cell > .workspace-section > header :is(h2) { font-size:.95rem; }
-.dashboard-layout-toolbar > .button { min-height:var(--control-height); padding:.35rem .75rem; background:transparent; color:var(--quiet); font-weight:500; font-size:.82rem; }
-.dashboard-layout-toolbar > .button:hover { color:var(--ink); background:var(--field); }
+.dashboard-layout-cell > .workspace-section > header :is(h2) { font-size:var(--type-body); }
 .dashboard-layout-toolbar { justify-content:flex-end; margin-bottom:.4rem; }

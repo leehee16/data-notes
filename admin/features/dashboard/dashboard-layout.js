@@ -1,4 +1,5 @@
 import {todayChecks} from '../tracker/today-checks.js';
+import {button,el as node,empty,iconButton,pick} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 const defaults=['quota','clipboard','collection'];
 const valid=new Set(defaults);
@@ -7,8 +8,7 @@ export function normalizeLayout(value){
  if(!Array.isArray(value))return [...defaults];
  return [...new Set(value.filter(k=>typeof k==='string'&&(valid.has(k)||tracker.test(k))))].slice(0,24);
 }
-function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
-function btn(text,action){const b=node('button',text,'button');b.type='button';b.onclick=action;return b;}
+const btn=(text,onClick,options)=>button(text,{...options,onClick});
 export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
  const panel=node('div',null,'dashboard-layout'),bar=node('div',null,'dashboard-layout-toolbar'),grid=node('div',null,'workspace-cards dashboard-layout-grid'),tools=node('div',null,'dashboard-layout-editor');
  const notice=createNotice(panel);panel.append(bar,tools,grid);
@@ -18,32 +18,31 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
  function move(key,target,focus){const i=draft.indexOf(key);if(i<0||target<0||target>=draft.length)return;draft.splice(i,1);draft.splice(target,0,key);render(focus);}
  function render(focus){
   if(signal?.aborted)return;
-  const edit=btn('대시보드 편집',()=>{editing=true;draft=[...saved];render('add');});edit.disabled=!ready||writing;
+  const edit=btn('대시보드 편집',()=>{editing=true;draft=[...saved];render('add');},{className:'button-quiet',small:true});edit.disabled=!ready||writing;
   bar.replaceChildren(...(editing?[]:[edit]));tools.hidden=!editing;tools.replaceChildren();
   if(editing){
-   const select=node('select');select.className='control';select.setAttribute('aria-label','추가할 카드');select.dataset.layoutFocus='add';
-   select.append(new Option('추가할 카드 선택',''));for(const [key,w] of options)if(!draft.includes(key))select.append(new Option(w.name,key));
+   const select=pick([['','추가할 카드 고르기'],...[...options].filter(([key])=>!draft.includes(key)).map(([key,w])=>[key,w.name])],{label:'추가할 카드'});select.dataset.layoutFocus='add';
    const add=btn('추가',()=>{if(select.value&&draft.length<24){draft.push(select.value);render('add');}});add.disabled=writing||draft.length>=24||select.options.length<2;
-   const save=btn('배치 저장',async()=>{
+   const save=btn('저장',async()=>{
     writing=true;notice.busy('저장 중…');render();
     try{
      const response=await client.from('workspace_dashboard_layouts').upsert({user_id:owner,layout:{version:1,items:draft}},{onConflict:'user_id'}).abortSignal(signal);
      if(response.error)throw response.error;
-     saved=[...draft];editing=false;notice.ok('배치를 저장했습니다.');
-    }catch{notice.bad('저장하지 못했습니다. 다시 시도해 주세요.');}
+     saved=[...draft];editing=false;notice.ok('배치를 저장했어요.');
+    }catch{notice.bad('저장하지 못했어요. 다시 눌러 주세요.');}
     finally{writing=false;render('edit');}
-   });save.disabled=writing;edit.dataset.layoutFocus='edit';
+   },{primary:true});save.disabled=writing;edit.dataset.layoutFocus='edit';
    const cancel=btn('취소',()=>{editing=false;draft=[...saved];notice.clear();render('edit');});cancel.disabled=writing;
-   select.disabled=writing;tools.append(select,add,save,cancel);
+   select.disabled=writing;tools.append(select,add,cancel,save);
   } else edit.dataset.layoutFocus='edit';
   const layout=editing?draft:saved;
   const children=layout.map((key,index)=>{
    const w=options.get(key);const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':''));
    if(editing){
     const row=node('div',null,'dashboard-layout-controls');
-    const up=btn('↑',()=>move(key,index-1,key+'-up')),down=btn('↓',()=>move(key,index+1,key+'-down'));
+    const name=w?.name??'기록 잔디';
+    const up=iconButton(name+' 위로','M12 19V5m-6 6 6-6 6 6',{hint:'위로',onClick:()=>move(key,index-1,key+'-up')}),down=iconButton(name+' 아래로','M12 5v14m-6-6 6 6 6-6',{hint:'아래로',onClick:()=>move(key,index+1,key+'-down')});
     up.dataset.layoutFocus=key+'-up';down.dataset.layoutFocus=key+'-down';
-    const name=w?.name??'기록 잔디';up.setAttribute('aria-label',name+' 위로');down.setAttribute('aria-label',name+' 아래로');
     up.disabled=writing||index===0;down.disabled=writing||index===layout.length-1;
     const hide=btn('숨기기',()=>{draft=draft.filter(k=>k!==key);render('add');});hide.disabled=writing;hide.setAttribute('aria-label',name+' 숨기기');
     const handle=node('span','⠿','dashboard-layout-handle');handle.draggable=!writing;handle.title='끌어서 순서 바꾸기';handle.setAttribute('aria-hidden','true');
@@ -57,32 +56,32 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
    return cell;
   });
   grid.replaceChildren(...children);
-  if(!children.length)grid.append(node('p','표시된 카드가 없습니다. 편집에서 카드를 추가할 수 있어요.'));
+  if(!children.length)grid.append(empty('보여 줄 카드가 없어요. 대시보드 편집에서 추가할 수 있어요.'));
   if(focus){const controls=[...panel.querySelectorAll('[data-layout-focus]')];const matching=controls.find(x=>x.dataset.layoutFocus===focus&&!x.disabled);(matching??controls.find(x=>x.dataset.layoutFocus===focus.replace(/-(up|down)$/,(all,side)=>side==='up'?'-down':'-up')&&!x.disabled)??controls.find(x=>x.dataset.layoutFocus==='add'))?.focus();}
  }
  function addTracker(row){
   const key='tracker:'+row.id, section=node('section',null,'workspace-section dashboard-tracker-card'), h=node('h2',row.name), link=node('a','잔디 열기');const destination=new URL(trackerUrl,location.href);destination.searchParams.set('tracker',row.id);link.href=destination.href;
-  const checks=todayChecks({client,trackerId:row.id,signal,notice:createNotice(section)}),loading=createNotice(section),failed=node('p');
+  const loading=createNotice(section),checks=todayChecks({client,trackerId:row.id,signal,notice:createNotice(section)}),again=btn('다시 읽기',()=>void tasks.get(key)?.(),{small:true});
   checks.element.classList.add('dashboard-tracker-body');section.append(checks.element,link);
   const tile=node('div',null,'workspace-tile');h.className='workspace-tile-label';tile.append(section,h);options.set(key,{name:row.name+' · 잔디',element:tile});
   return async()=>{
    // 읽는 중이거나 이미 읽었으면 다시 부르지 않는다. 실패하면 캐시에서 빼서 다시 읽을 수 있게 한다.
    if(cache.has(key))return;
    cache.set(key,true);
-   failed.remove();loading.busy('불러오는 중…');
+   again.remove();loading.busy('불러오는 중…');
    try{await checks.load();loading.clear();}
    catch{
-    cache.delete(key);loading.clear();
-    if(!signal?.aborted){failed.textContent='기록을 읽지 못했습니다. ';failed.append(btn('다시 읽기',()=>void tasks.get(key)?.()));checks.element.append(failed);}
+    cache.delete(key);
+    if(!signal?.aborted){loading.bad(row.name+' 기록을 불러오지 못했어요.');checks.element.append(again);}
    }
   };
  }
  const tasks=new Map();
  // 트래커 목록을 못 읽었을 때와 목록에 정말 없는 트래커를 구분해 보여 준다.
+ const listNotice=createNotice(panel),trackersText='트래커 목록을 불러오지 못했어요.';
  let trackersFailed=false,trackersLoading=false;
  function missingTracker(){
-  if(!trackersFailed)return node('p','연결된 트래커를 찾을 수 없습니다.');
-  const box=node('p','트래커 목록을 읽지 못했습니다. ');box.append(btn('다시 읽기',reloadTrackers));return box;
+  return trackersFailed?btn('다시 읽기',reloadTrackers,{small:true}):empty('연결된 트래커를 찾을 수 없어요.');
  }
  async function reloadTrackers(){
   if(trackersLoading)return;
@@ -91,8 +90,9 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
    const {data,error}=await client.from('trackers').select('id,name').is('parent_tracker_id',null).order('name').limit(100).abortSignal(signal);
    if(signal?.aborted)return;
    trackersFailed=Boolean(error);
+   if(error)listNotice.bad(trackersText);else listNotice.clear();
    if(!error)for(const row of (data??[]))if(!tasks.has('tracker:'+row.id))tasks.set('tracker:'+row.id,addTracker(row));
-  }catch{trackersFailed=true;}
+  }catch{trackersFailed=true;if(!signal?.aborted)listNotice.bad(trackersText);}
   finally{trackersLoading=false;}
   if(!signal?.aborted)render();
  }
@@ -114,8 +114,9 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
   if(p.status==='fulfilled'&&!p.value.error){
    saved=normalizeLayout(p.value.data?.layout?.version===1?p.value.data.layout.items:null);
    ready=true;
-  }else notice.bad('저장된 배치를 읽지 못해 기본 배치를 표시합니다.');
-  render();if(!ready)bar.append(btn('다시 읽기',init));
+  }else notice.bad('저장한 배치를 불러오지 못해 기본 배치를 보여 줘요.');
+  if(ready&&trackersFailed&&saved.some(key=>tracker.test(key)))listNotice.bad(trackersText);
+  render();if(!ready)bar.append(btn('다시 읽기',init,{small:true}));
  }
  render();void init();return panel;
 }

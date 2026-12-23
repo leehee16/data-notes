@@ -1,11 +1,6 @@
 /* 작업공간 공통 부품. 값은 tokens.css의 무채색 토큰 위에서 정한다.
    기능 CSS는 여기 토큰(--ok, --type-small …)과 ui- 부품을 쓰고 색·글자 크기를 직접 적지 않는다. */
 :root {
-  /* 상태색: 좋음·주의·나쁨 세 가지만 */
-  --ok: #62ce91;
-  --warn: #f2bb63;
-  --bad: #f07a6a;
-  --info: #7cc8f8;
   /* 분류색 8가지(기록 잔디 팔레트). 출처·카테고리 구분에만 쓴다 */
   --series-green: #9ce38b;
   --series-blue: #67bbff;
@@ -84,27 +79,137 @@
 [data-tone="ok"] { --tone:var(--ok); }
 [data-tone="warn"] { --tone:var(--warn); }
 [data-tone="bad"] { --tone:var(--bad); }
-.ui-status[data-tone], .ui-tone[data-tone] { color:var(--tone); }
+.ui-status[data-tone] { color:var(--tone); }
 .ui-dot { display:inline-block; flex:none; width:7px; height:7px; border-radius:50%; background:var(--dot, var(--tone, var(--quiet))); }
 
 /* 꼬리표 글자 */
 .ui-label { color:var(--quiet); font-size:var(--type-label); }
 
 /* 체크 토글(기록 잔디의 체크 칸) */
-.ui-toggle { display:inline-grid; place-items:center; flex:none; width:34px; height:34px; padding:0; border:1px solid var(--edge); border-radius:8px; background:transparent; color:var(--ink); font-size:1.3rem; line-height:1; cursor:pointer; }
+.ui-toggle { display:inline-grid; place-items:center; flex:none; width:36px; height:36px; padding:0; border:1px solid var(--edge); border-radius:var(--radius-control); background:transparent; color:var(--ink); font-size:1.3rem; line-height:1; cursor:pointer; }
 .ui-toggle[aria-pressed="true"] { background:var(--active-surface); color:var(--accent); }
 .ui-toggle:disabled { opacity:.45; cursor:default; }
+@media (pointer:coarse) { .ui-toggle { width:44px; height:44px; } }
 
 /* 이전·오늘·다음 */
-.ui-pager { display:flex; align-items:center; gap:6px; }
-.ui-pager > button { min-width:38px; min-height:40px; padding:0 8px; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; cursor:pointer; }
-.ui-pager > button:disabled { opacity:.4; cursor:default; }
-.ui-pager > [data-today] { font-size:var(--type-small); padding-inline:12px; }
+.ui-pager { display:flex; align-items:center; gap:.4rem; }
+.ui-pager > button { min-width:36px; min-height:36px; padding:0 .5rem; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; cursor:pointer; }
+.ui-pager > button:disabled { opacity:.45; cursor:default; }
+.ui-pager > [data-today] { font-size:var(--type-small); padding-inline:.75rem; }
+@media (pointer:coarse) { .ui-pager > button { min-width:44px; min-height:44px; } }
 
 /* 입력칸은 화면 폭을 다 채우지 않는다. 좁은 화면에서는 칸 폭이 이보다 작아 그대로 꽉 찬다. */
 .ui-page :is(input.control, select.control) { max-width:var(--width-field); }
 .ui-page select.control { width:auto; min-width:min(10rem,100%); }
 .ui-page :is(input.control[name="title"], .clipboard-form) { max-width:var(--width-field-long); }
+
+/* 작은 버튼: 보통 44px, 작게 36px 둘뿐. 손가락 화면에서는 모두 44px */
+.button-small { min-height:36px; padding:0 .75rem; font-size:var(--type-small); white-space:nowrap; }
+.button-quiet { background:transparent; color:var(--quiet); font-weight:500; }
+.button-quiet:hover { background:var(--field); color:var(--ink); }
+@media (pointer:coarse) { .button-small { min-height:44px; } }
+
+/* 이름 붙은 입력칸: 이름은 칸 위에 작은 회색 */
+.ui-field { display:grid; align-content:start; gap:.3rem; min-width:0; }
+.ui-field > :first-child { color:var(--quiet); font-size:var(--type-label); font-weight:500; }
+.ui-field[hidden] { display:none; }
+.ui-check { display:inline-flex; align-items:center; gap:.4rem; min-height:44px; font-size:var(--type-small); }
+/* 칸 여럿과 버튼 하나를 한 줄에. 좁으면 아래로 내려간다 */
+.ui-form-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.75rem; margin:0; }
+.ui-form-row > .ui-field { flex:0 1 var(--width-field); }
+
+/* 꼬리표 */
+.ui-tag { padding:0 .4rem; border:1px solid var(--edge); border-radius:var(--radius-pill); color:var(--quiet); font-size:var(--type-label); line-height:1.4; white-space:nowrap; }
+
+/* 빈 목록: 카드 안에 작은 회색 글 한 줄 */
+.ui-empty { margin:.5rem 0; color:var(--quiet); font-size:var(--type-small); }
+.ui-empty:empty { display:none; }
+
+/* 묶음 접기: 오른쪽 화살표 하나 */
+.ui-fold > summary { display:flex; align-items:center; gap:.5rem; min-height:44px; cursor:pointer; list-style:none; overflow-wrap:anywhere; }
+.ui-fold > summary::-webkit-details-marker { display:none; }
+.ui-fold > summary::after {
+  content:''; flex:none; width:.5rem; height:.5rem; margin:-.25rem .3rem 0 auto; border:solid var(--quiet); border-width:0 2px 2px 0;
+  rotate:45deg; transition:rotate .18s ease;
+}
+.ui-fold[open] > summary::after { margin-top:.2rem; rotate:225deg; }
+@media (prefers-reduced-motion:reduce) { .ui-fold > summary::after { transition:none; } }
+
+/* 팝업(design/popup.js): 제목과 X / 내용 / 버튼 줄. PC는 가운데, 휴대폰은 아래에서.
+   폭은 고치기 30rem, 자세히 보기 44rem 둘뿐. 위쪽은 안내 말풍선 자리로 비워 둔다. */
+.ui-popup {
+  box-sizing:border-box; width:min(30rem, calc(100vw - 2rem)); max-width:none; max-height:calc(100dvh - 8rem); padding:0; overflow:hidden;
+  border:1px solid var(--edge); border-radius:var(--radius-card); background:var(--panel); color:var(--ink); text-align:start;
+}
+.ui-popup-wide { width:min(44rem, calc(100vw - 2rem)); }
+.ui-popup:focus { outline:0; }
+.ui-popup::backdrop { background:var(--scrim); }
+.ui-popup[open], .ui-popup-form { display:flex; flex-direction:column; }
+.ui-popup-form { flex:1 1 auto; min-height:0; margin:0; }
+.ui-popup-head, .ui-popup-foot { flex:none; }
+.ui-popup-head { display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; padding:.6rem .6rem 0 1.1rem; }
+.ui-popup-title { min-width:0; margin:0; padding-block:.65rem .2rem; font-size:var(--type-body); font-weight:650; line-height:1.45; overflow-wrap:anywhere; }
+.ui-popup-close { flex:none; background:transparent; color:var(--quiet); }
+.ui-popup-close:hover { color:var(--ink); }
+.ui-popup-body { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; min-height:0; padding:.4rem 1.1rem 1.1rem; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--hover) transparent; }
+.ui-popup-body > * { margin:0; }
+.ui-popup-body:empty { display:none; }
+.ui-popup-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.5rem; padding:.7rem 1.1rem 1.1rem; }
+.ui-popup-foot:empty { display:none; }
+.ui-popup-foot > .ui-popup-start { margin-inline-end:auto; }
+.ui-popup-question { flex:1 1 12rem; margin:0; font-size:var(--type-small); line-height:1.45; }
+.ui-popup.ui-popup :is(input, select, textarea).control { width:100%; max-width:none; }
+.ui-popup textarea.control { padding-block:.6rem; line-height:1.5; resize:vertical; }
+@media (max-width:40rem) {
+  .ui-popup, .ui-popup-wide { width:100%; max-height:calc(100dvh - 4.5rem); margin:auto 0 0; border-inline:0; border-bottom:0; border-radius:var(--radius-card) var(--radius-card) 0 0; }
+  .ui-popup-foot { gap:.35rem; padding-bottom:max(1.1rem, env(safe-area-inset-bottom)); }
+  .ui-popup-foot > .button { padding-inline:.7rem; }
+}
+
+/* 이름표(design/tip.js): 아이콘 버튼에 마우스를 올리면 뜨는 작은 글 */
+.ui-tip {
+  position:fixed; inset:auto; margin:.35rem 0; padding:.3rem .55rem; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink);
+  font-size:var(--type-label); font-weight:500; line-height:1.3; white-space:nowrap; pointer-events:none; position-area:block-start; position-try-fallbacks:flip-block;
+}
+
+/* 고르기: 진짜 select. 마우스 화면에서만 목록도 같은 모양, 휴대폰은 휴대폰 고르기 창 */
+@supports (appearance:base-select) {
+  @media (pointer:fine) {
+    .ui-pick, .ui-pick::picker(select) { appearance:base-select; }
+    .ui-pick { display:flex; align-items:center; justify-content:space-between; }
+    .ui-pick::picker-icon { color:var(--quiet); font-size:.7em; }
+    .ui-pick::picker(select) { margin-block:.35rem; padding:.3rem; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--panel); color:var(--ink); box-shadow:var(--shadow-pop); }
+    .ui-pick option { min-height:36px; padding:0 .75rem; border-radius:var(--radius-control); font-size:var(--type-small); }
+    .ui-pick option:is(:hover, :focus) { background:var(--hover); outline:0; }
+    .ui-pick option::checkmark { order:1; margin-inline-start:auto; }
+  }
+}
+
+/* 밀어서 옮기는 줄(design/swipe-row.js): 가로 스크롤 트랙 [왼쪽 | 내용 | 오른쪽] */
+.ui-swipe-track {
+  position:relative; display:flex; flex:1; min-width:0; overflow-x:auto; overflow-y:hidden;
+  scroll-snap-type:x mandatory; overscroll-behavior-x:none; scroll-behavior:auto; scrollbar-width:none; border-radius:var(--radius-control);
+}
+.ui-swipe-track::-webkit-scrollbar { display:none; }
+.ui-swipe-side, .ui-swipe-content { flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
+/* 폭이 소수일 때 옆 칸이 한 줄 비치지 않게 양옆 1px을 덮는다 */
+.ui-swipe-content { position:relative; z-index:1; display:flex; align-items:center; gap:.15rem; background:var(--panel); box-shadow:1px 0 var(--panel), -1px 0 var(--panel); }
+.ui-swipe-side {
+  --swipe:var(--accent); box-sizing:border-box; display:flex; align-items:center; gap:.45rem; padding:0 1.1rem;
+  background:color-mix(in srgb, var(--swipe) 16%, var(--panel)); color:var(--quiet); font-size:var(--type-small); font-weight:600;
+  transition:background-color .2s ease, color .2s ease;
+}
+.ui-swipe-side[data-op="trash"] { --swipe:var(--bad); }
+.ui-swipe-side:first-child { justify-content:flex-end; }
+.ui-swipe-icon { flex:none; width:1.3rem; height:1.3rem; transition:transform .2s ease; }
+.ui-swipe-row[data-swipe-ready] .ui-swipe-side { background:color-mix(in srgb, var(--swipe) 32%, var(--panel)); color:var(--swipe); }
+.ui-swipe-row[data-swipe-ready] .ui-swipe-icon { transform:scale(1.33); }
+.ui-swipe-track[data-dragging] { cursor:grabbing; user-select:none; }
+@media (prefers-reduced-motion:reduce) { .ui-swipe-icon, .ui-swipe-side { transition:none; } }
+/* 줄 끝 아이콘 버튼(보관·휴지통·되살리기·고치기) */
+.ui-row-action { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--quiet); cursor:pointer; }
+.ui-row-action > .ui-icon { width:17px; height:17px; }
+.ui-row-action:is(:hover, :focus-visible) { color:var(--ink); }
 
 /* 안내 말풍선(design/notice.js): 로고 옆 손그림 말풍선. 자리를 차지하지 않아 화면이 밀리지 않는다. */
 .masthead .brand-hello { position:relative; }

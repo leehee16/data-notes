@@ -1,5 +1,5 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
-import {page, pageHead, card, controls, filter, sorter, summary} from '../../design/ui.js';
+import {el, empty, page, pageHead, card, controls, filter, sorter, summary} from '../../design/ui.js';
 import { runNames, stateText, orderByLatest, sortRows, filterRows, sortChoices, stateChoices } from './collection-sources.js';
 import {createNotice} from '../../design/notice.js';
 
@@ -7,13 +7,6 @@ const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone:'Asia/Seoul', month:'numeric', day:'numeric',
   hour:'2-digit', minute:'2-digit', hourCycle:'h23',
 });
-
-function el(tag, text, cls) {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text) node.textContent = text;
-  return node;
-}
 
 function every(minutes) {
   if (!minutes) return '';
@@ -40,7 +33,7 @@ function headerRow() {
 // pipeline_inventory, whatever its source.
 export function createCollectionMonitor({description, href}) {
   const sources = el('ul', null, 'collection-monitor-sources');
-  const status = el('p', null, 'collection-monitor-feedback');
+  const status = empty('');
   let notice, shownProblem = '';
   status.setAttribute('role', 'status');
   let element, body, toolbar = null, setBusy, picks = null, shown = null, refreshHandlers = [];
@@ -116,7 +109,7 @@ export function createCollectionMonitor({description, href}) {
       const nameBox = el('span', null, 'collection-monitor-name');
       const name = el('strong', source.name, 'collection-monitor-provider');
       nameBox.append(name);
-      const tag = source.source ? el('span', source.source, 'collection-monitor-tag') : null;
+      const tag = source.source ? el('span', source.source, 'ui-tag') : null;
       if (tag && !table) nameBox.append(tag);
       const state = el('span', stateText(source), 'collection-monitor-state');
       state.dataset.state = source.state;
@@ -149,10 +142,10 @@ export function createCollectionMonitor({description, href}) {
       if (failDetail) item.append(cellRole(el('span', failDetail, 'collection-monitor-error')));
       return item;
     }));
-    const feedback = busy ? '수집 상태를 조회하고 있습니다.'
-      : failed ? loaded ? '새 기록을 읽지 못해 저장된 기록의 마지막 시각을 표시합니다.'
-        : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.'
-      : note || (sourceRows.length && !rows.length ? '고른 조건에 맞는 항목이 없습니다.' : '');
+    const feedback = busy ? '불러오는 중…'
+      : failed ? loaded ? '새 기록을 불러오지 못해 마지막으로 읽은 것을 보여 줘요.'
+        : '수집 기록을 불러오지 못했어요. 새로고침을 눌러 주세요.'
+      : note || (sourceRows.length && !rows.length ? '고른 조건에 맞는 항목이 없어요.' : '');
     // 조회 중·읽기 실패는 말풍선, 빈 결과는 카드 안.
     const problem = !busy && (failed || note) ? feedback : '';
     const inline = busy || problem ? '' : feedback;

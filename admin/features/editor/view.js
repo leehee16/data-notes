@@ -1,5 +1,6 @@
 // 글 관리: 작업공간을 떠나기 전까지 화면을 그대로 두고(쓰던 글 유지), 다시 열면 목록만 새로 읽는다.
 import { page, pageHead } from '../../design/ui.js';
+import { createNotice } from '../../design/notice.js';
 
 export function mountEditor({client, owner, label}) {
   const element = page({className:'workspace-draft'});
@@ -21,7 +22,7 @@ export function mountEditor({client, owner, label}) {
     refresh();
   }).catch(() => {
     if (disposed) return;
-    element.querySelector('#draft-status').textContent = '편집기를 열지 못했습니다. 메뉴를 다시 열어 주세요.';
+    createNotice(element).bad('편집기를 열지 못했어요. 메뉴를 다시 눌러 주세요.');
     view.broken = true;
   });
   view.show = () => { if (listDirty && controller) refresh(); };

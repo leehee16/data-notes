@@ -90,8 +90,8 @@ export async function takeFile(row, {save = false} = {}) {
   if (!save && isImage(row) && row.file_type !== 'image/svg+xml') {
     // 사파리는 누른 순간에 write를 불러야 해서 그림은 약속(Promise)으로 넘긴다.
     await navigator.clipboard.write([new ClipboardItem({'image/png':asPng(row.url)})]);
-    return '이미지를 복사했습니다.';
+    return '이미지를 복사했어요.';
   }
   await download(row);
-  return '파일을 받았습니다.';
+  return '파일을 받았어요.';
 }

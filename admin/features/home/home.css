@@ -1,4 +1,5 @@
 /* 홈 관리: 화면 틀·제목 줄·카드는 공통 부품(ui-page, ui-page-head, ui-card) */
-.home-manager-list { margin:.25rem 0 0; padding:0; list-style:none; }
+.home-manager-list { margin:0; padding:0; list-style:none; }
 .home-manager-list li { display:flex; justify-content:space-between; align-items:center; gap:.75rem; min-height:52px; border-top:1px solid var(--line); }
 .home-manager-list [aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+.home-manager-list > li:first-child { border-top:0; }

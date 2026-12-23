@@ -11,7 +11,11 @@
   --ink: #ededed;
   --quiet: #a1a1a1;
   --accent: #ffffff;
-  --error: #ffb4a6;
+  /* 상태색: 좋음·주의·실패. 되돌리기 안내만 하늘색 */
+  --ok: #62ce91;
+  --warn: #f2bb63;
+  --bad: #f07a6a;
+  --info: #7cc8f8;
   --focus: #ffffff;
   --featured-surface: #1c1c1c;
   --featured-meta: #c8c8c8;

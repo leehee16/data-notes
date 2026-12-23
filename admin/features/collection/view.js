@@ -121,10 +121,10 @@ export function mountCollection({client, owner, params}) {
       if (pipeline.pipeline) { pipelineRows = pipeline.pipeline; pipelineReadAt = new Date(); }
       dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
       const before = pipelineReadAt && !pipeline.pipeline
-        ? ' 이전 조회 ' + pipelineReadAt.toLocaleTimeString('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}) + ' 기준으로 표시합니다.'
+        ? ' 이전 조회 ' + pipelineReadAt.toLocaleTimeString('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}) + ' 기준으로 보여 줘요.'
         : '';
       pipelineNote = pipeline.missed.length
-        ? pipeline.missed.join(', ') + '을 읽지 못했습니다.' + before + ' 새로고침으로 다시 확인할 수 있습니다.'
+        ? pipeline.missed.join(', ') + '을 불러오지 못했어요.' + before + ' 새로고침을 눌러 주세요.'
         : '';
       if (quotaResult.error) throw quotaResult.error;
       quotaRows = quotaResult.data ?? [];
@@ -176,7 +176,7 @@ export function dashboardWidgets({client, owner, hrefOf}) {
     card.setBusy(true);
     busy = true;
     render();
-    let feedback = '한도를 불러오지 못했습니다.';
+    let feedback = '한도를 불러오지 못했어요.';
     try {
       const [{data, error: readError}, pipeline, recent] = await Promise.all([
         quota.read(), readPipelineRows(client, owner, request.signal), readQuotaHistory(client, request.signal),
@@ -191,7 +191,7 @@ export function dashboardWidgets({client, owner, hrefOf}) {
       loaded = true;
       feedback = '';
     } catch {
-      if (loaded) feedback = '새 값을 읽지 못해 마지막 확인값을 표시합니다.';
+      if (loaded) feedback = '새 값을 불러오지 못해 마지막 값을 보여 줘요.';
     } finally {
       if (alive) {
         hadError = !!feedback;
