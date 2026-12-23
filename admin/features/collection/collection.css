@@ -93,6 +93,7 @@
 
 /* 수집 흐름: 원천 → fact 정제 → 활용. 상태는 화살표 색으로 보인다. 좁은 화면에서는 가로로 밀어 본다. */
 .collection-flow { margin:.75rem 0 0; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.collection-flow:empty { display:none; }
 .collection-flow svg { display:block; max-width:none; }
 .collection-flow-stages text { fill:var(--quiet); font:600 11px var(--sans); }
 .collection-flow-node rect { fill:var(--panel); stroke:color-mix(in srgb,var(--quiet) 40%,transparent); stroke-width:1; }

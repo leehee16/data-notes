@@ -41,7 +41,7 @@ export function createCollectionMonitor({description, href}) {
   const sources = el('ul', null, 'collection-monitor-sources');
   const status = el('p', null, 'collection-monitor-feedback');
   status.setAttribute('role', 'status');
-  let element, body, setBusy, picks = null, shown = null, refreshHandlers = [];
+  let element, body, toolbar = null, setBusy, picks = null, shown = null, refreshHandlers = [];
   if (href) {
     // 대시보드 카드: 대시보드 칸 모양(workspace-section)을 그대로 쓴다.
     element = el('section', null, 'workspace-section collection-monitor');
@@ -69,7 +69,11 @@ export function createCollectionMonitor({description, href}) {
     picks = {source:'', state:'', names:[], count:summary(), filter:null, sort:sorter(sortChoices)};
     picks.filter = filter({onReset:() => { picks.source = picks.state = ''; draw(); }});
     picks.sort.select.addEventListener('change', () => draw());
-    body.append(controls(picks.count, picks.filter.element, picks.sort.element), sources, status);
+    // 카드 첫 줄: 건수·필터·정렬·새로고침. 흐름도와 목록은 그 아래.
+    toolbar = controls(picks.count, picks.filter.element, picks.sort.element);
+    toolbar.classList.add('ui-card-top');
+    toolbar.append(head.actions);
+    body.append(toolbar, sources, status);
     element.append(head.element, body);
     setBusy = head.setBusy;
   }
@@ -149,5 +153,5 @@ export function createCollectionMonitor({description, href}) {
     if (status.textContent !== feedback) status.textContent = feedback;
     setBusy(busy);
   }
-  return {element, body, render, onRefresh:fn => { refreshHandlers.push(fn); }};
+  return {element, body, toolbar, render, onRefresh:fn => { refreshHandlers.push(fn); }};
 }

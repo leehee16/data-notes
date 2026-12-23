@@ -1,5 +1,5 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
-import { chips, controls, filter, searchBox, sorter } from '../../design/ui.js';
+import { chips, controls, filter, searchBox, sorter, addButton } from '../../design/ui.js';
 import { matchesWords, searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 
@@ -41,11 +41,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
   const tabs = views.element;
   const activeTab = tabs.querySelector('[data-value="active"]');
   const trashTab = tabs.querySelector('[data-value="trash"]');
-  const create = el('a','+','button button-primary draft-create');
-  create.href = '/admin/?view=new';
-  create.setAttribute('aria-label','새 글');
-  create.title = '새 글';
-  head.actions.prepend(create);
+  head.actions.prepend(addButton('새 글', {href:'/admin/?view=new'}));
   const setLoading = busy => head.setBusy(busy);
   toolbar.append(tabs);
 
@@ -54,6 +50,9 @@ export function mountDraftManager(client, owner, openDraft, head) {
   const picks = filter({onReset:() => { category = topic = ''; reset(); }});
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
   const filters = controls(search, picks.element, sort.element);
+  // 카드 첫 줄: 검색·필터·정렬·새 글·새로고침. 보기 탭은 그 아래.
+  filters.classList.add('ui-card-top');
+  filters.append(head.actions);
 
   const status = el('p',null,'status draft-manager-status');
   status.setAttribute('role','status');
@@ -94,7 +93,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
   actions.append(cancel,save);
   form.append(dialogTitle,context,field('주제',categoryInput),field('태그',topicsInput),guide,metaStatus,actions);
   dialog.append(form);
-  root.append(toolbar,filters,status,summary,empty,rows,pager.element,dialog);
+  root.append(filters,toolbar,status,summary,empty,rows,pager.element,dialog);
 
   let selected;
   function editMeta(row, control) {

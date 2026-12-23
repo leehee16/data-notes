@@ -42,7 +42,15 @@
 .ui-page-head { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.4rem; margin-bottom:.75rem; }
 .ui-page-head:not(:has(> .ui-page-head-actions:not([hidden]):not(:empty))) { margin:0; }
 .ui-page-head-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; margin-inline-start:auto; }
-.ui-page-head-actions:empty { display:none; }
+.ui-page-head-actions:empty, .ui-page-head-actions[hidden] { display:none; }
+
+/* 카드 첫 줄 오른쪽 끝의 동작(새로고침·+): 화면은 head.actions를 카드의 첫 줄에 붙인다. 따로 한 줄을 쓰지 않는다. */
+.ui-card .ui-page-head-actions { flex:none; flex-wrap:nowrap; }
+.ui-add { display:inline-grid; place-items:center; }
+/* 첫 줄이 보기 탭뿐인 화면: [탭 …] [동작] */
+.ui-card-tabs { display:flex; align-items:flex-end; gap:.6rem; margin-bottom:.6rem; border-bottom:1px solid var(--line); }
+.ui-card-tabs > .ui-tabs { flex:1 1 0; min-width:0; margin:0; border:0; }
+.ui-card-tabs > .ui-page-head-actions { margin-bottom:.35rem; }
 
 /* 카드 */
 .ui-card { box-sizing:border-box; min-width:0; padding:clamp(14px,3.5vw,26px); background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-card); }

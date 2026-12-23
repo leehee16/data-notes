@@ -95,6 +95,7 @@ export function controls(...nodes) {
 const icons = {
   filter:'M4 6h16M7 12h10M10 18h4',
   sort:'M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3',
+  plus:'M12 5v14M5 12h14',
 };
 function icon(name) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -105,6 +106,16 @@ function icon(name) {
   path.setAttribute('d', icons[name]);
   svg.append(path);
   return svg;
+}
+
+// 새로 만들기: 새로고침과 같은 모양의 + 버튼. href를 주면 링크.
+export function addButton(label, {href} = {}) {
+  const element = el(href ? 'a' : 'button', null, 'button button-icon ui-add');
+  if (href) element.href = href; else element.type = 'button';
+  element.setAttribute('aria-label', label);
+  element.title = label;
+  element.append(icon('plus'));
+  return element;
 }
 
 // 정렬: choices = [[value, label]]
