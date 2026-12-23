@@ -94,3 +94,36 @@ export function usageDay(history, row, asOf) {
   const resets = [...new Set(windows.map(w => w.reset))].filter(at => at !== null && at >= from && at <= asOf).map(x);
   return {segments, resets};
 }
+
+// 이번 주 한도에서 쓴 양을 5시간 창마다 나눈 몫(주간 한도의 %), 오래된 것부터. 합은 지금까지 쓴 양과 같다.
+// 한 주에도 여러 번 채워질 수 있어 마지막으로 채워진 뒤부터 센다. 창이 없던 때 쓴 양은 직전 창에 넣는다.
+export function weeklyPieces(history, row) {
+  if (!row || percent(row.remaining_pct) === null) return [];
+  const resetAt = r => r.resets_at ? Date.parse(r.resets_at) : null;
+  const weekly = new Map(), shortReset = new Map();
+  for (const r of [...history, row]) {
+    const at = Date.parse(r.checked_at);
+    if (!Number.isFinite(at) || percent(r.remaining_pct) === null) continue;
+    if (r.window_minutes === 10080) weekly.set(at, {at, used:100 - r.remaining_pct, reset:resetAt(r)});
+    if (r.window_minutes === 300) shortReset.set(at, resetAt(r));
+  }
+  const readings = [...weekly.values()].sort((a, b) => a.at - b.at);
+  let begin = readings.length - 1;
+  while (begin > 0) {
+    const [before, after] = [readings[begin - 1], readings[begin]];
+    if (before.used - after.used > roundingNoise || Math.abs(before.reset - after.reset) > sameReset) break;
+    begin -= 1;
+  }
+  // 창마다 마지막에 본 누적 사용량
+  const ends = [];
+  let current = null;
+  for (const {at, used} of readings.slice(begin)) {
+    const reset = shortReset.get(at) ?? null;
+    const nextWindow = reset !== null && current !== null && Math.abs(reset - current) > sameReset;
+    if (nextWindow) ends.push(used); else ends[Math.max(0, ends.length - 1)] = used;
+    if (reset !== null) current = reset;
+  }
+  // 반올림 때문에 누적이 뒤로 간 곳은 뒤 값에 맞춘다.
+  for (let i = ends.length - 2; i >= 0; i -= 1) ends[i] = Math.min(ends[i], ends[i + 1]);
+  return ends.map((end, i) => end - (ends[i - 1] ?? 0)).filter(share => share > 1e-6);
+}

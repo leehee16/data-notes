@@ -29,15 +29,24 @@ function quotaReader(client) {
   return {read, abort() { quotaRequest?.abort(); }};
 }
 
-// 최근 24시간 그래프와 사용 속도에 쓰는 Claude 5시간 한도 이력(왼쪽 끝을 잇도록 한 시간 더). 못 읽으면 그래프가 지금 값만으로 그려진다.
+// 최근 7일의 Claude 한도 이력: 24시간 그래프, 사용 속도, 주간 고리의 5시간 조각에 쓴다. 못 읽으면 지금 값만으로 그린다.
+// 한 번에 1000행까지만 오므로 다 받을 때까지 이어 읽는다(10분마다 두 행이면 일주일에 약 2000행).
 async function readQuotaHistory(client, signal) {
+  const size = 1000, rows = [];
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const stop = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
   try {
-    const {data, error} = await client.from('model_quota_history')
-      .select('window_minutes,remaining_pct,resets_at,checked_at').eq('provider', 'anthropic').eq('window_minutes', 300)
-      .gte('checked_at', new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString())
-      .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(10000)]));
-    return error ? [] : data ?? [];
-  } catch { return []; }
+    for (let page = 0; page < 5; page += 1) {
+      const {data, error} = await client.from('model_quota_history')
+        .select('window_minutes,remaining_pct,resets_at,checked_at').eq('provider', 'anthropic').gte('checked_at', since)
+        .order('checked_at', {ascending:false}).order('window_minutes')
+        .range(page * size, (page + 1) * size - 1).abortSignal(stop);
+      if (error) break;
+      rows.push(...data ?? []);
+      if ((data?.length ?? 0) < size) break;
+    }
+  } catch { /* 읽은 데까지만 쓴다 */ }
+  return rows;
 }
 
 // Quota rows, pipeline jobs and the DB reads are read separately so one failing read keeps the others' rows.
