@@ -191,7 +191,8 @@ export function createQuotaCard() {
         quotaWindow('5시간 한도', short, emptyMessage),
         quotaWindow('주간 한도', weekly, emptyMessage, pieces),
       );
-      grid.replaceChildren(...(day ? [usageGraph(day, speed)] : []), windows);
+      // 고리는 늘 첫 줄: 그래프가 나중에 읽혀도 고리가 밀리지 않는다.
+      grid.replaceChildren(windows, ...(day ? [usageGraph(day, speed)] : []));
     },
   };
 }
