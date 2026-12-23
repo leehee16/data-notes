@@ -1,26 +1,17 @@
-/* 구매 연결: 결제 | 주문 | 배송 | 산 물건 */
+/* 구매 연결: 결제 | 그 결제에 있는 것 */
 .purchases-view .ui-status { margin:.25rem 0 .5rem; }
 .purchases-filters { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
 .purchases-filters[hidden] { display:none; }
-.purchases-grid { display:grid; grid-template-columns:minmax(12rem,1.1fr) 7.5rem 7.5rem minmax(0,1.9fr); grid-template-areas:'pay order ship items'; gap:.75rem; align-items:start; }
-.purchases-columns { padding:0 0 .35rem; color:var(--quiet); font-size:var(--type-label); font-weight:600; }
-.purchases-columns[hidden] { display:none; }
-.purchases-row { padding:.75rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
-.purchases-pay { grid-area:pay; min-width:0; }
+.purchases-row { display:grid; grid-template-columns:minmax(12rem,1fr) minmax(0,2fr); gap:.5rem 1rem; align-items:start; padding:.75rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.purchases-pay { min-width:0; }
 .purchases-open { display:flex; justify-content:space-between; align-items:baseline; gap:.75rem; width:100%; padding:0; border:0; background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
 .purchases-store { font-weight:650; font-size:.95rem; }
 .purchases-amount { flex:none; font-size:.95rem; }
 .purchases-meta { margin:.1rem 0 0; color:var(--quiet); font-size:var(--type-label); }
 .purchases-marks { display:flex; flex-wrap:wrap; gap:.3rem; margin:.3rem 0 0; }
-.purchases-cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; min-height:3rem; padding:.3rem .4rem; box-sizing:border-box; background:var(--field); border-radius:var(--radius-control); text-align:center; }
-.purchases-cell:nth-of-type(2) { grid-area:order; }
-.purchases-cell:nth-of-type(3) { grid-area:ship; }
-.purchases-cell-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-.purchases-cell-value { font-size:var(--type-small); }
-.purchases-cell-sub { color:var(--quiet); font-size:var(--type-label); }
-.purchases-unknown { background:none; border:1px dashed var(--edge); color:var(--quiet); }
-.purchases-none { background:none; color:var(--quiet); }
-.purchases-items { grid-area:items; min-width:0; }
+.purchases-rest { display:grid; gap:.45rem; min-width:0; }
+.purchases-events { display:flex; flex-wrap:wrap; gap:.4rem; }
+.purchases-event { padding:.3rem .6rem; background:var(--field); border-radius:var(--radius-control); font-size:var(--type-small); }
 .purchases-lines { list-style:none; margin:0; padding:0; display:grid; gap:.35rem; font-size:var(--type-small); }
 .purchases-line { display:grid; grid-template-columns:minmax(0,1fr) auto 4.75rem; align-items:center; gap:.6rem; min-height:2rem; }
 .purchases-line-price { color:var(--quiet); text-align:right; }
@@ -55,9 +46,5 @@ span.purchases-thing { background:var(--field); border-radius:var(--radius-contr
 .purchases-more[hidden] { display:none; }
 
 @media (max-width:53.75rem) {
-  .purchases-columns { display:none; }
-  .purchases-grid { grid-template-columns:1fr 1fr; grid-template-areas:'pay pay' 'order ship' 'items items'; gap:.5rem; }
-  .purchases-cell { flex-direction:row; flex-wrap:wrap; gap:.35rem; min-height:2.4rem; }
-  .purchases-cell-label { position:static; width:auto; height:auto; clip:auto; color:var(--quiet); font-size:var(--type-label); }
-  .purchases-items.purchases-cell .purchases-cell-label { display:none; }
+  .purchases-row { grid-template-columns:minmax(0,1fr); }
 }

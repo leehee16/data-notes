@@ -2,7 +2,7 @@ import {el, button, page, pageHead, chips, status as statusLine, card } from '..
 import {STATE, addDays, canonicalMember, deliveryText, kstDay, kstTime, lineKey, longDay, memberActions, money, orderSeen, paymentSummary, paymentText, recordLabel, shortDay, storeName} from './purchases-logic.js';
 import {createNotice} from '../../design/notice.js';
 
-// 구매 연결: 결제 한 건이 한 줄. 주문·배송·산 물건이 옆에 붙고, 모르는 칸은 점선으로 남는다.
+// 구매 연결: 결제 한 건이 한 줄. 주문·배송·산 물건은 있는 것만 붙는다(없을 수 있어 정해진 칸을 두지 않는다).
 // 2주씩 읽고, 내리면 더 읽는다. 붙이기·떼기·맞음·되돌리기는 hojin-dw의 사람 결정 표에 남는다.
 // 물건에 담기와 활동(기록 잔디) 연결은 hojin-apps에 남는다.
 const URL_ = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/purchase-links';
@@ -45,9 +45,6 @@ export function mountPurchases(client) {
   const filterRow = el('div', null, 'purchases-filters');
   filterRow.append(filters.element, el('span', '최근 1년', 'ui-label'));
   const status = statusLine();
-  const columns = el('div', null, 'purchases-grid purchases-columns');
-  columns.setAttribute('aria-hidden', 'true');
-  columns.append(el('span', '결제'), el('span', '주문'), el('span', '배송'), el('span', '산 물건'));
   const list = el('div', null, 'purchases-list');
   const more = button('2주 더 보기');
   more.classList.add('purchases-more');
@@ -56,7 +53,7 @@ export function mountPurchases(client) {
   const body = card(null, {className:'purchases-body'});
   const top = el('div', null, 'ui-card-tabs');
   top.append(modes.element, head.actions);
-  body.append(top, filterRow, status.element, columns, list, more);
+  body.append(top, filterRow, status.element, list, more);
   const notice = createNotice(root), loadNotice = createNotice(root);
   // 결제를 누르면 상세는 가운데 팝업으로 뜬다(줄 아래로 펼치지 않는다). Esc·닫기·바깥 누르면 닫힌다.
   const dialog = el('dialog', null, 'purchases-dialog');
@@ -202,21 +199,10 @@ export function mountPurchases(client) {
     return b;
   }
 
-  function unknown(label, text = '?') {
-    const cell = el('div', null, 'purchases-cell purchases-unknown');
-    cell.append(el('span', label, 'purchases-cell-label'), el('span', text, 'purchases-cell-value'));
-    return cell;
-  }
-  function known(label, seen, value) {
-    const cell = el('div', null, 'purchases-cell');
-    cell.append(el('span', label, 'purchases-cell-label'), el('strong', seen, 'purchases-cell-value'));
-    if (value) cell.append(el('span', value, 'purchases-cell-sub'));
-    return cell;
-  }
-  function none(label) {
-    const cell = known(label, '—');
-    cell.classList.add('purchases-none');
-    return cell;
+  function eventTag(label, ...rest) {
+    const tag = el('span', null, 'purchases-event');
+    tag.append(el('strong', label), ' ' + rest.filter(Boolean).join(' · '));
+    return tag;
   }
 
   function lineRow(line) {
@@ -430,20 +416,19 @@ export function mountPurchases(client) {
 
   function purchaseRow(p) {
     const row = el('article', null, 'purchases-row');
-    const grid = el('div', null, 'purchases-grid');
-    const cancelled = p.state === 'cancelled';
+    const rest = el('div', null, 'purchases-rest');
+    const events = el('div', null, 'purchases-events');
     const seen = orderSeen(p);
-    const order = seen ? known('주문', seen, shortDay(p.order_day, today)) : cancelled ? none('주문') : unknown('주문');
-    const ship = p.delivery ? known('배송', '인식', deliveryText(p.delivery, today)) : cancelled ? none('배송') : unknown('배송');
-    let items;
+    if (seen) events.append(eventTag('주문', seen, shortDay(p.order_day, today)));
+    if (p.delivery) events.append(eventTag('배송', '인식', deliveryText(p.delivery, today)));
+    if (events.childNodes.length) rest.append(events);
     if (p.lines?.length) {
-      items = el('ul', null, 'purchases-lines');
+      const items = el('ul', null, 'purchases-lines');
       for (const l of p.lines) items.append(lineRow(l));
-    } else if (cancelled) items = none('산 물건');
-    else items = unknown('산 물건', seen ? '품목 모름' : '산 것 모름');
-    items.classList.add('purchases-items');
-    grid.append(payCell(p), order, ship, items);
-    row.append(grid);
+      rest.append(items);
+    }
+    row.append(payCell(p));
+    if (rest.childNodes.length) row.append(rest);
     return row;
   }
 
@@ -454,7 +439,6 @@ export function mountPurchases(client) {
       node.textContent = counts ? `${label} ${counts[key]}` : label;
     }
     more.hidden = !nextBefore;
-    columns.hidden = !purchases.length;
     status.set(tab === 'issues' && purchases.length ? '최근 1년에서 금액이 안 맞거나 추정으로 묶인 결제' : '');
     if (!purchases.length) {
       list.replaceChildren(loading ? '' : el('p', tab === 'issues' ? '확인할 결제가 없어요.' : '해당하는 결제가 없어요.', 'purchases-quiet'));
