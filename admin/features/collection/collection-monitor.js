@@ -1,5 +1,5 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
-import {page, pageHead, card, controls, fillPicker, picker} from '../../design/ui.js';
+import {page, pageHead, card, controls, filter, sorter, summary} from '../../design/ui.js';
 import { runNames, stateText, orderByLatest, sortRows, filterRows, sortChoices, stateChoices } from './collection-sources.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {
@@ -66,12 +66,10 @@ export function createCollectionMonitor({description, href}) {
     head.heading.id = 'collection-monitor-title';
     element.setAttribute('aria-labelledby', head.heading.id);
     body = card(null, {className:'collection-monitor-card'});
-    const origin = picker('출처', [['','모든 출처']]);
-    const state = picker('상태', stateChoices);
-    const sort = picker('정렬', sortChoices);
-    for (const select of [origin, state, sort]) select.addEventListener('change', () => draw());
-    picks = {origin, state, sort, seen:''};
-    body.append(controls(origin, state, sort), sources, status);
+    picks = {source:'', state:'', names:[], count:summary(), filter:null, sort:sorter(sortChoices)};
+    picks.filter = filter({onReset:() => { picks.source = picks.state = ''; draw(); }});
+    picks.sort.select.addEventListener('change', () => draw());
+    body.append(controls(picks.count, picks.filter.element, picks.sort.element), sources, status);
     element.append(head.element, body);
     setBusy = head.setBusy;
   }
@@ -90,12 +88,17 @@ export function createCollectionMonitor({description, href}) {
   function visibleRows(rows) {
     if (!picks) return orderByLatest(rows);
     const names = [...new Set(rows.map(row => row.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
-    // 출처가 달라졌을 때만 다시 채워, 열어 둔 고르기가 닫히지 않게 한다.
-    if (names.length && names.join() !== picks.seen) {
-      picks.seen = names.join();
-      fillPicker(picks.origin, [['','모든 출처'], ...names.map(name => [name, name])]);
-    }
-    return sortRows(filterRows(rows, {source:picks.origin.value, state:picks.state.value}), picks.sort.value);
+    if (names.length) picks.names = names;
+    const shownRows = sortRows(filterRows(rows, {source:picks.source, state:picks.state}), picks.sort.select.value);
+    const options = (key, choices) => choices.map(([value, label]) => ({value, label, pressed:picks[key] === value}));
+    const pick = key => value => { picks[key] = value; draw(); };
+    picks.filter.set([
+      {label:'출처', active:Boolean(picks.source), onPick:pick('source'), options:options('source', [['','전체'], ...picks.names.map(name => [name, name])])},
+      {label:'상태', active:Boolean(picks.state), onPick:pick('state'), options:options('state', stateChoices)},
+    ]);
+    const narrowed = [picks.source, picks.state && stateChoices.find(([value]) => value === picks.state)?.[1]].filter(Boolean);
+    picks.count.textContent = `${shownRows.length}건 · ${narrowed.join(' · ') || '전체'}`;
+    return shownRows;
   }
   function draw() {
     if (!shown) return;

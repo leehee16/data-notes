@@ -91,6 +91,7 @@ small, .post p, footer { color: var(--quiet); }
 footer { margin-top: clamp(2rem,5vw,4rem); padding-bottom: 1.5rem; font-size: .86rem; }
 /* 전체 글: 작업공간과 같은 검색·필터·정렬 줄을 목록 위에 둔다. */
 .archive > form.surface { margin: 0 0 1rem; padding: .75rem; }
+.archive > form .ui-controls { margin: 0; }
 .archive [role=status] { margin-top: 0; }
 .post { margin-bottom: .7rem; }.post a { font-size: clamp(1.2rem,2.3vw,1.7rem); font-weight: 730; }.post p { margin: .55rem 0; }
 .reading { max-width: var(--article-width); margin: clamp(1.5rem,5vw,4rem) auto; font-size: var(--type-reading); line-height: var(--leading-reading); }

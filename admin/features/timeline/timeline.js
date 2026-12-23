@@ -3,7 +3,7 @@ import {
   fromDrafts, fromParcels, fromTracker, fromWarehouse, groupByDay, kindLabel, kstDay, mergeEvents, originLabel,
   sortEvents, timeLabel,
 } from './timeline-events.js';
-import { card, controls, dot, page, pageHead, picker, status as statusLine } from '../../design/ui.js';
+import { card, controls, filter, page, pageHead, sorter, status as statusLine, summary as summaryLine } from '../../design/ui.js';
 
 // hojin-dw의 읽기 창구. 배포 전이면 404가 오고, 화면은 작업공간 출처만 보여 준다.
 const WAREHOUSE_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/timeline-events';
@@ -47,39 +47,39 @@ export function mountTimeline(client) {
   const root = page({className:'timeline-view'});
   const head = pageHead('타임라인');
   const frame = card(null, {className:'timeline-card'});
-  const filters = el('div', null, 'ui-chips timeline-filters');
-  filters.setAttribute('role', 'group');
-  filters.setAttribute('aria-label', '보일 기록');
-  filters.dataset.multi = '';
-  const order = picker('정렬', [['newest','최신순'], ['oldest','오래된순']], {value:newestFirst ? 'newest' : 'oldest'});
+  let month = ''; // 달로 이동한 값(YYYY-MM)
+  const summary = summaryLine();
+  const picks = filter({onReset:() => resetFilters()});
+  const order = sorter([['newest','최신순'], ['oldest','오래된순']], {value:newestFirst ? 'newest' : 'oldest'});
   const jump = el('input', null, 'control');
   jump.type = 'month';
   jump.max = today.slice(0, 7);
   jump.setAttribute('aria-label', '달로 이동');
-  const tools = controls(jump, order);
   const status = statusLine();
   const earlier = button('이전 30일 더 보기', 'button timeline-more');
   const later = button('이후 30일 더 보기', 'button timeline-more');
   const list = el('ol', null, 'timeline');
   list.setAttribute('aria-label', '날짜별 기록');
+  frame.append(controls(summary, picks.element, order.element), status.element, later, list, earlier);
   root.append(head.element, frame);
 
-  function renderFilters() {
+  function renderFilters(shownCount) {
     const counts = countBySource(events);
-    filters.replaceChildren(...SOURCES.map(([key, label]) => {
-      const chip = button('', 'ui-chip timeline-chip');
-      chip.dataset.source = key;
-      const waiting = WAREHOUSE_SOURCES.includes(key) && warehouse !== 'ok' && warehouse !== 'unknown';
-      chip.append(dot(), label + (waiting ? ' · 연결 전' : ' ' + (counts.get(key) ?? 0)));
-      chip.setAttribute('aria-pressed', String(!hidden.has(key)));
-      chip.disabled = waiting;
-      chip.onclick = () => {
-        if (hidden.has(key)) hidden.delete(key); else hidden.add(key);
-        store(hiddenKey, [...hidden]);
-        render();
-      };
-      return chip;
-    }));
+    const waiting = key => WAREHOUSE_SOURCES.includes(key) && warehouse !== 'ok' && warehouse !== 'unknown';
+    picks.set([
+      {label:'종류', multi:true, active:hidden.size > 0,
+        options:SOURCES.map(([key, label]) => ({value:key, label:label + (waiting(key) ? ' · 연결 전' : ' ' + (counts.get(key) ?? 0)), pressed:!hidden.has(key) && !waiting(key), disabled:waiting(key)})),
+        onPick:key => {
+          if (hidden.has(key)) hidden.delete(key); else hidden.add(key);
+          store(hiddenKey, [...hidden]);
+          render();
+        }},
+      {label:'달', node:jump, active:Boolean(month)},
+    ]);
+    const usable = SOURCES.filter(([key]) => !waiting(key));
+    const narrowed = [month && `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월`,
+      hidden.size && `종류 ${usable.filter(([key]) => !hidden.has(key)).length}/${usable.length}`].filter(Boolean);
+    summary.textContent = `${shownCount}건 · ${narrowed.join(' · ') || '전체'}`;
   }
 
   function renderEvent(e) {
@@ -109,10 +109,10 @@ export function mountTimeline(client) {
   }
 
   function render({keepScroll = null} = {}) {
-    renderFilters();
     head.setNote(from + ' ~ ' + addDays(to, -1) + ' · KST');
     const visible = sortEvents(events.filter(e => !hidden.has(e.source)), newestFirst);
     const groups = groupByDay(visible);
+    renderFilters(visible.length);
     const before = keepScroll ? document.documentElement.scrollHeight : 0;
     const rows = groups.map(group => {
       const day = el('li', null, 'timeline-day');
@@ -127,10 +127,9 @@ export function mountTimeline(client) {
     const top = newestFirst ? later : earlier;
     const bottom = newestFirst ? earlier : later;
     list.replaceChildren(...rows);
-    // 다시 붙여도 고르던 칸에 초점이 남게 한다
-    const focused = document.activeElement;
-    frame.replaceChildren(filters, tools, status.element, top, list, bottom);
-    if (focused === order || focused === jump) focused.focus({preventScroll:true});
+    // 필터·정렬 줄은 그대로 두고(열린 필터 판이 닫히지 않게) 더 보기 버튼 위치만 정렬에 맞춘다
+    if (list.previousElementSibling !== top) list.before(top);
+    if (list.nextElementSibling !== bottom) list.after(bottom);
     if (keepScroll === 'top') window.scrollBy(0, document.documentElement.scrollHeight - before);
   }
 
@@ -228,19 +227,34 @@ export function mountTimeline(client) {
     if (to > addDays(today, 1)) to = addDays(today, 1);
     void load(f, to, {keepScroll:newestFirst ? 'top' : null});
   };
-  order.onchange = () => {
-    newestFirst = order.value === 'newest';
+  order.select.onchange = () => {
+    newestFirst = order.select.value === 'newest';
     store(orderKey, newestFirst);
     render();
   };
+  function showMonth(value) {
+    month = value;
+    jump.value = value;
+    if (value) {
+      from = value + '-01';
+      const [y, m] = value.split('-').map(Number);
+      to = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+      if (to > addDays(today, 1)) to = addDays(today, 1);
+    } else {
+      from = addDays(today, -(WINDOW_DAYS - 1));
+      to = addDays(today, 1);
+    }
+    void load(from, to, {replace:true}).then(() => root.scrollIntoView({block:'start'}));
+  }
   jump.onchange = () => {
     if (busy || !/^\d{4}-\d{2}$/.test(jump.value)) return;
-    from = jump.value + '-01';
-    const [y, m] = jump.value.split('-').map(Number);
-    to = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-    if (to > addDays(today, 1)) to = addDays(today, 1);
-    void load(from, to, {replace:true}).then(() => root.scrollIntoView({block:'start'}));
+    showMonth(jump.value);
   };
+  function resetFilters() {
+    hidden.clear();
+    store(hiddenKey, []);
+    if (month && !busy) showMonth(''); else render();
+  }
 
   render();
   void load(from, to, {replace:true}).then(() => {

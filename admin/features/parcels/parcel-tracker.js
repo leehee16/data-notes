@@ -98,12 +98,12 @@ export function mountParcelTracker(client) {
   status.setAttribute('role', 'status');
   const bar = el('div', null, 'parcel-bar');
   const counts = el('span', null, 'parcel-counts');
-  // 보기 버튼(전체·휴지통): 공통 칩
-  const views = chips([{value:'all', label:'전체'}, {value:'trash', label:'휴지통'}], {label:'택배 보기', onChange:value => changeMode(value)});
+  // 보기 탭(전체·휴지통): 공통 탭
+  const views = chips([{value:'all', label:'전체'}, {value:'trash', label:'휴지통'}], {label:'택배 보기', tabs:true, onChange:value => changeMode(value)});
   views.element.classList.add('parcel-views');
   const trashTab = views.element.querySelector('[data-value="trash"]');
   trashTab.hidden = true;
-  bar.append(counts, views.element);
+  bar.append(views.element, counts);
   const list = el('div', null, 'parcel-list');
 
   const undoBar = el('div', null, 'parcel-undo'), undoText = el('span', null, 'parcel-undo-text');

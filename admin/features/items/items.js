@@ -1,5 +1,5 @@
 import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, sizeLine, positiveOrNull, haveOf, packCount, unpackPieces, eventText, quickDays, kstStamp, sourceLabel, sourceFacts, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
-import {page, pageHead, card as uiCard, chips, controls, picker, searchBox, status as uiStatus} from '../../design/ui.js';
+import {page, pageHead, card as uiCard, chips, controls, filter, searchBox, sorter, status as uiStatus} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -90,14 +90,22 @@ export function mountItems(client) {
   addCancel.onclick = () => { addForm.hidden = true; addOpen.hidden = false; addName.value = ''; };
   const head = pageHead('물건', {actions:[addOpen]});
   const TAB_KEYS = ['pending', 'have', 'consumable', 'gone', 'ignored'];
-  const tabs = chips(TAB_KEYS.map(value => ({value, label:value})), {selected:tab, label:'물건 분류', onChange:value => { tab = value; shown = SHOW; render(); }});
+  const tabs = chips(TAB_KEYS.map(value => ({value, label:value})), {selected:tab, label:'물건 분류', tabs:true, onChange:value => { tab = value; shown = SHOW; render(); }});
   tabs.element.classList.add('items-tabs');
   tabs.element.hidden = true; // 첫 목록을 읽기 전에는 숫자가 없어서 숨긴다
   const search = searchBox('물건');
-  const sourcePick = picker('출처', [['all', '모든 출처'], ...[...SOURCE_LABEL].filter(([k]) => k !== 'manual')]);
-  const categoryPick = picker('분류', [['all', '모든 분류'], ...CATEGORIES.map(c => [c, c])]);
-  const sortPick = picker('정렬', SORTS, {value:sort});
-  const tools = controls(search, sourcePick, categoryPick, sortPick);
+  const picks = filter({onReset:() => { source = category = 'all'; shown = SHOW; render(); }});
+  const sortPick = sorter(SORTS, {value:sort});
+  const tools = controls(search, picks.element, sortPick.element);
+  function drawFilter() {
+    const options = (choices, chosen) => choices.map(([value, label]) => ({value, label, pressed:value === chosen}));
+    picks.set([
+      {label:'출처', active:source !== 'all', onPick:value => { source = value; shown = SHOW; render(); },
+        options:options([['all', '전체'], ...[...SOURCE_LABEL].filter(([k]) => k !== 'manual')], source)},
+      {label:'분류', active:category !== 'all', onPick:value => { category = value; shown = SHOW; render(); },
+        options:options([['all', '전체'], ...CATEGORIES.map(c => [c, c])], category)},
+    ]);
+  }
   const status = uiStatus().element;
   status.classList.add('items-status');
   // 방금 한 일의 실제 날짜를 바로 넣는 줄(오늘·어제·그제·날짜 고르기).
@@ -844,6 +852,7 @@ export function mountItems(client) {
 
   let sourceById = new Map();
   function render() {
+    drawFilter();
     sourceById = new Map(sources.map(r => [r.id, r]));
     renderTabs();
     const onItemTab = tab === 'have' || tab === 'consumable' || tab === 'gone';
@@ -889,9 +898,8 @@ export function mountItems(client) {
 
   let timer;
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value; shown = SHOW; render(); }, 200); };
-  sourcePick.onchange = () => { source = sourcePick.value; shown = SHOW; render(); };
-  categoryPick.onchange = () => { category = categoryPick.value; shown = SHOW; render(); };
-  sortPick.onchange = () => { sort = sortPick.value; shown = SHOW; render(); };
+  sortPick.select.onchange = () => { sort = sortPick.select.value; shown = SHOW; render(); };
+  drawFilter();
   more.onclick = () => { shown += SHOW; render(); };
   void load();
   return {element: root, dispose() { clearTimeout(timer); controller.abort(); }};

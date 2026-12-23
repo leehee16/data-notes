@@ -98,7 +98,7 @@ export function orderByLatest(rows) {
 
 // 관제 화면의 정렬·필터.
 export const sortChoices = [['problem','문제 먼저'], ['latest','최신순'], ['oldest','오래된순'], ['name','이름순']];
-export const stateChoices = [['','모든 상태'], ['ok','정상'], ['problem','문제']];
+export const stateChoices = [['','전체'], ['ok','정상'], ['problem','문제']];
 const stateGroups = {
   ok:['fresh','ok','recorded','running'],
   problem:['delayed','stale','failed','canceled','waiting','missing','unknown'],
