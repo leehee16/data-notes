@@ -74,6 +74,8 @@
 :is(.record-garden,.tracker-today) .track-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0}
 :is(.record-garden,.tracker-today) .track-total{font-size:var(--type-label);font-variant-numeric:tabular-nums;color:var(--quiet)}
 :is(.record-garden,.tracker-today) .track-total:empty{display:none}
+.record-garden .track-text{flex:1}
+.record-garden .track-since{margin-inline-start:auto;font-size:var(--type-label);font-variant-numeric:tabular-nums;color:var(--quiet)}
 .record-garden .unit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .record-garden .tree-child .track-name{flex-wrap:wrap}
 :is(.record-garden,.tracker-today) :is(.track-done[aria-pressed="true"],.track-on){color:var(--ok);border-color:var(--ok)}
