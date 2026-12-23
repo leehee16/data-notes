@@ -89,25 +89,8 @@
   font-size:var(--type-label); line-height:1.4; padding:0 .4rem; border-radius:var(--radius-pill); color:var(--quiet);
   border:1px solid var(--edge); white-space:nowrap;
 }
-.collection-monitor-open {
-  padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:var(--type-small); font-weight:600; line-height:inherit; text-align:start;
-  cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb,var(--quiet) 50%,transparent); text-underline-offset:.2em;
-}
-.collection-monitor-open::after { content:''; position:absolute; inset:0; }
-.collection-monitor-source { position:relative; }
-.collection-monitor-open[aria-pressed=true] { text-decoration-color:var(--ink); }
-.collection-monitor-open:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
 .collection-monitor-state[data-state='ok'] { color:var(--ok); }
 .collection-monitor-state:is([data-state='failed']) { color:var(--bad); }
-.collection-monitor-detail:not(:empty) { margin-top:.75rem; padding-top:.5rem; border-top:1px solid var(--line); overflow-wrap:anywhere; }
-.collection-monitor-detail h3 { margin:.3rem 0; font-size:var(--type-body); }
-.collection-monitor-detail h4 { margin:.9rem 0 .3rem; font-size:var(--type-small); }
-.collection-monitor-detail p { margin:.2rem 0; font-size:var(--type-small); }
-.collection-monitor-detail details { margin:.35rem 0; font-size:var(--type-small); }
-.collection-monitor-detail summary { cursor:pointer; min-height:32px; display:flex; align-items:center; }
-.collection-monitor-detail details ul { margin:.25rem 0; padding-inline-start:1.1rem; color:var(--quiet); }
-.collection-monitor-detail details p { color:var(--quiet); }
-.pipeline-runs { list-style:none; margin:0; padding:0; }
 .dashboard-layout-cell .collection-monitor-last { display:none; }
 
 /* 수집 흐름: 원천 → fact 정제 → 활용. 상태는 화살표 색으로 보인다. 좁은 화면에서는 가로로 밀어 본다. */
