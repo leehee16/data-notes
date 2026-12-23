@@ -1,4 +1,4 @@
-// 붙여넣기 버튼: 자판 두 개(Ctrl V, 맥은 ⌘ V). 누르는 키가 검게 들어가고, 붙여넣는 순간 뾰족한 형광펜이 긋고 간다.
+// 붙여넣기 버튼: 자판 두 개(Ctrl V, 맥은 ⌘ V). 누르는 키가 검게 들어간다.
 // 붙여넣기만 하고 저장하지 않는다(저장은 Enter). 휴대폰에서는 자판 대신 아이콘 하나.
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -12,47 +12,12 @@ function svg(tag, attrs) {
   return node;
 }
 
-// 입력칸 둘레의 삐죽빼죽한 테두리와, 글자 위를 지나가는 지그재그 형광펜.
-function sparkPaths(width, height, pad) {
-  const jitter = () => Math.random() * 4;
-  const edge = [];
-  const side = (x1, y1, x2, y2, nx, ny) => {
-    const steps = Math.max(2, Math.round(Math.hypot(x2 - x1, y2 - y1) / 11));
-    for (let i = 0; i < steps; i++) {
-      const out = i % 2 ? 6 + jitter() : -1;
-      edge.push([x1 + (x2 - x1) * i / steps + nx * out, y1 + (y2 - y1) * i / steps + ny * out]);
-    }
-  };
-  const right = pad + width, bottom = pad + height;
-  side(pad, pad, right, pad, 0, -1);
-  side(right, pad, right, bottom, 1, 0);
-  side(right, bottom, pad, bottom, 0, 1);
-  side(pad, bottom, pad, pad, -1, 0);
-  const mark = [];
-  for (let x = pad + 12, i = 0; x < right - 12; x += 9, i++) mark.push([x + jitter(), pad + height * (i % 2 ? .28 : .72) + jitter() - 2]);
-  const path = points => 'M' + points.map(([x, y]) => x.toFixed(1) + ' ' + y.toFixed(1)).join('L');
-  return {edge:path(edge) + 'Z', mark:path(mark)};
-}
-
-function spark(surface) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  surface.querySelector('.clipboard-spark')?.remove();
-  const pad = 12, width = surface.offsetWidth, height = surface.offsetHeight;
-  if (!width) return;
-  const root = svg('svg', {class:'clipboard-spark', viewBox:`0 0 ${width + pad * 2} ${height + pad * 2}`, 'aria-hidden':'true'});
-  const paths = sparkPaths(width, height, pad);
-  root.append(svg('path', {class:'clipboard-spark-mark', d:paths.mark, pathLength:'1'}),
-    svg('path', {class:'clipboard-spark-edge', d:paths.edge, pathLength:'1'}));
-  surface.append(root);
-  setTimeout(() => root.remove(), 900);
-}
-
 const editable = target => {
   const node = target instanceof Element ? target : target?.parentElement;
   return Boolean(node?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
 };
 
-// form: 효과를 그릴 입력 틀, field: 입력칸, onFail(message): 읽지 못했을 때.
+// form: 화면에 보이는지 볼 입력 틀, field: 입력칸, onFail(message): 읽지 못했을 때.
 export function createPasteButton({form, field, onFail}) {
   const modifier = modifierKey();
   const element = document.createElement('button');
@@ -101,12 +66,9 @@ export function createPasteButton({form, field, onFail}) {
     if (!active() || (event.target !== field && editable(event.target))) return;
     const text = event.clipboardData?.getData('text/plain');
     if (!text) return;
-    if (event.target === field) requestAnimationFrame(() => spark(form));
-    else {
-      event.preventDefault();
-      insert(text);
-      requestAnimationFrame(() => spark(form));
-    }
+    if (event.target === field) return; // 입력칸 안에서는 브라우저가 그대로 붙여넣는다.
+    event.preventDefault();
+    insert(text);
   }, {signal});
 
   element.addEventListener('click', async () => {
@@ -116,7 +78,6 @@ export function createPasteButton({form, field, onFail}) {
       if (signal.aborted) return;
       if (!text) { onFail('클립보드에 붙여넣을 글이 없습니다.'); return; }
       insert(text);
-      spark(form);
     } catch {
       if (signal.aborted) return;
       field.focus();
