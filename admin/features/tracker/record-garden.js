@@ -21,7 +21,7 @@ const expanded=new Set();
 let logs=new Map(),entries=new Map(),generation=0,writing=false,reading=false,recordsReady=false;
 const controller=new AbortController(), signal=controller.signal;
 const pageStatus=makeStatus();
-function makeStatus(){const node=document.createElement('p');node.className='load-status ui-status';node.setAttribute('role','status');root.insertBefore(node,root.querySelector('section'));return node}
+function makeStatus(){const node=document.createElement('p');node.className='load-status ui-status';node.setAttribute('role','status');root.querySelector('section').prepend(node);return node}
 function status(text){if(!signal.aborted)pageStatus.textContent=text}
 const check=res=>{if(res.error)throw res.error;return res.data??[]};
 async function readAll(makePage){

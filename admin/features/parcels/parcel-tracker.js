@@ -92,7 +92,8 @@ export function mountParcelTracker(client) {
   const input = el('input', null, 'control'), check = el('input'), label = el('label', null, 'parcel-autostart'), submit = el('button', '조회', 'button');
   input.setAttribute('aria-label', '운송장번호'); input.placeholder = '운송장번호'; input.required = true; input.maxLength = 56;
   check.type = 'checkbox'; check.checked = true; label.append(check, ' 배송 완료까지 자동 추적');
-  form.append(input, submit, label);
+  // 카드 첫 줄: 운송장 조회와 오른쪽 끝의 새로고침.
+  form.append(input, submit, label, head.actions);
 
   const status = el('p', null, 'parcel-status');
   status.setAttribute('role', 'status');

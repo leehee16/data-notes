@@ -1,4 +1,4 @@
-import {el, button, page, pageHead, chips, status as statusLine} from '../../design/ui.js';
+import {el, button, page, pageHead, chips, status as statusLine, card } from '../../design/ui.js';
 import {STATE, addDays, dayHeading, groupByDay, kstDay, kstTime, memberActions, money, paymentText, purchaseTitle, recordLabel} from './purchases-logic.js';
 
 // 구매 연결: 날짜별 구매 이벤트에 결제 기록(같은 결제를 알린 다른 출처)과 상품이 붙어 있다.
@@ -39,7 +39,12 @@ export function mountPurchases(client) {
   const more = button('이전 30일 더 보기');
   more.classList.add('purchases-more');
   more.onclick = () => { from = addDays(from, -WINDOW_DAYS); load(); };
-  root.append(head.element, modes.element, status.element, list, more);
+  // 다른 화면처럼 카드 하나. 첫 줄은 보기 탭과 오른쪽 끝의 새로고침.
+  const body = card(null, {className:'purchases-body'});
+  const top = el('div', null, 'ui-card-tabs');
+  top.append(modes.element, head.actions);
+  body.append(top, status.element, list, more);
+  root.append(head.element, body);
 
   async function call(body) {
     const {data} = await client.auth.getSession();
