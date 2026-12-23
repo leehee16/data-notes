@@ -27,7 +27,7 @@ export function createPasteButton({form, field, onPasted, onFail, check}) {
   element.title = `붙여넣기 (${modifier.label} V)`;
   const label = document.createElement('span');
   label.className = 'clipboard-paste-label';
-  label.textContent = `${modifier.label} V`;
+  label.textContent = `${modifier.label}\u00a0 V`; // 두 칸: 한 칸은 좁아서 붙어 보인다.
   const drawing = (className, d) => {
     const root = svg('svg', {viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':'2', 'stroke-linecap':'round',
       'stroke-linejoin':'round', 'aria-hidden':'true', class:className});
