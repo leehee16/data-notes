@@ -6,7 +6,9 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 
 export function alignSwipe(track) {
   const content = track.querySelector('.ui-swipe-content');
-  if (content && !track.hasAttribute('data-committed')) track.scrollLeft = content.offsetLeft;
+  if (!content || track.hasAttribute('data-committed')) return;
+  // offsetLeft는 정수라 폭이 소수일 때 옆 칸이 한 줄 비친다. 실제 거리만큼 옮긴다.
+  track.scrollLeft += content.getBoundingClientRect().left - track.getBoundingClientRect().left;
 }
 // 되돌리기로 돌아온 줄을 제자리로
 export function resetSwipe(row) {

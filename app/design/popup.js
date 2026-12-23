@@ -95,7 +95,7 @@ export function popup({title = '', wide = false, className = '', changed, onSubm
     open(focus) {
       if (!element.isConnected) document.body.append(element);
       if (!element.open) element.showModal();
-      element.scrollTop = 0;
+      body.scrollTop = 0;
       const touch = window.matchMedia?.('(pointer:coarse)').matches;
       (focus && !touch ? focus : element).focus();
     },
