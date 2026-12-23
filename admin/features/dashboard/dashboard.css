@@ -22,6 +22,7 @@
 .dashboard-layout-toolbar,.dashboard-layout-editor,.dashboard-layout-controls{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .dashboard-layout-toolbar{justify-content:space-between;margin-bottom:.75rem}
 .dashboard-layout-editor{margin-bottom:1rem}
+@media (max-width:40rem){.dashboard-layout-editor>select{flex:1 1 100%}}
 .dashboard-layout-editor[hidden]{display:none}
 .dashboard-layout-grid{margin-top:0}
 .dashboard-layout-cell{min-width:0}

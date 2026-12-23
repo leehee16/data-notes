@@ -192,7 +192,8 @@
 }
 .ui-swipe-track::-webkit-scrollbar { display:none; }
 .ui-swipe-side, .ui-swipe-content { flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
-.ui-swipe-content { display:flex; align-items:center; gap:.15rem; background:var(--panel); }
+/* 폭이 소수일 때 옆 칸이 한 줄 비치지 않게 양옆 1px을 덮는다 */
+.ui-swipe-content { position:relative; z-index:1; display:flex; align-items:center; gap:.15rem; background:var(--panel); box-shadow:1px 0 var(--panel), -1px 0 var(--panel); }
 .ui-swipe-side {
   --swipe:var(--accent); box-sizing:border-box; display:flex; align-items:center; gap:.45rem; padding:0 1.1rem;
   background:color-mix(in srgb, var(--swipe) 16%, var(--panel)); color:var(--quiet); font-size:var(--type-small); font-weight:600;

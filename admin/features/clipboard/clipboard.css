@@ -2,7 +2,7 @@
 .clipboard-list { list-style:none; margin:0; padding:.15rem .2rem .3rem; }
 .clipboard-row { display:flex; align-items:center; gap:.15rem; }
 .clipboard-row[hidden] { display:none; }
-.clipboard-list .clipboard-row + .clipboard-row { border-top:1px solid var(--line); margin-top:.25rem; padding-top:.25rem; }
+.clipboard-row:not([hidden]) ~ .clipboard-row { border-top:1px solid var(--line); margin-top:.25rem; padding-top:.25rem; }
 
 .workspace-tile .clipboard-card {
   display:flex; flex-direction:column; overflow:hidden;
