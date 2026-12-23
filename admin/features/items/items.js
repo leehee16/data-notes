@@ -70,7 +70,7 @@ export function mountItems(client) {
   const controller = new AbortController();
   const signal = controller.signal;
   let tab = 'pending', query = '', source = 'all', category = 'all', sort = 'newest', shown = SHOW;
-  let sources = [], items = [], links = new Map(), events = new Map(), openHistory = new Set(), summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
+  let sources = [], items = [], links = new Map(), events = new Map(),  summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
 
   const root = page({className:'items-view'});
   // 구매 기록이 없는 물건을 바로 등록. 이름과 종류만 받는다.
@@ -398,18 +398,15 @@ export function mountItems(client) {
   }
 
   // 물건 이력: 실제 날짜 | 무엇 | 기록한 때·날짜 고친 때. 실제 날짜가 없으면 바로 고르기.
-  function historyBlock(item) {
+  function historyList(item) {
     const list = events.get(item.id) ?? [];
-    if (!list.length) return [];
-    const box = el('details', null, 'items-history');
-    box.open = openHistory.has(item.id);
-    box.ontoggle = () => { if (box.open) openHistory.add(item.id); else openHistory.delete(item.id); };
-    const missing = list.filter(e => !e.happened_on).length;
-    box.append(el('summary', `이력 ${list.length}${missing ? ` · 날짜 모름 ${missing}` : ''}`));
+    if (!list.length) return el('p', '이력이 없습니다.', 'items-meta');
     const ol = el('ol', null, 'items-history-list');
     for (const e of list) {
       const li = el('li', null, 'items-history-row');
       const when = el('div', null, 'items-history-when');
+      const metaText = () => `기록 ${kstStamp(e.recorded_at)}${e.updated_at ? ` · 날짜 고침 ${kstStamp(e.updated_at)}` : ''}`;
+      const meta = el('span', metaText(), 'items-history-meta');
       const fill = () => {
         when.replaceChildren();
         if (e.happened_on) {
@@ -419,19 +416,79 @@ export function mountItems(client) {
           when.append(b);
         } else {
           when.append(el('span', '날짜 모름', 'items-history-none'),
-            datePicker(null, async (day, row) => { if (await setHappened(e, day, row)) { fill(); meta.textContent = metaText(); box.querySelector('summary').textContent = `이력 ${list.length}${list.filter(x => !x.happened_on).length ? ` · 날짜 모름 ${list.filter(x => !x.happened_on).length}` : ''}`; } }));
+            datePicker(null, async (day, row) => { if (await setHappened(e, day, row)) { fill(); meta.textContent = metaText(); } }));
         }
       };
-      const metaText = () => `기록 ${kstStamp(e.recorded_at)}${e.updated_at ? ` · 날짜 고침 ${kstStamp(e.updated_at)}` : ''}`;
-      const meta = el('span', metaText(), 'items-history-meta');
       fill();
       const what = el('div', null, 'items-history-what');
       what.append(el('span', eventText(e)), meta);
       li.append(when, what);
       ol.append(li);
     }
-    box.append(ol);
-    return [box];
+    return ol;
+  }
+
+  // 상세: 팝업 하나에 정보 칸, 꼬리표, 출처(구매 줄 전부), 조사, 이력. 고치기는 여기서도 연다.
+  function openDetail(item, card) {
+    if (root.querySelector('.items-dialog[open]')) return;
+    const product = products.get(item.product_id);
+    const dialog = el('dialog', null, 'items-dialog items-detail');
+    dialog.setAttribute('aria-label', '상세');
+    const close = () => { dialog.close(); dialog.remove(); };
+    dialog.onclose = () => dialog.remove();
+    dialog.onclick = event => { if (event.target === dialog) close(); };
+    const head = el('div', null, 'items-dialog-head');
+    head.append(...cardHead(product?.short_name || item.name, item.name));
+    const body = el('div', null, 'items-detail-body');
+    const section = (title, ...nodes) => { const sec = el('section', null, 'items-detail-section'); sec.append(el('h3', title), ...nodes); return sec; };
+    body.append(...facts(itemFacts(item, product)), ...tagRow(product, item.tags ?? []));
+    const mySources = sortByTime((links.get(item.id) ?? []).map(id => sourceById.get(id)).filter(Boolean), r => r.ordered_at);
+    if (mySources.length) body.append(section(`출처 ${mySources.length}`, ...mySources.map(r => {
+      const box = el('div', null, 'items-detail-source');
+      const dl = el('dl', null, 'items-from-detail');
+      dl.append(...sourceFacts(r).map(([k, v]) => { const d = el('div', null, WIDE.has(k) || k === '받은 곳' ? 'items-fact items-fact-wide' : 'items-fact'); d.append(el('dt', k), el('dd', v)); return d; }));
+      box.append(dl);
+      return box;
+    })));
+    const research = researchBlock(product, item);
+    if (research.length) body.append(section('조사', ...research));
+    const missing = (events.get(item.id) ?? []).filter(e => !e.happened_on).length;
+    body.append(section(`이력${missing ? ` · 날짜 모름 ${missing}` : ''}`, historyList(item)));
+    const foot = el('div', null, 'items-actions items-dialog-foot');
+    if (product) {
+      const edit = button('고치기');
+      edit.onclick = () => { close(); productEditor(product, card, render, item); };
+      foot.append(edit);
+    }
+    const done = button('닫기');
+    done.onclick = close;
+    foot.append(done);
+    dialog.append(head, body, foot);
+    root.append(dialog);
+    dialog.showModal();
+    void reloadEvents(item.id).then(() => {
+      const sec = body.querySelector('.items-detail-section:last-child');
+      if (!sec || !dialog.open) return;
+      const n = (events.get(item.id) ?? []).filter(e => !e.happened_on).length;
+      sec.replaceChildren(el('h3', `이력${n ? ` · 날짜 모름 ${n}` : ''}`), historyList(item));
+    }).catch(() => {});
+  }
+
+  // 물건 카드와 상세에 같이 쓰는 정보 칸.
+  function itemFacts(item, product) {
+    const sum = summary.get(item.id);
+    const bought = sum?.last_bought ?? item.acquired_at;
+    const paid = sum?.total_paid ?? item.paid_amount;
+    return [...productFacts(product),
+      ['종류', KIND_LABEL.get(item.kind)],
+      ['수량', item.qty && Number(item.qty) !== 1 ? `${+Number(item.qty)}${item.unit || '개'}` : ''],
+      ['금액', paid == null ? '' : money(paid, item.currency)],
+      ['주문한 날', sum && sum.purchases > 1 ? `${kstDay(bought)} · ${sum.purchases}번` : kstDay(bought)],
+      ['받은 날', kstDay(sum?.last_delivered)],
+      ['직접 적은 날', item.owned_on ? String(item.owned_on).slice(0, 10) : ''],
+      ['옵션', sum?.options?.length ? sum.options.join(' · ') : ''],
+      ['없는 사유', haveOf(item) === 'gone' ? item.gone_reason : ''],
+    ];
   }
 
   const WIDE = new Set(['상품명', '옵션']);
@@ -704,22 +761,15 @@ export function mountItems(client) {
     const card = el('article', null, 'items-card');
     const info = el('div', null, 'items-card-info');
     const product = products.get(item.product_id);
-    info.append(...cardHead(product?.short_name || item.name, item.name));
-    const sum = summary.get(item.id);
-    const bought = sum?.last_bought ?? item.acquired_at;
-    const paid = sum?.total_paid ?? item.paid_amount;
-    info.append(...facts([...productFacts(product),
-      ['종류', KIND_LABEL.get(item.kind)],
-      ['수량', item.qty && Number(item.qty) !== 1 ? `${+Number(item.qty)}${item.unit || '개'}` : ''],
-      ['금액', paid == null ? '' : money(paid, item.currency)],
-      ['주문한 날', sum && sum.purchases > 1 ? `${kstDay(bought)} · ${sum.purchases}번` : kstDay(bought)],
-      ['받은 날', kstDay(sum?.last_delivered)],
-      ['직접 적은 날', item.owned_on ? String(item.owned_on).slice(0, 10) : ''],
-      ['옵션', sum?.options?.length ? sum.options.join(' · ') : ''],
-      ['없는 사유', haveOf(item) === 'gone' ? item.gone_reason : ''],
-    ]));
+    const head = cardHead(product?.short_name || item.name, item.name);
+    // 이름을 누르면 상세가 열린다.
+    const title = button(head[0].textContent, 'items-card-title');
+    title.onclick = () => openDetail(item, card);
+    head[0].replaceChildren(title);
+    info.append(...head);
+    info.append(...facts(itemFacts(item, product)));
     const mySources = (links.get(item.id) ?? []).map(id => sourceById.get(id)).filter(Boolean);
-    info.append(...tagRow(product, item.tags ?? []), ...researchBlock(product, item), ...sourceBlock(mySources), ...historyBlock(item));
+    info.append(...tagRow(product, item.tags ?? []), ...researchBlock(product, item), ...sourceBlock(mySources));
     const edit = el('div', null, 'items-actions items-quiet');
     const decide = decideGroup({current: haveOf(item), onPick: async (pick, group) => {
       setBusy(group, true);
@@ -752,7 +802,9 @@ export function mountItems(client) {
       unpack.title = `낱개 ${pieces}개를 하나씩 따로 물건으로 나눠요. 금액도 나눠서 가져가요.`;
       unpack.onclick = () => unpackItem(item, packCount(item, product), pieces, unpack);
     }
-    edit.append(...(unpack ? [unpack] : []), ...editButtons(product, card, item));
+    const detail = button('상세');
+    detail.onclick = () => openDetail(item, card);
+    edit.append(detail, ...(unpack ? [unpack] : []), ...editButtons(product, card, item));
     card.append(info, decide);
     if (edit.childNodes.length) card.append(edit);
     return card;
