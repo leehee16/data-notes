@@ -189,14 +189,15 @@
 /* 휴대폰: 입력칸 자리를 위해 갱신 시각은 숨긴다(새로고침은 남는다). */
 @media (max-width:40rem) { .clipboard-quick .clipboard-updated { display:none; } }
 
-/* 붙여넣기 버튼: 자판 두 개. 누르는 키는 검게 들어간다. */
-.clipboard-paste { flex:none; display:inline-flex; align-items:center; gap:.3rem; height:var(--control-height); padding:0; border:0; background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
+/* 붙여넣기 버튼: 버튼 하나(Ctrl | V). 누르는 키 쪽만 검게 들어간다. */
+.clipboard-paste { flex:none; display:inline-flex; align-items:center; height:var(--control-height); padding:0; border:0; background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
 .clipboard-paste kbd {
-  box-sizing:border-box; display:grid; place-items:center; min-width:36px; height:36px; padding:0 .5rem;
-  border:1px solid transparent; border-radius:var(--radius-control); background:var(--hover);
+  box-sizing:border-box; display:grid; place-items:center; height:36px; border:1px solid transparent; background:var(--hover);
   box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 20%,var(--bg)); font:650 var(--type-label)/1 var(--sans);
   transition:transform .07s, background-color .07s, box-shadow .07s;
 }
+.clipboard-paste kbd:first-of-type { min-width:44px; padding:0 .55rem 0 .7rem; border-radius:var(--radius-control) 0 0 var(--radius-control); }
+.clipboard-paste kbd:last-of-type { min-width:36px; padding:0 .7rem 0 .55rem; border-radius:0 var(--radius-control) var(--radius-control) 0; border-inline-start-color:color-mix(in srgb,var(--ink) 22%,transparent); }
 .clipboard-paste:hover kbd { background:color-mix(in srgb,var(--ink) 24%,var(--bg)); }
 .clipboard-paste kbd[data-down], .clipboard-paste:active kbd { background:var(--bg); border-color:var(--quiet); box-shadow:0 0 0 transparent; transform:translateY(3px); }
 .clipboard-paste .ui-icon { display:none; }
@@ -205,4 +206,15 @@
   .clipboard-paste:active { background:var(--bg); }
   .clipboard-paste kbd { display:none; }
   .clipboard-paste .ui-icon { display:block; }
+}
+
+/* 저장·복사 확인: 같은 체크가 초록으로. 저장은 화살표 자리에서 바뀐다. */
+.clipboard-quick .clipboard-form .clipboard-send > svg { grid-area:1/1; transition:opacity .16s ease, transform .2s ease; }
+.clipboard-send-check { width:1.125rem; height:1.125rem; color:var(--ok); opacity:0; transform:scale(.6); }
+.clipboard-send[data-saved] .clipboard-send-check { opacity:1; transform:scale(1); }
+.clipboard-send[data-saved] .clipboard-send-arrow { opacity:0; transform:scale(.8); }
+.clipboard-send[data-saved]:disabled { opacity:1; }
+.clipboard-quick .clipboard-copy[data-copied] .clipboard-copy-check { color:var(--ok); }
+@media (prefers-reduced-motion: reduce) {
+  .clipboard-quick .clipboard-form .clipboard-send > svg { transition:none; }
 }

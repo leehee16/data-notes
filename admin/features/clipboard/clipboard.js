@@ -75,6 +75,9 @@ function action(label, onClick, primary = false) {
   return button;
 }
 
+// 저장했거나 복사했을 때 초록으로 바뀌는 체크. 두 곳이 같은 그림을 쓴다.
+const CHECK_ICON = 'm20 6-11 11-5-5';
+
 function iconPath(className, d) {
   const ns = 'http://www.w3.org/2000/svg';
   const icon = document.createElementNS(ns, 'svg');
@@ -211,6 +214,14 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   send.title = '저장';
   send.setAttribute('aria-label', '저장');
   send.append(iconPath('clipboard-send-arrow', 'M12 19V5m-6 6 6-6 6 6'));
+  if (quick) send.append(iconPath('clipboard-send-check', CHECK_ICON));
+  // 저장되면 화살표가 잠깐 초록 체크가 된다.
+  let savedTimer;
+  const showSaved = on => {
+    clearTimeout(savedTimer);
+    send.toggleAttribute('data-saved', on);
+    if (on) savedTimer = setTimeout(() => send.removeAttribute('data-saved'), 1500);
+  };
   const message = node('span', null, 'clipboard-message');
   message.setAttribute('role', 'status');
   form.append(field, send);
@@ -456,7 +467,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     const feedback = node('span', null, 'clipboard-copy-feedback');
     feedback.setAttribute('aria-hidden', 'true');
     if (showIcon) feedback.append(iconPath('clipboard-copy-icon', 'M8 8h12v12H8zM16 8V4H4v12h4'));
-    feedback.append(iconPath('clipboard-copy-check', 'm20 6-11 11-5-5'));
+    feedback.append(iconPath('clipboard-copy-check', CHECK_ICON));
     return feedback;
   }
   async function archive(row) {
@@ -907,6 +918,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         message.dataset.kind = 'success';
         message.textContent = field.value ? '저장했습니다. 남은 입력은 Enter로 저장하세요.' : '저장했습니다.';
         selected = null;
+        showSaved(true);
         refresh();
       }
     } catch {
@@ -922,6 +934,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   function syncSend() { send.disabled = writing || !field.value.trim(); }
   field.addEventListener('input', () => {
     syncSend();
+    showSaved(false);
     // 새 글이 들어오면 앞의 '저장했습니다'는 지운다(아직 저장 전인 글로 오해하지 않게).
     if (message.dataset.kind === 'success') message.textContent = '';
   });
@@ -974,6 +987,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
 
   return {element, head:pageTitle?.element ?? null, dispose() {
     paste?.dispose();
+    clearTimeout(savedTimer);
     if (pendingMove) void commitMove(pendingMove);
     for (const observer of swipeObservers) observer.disconnect();
     trackResize?.disconnect();
