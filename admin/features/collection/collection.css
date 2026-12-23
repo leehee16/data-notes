@@ -62,6 +62,8 @@
 
 /* One list for everything collected: name, small source tag, state, last time. */
 .collection-monitor-sources { grid-template-columns:repeat(auto-fill,minmax(15rem,1fr)); }
+.collection-monitor-toolbar { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.75rem; }
+.collection-monitor-toolbar select.control { width:auto; }
 /* 관제 화면: 한 줄에 항목 하나, 칸 맞춤. 좁은 화면에서는 한 항목을 세 줄로 접는다. */
 .collection-monitor-sources.collection-monitor-table { grid-template-columns:minmax(0,1fr); gap:0; }
 .collection-monitor-table .collection-monitor-source {
