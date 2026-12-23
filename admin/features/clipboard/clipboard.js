@@ -24,6 +24,7 @@ const updatedTime = new Intl.DateTimeFormat('ko-KR', {
 const dashboardPageSize = 20;
 // 클립보드 화면은 분류별로 골라 볼 수 있게 한 번에 읽음
 const screenLimit = 500;
+const archiveColumns = 'id,clipboard_item_id,content,created_at,archived_at,source,browser,os,kind';
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
 const itemColumns = 'id,content,created_at,source,browser,os,updated_at,deleted_at';
