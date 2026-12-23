@@ -73,7 +73,6 @@
 .record-garden .track{justify-content:space-between}
 .record-garden .track-name{min-width:0;font-size:var(--type-small);overflow-wrap:anywhere}
 .record-garden .status{position:absolute;clip-path:inset(50%);white-space:nowrap}
-.record-garden .load-status{margin:.7rem 0}
 .record-garden .manager-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
 .record-garden .manager-head p{margin-top:4px}
 .record-garden .tree{display:grid;gap:8px}

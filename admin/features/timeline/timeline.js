@@ -195,7 +195,8 @@ export function mountTimeline(client) {
     if (busy) return;
     busy = true;
     for (const b of [earlier, later]) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
-    status.set(f + ' ~ ' + addDays(t, -1) + ' 기록을 읽는 중…');
+    status.set('');
+    notice.busy(f + ' ~ ' + addDays(t, -1) + ' 기록을 읽는 중…');
     if (replace) render();
     try {
       const [apps, dw] = await Promise.all([

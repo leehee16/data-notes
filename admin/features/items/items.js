@@ -208,7 +208,7 @@ export function mountItems(client) {
 
   // 화면을 열 때: 목록부터 보여 주고, 새 구매 줄 받아 오기는 뒤에서 한 번만.
   async function load() {
-    status.textContent = '불러오는 중…';
+    loadNotice.busy('불러오는 중…');
     try {
       const [s, i, sum, p, rs, ln, ev] = await Promise.all([
         readSources(),

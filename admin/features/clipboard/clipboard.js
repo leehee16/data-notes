@@ -242,7 +242,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
 
   // 목록 상자: 화면에서는 왼쪽 분류 목록 + 항목 ul, 대시보드에서는 ul 하나가 들어간다.
   const list = node('div', null, 'clipboard-body');
-  const listStatus = node('p', '저장한 항목을 불러오는 중입니다.', 'clipboard-list-status');
+  const listStatus = node('p', '', 'clipboard-list-status');
   listStatus.setAttribute('role', 'status');
   const copyMessage = node('p', null, 'clipboard-copy-message');
   copyMessage.setAttribute('role', 'status');
@@ -320,7 +320,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     rowTimers.clear();
     copyMessage.textContent = '';
     loadNotice.clear();
-    listStatus.textContent = '목록을 불러오는 중입니다.';
+    listStatus.textContent = '';
   }
   function link(label, onClick) {
     const element = node('button', label, 'clipboard-link');
@@ -872,6 +872,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     if (manual) refreshButton.setBusy(true);
     if (running) { pending = true; return; }
     running = true;
+    if (!loadedAt) loadNotice.busy('목록을 불러오는 중입니다.');
     do {
       pending = false;
       const current = revision;

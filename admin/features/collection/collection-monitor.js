@@ -153,11 +153,14 @@ export function createCollectionMonitor({description, href}) {
       : failed ? loaded ? '새 기록을 읽지 못해 저장된 기록의 마지막 시각을 표시합니다.'
         : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.'
       : note || (sourceRows.length && !rows.length ? '고른 조건에 맞는 항목이 없습니다.' : '');
-    // 읽기 실패는 말풍선, 조회 중·빈 결과는 카드 안.
+    // 조회 중·읽기 실패는 말풍선, 빈 결과는 카드 안.
     const problem = !busy && (failed || note) ? feedback : '';
-    const inline = problem ? '' : feedback;
+    const inline = busy || problem ? '' : feedback;
     if (status.textContent !== inline) status.textContent = inline;
-    if (problem !== shownProblem) { shownProblem = problem; if (problem) notice.bad(problem); else if (!busy) notice.clear(); }
+    if (busy) notice.busy(feedback);
+    else if (!problem) notice.clear();
+    else if (problem !== shownProblem) notice.bad(problem);
+    shownProblem = problem;
     setBusy(busy);
   }
   return {element, body, toolbar, render, onRefresh:fn => { refreshHandlers.push(fn); }};

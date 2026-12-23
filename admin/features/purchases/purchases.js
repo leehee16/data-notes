@@ -66,7 +66,7 @@ export function mountPurchases(client) {
     busy = true;
     head.setBusy(true);
     const y = window.scrollY;
-    if (!keepScroll) status.set('불러오는 중…');
+    if (!keepScroll) { status.set(''); loadNotice.busy('불러오는 중…'); }
     try {
       const body = await call({op:'board', from, to, issues:mode === 'issues'});
       if (signal.aborted) return;
@@ -133,11 +133,13 @@ export function mountPurchases(client) {
 
   async function showCandidates(p, box, control) {
     control.disabled = true;
-    box.replaceChildren(el('p', '후보 찾는 중…', 'purchases-quiet'));
+    box.replaceChildren();
+    notice.busy('후보 찾는 중…');
     const canon = p.members.find(m => m.canonical) ?? p.members[0];
     try {
       const {candidates = []} = await call({op:'candidates', order_key:canon.order_key});
       if (signal.aborted) return;
+      notice.clear();
       if (!candidates.length) { box.replaceChildren(el('p', '앞뒤 3일 안에 붙일 기록이 없어요.', 'purchases-quiet')); return; }
       const ul = el('ul', null, 'purchases-candidates');
       for (const c of candidates) {
@@ -159,6 +161,7 @@ export function mountPurchases(client) {
       box.replaceChildren(el('p', '앞뒤 3일 안, 금액이 가까운 순', 'purchases-quiet'), ul, close);
     } catch {
       if (signal.aborted) return;
+      notice.clear();
       box.replaceChildren(el('p', '후보를 불러오지 못했습니다.', 'purchases-quiet'));
       control.disabled = false;
     }

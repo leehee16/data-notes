@@ -3,7 +3,7 @@ import {createNotice} from '../../design/notice.js';
 
 export function mountRecordGarden(client,initialTracker){
 const root=page({width:'wide',className:'record-garden'});
-root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="record-split">\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 최근 7일 체크 기록" id="rg-plot"></svg></div>\n<div class="record-entry">\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span><div class="ui-pager" aria-label="날짜 이동"><button id="rg-older" aria-label="이전 7일">‹</button><button data-today id="rg-today">오늘</button><button id="rg-newer" aria-label="다음 7일">›</button></div></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</div>\n</div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><div><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2><p class="muted"></p></div><button type="button" class="soft" id="rg-new-group">+ 카테고리</button></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n<dialog class="editor" id="rg-editor" aria-labelledby="rg-editor-title">\n<form id="rg-editor-form">\n<div class="editor-heading"><h2 class="ui-card-title" id="rg-editor-title"></h2><p id="rg-editor-desc" class="muted"></p></div>\n<label class="field">이름<input id="rg-editor-name" autocomplete="off" maxlength="30" required></label>\n<label class="field" id="rg-parent-field">카테고리<select id="rg-editor-parent"></select></label>\n<div class="field" id="rg-color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="rg-editor-colors"></div></div>\n<p class="move-note" id="rg-move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>\n<p class="error" id="rg-editor-error" role="alert"></p>\n<div class="editor-actions"><button type="button" class="soft archive-btn" id="rg-archive-btn">보관</button><button type="button" class="soft" id="rg-editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>\n</form>\n</dialog>\n';
+root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="record-split">\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 누적 체크 기록" id="rg-plot"></svg></div>\n<div class="record-entry">\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span><div class="ui-pager" aria-label="날짜 이동"><button id="rg-older" aria-label="이전 7일">‹</button><button data-today id="rg-today">오늘</button><button id="rg-newer" aria-label="다음 7일">›</button></div></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</div>\n</div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><div><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2><p class="muted"></p></div><button type="button" class="soft" id="rg-new-group">+ 카테고리</button></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n<dialog class="editor" id="rg-editor" aria-labelledby="rg-editor-title">\n<form id="rg-editor-form">\n<div class="editor-heading"><h2 class="ui-card-title" id="rg-editor-title"></h2><p id="rg-editor-desc" class="muted"></p></div>\n<label class="field">이름<input id="rg-editor-name" autocomplete="off" maxlength="30" required></label>\n<label class="field" id="rg-parent-field">카테고리<select id="rg-editor-parent"></select></label>\n<div class="field" id="rg-color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="rg-editor-colors"></div></div>\n<p class="move-note" id="rg-move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>\n<p class="error" id="rg-editor-error" role="alert"></p>\n<div class="editor-actions"><button type="button" class="soft archive-btn" id="rg-archive-btn">보관</button><button type="button" class="soft" id="rg-editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>\n</form>\n</dialog>\n';
 
 root.prepend(pageHead('기록 잔디').element);
 const $=id=>root.querySelector('#rg-'+id);
@@ -21,11 +21,9 @@ let center=today,selected=today,editing=null;
 const expanded=new Set();
 let logs=new Map(),entries=new Map(),generation=0,writing=false,reading=false,recordsReady=false;
 const controller=new AbortController(), signal=controller.signal;
-const pageStatus=makeStatus();
-function makeStatus(){const node=document.createElement('p');node.className='load-status ui-status';node.setAttribute('role','status');root.querySelector('section').prepend(node);return node}
 const bubble=createNotice(root),loadBubble=createNotice(root);
-// 불러오는 중은 카드 안에, 실패는 말풍선에.
-function status(text){if(signal.aborted)return;if(text.includes('못했')){pageStatus.textContent='';(text.startsWith('저장')?bubble:loadBubble).bad(text)}else{pageStatus.textContent=text;if(!text)loadBubble.clear()}}
+// 불러오는 중도 실패도 말풍선에.
+function status(text){if(signal.aborted)return;if(!text)loadBubble.clear();else if(text.includes('못했'))(text.startsWith('저장')?bubble:loadBubble).bad(text);else loadBubble.busy(text)}
 const check=res=>{if(res.error)throw res.error;return res.data??[]};
 async function readAll(makePage){
  const items=[];
@@ -68,9 +66,9 @@ async function loadRecords({catalog=false}={}){
   if(!recordsReady)status('기록을 불러오는 중…');
   if(catalog)await loadCatalog();
   if(request!==generation||signal.aborted)return;
-  const from=shift(center,-9),to=center===today?today:shift(center,3);
+  // space 화면이 누적 집계라 처음부터 오늘까지 읽는다.
   const rows=await readAll(()=>client.from('tracker_entries_v2').select('id,tracker_id,category_id,record_date,source_id')
-   .gte('record_date',from).lte('record_date',to).order('record_date').order('created_at').order('id'));
+   .lte('record_date',today).order('record_date').order('created_at').order('id'));
   if(request!==generation||signal.aborted)return;
   indexRecords(rows);reading=false;recordsReady=true;renderRecord();renderManage();status('');return true;
  }catch{
@@ -142,33 +140,58 @@ function renderTotals(stats){
  if(!rows.length)rows.push(make('li','카테고리를 추가하면 이곳에 집계됩니다.','muted'));
  $('totals').replaceChildren(...rows);
 }
-function renderPlot(stats=aggregates()){
- const plot=$('plot'),board=plot.parentElement,split=getComputedStyle(plot).position==='absolute',width=Math.max(272,Math.floor(board.clientWidth||760));
- const fixed=split?board.clientHeight:0;
- const cols=Math.max(1,split?Math.min(stats.length,Math.max(2,Math.ceil(Math.sqrt(stats.length*width/fixed)))):Math.min(stats.length,width<580?2:3)),rows=Math.max(1,Math.ceil(stats.length/cols));
- const base=rows>1?rows*126+34:(width<540?188:232);
- board.style.setProperty('--plot-height',base+'px');
- const height=split?fixed:base,usable=height-28,cx=width/2,cy=usable*.45;plot.setAttribute('viewBox','0 0 '+width+' '+height);
- const field=svg('g',{'data-gravity-field':''});
- stats.forEach(({group,points},i)=>{
-  const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,stats.length-row*cols);
-  const x=cx+(col-(items-1)/2)*Math.min(190,width/(items+.8)),
-    y=(rows===1?cy:(row+.47)*usable/rows)+(stats.length>1?(col%2?-1:1)*8:0);
-  const scale=split?Math.min(1,Math.min(190,width/(items+.8))/100,usable/rows/108):1;
-  const radius=2.3*Math.max(.7,scale),cluster=svg('g',{'data-category':group.id});
-  const ordered=[...points].sort((p,q)=>p.day.localeCompare(q.day)||p.t.id.localeCompare(q.t.id));
-  for(const [j,{day,t}] of ordered.entries()){
-   const angle=j*2.399963-.7,distance=Math.min(49,8.6+5.8*Math.sqrt(j))*scale;
-   const dot=svg('circle',{cx:x+Math.cos(angle)*distance,cy:y+Math.sin(angle)*distance*.83,r:radius,fill:t.color,
-     class:'spot'+(day===selected?' current':''),'data-track':t.id,'data-date':day});
-   const label=svg('title',{});label.textContent=short(day)+' '+t.name;dot.append(label);cluster.append(dot);
+// space 화면: 고른 날까지의 모든 기록을 카테고리별 점 무리로 쌓아 가운데로 모은다.
+const DOT=3.2,STEP=9,GAP=16;
+function clusters(){
+ return groups.map(group=>{
+  const tracks=new Map(trackDots(group).map(t=>[t.id,t])),points=[];
+  for(const [day,ids] of logs)if(day<=selected)for(const id of ids)if(tracks.has(id))
+   for(let n=(entries.get(day+'/'+id)??[]).length;n>0;n--)points.push({day,t:tracks.get(id)});
+  points.sort((p,q)=>p.day.localeCompare(q.day)||p.t.id.localeCompare(q.t.id));
+  return {group,points,r:STEP*Math.sqrt(Math.max(0,points.length-1))+DOT};
+ }).filter(c=>c.points.length).sort((a,b)=>b.points.length-a.points.length);
+}
+// 큰 무리를 가운데 두고, 나머지는 겹치지 않는 가장 가까운 자리에 둔다.
+function pack(list,stretch){
+ const placed=[];
+ for(const c of list){
+  for(let k=0;;k++){
+   const angle=k*.5,far=k*.9;c.x=Math.cos(angle)*far*stretch;c.y=Math.sin(angle)*far/stretch;
+   if(placed.every(o=>Math.hypot(c.x-o.x,c.y-o.y)>=c.r+o.r+GAP))break;
   }
-  field.append(cluster);
- });
+  placed.push(c);
+ }
+ return placed;
+}
+function renderPlot(){
+ const plot=$('plot'),board=plot.parentElement,split=getComputedStyle(plot).position==='absolute',width=Math.max(232,Math.floor(board.clientWidth||760));
+ const base=width<540?240:280;
+ board.style.setProperty('--plot-height',base+'px');
+ const height=split?board.clientHeight:base;
+ plot.setAttribute('viewBox','0 0 '+width+' '+height);
+ const field=svg('g',{'data-gravity-field':''});
+ const list=pack(clusters(),Math.sqrt(Math.min(2,Math.max(.6,width/height))));
+ if(list.length){
+  const lo=k=>Math.min(...list.map(c=>c[k]-c.r)),hi=k=>Math.max(...list.map(c=>c[k]+c.r));
+  const left=lo('x'),right=hi('x'),top=lo('y'),bottom=hi('y');
+  // 기록이 적으면 조금 키우고, 많으면 화면 안에 들어가게 줄인다.
+  const scale=Math.min(1.6,(width-40)/(right-left),(height-40)/(bottom-top));
+  const cx=width/2-(left+right)/2*scale,cy=height/2-(top+bottom)/2*scale;
+  for(const {group,points,x,y} of list){
+   const cluster=svg('g',{'data-category':group.id});
+   points.forEach(({day,t},j)=>{
+    const angle=j*2.399963-.7,far=STEP*Math.sqrt(j);
+    const spot=svg('circle',{cx:cx+(x+Math.cos(angle)*far)*scale,cy:cy+(y+Math.sin(angle)*far)*scale,r:Math.max(1,DOT*scale),fill:t.color,
+      class:'spot'+(day===selected?' current':''),'data-track':t.id,'data-date':day});
+    const label=svg('title',{});label.textContent=short(day)+' '+t.name;spot.append(label);cluster.append(spot);
+   });
+   field.append(cluster);
+  }
+ }
  plot.replaceChildren(field);
 }
 function renderRecord(focus){
- renderDates(focus);const stats=aggregates();renderPlot(stats);renderTotals(stats);
+ renderDates(focus);renderPlot();renderTotals(aggregates());
  const hits=getLogs(selected);
  $('selected').dateTime=selected;$('selected').textContent=fmt(selected,{month:'long',day:'numeric',weekday:'short'});
  const visibleGroups=groups.map(g=>({g,items:trackDots(g).filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
@@ -307,7 +330,7 @@ function jump(offset){
  if(writing||reading)return;
  const next=offset===null?today:shift(center,offset);
  if(next>today)return;
- center=next;selected=next;entries=new Map();logs=new Map();recordsReady=false;void loadRecords({catalog:!groups.length});
+ center=next;selected=next;void loadRecords({catalog:!groups.length});
 }
 $('older').onclick=()=>jump(-7);
 $('newer').onclick=()=>jump(7);

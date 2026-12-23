@@ -55,7 +55,7 @@
 | 카드 | `.ui-card` / `card(title)` |
 | 고르기 칩 | `.ui-chips` `.ui-chip[aria-pressed]` / `chips(items, {selected, onChange})` |
 | 상태 글자·점 | `.ui-status[data-tone]`, `.ui-dot` / `status()`, `dot(color)` |
-| 안내 문구(저장·실패·되돌리기) | `design/notice.js` `createNotice(화면)` — 로고 옆 말풍선. 성공 초록·실패 빨강·되돌리기 하늘색. 불러오는 중·빈 목록 같은 상태 글은 화면 안에 둔다 |
+| 안내 문구(저장·실패·되돌리기) | `design/notice.js` `createNotice(화면)` — 로고 옆 말풍선. 성공 초록·실패 빨강·되돌리기 하늘색. 불러오는 중은 `busy()`로 말풍선에 띄우고 끝나면 `clear()`, 빈 목록 같은 상태 글은 화면 안에 둔다 |
 | 검색·필터·정렬 한 줄 | `.ui-controls`(`app/design/controls.css`) / `controls(searchBox('○○') 또는 summary(), filter().element, sorter([[값, 글]]).element)` |
 | 보기 탭 | `.ui-tabs` `.ui-tab[aria-pressed]` / `chips(…, {tabs:true})` |
 | 체크 토글 | `.ui-toggle[aria-pressed]` / `toggle()` |
