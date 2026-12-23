@@ -10,5 +10,7 @@
 | `functions/timeline-events/index.ts` | 2026-12-20 배포. verify_jwt off, hojin-apps 세션 토큰을 공개 JWKS로 확인 |
 | `migrations/20261222031500_purchase_links_v1.sql` | 2026-12-22 적용. 사람 결정 표 `timeline_silver.link_decisions`, 구매 묶음이 그 결정을 따르게 바꿈, `timeline_gold.purchase_board`·`purchase_candidates`·`purchase_decide` |
 | `functions/purchase-links/index.ts` | 2026-12-22 배포. 구매 연결 화면의 읽기·붙이기·떼기 창구. timeline-events와 같은 확인 방식 |
+| `migrations/20261223053100_connector_dates.sql` | 2026-12-23 적용. 커넥터 탭이 읽는 출처별 마지막 데이터 날짜 함수 |
+| `functions/connector-dates/index.ts` | 2026-12-23 배포. 커넥터 탭의 읽기 창구. monitor-status와 같은 확인 방식 |
 
 적용하면 파일 이름의 버전이 hojin-dw `supabase_migrations.schema_migrations`에 남는다.
