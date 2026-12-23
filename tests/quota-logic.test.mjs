@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {claudeWindow, countdown, resetText, usageDay, usageSpeed, weeklyPieces} from '../admin/features/collection/quota-logic.js';
+import {claudeWindow, countdown, resetText, usageAhead, usageDay, usageSpeed, weeklyPieces} from '../admin/features/collection/quota-logic.js';
 
 const row = (extra = {}) => ({provider:'anthropic', window_minutes:10080, remaining_pct:95.9, severity:'normal', locked_reason:null, ...extra});
 
@@ -133,4 +133,38 @@ test('주간 조각은 이력이 없으면 쓴 양 하나, 안 썼으면 없음'
   assert.deepEqual(weeklyPieces([], reading('23T07:10', 100, week, 10080)), []);
   assert.deepEqual(weeklyPieces([], null), []);
   assert.deepEqual(weeklyPieces([], reading('23T07:10', null, week, 10080)), []);
+});
+
+test('다음 초기화를 알면 지금 점이 그만큼 왼쪽으로 가고, 지난 시각이면 그대로다', () => {
+  const next = Date.parse('2026-12-23T16:00:00Z'); // asOf(14:00Z)에서 두 시간 뒤
+  const now = reading('23T14:00', 70, '2026-12-23T16:00:00Z');
+  const end = day => { const line = day.segments.at(-1); return +line.at(-1).x.toFixed(6); };
+  const day = usageDay([], now, asOf, next);
+  assert.equal(end(day), +(24 / 26).toFixed(6));
+  assert.equal(day.next, true);
+  assert.equal(day.x(next), 1);
+  for (const missing of [null, asOf - 1]) {
+    const plain = usageDay([], now, asOf, missing);
+    assert.equal(end(plain), 1);
+    assert.equal(plain.next, false);
+  }
+});
+
+test('예상은 초기화 때의 %이고, 그 전에 한도에 닿으면 닿는 시각이다', () => {
+  const next = Date.parse('2026-12-23T16:00:00Z');
+  const now = reading('23T14:00', 70, '2026-12-23T16:00:00Z');
+  assert.deepEqual(usageAhead(now, 13, next, asOf), {at:next, used:56, full:false});
+  assert.deepEqual(usageAhead(now, 0, next, asOf), {at:next, used:30, full:false});
+  assert.deepEqual(usageAhead(now, 70, next, asOf), {at:asOf + 3600000, used:100, full:true});
+});
+
+test('초기화 시각이 없거나 지났거나, 막혔거나, 속도를 모르면 예상이 없다', () => {
+  const next = Date.parse('2026-12-23T16:00:00Z');
+  const now = reading('23T14:00', 70, '2026-12-23T16:00:00Z');
+  assert.equal(usageAhead(now, 13, null, asOf), null);
+  assert.equal(usageAhead(now, 13, next, next), null);
+  assert.equal(usageAhead(now, null, next, asOf), null);
+  assert.equal(usageAhead({...now, remaining_pct:0}, 13, next, asOf), null);
+  assert.equal(usageAhead({...now, locked_reason:'x'}, 13, next, asOf), null);
+  assert.equal(usageAhead(null, 13, next, asOf), null);
 });
