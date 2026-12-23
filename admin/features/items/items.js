@@ -1,5 +1,5 @@
 import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, sizeLine, positiveOrNull, haveOf, packCount, unpackPieces, eventText, quickDays, kstStamp, sourceLabel, sourceFacts, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
-import {page, pageHead, card as uiCard, chips, controls, filter, searchBox, sorter, status as uiStatus} from '../../design/ui.js';
+import {page, pageHead, card as uiCard, chips, controls, filter, searchBox, sorter, status as uiStatus, addButton} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -74,7 +74,7 @@ export function mountItems(client) {
 
   const root = page({className:'items-view'});
   // 구매 기록이 없는 물건을 바로 등록. 이름과 종류만 받는다.
-  const addOpen = button('물건 직접 등록');
+  const addOpen = addButton('물건 직접 등록');
   const addForm = el('form', null, 'items-actions items-add');
   addForm.hidden = true;
   const addName = textInput('', 300);
@@ -114,7 +114,10 @@ export function mountItems(client) {
   const list = el('div', null, 'items-list');
   const more = button('더 보기', 'button items-more');
   const body = uiCard(null, {className:'items-body'});
-  body.append(addForm, tabs.element, tools, status, whenBar, list, more);
+  // 카드 첫 줄: 검색·필터·정렬·등록(+). 등록 칸은 그 바로 아래에서 열린다.
+  tools.classList.add('ui-card-top');
+  tools.append(head.actions);
+  body.append(tools, addForm, tabs.element, status, whenBar, list, more);
   root.append(head.element, body);
 
   const run = async op => {
