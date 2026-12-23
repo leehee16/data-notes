@@ -6,7 +6,7 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `index.js` | 등록: `key`(폴더 이름과 같게), `label`(메뉴 이름), `group`(`모으기`·`기록`·`살림`·`글`, 대시보드만 `null`), `order`(메뉴 순서, 겹치지 않게), `href`(주소), `module`(화면 코드를 불러오는 함수), `mount(mod, ctx)` |
+| `index.js` | 등록: `key`(폴더 이름과 같게), `label`(메뉴 이름), `group`(손보는 화면은 `관리`, 보는 화면은 `null`), `order`(메뉴 순서, 겹치지 않게), `href`(주소), `module`(화면 코드를 불러오는 함수), `mount(mod, ctx)` |
 | 화면 코드 | `mount`가 돌려주는 `{element, dispose()}`를 만든다. 다시 보일 때 `show()`, 떠날 때 `leave()`를 둘 수 있다 |
 | `<기능>.css` | 이 화면에만 쓰는 CSS. 빌드가 `admin/workspace.css` 뒤에 메뉴 순서대로 붙인다 |
 
@@ -16,7 +16,7 @@
 
 ## 메뉴
 
-메뉴는 왼쪽 사이드바다(`admin/workspace.js`, `admin/workspace.css`). `group`이 이름표가 되고 `order` 순서로 늘어선다. 좁은 화면(860px 이하)에서는 화면 이름이 적힌 버튼으로 서랍을 연다. 패스키 등록·로그아웃은 메뉴 맨 아래에 있다.
+메뉴는 왼쪽 사이드바다(`admin/workspace.js`, `admin/workspace.css`). 대시보드는 아이콘과 선으로 따로 두고, `group`이 `null`인 화면이 `order` 순서로 그 아래에, `관리` 화면이 이름표 아래에 늘어선다. 좁은 화면(860px 이하)에서는 화면 이름이 적힌 버튼으로 서랍을 연다. 패스키 등록·로그아웃은 메뉴 맨 아래에 있다.
 
 ## 고르는 동작
 

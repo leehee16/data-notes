@@ -34,6 +34,8 @@
 .workspace-main { min-width:0; }
 .workspace-view > .ui-page { margin-top:0; }
 .workspace-nav,.workspace-nav-group,.workspace-account { display:flex; flex-direction:column; align-items:stretch; gap:.125rem; }
+.workspace-nav-line { width:calc(100% - 1.5rem); margin:.5rem .75rem; border:0; border-top:1px solid var(--edge); }
+.workspace-side [data-workspace-view="dashboard"] { gap:.5rem; }
 .workspace-nav-label { margin:.9rem .75rem .25rem; color:var(--quiet); font-size:var(--type-label); }
 .workspace-side .button { justify-content:flex-start; min-height:38px; padding:0 .75rem; background:transparent; font-size:var(--type-small); font-weight:500; }
 .workspace-side .button:hover { background:var(--hover); }

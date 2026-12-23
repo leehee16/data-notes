@@ -9,7 +9,7 @@ const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
 const { url, key } = document.body.dataset;
 const signIn = '/admin/';
-const groups = ['모으기', '기록', '살림', '글'];
+const groups = ['관리'];
 const byKey = new Map(features.map(feature => [feature.key, feature]));
 const hrefOf = name => byKey.get(name)?.href;
 const returnKey = 'data-notes-return-to-workspace-view';
@@ -66,12 +66,12 @@ function dispose(view) {
 let closeDrawer = () => {};
 window.matchMedia?.('(max-width: 53.75rem)').addEventListener('change', () => closeDrawer());
 
-function panelIcon() {
+function icon(shape) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   for (const [name, value] of Object.entries({viewBox:'0 0 24 24', width:'18', height:'18', fill:'none', stroke:'currentColor', 'stroke-width':'2', 'stroke-linecap':'round', 'stroke-linejoin':'round', 'aria-hidden':'true'})) svg.setAttribute(name, value);
   const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', 'M4 4h16v16H4z M9.5 4v16');
+  path.setAttribute('d', shape);
   svg.append(path);
   return svg;
 }
@@ -79,7 +79,7 @@ function buildDrawer(side) {
   const opener = button('');
   opener.className = 'button workspace-menu-button';
   const label = el('span');
-  opener.append(panelIcon(), label);
+  opener.append(icon('M4 4h16v16H4z M9.5 4v16'), label);
   opener.setAttribute('aria-controls', 'workspace-side');
   opener.setAttribute('aria-expanded', 'false');
   const scrim = el('div', null, 'workspace-scrim');
@@ -132,7 +132,10 @@ function requireLogin(remember = true) {
   location.replace(remember ? signIn : signIn + '?signed_out=1');
 }
 
-// 메뉴(왼쪽 사이드바): 묶음 없는 화면(대시보드)을 맨 앞에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
+function gridIcon() {
+  return icon('M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z');
+}
+// 메뉴(왼쪽 사이드바): 대시보드는 아이콘과 선으로 따로 두고, 묶음 없는 화면을 그 아래에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
 function buildNav() {
   const nav = el('nav', null, 'workspace-nav');
   nav.setAttribute('aria-label', '작업공간 메뉴');
@@ -143,7 +146,14 @@ function buildNav() {
     menu.push(a);
     return a;
   };
-  for (const feature of features) if (!feature.group) nav.append(item(feature));
+  for (const feature of features) {
+    if (feature.group) continue;
+    const entry = item(feature);
+    nav.append(entry);
+    if (feature.key !== 'dashboard') continue;
+    entry.prepend(gridIcon());
+    nav.append(el('hr', null, 'workspace-nav-line'));
+  }
   for (const name of groups) {
     const members = features.filter(feature => feature.group === name);
     if (!members.length) continue;
