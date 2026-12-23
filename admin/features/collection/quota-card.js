@@ -1,6 +1,6 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import {createNotice} from '../../design/notice.js';
-import {claudeWindow, resetText, usageSources} from './quota-logic.js';
+import {claudeWindow, countdown, resetText, usageLine, usageSpeed} from './quota-logic.js';
 
 const staleAfter = 60 * 60 * 1000;
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -21,8 +21,9 @@ function isStale(row) {
   const checked = row?.checked_at ? Date.parse(row.checked_at) : NaN;
   return !!row && (!Number.isFinite(checked) || Date.now() - checked >= staleAfter);
 }
-function quotaRing(value) {
-  const ring = el('div', null, 'quota-ring');
+// 막혔을 때는 '남음' 자리에 '막힘'을 두고, 고리를 누르거나 올리면 사유가 뜬다(자리는 그대로).
+function quotaRing(value, locked) {
+  const ring = el(locked ? 'button' : 'div', null, 'quota-ring');
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 60 60');
   svg.setAttribute('aria-hidden', 'true');
@@ -41,43 +42,76 @@ function quotaRing(value) {
     arc.setAttribute('transform', 'rotate(-90 30 30)');
   }
   const label = el('span', value === null ? '—' : `${value}%`, 'quota-value');
-  if (value !== null) label.append(el('small', '남음'));
+  if (locked) label.append(el('small', '막힘'));
+  else if (value !== null) label.append(el('small', '남음'));
   ring.append(svg, label);
+  if (locked) {
+    ring.type = 'button';
+    ring.setAttribute('aria-label', `${value === null ? '' : `${value}% 남음, `}막힘, 사유 ${locked}`);
+    ring.append(el('span', locked, 'quota-reason'));
+    ring.addEventListener('click', () => ring.toggleAttribute('data-open'));
+  }
   return ring;
+}
+// 줄어드는 시계. 보이는 숫자는 초마다, 읽기 프로그램용 말은 분 단위로만 바꾼다.
+function resetClock(value) {
+  const at = value ? Date.parse(value) : NaN;
+  if (!Number.isFinite(at)) return el('p', null, 'quota-note');
+  const line = el('p', null, 'quota-note');
+  const clock = el('span', null, 'quota-clock');
+  clock.setAttribute('aria-hidden', 'true');
+  const spoken = el('span', null, 'quota-sr-only');
+  line.append(clock, spoken);
+  line.tick = () => {
+    clock.textContent = countdown(at);
+    const words = resetText(at);
+    if (spoken.textContent !== words) spoken.textContent = words;
+  };
+  line.tick();
+  return line;
 }
 function quotaWindow(name, {row, remaining, locked, warn}, emptyMessage) {
   const box = el('article', null, 'quota-window');
   const stale = isStale(row);
-  const reset = remaining !== null ? resetText(row.resets_at) : null;
-  box.append(quotaRing(remaining), el('h3', name));
+  box.append(quotaRing(remaining, stale ? null : locked), el('h3', name));
   if (stale) {
     const late = el('p', '갱신 지연', 'quota-note quota-note-warn');
     late.title = `마지막 확인 ${date(row.checked_at)}`;
     box.append(late);
     box.dataset.stale = '';
   } else {
-    if (locked) box.append(el('p', `막힘 · ${locked}`, 'quota-note quota-note-warn'));
-    box.append(el('p', remaining !== null ? reset : emptyMessage === '—' ? null : emptyMessage, 'quota-note'));
+    box.append(row ? resetClock(row.resets_at) : el('p', emptyMessage === '—' ? null : emptyMessage, 'quota-note'));
     if (warn) box.dataset.low = '';
   }
   return box;
 }
-// 이번 주에 쓴 양이 어디서 나왔는지: 막대 하나와 이름표
-function usageShare(sources) {
-  const box = el('div', null, 'quota-usage');
-  const bar = el('div', null, 'quota-usage-bar');
-  bar.setAttribute('aria-hidden', 'true');
-  const list = el('ul', null, 'quota-usage-list');
-  for (const {name, share} of sources) {
-    const part = el('span');
-    part.style.flexGrow = share;
-    bar.append(part);
-    const item = el('li', name);
-    item.append(el('b', `${share}%`));
-    list.append(item);
+// 지금 5시간 창의 사용량 그래프. 왼쪽 끝이 창 시작, 오른쪽 끝이 재설정, 윗선이 한도(100%)다.
+function usageGraph(line, speed) {
+  const box = el('div', null, 'quota-graph');
+  const plot = el('div', null, 'quota-plot');
+  const last = line[line.length - 1];
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `지금 5시간 한도에서 쓴 양, 현재 ${Math.round(last.used * 10) / 10}%`);
+  const points = line.map(({x, used}) => `${(x * 100).toFixed(2)},${(100 - used).toFixed(2)}`);
+  const shape = (d, className) => {
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', className);
+    svg.append(path);
+  };
+  if (points.length > 1) {
+    shape(`M${points.join('L')}L${(last.x * 100).toFixed(2)},100Z`, 'quota-area');
+    shape(`M${points.join('L')}`, 'quota-line');
   }
-  list.setAttribute('aria-label', '이번 주 쓴 곳');
-  box.append(bar, list);
+  const dot = el('span', null, 'quota-dot');
+  dot.style.left = `${last.x * 100}%`;
+  dot.style.top = `${100 - last.used}%`;
+  plot.append(svg, dot);
+  box.append(plot);
+  if (speed !== null) box.append(el('p', `${speed}%/h`, 'quota-speed'));
   return box;
 }
 export function createQuotaCard() {
@@ -93,9 +127,30 @@ export function createQuotaCard() {
   head.append(title, refresh.element);
   element.append(head, grid, status);
   const notice = createNotice(element);
+  let drawn = '';
+  let timer;
+  const tick = () => {
+    for (const line of grid.querySelectorAll('.quota-note')) line.tick?.();
+    timer = setTimeout(tick, 1000 - Date.now() % 1000);
+  };
+  tick();
+  // 열린 사유는 바깥을 누르거나 Esc로 닫는다.
+  const closeReason = event => {
+    if (event.type === 'keydown' && event.key !== 'Escape') return;
+    for (const ring of grid.querySelectorAll('.quota-ring[data-open]')) {
+      if (event.type === 'keydown' || !ring.contains(event.target)) ring.removeAttribute('data-open');
+    }
+  };
+  document.addEventListener('pointerdown', closeReason);
+  document.addEventListener('keydown', closeReason);
 
   return {
     element,
+    dispose() {
+      clearTimeout(timer);
+      document.removeEventListener('pointerdown', closeReason);
+      document.removeEventListener('keydown', closeReason);
+    },
     onRefresh(handler) { refresh.element.addEventListener('click', handler); },
     setBusy(busy) {
       refresh.setBusy(busy);
@@ -105,16 +160,21 @@ export function createQuotaCard() {
       if (message) notice.bad(message); else notice.clear();
       status.textContent = message ? '' : 'Claude 사용량이 갱신되었습니다.';
     },
-    render(rows, emptyMessage) {
+    render(rows, emptyMessage, history = []) {
+      const short = claudeWindow(rows, 300);
       const weekly = claudeWindow(rows, 10080);
-      const sources = usageSources(weekly.row);
+      const line = usageLine(history, short.row);
+      const speed = isStale(short.row) ? null : usageSpeed(history, 300);
+      // 바뀐 게 없으면 다시 그리지 않는다(열린 사유와 초점이 그대로 남게).
+      const next = JSON.stringify([short, weekly, isStale(short.row), isStale(weekly.row), emptyMessage, line, speed]);
+      if (next === drawn) return;
+      drawn = next;
       const windows = el('div', null, 'quota-windows');
       windows.append(
-        quotaWindow('5시간 한도', claudeWindow(rows, 300), emptyMessage),
+        quotaWindow('5시간 한도', short, emptyMessage),
         quotaWindow('주간 한도', weekly, emptyMessage),
       );
-      // 값이 없는 항목은 자리도 두지 않는다.
-      grid.replaceChildren(windows, ...(sources.length ? [usageShare(sources)] : []));
+      grid.replaceChildren(windows, ...(line ? [usageGraph(line, speed)] : []));
     },
   };
 }
