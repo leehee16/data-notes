@@ -1,4 +1,5 @@
 import { card, chips, page, pageHead } from '../../design/ui.js';
+import {createNotice} from '../../design/notice.js';
 
 function el(tag, text, className) {
   const n = document.createElement(tag);
@@ -95,8 +96,7 @@ export function mountParcelTracker(client) {
   // 카드 첫 줄: 운송장 조회와 오른쪽 끝의 새로고침.
   form.append(input, submit, label, head.actions);
 
-  const status = el('p', null, 'parcel-status');
-  status.setAttribute('role', 'status');
+  const notice = createNotice(root), loadNotice = createNotice(root);
   const bar = el('div', null, 'parcel-bar');
   const counts = el('span', null, 'parcel-counts');
   // 보기 탭(전체·휴지통): 공통 탭
@@ -107,15 +107,10 @@ export function mountParcelTracker(client) {
   bar.append(views.element, counts);
   const list = el('div', null, 'parcel-list');
 
-  const undoBar = el('div', null, 'parcel-undo'), undoText = el('span', null, 'parcel-undo-text');
-  undoText.setAttribute('role', 'status');
-  undoBar.append(undoText, button('되돌리기', () => cancelMove()));
-  undoBar.hidden = true;
+  body.append(form, bar, list);
+  root.append(head.element, body);
 
-  body.append(form, status, bar, list);
-  root.append(head.element, body, undoBar);
-
-  function say(text, error = false) { status.textContent = text; status.toggleAttribute('data-error', error); }
+  function say(text, error = false) { if (!text) notice.clear(); else if (error) notice.bad(text); else notice.ok(text); }
   async function call(op) { const r = await op; if (r.error) throw r.error; return r.data; }
 
   // 진행 중·완료·휴지통을 따로 읽는다. 진행 중은 오래돼도 빠지지 않게 모두, 완료와 휴지통은 최근 100개씩.
@@ -157,7 +152,7 @@ export function mountParcelTracker(client) {
       waiting = rows.some(row => !row.deleted_at && (row.state === 'searching' || row.state === 'tracking'));
       draw(force);
     } catch {
-      if (!controller.signal.aborted) say('목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.', true);
+      if (!controller.signal.aborted) loadNotice.bad('목록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
     } finally {
       loading = false;
       head.setBusy(false);
@@ -447,12 +442,11 @@ export function mountParcelTracker(client) {
     pending = move;
     hiddenIds.add(row.id);
     draw(true);
-    undoText.textContent = `${row.number} 송장을 휴지통으로 옮겼습니다.`;
-    undoBar.hidden = false;
+    notice.undo(`${row.number} 송장을 휴지통으로 옮겼습니다.`, cancelMove);
   }
   async function commit(move) {
     clearTimeout(move.timer);
-    if (pending === move) { pending = null; undoBar.hidden = true; }
+    if (pending === move) { pending = null; notice.endUndo(); }
     try {
       await call(client.rpc('parcel_trash', {p_id:move.row.id, p_trash:true}));
     } catch {
@@ -468,7 +462,7 @@ export function mountParcelTracker(client) {
     clearTimeout(move.timer);
     pending = null;
     hiddenIds.delete(move.row.id);
-    undoBar.hidden = true;
+    notice.endUndo();
     draw(true);
   }
   // 되살렸으면 true, 못 했으면 false를 돌려준다.
@@ -519,7 +513,7 @@ export function mountParcelTracker(client) {
           input.value = '';
           say('휴지통에 있던 번호를 되살렸습니다.');
         } else if (!controller.signal.aborted) say('휴지통에 있던 번호를 되살리지 못했습니다. 다시 시도해 주세요.', true);
-      } else say('이미 등록한 번호입니다.');
+      } else notice.info('이미 등록한 번호입니다.');
     } catch {
       if (!controller.signal.aborted) say('번호를 저장하지 못했습니다. 다시 시도해 주세요.', true);
     } finally {

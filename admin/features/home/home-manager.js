@@ -1,5 +1,6 @@
 import { homeTiles } from '../../home-tiles.js';
 import { page, pageHead, card } from '../../design/ui.js';
+import {createNotice} from '../../design/notice.js';
 
 function el(tag, text, className) {
   const n = document.createElement(tag);
@@ -20,6 +21,7 @@ export function mountHomeManager(client) {
   status.setAttribute('role', 'status');
   const list = el('ul', null, 'home-manager-list');
   body.append(status, list);
+  const notice = createNotice(root);
 
   const rows = homeTiles.map(tile => {
     const item = el('li');
@@ -52,15 +54,15 @@ export function mountHomeManager(client) {
     if (error) {
       if (on) pinned.add(tile.key); else pinned.delete(tile.key);
       paint();
-      status.textContent = `${tile.name}을(를) 저장하지 못했어요. 다시 눌러 주세요.`;
+      notice.bad(`${tile.name}을(를) 저장하지 못했어요. 다시 눌러 주세요.`);
     } else {
-      status.textContent = on ? `${tile.name} 고정을 풀었어요.` : `${tile.name}을(를) 메인 홈 맨 위에 고정했어요.`;
+      notice.ok(on ? `${tile.name} 고정을 풀었어요.` : `${tile.name}을(를) 메인 홈 맨 위에 고정했어요.`);
     }
   }
   paint();
   client.from('home_pins').select('tile_key').then(({data, error}) => {
     if (disposed) return;
-    if (error) { status.textContent = '고정 목록을 읽지 못했어요.'; return; }
+    if (error) { status.textContent = ''; notice.bad('고정 목록을 읽지 못했어요.'); return; }
     for (const row of data) pinned.add(row.tile_key);
     paint();
     status.textContent = '고정한 카드는 메인 홈 맨 위에 크게 보여요.';

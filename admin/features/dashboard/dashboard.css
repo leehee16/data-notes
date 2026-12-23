@@ -21,7 +21,6 @@
 /* Workspace dashboard presentation and arrangement controls. */
 .dashboard-layout-toolbar,.dashboard-layout-editor,.dashboard-layout-controls{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .dashboard-layout-toolbar{justify-content:space-between;margin-bottom:.75rem}
-.dashboard-layout-status{min-block-size:1.35em}
 .dashboard-layout-editor{margin-bottom:1rem}
 .dashboard-layout-editor[hidden]{display:none}
 .dashboard-layout-grid{margin-top:0}
@@ -61,4 +60,3 @@
 .dashboard-layout-toolbar > .button { min-height:var(--control-height); padding:.35rem .75rem; background:transparent; color:var(--quiet); font-weight:500; font-size:.82rem; }
 .dashboard-layout-toolbar > .button:hover { color:var(--ink); background:var(--field); }
 .dashboard-layout-toolbar { justify-content:flex-end; margin-bottom:.4rem; }
-.dashboard-layout-status:empty { display:none; }

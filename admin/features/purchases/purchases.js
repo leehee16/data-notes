@@ -1,5 +1,6 @@
 import {el, button, page, pageHead, chips, status as statusLine, card } from '../../design/ui.js';
 import {STATE, addDays, dayHeading, groupByDay, kstDay, kstTime, memberActions, money, paymentText, purchaseTitle, recordLabel} from './purchases-logic.js';
+import {createNotice} from '../../design/notice.js';
 
 // 구매 연결: 날짜별 구매 이벤트에 결제 기록(같은 결제를 알린 다른 출처)과 상품이 붙어 있다.
 // 붙이기·떼기·맞음·되돌리기는 hojin-dw의 사람 결정 표에 남고, 자동 연결보다 앞선다.
@@ -44,6 +45,7 @@ export function mountPurchases(client) {
   const top = el('div', null, 'ui-card-tabs');
   top.append(modes.element, head.actions);
   body.append(top, status.element, list, more);
+  const notice = createNotice(root), loadNotice = createNotice(root);
   root.append(head.element, body);
 
   async function call(body) {
@@ -70,12 +72,13 @@ export function mountPurchases(client) {
       if (signal.aborted) return;
       purchases = body.purchases ?? [];
       render();
+      loadNotice.clear();
       status.set(mode === 'issues'
         ? (purchases.length ? `최근 1년에서 확인할 구매 ${purchases.length}개` : '확인할 구매가 없어요.')
         : `${from} ~ ${today} 구매 ${purchases.length}개`);
       if (keepScroll) window.scrollTo(0, y);
     } catch {
-      if (!signal.aborted) status.set('구매를 불러오지 못했습니다. 새로고침해 주세요.', 'bad');
+      if (!signal.aborted) { status.set(''); loadNotice.bad('구매를 불러오지 못했습니다. 새로고침해 주세요.'); }
     } finally {
       busy = false;
       head.setBusy(false);
@@ -88,10 +91,10 @@ export function mountPurchases(client) {
       await call({op:'decide', action, order_key:orderKey, ...(target ? {target} : {})});
       if (signal.aborted) return;
       await load({keepScroll:true});
-      status.set(`${label}: ${ACTION_DONE[action]}.`, 'ok');
+      notice.ok(`${label}: ${ACTION_DONE[action]}.`);
     } catch {
       if (signal.aborted) return;
-      status.set('저장하지 못했습니다. 다시 시도해 주세요.', 'bad');
+      notice.bad('저장하지 못했습니다. 다시 시도해 주세요.');
       if (control) control.disabled = false;
     }
   }

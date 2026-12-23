@@ -4,6 +4,7 @@
 import { authOptions, isOneTime } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
 import features from './features/registry.js';
+import {createNotice, clearNotice} from './design/notice.js';
 
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
@@ -217,13 +218,14 @@ async function showWorkspace() {
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   if (isOneTime()) note.textContent = '일회용 로그인 · 이 탭에서만 유지';
+  const notice = createNotice(side);
   if (passkey) passkey.onclick = async () => {
     passkey.disabled = true;
     try {
       const result = await client.auth.registerPasskey();
       if (result.error || !result.data) throw Error();
-      note.textContent = '패스키를 등록했습니다.';
-    } catch { note.textContent = '패스키 등록이 완료되지 않았습니다. 다시 시도할 수 있습니다.'; }
+      notice.ok('패스키를 등록했습니다.');
+    } catch { notice.bad('패스키 등록이 완료되지 않았습니다. 다시 시도할 수 있습니다.'); }
     finally { passkey.disabled = false; }
   };
   out.onclick = async () => {
@@ -232,7 +234,7 @@ async function showWorkspace() {
       const {error: signOutError} = await client.auth.signOut({scope:'local'});
       if (signOutError) throw signOutError;
     } catch {
-      note.textContent = '로그아웃에 실패했습니다. 다시 시도해 주세요.';
+      notice.bad('로그아웃에 실패했습니다. 다시 시도해 주세요.');
       out.disabled = false;
     }
   };
@@ -279,6 +281,7 @@ function queryChanged(view, target) {
 function leaveCurrent(next) {
   const view = current;
   current = null;
+  clearNotice();
   if (!view?.instance) return;
   try { view.instance.leave?.(); } catch {}
   const feature = byKey.get(view.key);

@@ -5,6 +5,7 @@
   --ok: #62ce91;
   --warn: #f2bb63;
   --bad: #f07a6a;
+  --info: #7cc8f8;
   /* 분류색 8가지(기록 잔디 팔레트). 출처·카테고리 구분에만 쓴다 */
   --series-green: #9ce38b;
   --series-blue: #67bbff;
@@ -104,3 +105,19 @@
 .ui-page :is(input.control, select.control) { max-width:var(--width-field); }
 .ui-page select.control { width:auto; min-width:min(10rem,100%); }
 .ui-page :is(input.control[name="title"], .clipboard-form) { max-width:var(--width-field-long); }
+
+/* 안내 말풍선(design/notice.js): 로고 옆 손그림 말풍선. 자리를 차지하지 않아 화면이 밀리지 않는다. */
+.masthead .brand-hello { position:relative; }
+.notice { position:absolute; top:50%; left:calc(42px + .7rem); translate:0 -50%; z-index:6; width:max-content; max-width:min(28rem, calc(100vw - 9.5rem)); }
+.notice-loose { position:fixed; top:auto; bottom:max(1rem, env(safe-area-inset-bottom)); left:1rem; translate:none; max-width:calc(100vw - 2rem); }
+.notice-bubble { --notice:var(--accent); position:relative; display:flex; align-items:center; gap:.5rem; padding:.42rem 1rem .46rem 1.55rem; color:var(--notice); font-size:.92rem; font-weight:650; line-height:1.3; letter-spacing:-.01em; transform:rotate(-1deg); }
+.notice-bubble[hidden], .notice-bubble > [hidden] { display:none; }
+.notice-bubble[data-tone="ok"] { --notice:var(--ok); }
+.notice-bubble[data-tone="bad"] { --notice:var(--bad); }
+.notice-bubble[data-tone="undo"] { --notice:var(--info); }
+.notice-bubble > * { position:relative; }
+.notice-bubble > .notice-shape { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.notice-shape path { fill:var(--bg); stroke:var(--notice); stroke-width:2.6px; stroke-linejoin:round; stroke-linecap:round; }
+.notice-check { flex:none; width:1.05rem; height:1.05rem; }
+.notice-text { text-wrap:balance; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; overflow-wrap:anywhere; word-break:keep-all; }
+.notice-undo { flex:none; min-height:var(--control-height); margin:-.6rem 0; padding:0 .15rem; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
