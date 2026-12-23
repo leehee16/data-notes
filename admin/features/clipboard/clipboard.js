@@ -253,7 +253,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
 
   // 보기: 전체(all) · 보관함(archive) · 휴지통(trash) · 휴지통의 보관본(archive-trash)
   // selected: 왼쪽에서 고른 분류. null은 전체, ''은 분류 전
-  let mode = 'all', term = '', categories = [], selected = null, latest = [], categoryDialog, setView = () => {};
+  let mode = 'all', term = '', categories = [], selected = null, latest = [], categoryDialog, manageButton, setView = () => {};
   const detail = quick ? createDetail() : null;
   // 분류는 필터 판 안에서 고른다(보기: 목록·보관함)
   const categoryFilter = quick ? filter({onReset:() => pickCategory(null)}) : null;
@@ -284,12 +284,20 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       views.set(inTrash ? 'trash' : next);
       trashKinds.set(inTrash ? next : 'trash');
       trashKinds.element.hidden = !inTrash;
-      categoryFilter.element.hidden = inTrash;
+      categoryFilter.element.hidden = manageButton.hidden = inTrash;
       categoryFilter.set([]);
       resetList();
       refresh();
     };
-    saved.append(views.element, trashKinds.element, controls(search, categoryFilter.element));
+    // [검색] [필터] [분류]: 분류는 만들기·이름·순서·지우기 창을 연다.
+    const manage = node('button', null, 'ui-tool');
+    manage.type = 'button';
+    manage.setAttribute('aria-haspopup', 'dialog');
+    manage.setAttribute('aria-label', '분류 관리');
+    manage.append(iconPath('ui-icon', 'M4 4h7l9 9-7 7-9-9zM8 8h.01'), '분류');
+    manage.addEventListener('click', () => categoryDialog.open());
+    manageButton = manage;
+    saved.append(views.element, trashKinds.element, controls(search, categoryFilter.element, manage));
   }
   saved.append(scroll);
   if (!quick) {
@@ -306,7 +314,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   const rowTimers = new Map();
   const preview = createRowPreview();
   const linkFiles = createFileLinks(client);
-  let manage;
   function resetList() {
     revision++;
     request?.abort();
@@ -321,12 +328,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     copyMessage.textContent = '';
     loadNotice.clear();
     listStatus.textContent = '';
-  }
-  function link(label, onClick) {
-    const element = node('button', label, 'clipboard-link');
-    element.type = 'button';
-    element.addEventListener('click', onClick);
-    return element;
   }
   const whereOf = row => [row.browser, row.os].filter(Boolean).join(' · ') ||
     (row.source && Object.hasOwn(sourceLabels, row.source) ? sourceLabels[row.source] : '');
@@ -774,10 +775,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     const keyOf = value => value === '*' ? null : value;
     const groups = [{label:'분류', active:selected !== null, onPick:value => pickCategory(keyOf(value)),
       options:categoryTabs(rows, categories, selected).map(tab => ({value:tab.key ?? '*', label:`${tab.name} ${tab.count}`, pressed:tab.key === selected}))}];
-    if (mode === 'all') {
-      manage ??= link('분류 관리', () => { categoryFilter.close(); categoryDialog.open(); });
-      groups.push({label:'', node:manage});
-    }
     categoryFilter.set(groups);
   }
 

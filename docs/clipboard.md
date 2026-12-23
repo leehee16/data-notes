@@ -5,15 +5,22 @@
 - 행 추가(또는 삭제) 후 비공개 clipboard:<user UUID> 채널에 changed 신호를 보낸다. 본문은 WebSocket 메시지에 싣지 않는다. 열린 화면은 신호를 받으면 DB 목록을 다시 조회한다. 첫 실행·재연결·탭 복귀 때도 읽으므로 이벤트 자체를 보관하거나 재생할 필요가 없다.
 - 다음 단계의 iPhone '공유 → Clipboard로 보내기'는 별도 HTTPS 쓰기 경로와 기기별 폐기 가능한 쓰기 전용 토큰이 필요하다. Google/Supabase 로그인 토큰, 관리자 키, URL 쿼리에 본문을 넣지 않는다. 읽음 확인, OS 클립보드 감시, 메시지 브로커는 이 범위에 포함되지 않는다.
 
-## 화면: 왼쪽 분류 목록
+## 화면
 
-클립보드 화면은 왼쪽에 분류 목록(전체, 분류 전, 만든 순서의 분류와 개수)을 두고, 고른 분류의 항목을 오른쪽에 최신순으로 보여 준다. 항목에는 타이틀, 원문, 시간, 적은 곳(브라우저 · OS)이 보이고 '전체'에서는 분류 이름도 적는다. 누르면 원문이 복사된다.
+클립보드 화면은 [검색] [필터] [분류] 한 줄 아래에 항목을 최신순으로 보여 준다. 필터에서 분류(전체, 분류 전, 정한 순서의 분류와 개수)를 고른다. 항목에는 타이틀, 원문, 시간, 적은 곳(브라우저 · OS)이 보이고 '전체'에서는 분류 이름도 적는다. 누르면 원문이 복사된다.
 
 - **수정**(연필): 타이틀·분류·원문을 고친다. `save_clipboard_item` RPC가 마지막으로 읽은 갱신 시각을 비교해 저장한다. 사람이 저장한 항목은 `source='manual'`이라 규칙 정리 작업이 다시 덮지 않는다.
-- **분류 관리**(분류 목록 맨 아래): `clipboard_categories`에 분류를 만들고 지운다. 항목의 분류 값은 `clipboard_item_insights.category`에 key로 둔다. 분류를 지워도 항목은 남고 '분류 전'으로 보인다.
+- **분류**(필터 옆 버튼): 분류를 만들고, 이름을 바꾸고, 끌어서 순서를 정하고, 지운다. 목록은 `clipboard_categories`(key, name, position)이고, 지워도 항목은 남아 '분류 전'으로 보인다.
 - **보관함·휴지통**: 화면 위 글자 버튼. 휴지통 항목은 30일 뒤 `clipboard-housekeeping` 작업이 지운다.
 
-내 메모와 AI 정리 패널은 화면에서 뺐다(2026-12). `clipboard_item_memos`와 AI 결과 테이블은 그대로 남아 있다. 배포 전 `_supabase/migrations/20261222235500_clipboard_categories.sql`을 대상 DB에 적용한다.
+내 메모와 AI 정리 패널은 화면에서 뺐다(2026-12). `clipboard_item_memos`와 AI 결과 테이블은 그대로 남아 있다. 배포 전 `_supabase/migrations/20261222235500_clipboard_categories.sql`과 `20261223133000_clipboard_category_manage.sql`을 대상 DB에 적용한다.
+
+## 자동 분류를 붙일 때
+
+- 항목에는 분류 이름이 아니라 바뀌지 않는 key가 `clipboard_item_insights.category`에 적힌다. 이름과 순서를 바꿔도 항목과 규칙의 연결은 끊기지 않는다.
+- 규칙은 `clipboard_categories.id`를 가리키는 별도 표에 둔다(분류를 지우면 규칙도 함께 지워지게). 분류 표에는 규칙 칸을 섞지 않는다.
+- 무엇이 분류했는지는 `clipboard_item_insights.source`(`manual`·`rules`·`llm`)에 남는다. `manual`은 자동 작업이 덮지 않는다.
+- 규칙 작업은 분류 목록을 코드에 적지 말고 `clipboard_categories`에서 읽는다.
 
 ## 이미지·파일
 
