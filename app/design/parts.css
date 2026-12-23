@@ -4,6 +4,10 @@
   /* 상태색: 좋음·주의·나쁨 세 가지만 */
   --ok: #62ce91;
   --warn: #f2bb63;
+  /* 누르는 반응(검게 들어가며 살짝 눌림). 버튼과 클립보드 Ctrl V 키가 같은 값을 쓴다. */
+  --press-bg: var(--bg);
+  --press-edge: inset 0 0 0 1px var(--quiet);
+  --press-shift: 2px;
   --bad: #f07a6a;
   /* 분류색 8가지(기록 잔디 팔레트). 출처·카테고리 구분에만 쓴다 */
   --series-green: #9ce38b;
@@ -104,3 +108,10 @@
 .ui-page :is(input.control, select.control) { max-width:var(--width-field); }
 .ui-page select.control { width:auto; min-width:min(10rem,100%); }
 .ui-page :is(input.control[name="title"], .clipboard-form) { max-width:var(--width-field-long); }
+
+/* 누르는 반응: 작업공간의 버튼은 모두 같다(대시보드는 그대로). 보기 탭은 글자라서 눌리기만 한다. */
+.ui-page:not(.dashboard-view) :is(.button, .ui-tool, .ui-sort, .ui-option, .ui-chip, .ui-toggle, .ui-pager button) { transition:transform .07s, background-color .07s, box-shadow .07s; }
+.ui-page:not(.dashboard-view) :is(.button, .ui-tool, .ui-sort, .ui-option, .ui-chip, .ui-toggle, .ui-pager button):not(:disabled, [aria-disabled="true"]):active {
+  background:var(--press-bg); color:var(--ink); box-shadow:var(--press-edge); transform:translateY(var(--press-shift));
+}
+.ui-page:not(.dashboard-view) .ui-tab:active { transform:translateY(var(--press-shift)); }
