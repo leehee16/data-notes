@@ -31,9 +31,10 @@
 /* Collection health is independent of remaining model quota.
    관제 화면은 공통 틀(.ui-page·.ui-page-head·.ui-card), 대시보드 카드는 workspace-section 칸을 쓴다. */
 .workspace-section.collection-monitor {
-  width:100%; max-width:40rem; min-width:0; box-sizing:border-box;
-  margin-top:1rem; padding:clamp(.75rem,3vw,1.05rem);
+  width:100%; min-width:0; box-sizing:border-box;
+  margin:0; padding:clamp(.75rem,3vw,1.05rem);
 }
+.workspace-tile .collection-monitor > .workspace-section-head { justify-content:flex-end; }
 .collection-monitor-head { justify-content:space-between; align-items:center; }
 .collection-monitor-head h2 { margin:0; font-size:var(--type-body); }
 .collection-monitor-head h2 a { text-underline-offset:.2em; }
@@ -61,30 +62,35 @@
 
 /* One list for everything collected: name, small source tag, state, last time. */
 .collection-monitor-sources { grid-template-columns:repeat(auto-fill,minmax(15rem,1fr)); }
+.collection-monitor-toolbar { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.75rem; }
+.collection-monitor-toolbar select.control { width:auto; }
+/* 관제 화면: 한 줄에 항목 하나, 칸 맞춤. 좁은 화면에서는 한 항목을 세 줄로 접는다. */
+.collection-monitor-sources.collection-monitor-table { grid-template-columns:minmax(0,1fr); gap:0; }
+.collection-monitor-table .collection-monitor-source {
+  grid-template-columns:minmax(0,1.6fr) 6rem 8.5rem minmax(0,2fr) 6rem;
+  column-gap:.75rem; padding:.55rem 0;
+}
+.collection-monitor-table .collection-monitor-state { text-align:start; }
+.collection-monitor-table .collection-monitor-last { grid-column:auto; }
+.collection-monitor-origin,.collection-monitor-every { justify-self:start; font-size:var(--type-small); color:var(--quiet); }
+.collection-monitor-error { grid-column:1 / -1; font-size:var(--type-small); color:var(--bad); overflow-wrap:anywhere; }
+.collection-monitor-table .collection-monitor-columns { border-top:0; color:var(--quiet); font-size:var(--type-label); }
+@media (max-width:640px) {
+  .collection-monitor-table .collection-monitor-columns { display:none; }
+  .collection-monitor-table .collection-monitor-source { grid-template-columns:minmax(0,1fr) auto; }
+  .collection-monitor-table .collection-monitor-name { grid-area:1 / 1; }
+  .collection-monitor-table .collection-monitor-state { grid-area:1 / 2; text-align:right; }
+  .collection-monitor-table .collection-monitor-origin { grid-area:2 / 1; }
+  .collection-monitor-table .collection-monitor-every { grid-area:2 / 2; justify-self:end; }
+  .collection-monitor-table .collection-monitor-last { grid-area:3 / 1 / auto / -1; }
+}
 .collection-monitor-name { display:flex; align-items:baseline; flex-wrap:wrap; gap:.2rem .45rem; min-width:0; }
 .collection-monitor-tag {
   font-size:var(--type-label); line-height:1.4; padding:0 .4rem; border-radius:var(--radius-pill); color:var(--quiet);
   border:1px solid var(--edge); white-space:nowrap;
 }
-.collection-monitor-open {
-  padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:var(--type-small); font-weight:600; line-height:inherit; text-align:start;
-  cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb,var(--quiet) 50%,transparent); text-underline-offset:.2em;
-}
-.collection-monitor-open::after { content:''; position:absolute; inset:0; }
-.collection-monitor-source { position:relative; }
-.collection-monitor-open[aria-pressed=true] { text-decoration-color:var(--ink); }
-.collection-monitor-open:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
 .collection-monitor-state[data-state='ok'] { color:var(--ok); }
 .collection-monitor-state:is([data-state='failed']) { color:var(--bad); }
-.collection-monitor-detail:not(:empty) { margin-top:.75rem; padding-top:.5rem; border-top:1px solid var(--line); overflow-wrap:anywhere; }
-.collection-monitor-detail h3 { margin:.3rem 0; font-size:var(--type-body); }
-.collection-monitor-detail h4 { margin:.9rem 0 .3rem; font-size:var(--type-small); }
-.collection-monitor-detail p { margin:.2rem 0; font-size:var(--type-small); }
-.collection-monitor-detail details { margin:.35rem 0; font-size:var(--type-small); }
-.collection-monitor-detail summary { cursor:pointer; min-height:32px; display:flex; align-items:center; }
-.collection-monitor-detail details ul { margin:.25rem 0; padding-inline-start:1.1rem; color:var(--quiet); }
-.collection-monitor-detail details p { color:var(--quiet); }
-.pipeline-runs { list-style:none; margin:0; padding:0; }
 .dashboard-layout-cell .collection-monitor-last { display:none; }
 
 /* 수집 흐름: 원천 → fact 정제 → 활용. 상태는 화살표 색으로 보인다. 좁은 화면에서는 가로로 밀어 본다. */
