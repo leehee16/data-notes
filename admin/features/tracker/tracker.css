@@ -66,17 +66,20 @@
 .record-garden .groups{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
 .record-garden .group{min-width:0;display:grid;grid-template-columns:5.5rem minmax(0,1fr);align-items:center;gap:8px}
 .record-garden .group h3{color:var(--quiet);font-weight:500;overflow-wrap:anywhere}
-.record-garden .track-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(12rem,calc(50% - 3px)),1fr));gap:6px;padding:5px 0}
-.record-garden .track{min-width:0}
-.record-garden .track{min-height:43px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:5px 7px 5px 10px}
-.record-garden .track,.record-garden .track-name{display:flex;align-items:center;gap:8px}
-.record-garden .track .track-name{flex:1}
-.record-garden .track-text{display:grid;min-width:0}
-.record-garden .track-total{font-size:var(--type-label);font-variant-numeric:tabular-nums;color:var(--quiet)}
-.record-garden .track-total:empty{display:none}
+:is(.record-garden,.tracker-today) .track-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(12rem,calc(50% - 3px)),1fr));gap:6px;padding:5px 0}
+:is(.record-garden,.tracker-today) .track{min-width:0}
+:is(.record-garden,.tracker-today) .track{min-height:43px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:5px 7px 5px 10px}
+:is(.record-garden,.tracker-today) .track,:is(.record-garden,.tracker-today) .track-name{display:flex;align-items:center;gap:8px}
+:is(.record-garden,.tracker-today) .track .track-name{flex:1}
+:is(.record-garden,.tracker-today) .track-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0}
+:is(.record-garden,.tracker-today) .track-total{font-size:var(--type-label);font-variant-numeric:tabular-nums;color:var(--quiet)}
+:is(.record-garden,.tracker-today) .track-total:empty{display:none}
 .record-garden .unit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .record-garden .tree-child .track-name{flex-wrap:wrap}
-.record-garden .track-name{min-width:0;font-size:var(--type-small);overflow-wrap:anywhere}
+/* 대시보드의 오늘 체크: 같은 트래커 칸을 쓴다. */
+.tracker-today .ui-toggle{font:inherit;cursor:pointer}
+.tracker-today .ui-toggle:disabled{cursor:default}
+:is(.record-garden,.tracker-today) .track-name{min-width:0;font-size:var(--type-small);overflow-wrap:anywhere}
 .record-garden .status{position:absolute;clip-path:inset(50%);white-space:nowrap}
 .record-garden .manager-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
 .record-garden .manager-head p{margin-top:4px}

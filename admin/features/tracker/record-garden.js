@@ -1,5 +1,6 @@
 import {page,pageHead} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
+import {colorKeys,pickColor,shade,trackChip,trackerPalette} from './today-checks.js';
 
 export function mountRecordGarden(client,initialTracker){
 const root=page({width:'wide',className:'record-garden'});
@@ -7,10 +8,7 @@ root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-recor
 
 root.prepend(pageHead('기록 잔디').element);
 const $=id=>root.querySelector('#rg-'+id);
-const colorKeys=['green','blue','violet','orange','pink','teal','red','slate'];
-// 색 값은 공통 부품(design/parts.css)의 --series-* 토큰에서 읽는다. 저장되는 값은 그대로 hex.
-const rootStyle=getComputedStyle(document.documentElement);
-const palette=['#9ce38b','#67bbff','#d1a6ff','#ffb37d','#ff9aca','#64dbca','#f28e8e','#a5b4c6'].map((fallback,i)=>{const v=rootStyle.getPropertyValue('--series-'+colorKeys[i]).trim();return /^#[0-9a-f]{6}$/i.test(v)?v:fallback});
+const palette=trackerPalette();
 let groups=[];
 const dateFmt=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 const getDate=()=>{const p=Object.fromEntries(dateFmt.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
@@ -33,13 +31,12 @@ async function readAll(makePage){
  }
  return items;
 }
-function pickColor(key,index=0){const i=colorKeys.indexOf(key);return palette[i>-1?i:index%palette.length]}
 async function loadCatalog(){
  const [roots,children]=await Promise.all([
   readAll(()=>client.from('trackers').select('id,name,color,parent_tracker_id').is('parent_tracker_id',null).order('name').order('id')),
   readAll(()=>client.from('tracker_categories').select('id,tracker_id,name,archived_at,unit,unit_price').order('name').order('id')),
  ]);
- groups=roots.map((g,index)=>({id:g.id,name:g.name,color:pickColor(g.color,index),tracks:[]}));
+ groups=roots.map((g,index)=>({id:g.id,name:g.name,color:pickColor(palette,g.color,index),tracks:[]}));
  const byId=new Map(groups.map(g=>[g.id,g]));
  for(const row of children)byId.get(row.tracker_id)?.tracks.push({id:row.id,name:row.name,archived:Boolean(row.archived_at),unit:row.unit??'',size:row.unit_price??1});
  if(!expanded.size&&groups.length)expanded.add(initialTracker&&byId.has(initialTracker)?initialTracker:groups[0].id);
@@ -86,15 +83,6 @@ async function write(work,after){
 const validGroups=()=>groups.filter(g=>!g.archived);
 const validTracks=g=>g.tracks.filter(t=>!t.archived);
 const getLogs=d=>logs.get(d)||new Set();
-const shade=(color,index)=>{
- if(!/^#[0-9a-f]{6}$/i.test(color))color=palette[0];
- const amount=[0,.27,-.18,.42,-.27,.13][index%6];
- const target=amount>=0?255:0;
- return '#'+[1,3,5].map(n=>{
-  const v=parseInt(color.slice(n,n+2),16);
-  return Math.round(v+(target-v)*Math.abs(amount)).toString(16).padStart(2,'0');
- }).join('');
-};
 const trackDots=g=>g.tracks.map((t,i)=>({...t,color:shade(g.color,i)}));
 const all=()=>groups.flatMap(trackDots);
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
@@ -199,25 +187,22 @@ function renderRecord(focus){
  $('checks').replaceChildren(...(visibleGroups.length?visibleGroups.map(({g,items})=>{
    const box=make('section',null,'group'),rows=make('div',null,'track-list');box.append(make('h3',g.name),rows);
    for(const t of items){
-     const row=make('div',null,'track'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name+(g.archived||t.archived?' · 보관됨':''),'track-text'));
-     const date=selected;
+     const date=selected,closed=g.archived||t.archived;
      const saved=entries.get(date+'/'+t.id)??[];
      const manual=saved.filter(r=>!r.source_id);
-     const sum=saved.reduce((total,r)=>total+(r.amount??1),0); // + 한 번의 규모. 예전 기록은 1.
-     const total=make('span',saved.length?sum.toLocaleString('ko-KR')+(t.unit??''):'','track-total');
-     const closed=g.archived||t.archived;
-     const step=(sign,label,off,work)=>{
-       const action=button(sign,t.name+label,()=>{
+     const {row,minus,plus}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit},saved);
+     const step=(action,off,work)=>{
+       action.addEventListener('click',()=>{
          if(writing||reading||!recordsReady)return;
          action.disabled=true;
-         void write(work,async()=>{await loadRecords();if(selected===date)renderRecord(t.id+sign)}).finally(()=>{if(action.isConnected)action.disabled=off||reading||!recordsReady});
-       },'ui-toggle');
-       action.dataset.key=t.id+sign;action.disabled=off||reading||!recordsReady;return action;
+         void write(work,async()=>{await loadRecords();if(selected===date)renderRecord(action.dataset.key)}).finally(()=>{if(action.isConnected)action.disabled=off||reading||!recordsReady});
+       });
+       action.dataset.key=t.id+action.textContent;action.disabled=off||reading||!recordsReady;
      };
      // −는 손으로 넣은 마지막 한 번만 뺀다. 누를 때의 규모를 기록에 남겨 나중에 규모를 바꿔도 지난 기록은 그대로다.
-     const minus=step('−',' 한 번 빼기',!manual.length,async()=>check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
-     const plus=step('+',' 한 번 더하기',closed,async()=>check(await client.from('tracker_entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount:t.size??1}).abortSignal(signal)));
-     name.lastChild.append(total);row.append(name,minus,plus);rows.append(row);
+     step(minus,!manual.length,async()=>check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
+     step(plus,closed,async()=>check(await client.from('tracker_entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount:t.size??1}).abortSignal(signal)));
+     rows.append(row);
    }
    return box;
  }):[empty]));
