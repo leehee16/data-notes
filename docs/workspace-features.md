@@ -6,13 +6,17 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `index.js` | 등록: `key`(폴더 이름과 같게), `label`(메뉴 이름), `group`(`모으기`·`기록`·`살림`·`글`, 대시보드만 `null`), `order`(메뉴 순서, 겹치지 않게), `href`(주소), `module`(화면 코드를 불러오는 함수), `mount(mod, ctx)` |
+| `index.js` | 등록: `key`(폴더 이름과 같게), `label`(메뉴 이름), `group`(손보는 화면은 `관리`, 보는 화면은 `null`), `order`(메뉴 순서, 겹치지 않게), `href`(주소), `module`(화면 코드를 불러오는 함수), `mount(mod, ctx)` |
 | 화면 코드 | `mount`가 돌려주는 `{element, dispose()}`를 만든다. 다시 보일 때 `show()`, 떠날 때 `leave()`를 둘 수 있다 |
 | `<기능>.css` | 이 화면에만 쓰는 CSS. 빌드가 `admin/workspace.css` 뒤에 메뉴 순서대로 붙인다 |
 
 `index.js`는 다른 파일을 바로 불러오지 않는다(`module`이 함수). 그래서 빌드와 테스트가 Node에서 등록 정보만 읽을 수 있다.
 
 `ctx`에는 `client`, `owner`, `params`(지금 주소의 쿼리), `hrefOf(key)`(다른 화면 주소), `features`(등록된 기능 목록), `label`이 들어 있다.
+
+## 메뉴
+
+메뉴는 왼쪽 사이드바다(`admin/workspace.js`, `admin/workspace.css`). 대시보드는 아이콘과 선으로 따로 두고, `group`이 `null`인 화면이 `order` 순서로 그 아래에, `관리` 화면이 이름표 아래에 늘어선다. 좁은 화면(860px 이하)에서는 화면 이름이 적힌 버튼으로 서랍을 연다. 패스키 등록·로그아웃은 메뉴 맨 아래에 있다.
 
 ## 고르는 동작
 
@@ -40,7 +44,8 @@
 | 상태색 | `--ok`(좋음), `--warn`(주의), `--bad`(나쁨) |
 | 분류색 | `--series-green`·`blue`·`violet`·`orange`·`pink`·`teal`·`red`·`slate`(기록 잔디 팔레트) |
 | 글자 4단계 | `--type-page`(화면 제목), `--type-body`(본문), `--type-small`(작게), `--type-label`(꼬리표) |
-| 폭 | `--width-page`(메뉴 줄과 같은 `--shell-width` 72rem) 하나. `--width-narrow`·`--width-wide`는 같은 값을 가리키는 예전 이름 |
+| 입력칸 폭 | `--width-field`(한 줄 입력·고르기 22rem), `--width-field-long`(제목·붙여넣기 36rem). `.ui-page` 안 `.control`에 저절로 걸린다 |
+| 폭 | `--width-page`(`--shell-width` 72rem) 하나. `--width-narrow`·`--width-wide`는 같은 값을 가리키는 예전 이름 |
 | 선·눌림 | `--line`, `--edge`, `--active-surface`, 카드 모서리 `--radius-card` |
 
 | 부품 | 클래스 / 함수 |

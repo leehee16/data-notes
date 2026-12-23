@@ -1,10 +1,7 @@
-/* 작업공간 틀(메뉴·더보기·공통 칸)만 둔다. 화면별 CSS는 admin/features/<기능>/<기능>.css에 두고, 빌드가 이 파일 뒤에 메뉴 순서대로 붙인다. */
+/* 작업공간 틀(사이드바 메뉴·공통 칸)만 둔다. 화면별 CSS는 admin/features/<기능>/<기능>.css에 두고, 빌드가 이 파일 뒤에 메뉴 순서대로 붙인다. */
 @import './design/parts.css';
-.personal-workspace { padding-block: clamp(1.5rem, 4vw, 4rem) 4rem; }
-.workspace-top,.workspace-section-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.75rem; }
-.workspace-top h1 { margin:0; font-size:clamp(2rem,6vw,4rem); }
-.workspace-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
-.workspace-actions .button { min-height:44px; }
+.personal-workspace { padding-block: clamp(1rem, 2vw, 2rem) 4rem; }
+.workspace-section-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.75rem; }
 .workspace-section {
   width:min(100%,21rem);
   box-sizing:border-box;
@@ -17,17 +14,6 @@
 .quota-sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .workspace-note:empty { display:none; }
 
-.workspace-top { flex-direction:column; align-items:stretch; gap:clamp(1rem,3vw,2rem); }
-.workspace-top > .workspace-actions { justify-content:space-between; align-items:start; }
-.workspace-top > .workspace-actions > .button { font-size:.8rem; }
-.workspace-nav { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem; }
-.workspace-nav .button { padding-inline:.85rem; }
-.workspace-nav .button[aria-current="page"] { background:var(--ink); color:var(--bg); }
-/* 메뉴 묶음(모으기·기록·살림·글): 묶음 사이에 옅은 세로줄 */
-.workspace-nav-group { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem; padding-inline-start:.6rem; border-inline-start:1px solid color-mix(in srgb,var(--quiet) 30%,transparent); }
-@media (max-width: 740px) {
-  .workspace-nav .button { padding-inline:.6rem; font-size:.8rem; } }
-
 .list-pager {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
   gap:.65rem; margin:1rem 0 .35rem;
@@ -39,13 +25,32 @@
 .swipe-page-list { touch-action:pan-y pinch-zoom; scroll-margin-top:1rem; }
 .workspace-empty { color:var(--quiet); font-size:.85rem; }
 
-/* 상단: 메뉴 + 더보기 하나 */
-.workspace-more { position:relative; }
-.workspace-more > summary { list-style:none; min-height:44px; font-size:.8rem; }
-.workspace-more > summary::-webkit-details-marker { display:none; }
-.workspace-more-menu {
-  position:absolute; inset-inline-end:0; top:calc(100% + .35rem); z-index:5;
-  display:grid; gap:.35rem; min-width:9rem; padding:.45rem;
-  background:var(--panel); border:1px solid color-mix(in srgb,var(--quiet) 30%,transparent); border-radius:var(--radius-control);
+/* 왼쪽 사이드바 + 본문. 본문 첫 줄은 메뉴 첫 줄과 높이를 맞춘다. */
+.workspace-shell { display:grid; grid-template-columns:11.5rem minmax(0,1fr); gap:1.25rem; align-items:start; }
+.workspace-side {
+  position:sticky; top:calc(var(--header-offset, 5rem) + .5rem); box-sizing:border-box;
+  max-height:calc(100dvh - var(--header-offset, 5rem) - 1rem); overflow-y:auto; scrollbar-width:thin;
 }
-.workspace-more-menu .button { width:100%; justify-content:flex-start; font-size:.85rem; }
+.workspace-main { min-width:0; }
+.workspace-view > .ui-page { margin-top:0; }
+.workspace-nav,.workspace-nav-group,.workspace-account { display:flex; flex-direction:column; align-items:stretch; gap:.125rem; }
+.workspace-nav-line { width:calc(100% - 1.5rem); margin:.5rem .75rem; border:0; border-top:1px solid var(--edge); }
+.workspace-side [data-workspace-view="dashboard"] { gap:.5rem; }
+.workspace-nav-label { margin:.9rem .75rem .25rem; color:var(--quiet); font-size:var(--type-label); }
+.workspace-side .button { justify-content:flex-start; min-height:38px; padding:0 .75rem; background:transparent; font-size:var(--type-small); font-weight:500; }
+.workspace-side .button:hover { background:var(--hover); }
+.workspace-side .button[aria-current="page"] { background:var(--ink); color:var(--bg); font-weight:700; }
+.workspace-account { margin-top:.9rem; padding-top:.6rem; border-top:1px solid var(--line); }
+.workspace-account .button { color:var(--quiet); }
+.workspace-menu-button,.workspace-scrim { display:none; }
+@media (pointer:coarse) { .workspace-side .button { min-height:44px; } }
+
+/* 좁은 화면: 사이드바는 버튼으로 여는 서랍 */
+@media (max-width: 53.75rem) {
+  .workspace-shell { display:block; }
+  .workspace-menu-button { display:inline-flex; gap:.5rem; margin-bottom:.75rem; }
+  .workspace-side { display:none; position:fixed; inset:0 auto 0 0; z-index:31; width:min(16rem,82vw); max-height:none; padding:.75rem .6rem 1.5rem; background:var(--panel); overscroll-behavior:contain; }
+  .workspace-side .button { min-height:44px; }
+  [data-menu-open] > .workspace-side { display:block; }
+  [data-menu-open] > .workspace-scrim { display:block; position:fixed; inset:0; z-index:30; background:var(--scrim); }
+}
