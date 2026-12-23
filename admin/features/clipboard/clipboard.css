@@ -42,7 +42,6 @@
 }
 .clipboard-message[data-kind="error"], .clipboard-copy-message[data-error] { color:var(--warn); }
 .clipboard-saved { min-width:0; }
-.clipboard-updated { font-size:var(--type-label); color:var(--quiet); white-space:nowrap; font-variant-numeric:tabular-nums; }
 .clipboard-scroll { min-width:0; max-block-size:12rem; overflow:auto; scrollbar-width:thin; }
 .clipboard-quick .clipboard-scroll { max-block-size:none; overflow:visible; }
 .clipboard-all { display:inline-flex; align-items:center; min-height:44px; margin-inline:.6rem; font-size:var(--type-label); color:var(--quiet); }
@@ -182,12 +181,10 @@
   .clipboard-quick .clipboard-row-meta > .clipboard-source { flex:none; max-width:100%; }
 }
 
-/* 클립보드 화면 첫 줄: [붙여넣기] [입력칸] [마지막 갱신 · 새로고침] */
+/* 클립보드 화면 첫 줄: [붙여넣기] [입력칸] [새로고침] */
 .clipboard-quick .clipboard-card > .workspace-section-head { display:flex; flex-wrap:nowrap; align-items:flex-start; gap:.6rem; }
 .clipboard-quick .clipboard-card > .workspace-section-head > .clipboard-form { flex:1 1 0; width:0; max-width:none; border-radius:22px; }
 .clipboard-quick .clipboard-form .clipboard-input { field-sizing:content; max-height:9rem; border-radius:22px; }
-/* 휴대폰: 입력칸 자리를 위해 갱신 시각은 숨긴다(새로고침은 남는다). */
-@media (max-width:40rem) { .clipboard-quick .clipboard-updated { display:none; } }
 
 /* 붙여넣기 버튼: 다른 버튼(.button)과 같은 모양. Ctrl = 테두리 하이라이트, V = 일반 버튼처럼 눌림, 저장되면 초록 체크. */
 .clipboard-paste.button { flex:none; display:inline-grid; place-items:center; min-width:5rem; font-size:var(--type-label); }
