@@ -36,6 +36,8 @@ export function trackChip({name,color,unit},saved){
  const sum=saved.reduce((total,r)=>total+(r.amount??1),0);
  text.append(make('span',saved.length?sum.toLocaleString('ko-KR')+unit:'','track-total'));
  const minus=sign('−',name+' 한 번 빼기'),plus=sign('+',name+' 한 번 더하기');
+ // 규모가 얼마든 그날 입력이 있으면 +를 '했음' 체크와 같은 초록으로 보인다.
+ if(saved.length)plus.classList.add('track-on');
  row.append(minus,plus);
  return {row,minus,plus};
 }
