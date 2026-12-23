@@ -22,18 +22,15 @@ const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.
 export const daysSince=(last,day)=>last?Math.round((Date.parse(day)-Date.parse(last))/86400000):null;
 
 // 트래커 한 칸. 단위가 있으면 이름 옆에 그날 합계와 − + (+ 한 번은 규모만큼, 예전 기록은 1).
-// 단위가 없으면 '했음/안 함' 체크 하나. since를 주면 이름 칸 오른쪽 끝에 D+며칠을 보인다(대시보드 카드는 주지 않는다).
-export function trackChip({name,color,unit,since},saved){
+// 단위가 없으면 '했음/안 함' 체크 하나.
+export function trackChip({name,color,unit},saved){
  const row=make('div',null,'track'),head=make('span',null,'track-name'),text=make('span',null,'track-text'),dot=make('span',null,'ui-dot');
  dot.style.setProperty('--dot',color);dot.setAttribute('aria-hidden','true');
  text.append(make('span',name));
  head.append(dot,text);
  const sign=(txt,label)=>{const b=make('button',txt,'ui-toggle');b.type='button';b.setAttribute('aria-label',label);return b};
  row.append(head);
- const ago=since==null?null:make('span','D+'+since,'track-since');
- if(ago)ago.title='마지막 기록 후 '+since+'일';
  if(!unit){
-  if(ago)text.append(ago);
   const done=sign(saved.length?'✓':'',name+' 했음');
   done.classList.add('track-done');done.setAttribute('aria-pressed',String(saved.length>0));
   row.append(done);
@@ -41,7 +38,6 @@ export function trackChip({name,color,unit,since},saved){
  }
  const sum=saved.reduce((total,r)=>total+(r.amount??1),0);
  text.append(make('span',saved.length?sum.toLocaleString('ko-KR')+unit:'','track-total'));
- if(ago)text.append(ago);
  const minus=sign('−',name+' 한 번 빼기'),plus=sign('+',name+' 한 번 더하기');
  // 규모가 얼마든 그날 입력이 있으면 +를 '했음' 체크와 같은 초록으로 보인다.
  if(saved.length)plus.classList.add('track-on');

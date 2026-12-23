@@ -85,12 +85,6 @@ const validTracks=g=>g.tracks.filter(t=>!t.archived);
 const getLogs=d=>logs.get(d)||new Set();
 const trackDots=g=>g.tracks.map((t,i)=>({...t,color:shade(g.color,i)}));
 const all=()=>groups.flatMap(trackDots);
-// 트래커마다 마지막으로 기록한 날. 고른 날짜와 상관없이 오늘까지의 모든 기록에서 찾는다.
-function lastDays(){
- const last=new Map();
- for(const [day,ids] of logs)for(const id of ids)if(!(last.get(id)>=day))last.set(id,day);
- return last;
-}
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 const dot=t=>{const d=make('span',null,'ui-dot');d.style.setProperty('--dot',t.color);d.setAttribute('aria-hidden','true');return d};
 const button=(txt,label,fn,cl)=>{const b=make('button',txt,cl);b.type='button';if(label)b.setAttribute('aria-label',label);b.addEventListener('click',fn);return b};
@@ -115,20 +109,22 @@ function aggregates(){
  const start=shift(selected,-6), groupsWithStats=[];
  for(const group of groups){
   const tracks=trackDots(group), lookup=new Map(tracks.map(t=>[t.id,t]));
-  const points=[];const days=new Set();
+  const points=[];const days=new Set();let last;
   for(const [day,ids] of logs){
+   // 마지막 기록일은 집계 기간과 상관없이 오늘까지의 모든 기록에서 찾는다.
+   if(!(last>=day)&&[...ids].some(id=>lookup.has(id)))last=day;
    if(day<start||day>selected)continue;
    for(const id of ids)if(lookup.has(id)){for(const _ of entries.get(day+'/'+id)??[])points.push({day,t:lookup.get(id)});days.add(day)}
   }
-  if(!group.archived||points.length)groupsWithStats.push({group,points,days:days.size});
+  if(!group.archived||points.length)groupsWithStats.push({group,points,days:days.size,since:daysSince(last,today)});
  }
  return groupsWithStats;
 }
 function renderTotals(stats){
  $('totals-range').textContent=short(shift(selected,-6))+' – '+short(selected);
- const rows=stats.map(({group,points,days})=>{
+ const rows=stats.map(({group,points,days,since})=>{
   const li=make('li',null,'category-total');li.dataset.category=group.id;
-  li.append(dot(group),make('strong',group.name),make('small','기록 '+days+'일 · 체크 '+points.length+'개'));
+  li.append(dot(group),make('strong',group.name),make('small','기록 '+days+'일 · 체크 '+points.length+'개'+(since==null?'':' · D+'+since)));
   return li;
  });
  if(!rows.length)rows.push(make('li','카테고리를 추가하면 이곳에 집계됩니다.','muted'));
@@ -186,7 +182,7 @@ function renderPlot(){
 }
 function renderRecord(focus){
  renderDates(focus);renderPlot();renderTotals(aggregates());
- const hits=getLogs(selected),last=lastDays();
+ const hits=getLogs(selected);
  $('selected').dateTime=selected;$('selected').textContent=fmt(selected,{month:'long',day:'numeric',weekday:'short'});
  const visibleGroups=groups.map(g=>({g,items:trackDots(g).filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
  const empty=make('p',recordsReady?'트래커 없음':'','muted');
@@ -196,7 +192,7 @@ function renderRecord(focus){
      const date=selected,closed=g.archived||t.archived;
      const saved=entries.get(date+'/'+t.id)??[];
      const manual=saved.filter(r=>!r.source_id);
-     const {row,minus,plus,done}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit,since:closed?null:daysSince(last.get(t.id),today)},saved);
+     const {row,minus,plus,done}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit},saved);
      const step=(action,sign,off,work)=>{
        action.addEventListener('click',()=>{
          if(writing||reading||!recordsReady)return;

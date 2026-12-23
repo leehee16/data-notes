@@ -74,8 +74,6 @@
 :is(.record-garden,.tracker-today) .track-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0}
 :is(.record-garden,.tracker-today) .track-total{font-size:var(--type-label);font-variant-numeric:tabular-nums;color:var(--quiet)}
 :is(.record-garden,.tracker-today) .track-total:empty{display:none}
-.record-garden .track-text{flex:1}
-.record-garden .track-since{margin-inline-start:auto;font-size:var(--type-label);font-variant-numeric:tabular-nums;color:var(--quiet)}
 .record-garden .unit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .record-garden .tree-child .track-name{flex-wrap:wrap}
 :is(.record-garden,.tracker-today) :is(.track-done[aria-pressed="true"],.track-on){color:var(--ok);border-color:var(--ok)}
@@ -103,7 +101,7 @@
 .record-garden .archive-row+.archive-row{border-top:1px solid var(--line)}
 .record-garden .tree-empty{padding:6px 10px}
 .record-garden .category-totals{display:grid;gap:12px}
-.record-garden .category-totals ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr));gap:6px}
+.record-garden .category-totals ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:6px}
 .record-garden .category-total{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0;background:var(--field)}
 .record-garden .category-total strong{font-size:var(--type-small);overflow-wrap:anywhere}
 .record-garden .category-total small{color:var(--quiet);font-size:var(--type-small);margin-inline-start:auto;white-space:nowrap}
