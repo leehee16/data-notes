@@ -1,4 +1,4 @@
-// 데이터 수집 관제 화면과, 대시보드에 올리는 모델 한도·관제 요약 카드.
+// 데이터 수집 관제 화면과, 대시보드에 올리는 Claude 사용량·관제 요약 카드.
 import { readPipelineStatus } from './pipeline-monitor.js';
 import { pipelineCollectionSources } from './collection-sources.js';
 import { readDbMonitorRows } from './db-monitor.js';
@@ -19,7 +19,7 @@ function quotaReader(client) {
     const timeout = setTimeout(() => request.abort(), 10000);
     try {
       return await client.from('model_quota_latest')
-        .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at')
+        .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at,severity,locked_reason,usage_breakdown,scoped_limits')
         .abortSignal(request.signal);
     } finally {
       clearTimeout(timeout);
@@ -132,7 +132,7 @@ export function mountCollection({client, owner, params}) {
   }};
 }
 
-// 대시보드 카드: 모델 한도와 데이터 수집 관제 요약(각 한 칸). 한 번 읽어 두 카드에 같이 그린다.
+// 대시보드 카드: Claude 사용량와 데이터 수집 관제 요약(각 한 칸). 한 번 읽어 두 카드에 같이 그린다.
 export function dashboardWidgets({client, owner, hrefOf}) {
   let alive = true;
   let refreshing = false;
@@ -187,7 +187,7 @@ export function dashboardWidgets({client, owner, hrefOf}) {
   void load();
   return {
     widgets:[
-      {key:'quota', order:10, name:'모델 한도', element:card.element, tile:true},
+      {key:'quota', order:10, name:'Claude 사용량', element:card.element, tile:true},
       {key:'collection', order:30, name:'데이터 수집 관제', element:summary.element, tile:true},
     ],
     dispose() {
