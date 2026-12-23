@@ -29,12 +29,12 @@ function quotaReader(client) {
   return {read, abort() { quotaRequest?.abort(); }};
 }
 
-// 지금 5시간 창의 Claude 한도 이력(그래프·사용 속도). 못 읽으면 그래프가 지금 값만으로 그려진다.
+// 최근 24시간 그래프와 사용 속도에 쓰는 Claude 5시간 한도 이력(왼쪽 끝을 잇도록 한 시간 더). 못 읽으면 그래프가 지금 값만으로 그려진다.
 async function readQuotaHistory(client, signal) {
   try {
     const {data, error} = await client.from('model_quota_history')
       .select('window_minutes,remaining_pct,resets_at,checked_at').eq('provider', 'anthropic').eq('window_minutes', 300)
-      .gte('checked_at', new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString())
+      .gte('checked_at', new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString())
       .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(10000)]));
     return error ? [] : data ?? [];
   } catch { return []; }
@@ -152,12 +152,12 @@ export function dashboardWidgets({client, owner, hrefOf}) {
   const card = createQuotaCard();
   const summary = createCollectionMonitor({description:'', href:hrefOf('collection')});
   let pipelineRows = [], dbRows = [];
-  let rows = [], history = [];
+  let rows = [], history = [], readAt = Date.now();
   let loaded = false;
   let hadError = false;
   let busy = true;
   const render = () => {
-    card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—', history);
+    card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—', history, readAt);
     summary.render([...modelCollectionSources(rows, loaded, busy), ...pipelineRows, ...dbRows], {loaded, busy, failed:hadError});
   };
   render();
@@ -178,6 +178,7 @@ export function dashboardWidgets({client, owner, hrefOf}) {
       if (readError) throw readError;
       rows = data ?? [];
       history = recent;
+      readAt = Date.now();
       loaded = true;
       feedback = '';
     } catch {
