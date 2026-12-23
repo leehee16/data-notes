@@ -28,7 +28,7 @@ export function mountPurchases(client) {
   const root = page({className:'purchases-view'});
   const head = pageHead('구매 연결', {note:'날짜별 구매에 결제 기록과 상품이 붙어 있어요. 잘못 묶인 건 떼고, 빠진 결제는 붙여요.', onRefresh:() => load()});
   const modes = chips([{value:'issues', label:'확인할 것'}, {value:'all', label:'날짜별 전부'}], {
-    selected:mode, label:'보기', onChange:value => {
+    selected:mode, label:'보기', tabs:true, onChange:value => {
       mode = value;
       from = addDays(today, -((mode === 'issues' ? ISSUE_DAYS : WINDOW_DAYS) - 1));
       load();

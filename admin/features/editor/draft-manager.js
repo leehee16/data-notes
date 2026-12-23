@@ -1,5 +1,5 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
-import { controls, fillPicker, picker, searchBox } from '../../design/ui.js';
+import { chips, controls, filter, searchBox, sorter } from '../../design/ui.js';
 import { matchesWords, searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 
@@ -27,10 +27,7 @@ function field(caption, control) {
   label.append(title, control);
   return label;
 }
-function setChoices(control, label, values) {
-  const unique = [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
-  fillPicker(control, [['', label], ...unique.map(v => [v,v])]);
-}
+const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
 export function mountDraftManager(client, owner, openDraft, head) {
@@ -39,12 +36,11 @@ export function mountDraftManager(client, owner, openDraft, head) {
   const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','임시글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
-  const tabs = el('div', null, 'ui-chips draft-manager-tabs');
-  tabs.setAttribute('role','group');
-  tabs.setAttribute('aria-label','글 상태');
-  const activeTab = button('임시글','ui-chip');
-  const trashTab = button('휴지통','ui-chip');
-  tabs.append(activeTab, trashTab);
+  const views = chips([{value:'active', label:'임시글'}, {value:'trash', label:'휴지통'}],
+    {label:'글 상태', tabs:true, onChange:value => switchTo(value === 'trash')});
+  const tabs = views.element;
+  const activeTab = tabs.querySelector('[data-value="active"]');
+  const trashTab = tabs.querySelector('[data-value="trash"]');
   const create = el('a','+','button button-primary draft-create');
   create.href = '/admin/?view=new';
   create.setAttribute('aria-label','새 글');
@@ -54,10 +50,10 @@ export function mountDraftManager(client, owner, openDraft, head) {
   toolbar.append(tabs);
 
   const search = searchBox('글');
-  const category = picker('주제');
-  const topic = picker('태그');
-  const sort = picker('정렬', [['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
-  const filters = controls(search, category, topic, sort);
+  let category = '', topic = '';
+  const picks = filter({onReset:() => { category = topic = ''; reset(); }});
+  const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
+  const filters = controls(search, picks.element, sort.element);
 
   const status = el('p',null,'status draft-manager-status');
   status.setAttribute('role','status');
@@ -233,17 +229,23 @@ export function mountDraftManager(client, owner, openDraft, head) {
     const activeCount = items.filter(item => !item.trashed_at).length;
     activeTab.textContent = '임시글 ' + (loaded ? activeCount : '');
     trashTab.textContent = '휴지통 ' + (loaded ? items.length-activeCount : '');
-    activeTab.setAttribute('aria-pressed', String(!trash));
-    trashTab.setAttribute('aria-pressed', String(trash));
+    views.set(trash ? 'trash' : 'active');
     const group = items.filter(item => Boolean(item.trashed_at) === trash);
-    setChoices(category,'모든 주제',group.map(item=>item.category));
-    setChoices(topic,'모든 태그',group.flatMap(item=>item.topics ?? []));
+    const categories = unique(group.map(item=>item.category)), topics = unique(group.flatMap(item=>item.topics ?? []));
+    // 고치거나 옮겨서 없어진 주제·태그를 고른 채로 두지 않는다
+    if (loaded && !categories.includes(category)) category = '';
+    if (loaded && !topics.includes(topic)) topic = '';
+    const options = (values, chosen) => ['', ...values].map(value => ({value, label:value || '전체', pressed:value === chosen}));
+    picks.set([
+      {label:'주제', active:Boolean(category), options:options(categories, category), onPick:value => { category = value; reset(); }},
+      {label:'태그', active:Boolean(topic), options:options(topics, topic), onPick:value => { topic = value; reset(); }},
+    ]);
     const words = searchWords(search.value);
     const filtered = group.filter(item => matchesWords([item.title,item.category,...(item.topics ?? [])], words) &&
-      (!category.value || item.category === category.value) && (!topic.value || item.topics?.includes(topic.value)));
-    const byDate = row => sort.value === 'created' ? row.created_at :
+      (!category || item.category === category) && (!topic || item.topics?.includes(topic)));
+    const byDate = row => sort.select.value === 'created' ? row.created_at :
       (trash && row.trashed_at) || row.updated_at || row.created_at;
-    filtered.sort((a,b) => sort.value === 'title' ? a.title.localeCompare(b.title,'ko') :
+    filtered.sort((a,b) => sort.select.value === 'title' ? a.title.localeCompare(b.title,'ko') :
       new Date(byDate(b)) - new Date(byDate(a)) || a.id.localeCompare(b.id));
     summary.textContent = loaded ? filtered.length + '개' : '';
     empty.hidden = !loaded || filtered.length > 0;
@@ -261,14 +263,12 @@ export function mountDraftManager(client, owner, openDraft, head) {
     status.textContent = '';
     trash = next;
     // 휴지통에서는 첫 정렬이 실제로 휴지통으로 옮긴 순서라 이름도 그렇게 보인다.
-    sort.options[0].textContent = trash ? '최근 휴지통 이동순' : '최근 수정순';
-    category.value = topic.value = '';
+    sort.select.options[0].textContent = trash ? '최근 휴지통 이동순' : '최근 수정순';
+    category = topic = '';
     reset();
   }
-  activeTab.onclick = () => switchTo(false);
-  trashTab.onclick = () => switchTo(true);
   search.oninput = reset;
-  for (const filter of [category,topic,sort]) filter.onchange = reset;
+  sort.select.onchange = reset;
 
   async function refresh() {
     if (disposed) return false;

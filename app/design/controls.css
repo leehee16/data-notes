@@ -1,11 +1,40 @@
-/* 검색·필터·정렬 줄. 순서는 검색 → 필터 → 정렬. 작업공간과 공개 '전체 글'이 같이 쓴다(theme.css가 불러온다). */
-.ui-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.5rem 0; }
-.ui-controls > :is(.control, .button) { height:var(--control-height); padding-block:0; }
-.ui-controls > .control { width:auto; flex:0 1 auto; min-width:0; }
-.ui-controls > input.control.ui-search { flex:1 1 14rem; max-width:var(--width-field, 22rem); }
-.ui-controls > select.control.ui-select { min-width:8rem; max-width:100%; }
-.ui-controls > input.control[type="month"] { min-width:9.5rem; }
-@media (max-width:40rem) {
-  .ui-controls > input.control.ui-search { flex-basis:100%; max-width:100%; }
-  .ui-controls > :is(select.control.ui-select, input.control[type="month"], .button) { flex:1 1 8rem; }
+/* 검색·필터·정렬 한 줄: [검색 또는 건수] [필터] [정렬]. 작업공간과 공개 '전체 글'이 같이 쓴다(theme.css가 불러온다). */
+.ui-controls { display:flex; align-items:center; gap:.4rem; min-width:0; margin:.5rem 0; }
+.ui-controls > input.control.ui-search { flex:1 1 0; width:0; min-width:0; max-width:none; height:var(--control-height); padding-block:0; }
+.ui-summary { flex:1 1 0; min-width:0; overflow:hidden; color:var(--quiet); font-size:.85rem; white-space:nowrap; text-overflow:ellipsis; }
+.ui-filter { flex:none; display:flex; }
+.ui-filter[hidden] { display:none; }
+.ui-tool, .ui-sort {
+  box-sizing:border-box; flex:none; display:inline-flex; align-items:center; gap:.4rem; height:var(--control-height); padding:0 .7rem;
+  border:0; border-radius:var(--radius-control); background:var(--field); color:var(--ink);
+  font:inherit; font-size:.85rem; font-weight:600; white-space:nowrap; cursor:pointer;
 }
+.ui-tool:hover, .ui-sort:hover { background:var(--hover); }
+.ui-sort:focus-within { outline:2px solid var(--focus); outline-offset:3px; }
+.ui-sort select { appearance:none; field-sizing:content; height:100%; padding:0; border:0; outline:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.ui-sort option { background:var(--field); }
+.ui-icon { flex:none; inline-size:1rem; block-size:1rem; }
+.ui-badge { display:inline-grid; place-items:center; min-width:1.15rem; height:1.15rem; padding:0 .25rem; border-radius:999px; background:var(--ink); color:var(--bg); font-size:.72rem; }
+.ui-badge[hidden] { display:none; }
+
+/* 필터 판: 좁은 화면은 아래에서 올라오고, 넓은 화면은 가운데에 뜬다. */
+.ui-sheet {
+  box-sizing:border-box; width:min(30rem, 100vw); max-width:100vw; max-height:80dvh; margin:auto auto 0; padding:0; overflow:auto;
+  border:1px solid var(--hover); border-radius:1.25rem 1.25rem 0 0; background:var(--panel); color:var(--ink); text-align:start;
+}
+.ui-sheet::backdrop { background:#0009; }
+.ui-sheet-body { padding:1rem 1.1rem 1.1rem; }
+.ui-sheet section + section { margin-top:.9rem; }
+.ui-sheet h3 { margin:0 0 .45rem; color:var(--quiet); font-size:.75rem; font-weight:600; letter-spacing:0; }
+.ui-sheet-options { display:flex; flex-wrap:wrap; gap:.4rem; }
+.ui-sheet input.control { width:auto; max-width:100%; }
+.ui-option { min-height:40px; padding:0 .85rem; border:1px solid var(--hover); border-radius:999px; background:transparent; color:var(--ink); font:inherit; font-size:.85rem; cursor:pointer; }
+.ui-option:hover { background:var(--hover); }
+.ui-option[aria-pressed="true"] { border-color:var(--ink); background:var(--ink); color:var(--bg); font-weight:650; }
+.ui-option[data-multi][aria-pressed="true"]::after { content:" ✓"; }
+.ui-option:disabled { opacity:.45; cursor:default; }
+.ui-sheet-foot { display:flex; align-items:center; justify-content:space-between; margin-top:1.1rem; }
+.ui-text { min-height:44px; padding:0; border:0; background:transparent; color:var(--quiet); font:inherit; font-size:.85rem; cursor:pointer; }
+.ui-text:hover { color:var(--ink); }
+@media (pointer:coarse) { .ui-option { min-height:44px; } }
+@media (min-width:40rem) { .ui-sheet { margin:auto; border-radius:1.25rem; } }

@@ -102,31 +102,13 @@
 .clipboard-row .clipboard-copy { flex:1; width:auto; }
 .clipboard-hover-preview { pointer-events:none; overflow:hidden; }
 
-/* 보기 줄: 목록·보관함·휴지통 칩(공통 ui-chip). '분류 관리'는 작은 글자 버튼 */
-.clipboard-viewbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem; margin-top:.3rem; }
 .clipboard-link {
   min-height:44px; padding:0 .55rem; border:0; border-radius:var(--radius-control);
   background:transparent; color:var(--quiet); font:inherit; font-size:var(--type-label); cursor:pointer;
 }
 .clipboard-link:hover,.clipboard-link:focus-visible { color:var(--ink); }
-
-/* 왼쪽 분류 목록 + 항목 */
 .clipboard-quick .clipboard-body { margin-top:.25rem; }
-.clipboard-quick .clipboard-body:has(> .clipboard-side) {
-  display:grid; grid-template-columns:clamp(5.75rem,22%,11rem) minmax(0,1fr); gap:clamp(.4rem,2vw,1rem); align-items:start;
-}
 .clipboard-main { min-width:0; }
-.clipboard-side { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
-.clipboard-side-item {
-  display:flex; align-items:center; justify-content:space-between; gap:.35rem; min-height:44px; padding:.45rem .6rem;
-  border:0; border-radius:var(--radius-control); background:transparent; color:var(--quiet);
-  font:inherit; font-size:var(--type-small); text-align:start; cursor:pointer;
-}
-.clipboard-side-item:hover { background:var(--hover); color:var(--ink); }
-.clipboard-side-item[aria-current="true"] { background:var(--active-surface); color:var(--ink); font-weight:650; }
-.clipboard-side-name { min-width:0; overflow-wrap:anywhere; }
-.clipboard-side-count { font-size:var(--type-label); font-weight:400; font-variant-numeric:tabular-nums; }
-.clipboard-side > .clipboard-link { margin-top:.35rem; text-align:start; border-top:1px solid var(--line); border-radius:0; }
 
 /* 목록 한 줄: 타이틀 → 원문 → 시각·적은 곳 */
 .clipboard-title {
