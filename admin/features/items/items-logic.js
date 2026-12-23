@@ -1,3 +1,4 @@
+import { matchesWords, searchWords } from '../../search.js';
 // 물건 대장 화면의 계산만 모은 곳(브라우저와 node 시험에서 같이 씀).
 export const SOURCE_LABEL = new Map([
   ['coupang_api', '쿠팡'], ['naverpay_order', '네이버페이'], ['mail_order', '메일 주문'], ['taobao', '타오바오'], ['manual', '직접'],
@@ -158,12 +159,9 @@ export function defaultKind(group) {
 export function matches(group, query, source, category = 'all') {
   if (source && source !== 'all' && !group.sources.includes(source)) return false;
   if (category && category !== 'all' && (group.product?.category ?? '') !== category) return false;
-  const q = (query || '').trim().toLowerCase();
-  if (!q) return true;
   // 묶음 안 모든 줄의 옵션(이전 구매 옵션 포함)도 찾는다.
-  return [group.name, group.detail, ...group.rows.map(r => r.platform || ''), ...group.rows.map(r => r.product_detail || ''),
-    ...(group.options ?? []).map(o => o.detail), ...productText(group.product)]
-    .some(t => String(t).toLowerCase().includes(q));
+  return matchesWords([group.name, group.detail, ...group.rows.map(r => r.platform || ''), ...group.rows.map(r => r.product_detail || ''),
+    ...(group.options ?? []).map(o => o.detail), ...productText(group.product)], searchWords(query));
 }
 
 // 데이터가 어디서 왔는지: 쇼핑몰 이름 + 받은 방식(주문 내역 / 주문 메일 / 주문 파일).
@@ -246,7 +244,7 @@ export function kstStamp(at) {
   return day ? `${day} ${kstTime.format(new Date(Date.parse(at)))}` : '';
 }
 // 시간순 정렬: newest(최신순) / oldest(오래된 순). 날짜 없는 것은 늘 맨 뒤.
-export const SORTS = [['newest', '최신순'], ['oldest', '오래된 순']];
+export const SORTS = [['newest', '최신순'], ['oldest', '오래된순']];
 export function sortByTime(list, timeOf, order = 'newest') {
   const t = x => { const v = Date.parse(timeOf(x) ?? ''); return Number.isFinite(v) ? v : null; };
   return [...list].sort((a, b) => {
@@ -265,10 +263,7 @@ export function itemTab(item) {
 export function itemMatches(item, product, query, category = 'all', have = 'all') {
   if (category && category !== 'all' && (product?.category ?? '') !== category) return false;
   if (have && have !== 'all' && itemTab(item) !== have) return false;
-  const q = (query || '').trim().toLowerCase();
-  if (!q) return true;
-  return [item.name, item.gone_reason, item.note, ...(item.tags ?? []), ...productText(product)]
-    .some(t => String(t ?? '').toLowerCase().includes(q));
+  return matchesWords([item.name, item.gone_reason, item.note, ...(item.tags ?? []), ...productText(product)], searchWords(query));
 }
 
 // 조사 기록: 제품마다 가장 최근 것 하나.

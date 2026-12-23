@@ -1,6 +1,7 @@
 @import './design/tokens.css';
 @import './design/primitives.css';
 @import './design/motion.css';
+@import './design/controls.css';
 
 * { box-sizing: border-box; }
 /* 스크롤: 내용이 짧아도 스크롤 칸을 늘 두어, 스크롤이 생기고 없어질 때 화면이 좌우로 밀리지 않게. 막대는 얇은 무채색. */
@@ -88,7 +89,8 @@ footer { justify-content: space-between; }
 footer a { color: var(--quiet); font-size: var(--type-meta); padding-block: .7rem; }
 small, .post p, footer { color: var(--quiet); }
 footer { margin-top: clamp(2rem,5vw,4rem); padding-bottom: 1.5rem; font-size: .86rem; }
-.archive { display: grid; grid-template-columns: minmax(13rem,16rem) minmax(0,1fr); align-items: start; gap: 2rem; }
+/* 전체 글: 작업공간과 같은 검색·필터·정렬 줄을 목록 위에 둔다. */
+.archive > form.surface { margin: 0 0 1rem; padding: .75rem; }
 .archive [role=status] { margin-top: 0; }
 .post { margin-bottom: .7rem; }.post a { font-size: clamp(1.2rem,2.3vw,1.7rem); font-weight: 730; }.post p { margin: .55rem 0; }
 .reading { max-width: var(--article-width); margin: clamp(1.5rem,5vw,4rem) auto; font-size: var(--type-reading); line-height: var(--leading-reading); }
@@ -114,8 +116,7 @@ footer { margin-top: clamp(2rem,5vw,4rem); padding-bottom: 1.5rem; font-size: .8
  .menu-slot { grid-column:2; grid-row:1; }
  /* 휴대폰: 펼쳐지는 칸은 헤더 아래 가로 가득. 위쪽이라 키보드에 가리지 않는다. */
  .greeting { max-width: 11rem; }
- .archive,.admin-main:has(#login:not([hidden])) { display:block; }
- .archive form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }.archive label { margin:0; }.archive form label:first-child,.archive form button { grid-column:1/-1; }
+ .admin-main:has(#login:not([hidden])) { display:block; }
  .archive [role=status] { margin:1rem 0 .55rem; }
  .admin-main { padding-block:1.5rem; }.admin-main #login button,.admin-main input { min-height:var(--touch-height); }
 }

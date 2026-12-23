@@ -69,6 +69,40 @@ export function chips(items, {selected, onChange, label, scroll = false} = {}) {
   return {element, set, get value() { return current; }};
 }
 
+// 검색·필터·정렬: controls(검색칸, …필터, 정렬) 순서로 한 줄에 놓는다. 모양은 controls.css.
+export function searchBox(subject) {
+  const element = el('input', null, 'control ui-search');
+  element.type = 'search';
+  element.placeholder = subject + ' 검색';
+  element.setAttribute('aria-label', subject + ' 검색');
+  return element;
+}
+
+// 고르기: choices = [[value, label]]. 다시 채워도 고른 값이 남아 있으면 지킨다.
+export function fillPicker(element, choices) {
+  const current = element.value;
+  element.replaceChildren(...choices.map(([value, label]) => {
+    const node = el('option', label);
+    node.value = value;
+    return node;
+  }));
+  if (choices.some(([value]) => value === current)) element.value = current;
+}
+
+export function picker(label, choices = [], {value} = {}) {
+  const element = el('select', null, 'control ui-select');
+  element.setAttribute('aria-label', label);
+  fillPicker(element, choices);
+  if (value !== undefined) element.value = value;
+  return element;
+}
+
+export function controls(...nodes) {
+  const element = el('div', null, 'ui-controls');
+  element.append(...nodes);
+  return element;
+}
+
 // 상태 글자: tone은 'ok' | 'warn' | 'bad' | 없음
 export function status(text = '', tone) {
   const element = el('p', text, 'ui-status');

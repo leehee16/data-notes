@@ -1,5 +1,5 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
-import { page, pageHead, card } from '../../design/ui.js';
+import {page, pageHead, card, controls, fillPicker, picker} from '../../design/ui.js';
 import { runNames, stateText, orderByLatest, sortRows, filterRows, sortChoices, stateChoices } from './collection-sources.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {
@@ -35,30 +35,13 @@ function headerRow() {
   return row;
 }
 
-function picker(name, choices, onChange) {
-  const select = el('select', null, 'control');
-  select.setAttribute('aria-label', name);
-  const fill = list => {
-    const value = select.value;
-    select.replaceChildren(...list.map(([key, label]) => {
-      const option = el('option', name + ': ' + label);
-      option.value = key;
-      return option;
-    }));
-    if (list.some(([key]) => key === value)) select.value = value;
-  };
-  fill(choices);
-  select.addEventListener('change', onChange);
-  return {select, fill};
-}
-
 // Every collected source in one list: AI usage written by n8n and every job in
 // pipeline_inventory, whatever its source.
 export function createCollectionMonitor({description, href}) {
   const sources = el('ul', null, 'collection-monitor-sources');
   const status = el('p', null, 'collection-monitor-feedback');
   status.setAttribute('role', 'status');
-  let element, body, setBusy, controls = null, shown = null, refreshHandlers = [];
+  let element, body, setBusy, picks = null, shown = null, refreshHandlers = [];
   if (href) {
     // 대시보드 카드: 대시보드 칸 모양(workspace-section)을 그대로 쓴다.
     element = el('section', null, 'workspace-section collection-monitor');
@@ -83,13 +66,12 @@ export function createCollectionMonitor({description, href}) {
     head.heading.id = 'collection-monitor-title';
     element.setAttribute('aria-labelledby', head.heading.id);
     body = card(null, {className:'collection-monitor-card'});
-    const sort = picker('정렬', sortChoices, () => draw());
-    const origin = picker('출처', [['','전체']], () => draw());
-    const state = picker('상태', stateChoices, () => draw());
-    const toolbar = el('div', null, 'collection-monitor-toolbar');
-    toolbar.append(sort.select, origin.select, state.select);
-    controls = {sort, origin, state, seen:''};
-    body.append(toolbar, sources, status);
+    const origin = picker('출처', [['','모든 출처']]);
+    const state = picker('상태', stateChoices);
+    const sort = picker('정렬', sortChoices);
+    for (const select of [origin, state, sort]) select.addEventListener('change', () => draw());
+    picks = {origin, state, sort, seen:''};
+    body.append(controls(origin, state, sort), sources, status);
     element.append(head.element, body);
     setBusy = head.setBusy;
   }
@@ -106,14 +88,14 @@ export function createCollectionMonitor({description, href}) {
   }
   // 대시보드 카드는 최신 갱신순, 관제 화면은 고른 정렬·필터대로.
   function visibleRows(rows) {
-    if (!controls) return orderByLatest(rows);
+    if (!picks) return orderByLatest(rows);
     const names = [...new Set(rows.map(row => row.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
     // 출처가 달라졌을 때만 다시 채워, 열어 둔 고르기가 닫히지 않게 한다.
-    if (names.length && names.join() !== controls.seen) {
-      controls.seen = names.join();
-      controls.origin.fill([['','전체'], ...names.map(name => [name, name])]);
+    if (names.length && names.join() !== picks.seen) {
+      picks.seen = names.join();
+      fillPicker(picks.origin, [['','모든 출처'], ...names.map(name => [name, name])]);
     }
-    return sortRows(filterRows(rows, {source:controls.origin.select.value, state:controls.state.select.value}), controls.sort.select.value);
+    return sortRows(filterRows(rows, {source:picks.origin.value, state:picks.state.value}), picks.sort.value);
   }
   function draw() {
     if (!shown) return;

@@ -1,7 +1,7 @@
-import { categoryOf, categoryTabs, rowsIn, loadCategories, loadInsights, uncategorized } from './clipboard-data.js';
+import { categoryKeys, categoryOf, categoryTabs, rowsIn, rowsInAll, loadCategories, loadInsights, uncategorized } from './clipboard-data.js';
 import { createCategoryDialog } from './clipboard-categories.js';
 import { createRefreshButton } from '../../design/refresh-button.js';
-import { pageHead } from '../../design/ui.js';
+import { chips, controls, pageHead, searchBox } from '../../design/ui.js';
 
 const bytes = new TextEncoder();
 const time = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Seoul'});
@@ -24,6 +24,7 @@ const updatedTime = new Intl.DateTimeFormat('ko-KR', {
 const dashboardPageSize = 20;
 // 클립보드 화면은 분류별로 골라 볼 수 있게 한 번에 읽음
 const screenLimit = 500;
+const archiveColumns = 'id,clipboard_item_id,content,created_at,archived_at,source,browser,os,kind';
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
 const itemColumns = 'id,content,created_at,source,browser,os,updated_at,deleted_at';
@@ -234,10 +235,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   let mode = 'all', term = '', categories = [], selected = null, latest = [], categoryDialog, setView = () => {};
   const detail = quick ? createDetail() : null;
   if (quick) {
-    const search = node('input', null, 'control clipboard-search');
-    search.type = 'search';
-    search.placeholder = '검색';
-    search.setAttribute('aria-label', '클립보드 검색');
+    const search = searchBox('클립보드');
     search.maxLength = 200;
     search.addEventListener('input', () => {
       const next = search.value.trim();
@@ -246,14 +244,14 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       resetList();
       searchTimer = setTimeout(() => { searchTimer = null; refresh(); }, 240);
     });
-    const viewName = node('h2', null, 'clipboard-view-name');
-    const back = link('← 전체', () => setView('all'));
-    const archiveLink = link('보관함', () => setView('archive'));
-    const trashLink = link('휴지통', () => setView('trash'));
-    const originalTrash = link('원문', () => setView('trash'));
-    const archiveTrash = link('보관본', () => setView('archive-trash'));
+    // 보기 칩: 목록·보관함·휴지통. 휴지통 안에서는 원문·보관본을 한 번 더 고른다.
+    const views = chips([{value:'all', label:'목록'}, {value:'archive', label:'보관함'}, {value:'trash', label:'휴지통'}],
+      {label:'클립보드 보기', onChange:value => setView(value)});
+    const trashKinds = chips([{value:'trash', label:'원문'}, {value:'archive-trash', label:'보관본'}],
+      {label:'휴지통 보기', onChange:value => setView(value)});
+    trashKinds.element.hidden = true;
     const bar = node('div', null, 'clipboard-viewbar');
-    bar.append(back, viewName, originalTrash, archiveTrash, archiveLink, trashLink);
+    bar.append(views.element, trashKinds.element);
     categoryDialog = createCategoryDialog(client, {getCategories:() => categories, onChange:async () => {
       categories = await loadCategories(client, AbortSignal.timeout(10000));
       refresh();
@@ -262,17 +260,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       mode = next;
       selected = null;
       const inTrash = next === 'trash' || next === 'archive-trash';
-      back.hidden = viewName.hidden = next === 'all';
-      viewName.textContent = inTrash ? '휴지통' : next === 'archive' ? '보관함' : '';
-      originalTrash.hidden = archiveTrash.hidden = !inTrash;
-      originalTrash.setAttribute('aria-pressed', String(next === 'trash'));
-      archiveTrash.setAttribute('aria-pressed', String(next === 'archive-trash'));
-      archiveLink.hidden = trashLink.hidden = next !== 'all';
+      views.set(inTrash ? 'trash' : next);
+      trashKinds.set(inTrash ? next : 'trash');
+      trashKinds.element.hidden = !inTrash;
       resetList();
       refresh();
     };
-    back.hidden = viewName.hidden = originalTrash.hidden = archiveTrash.hidden = true;
-    saved.append(search, bar);
+    saved.append(bar, controls(search));
   }
   saved.append(scroll);
   if (!quick) {
@@ -795,10 +789,30 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     }
     return rows;
   }
+  // 띄어 쓴 단어가 모두 있는 항목. 단어마다 DB 검색을 하고, 분류 이름이 맞는 항목을 더한다.
+  async function searchRows(view, search, signal) {
+    const max = screenLimit;
+    const words = search.split(/\s+/).filter(Boolean).slice(0, 8);
+    const keys = words.map(word => categoryKeys(word, categories));
+    const itemId = row => view === 'archive' || view === 'archive-trash' ? row.clipboard_item_id : row.id;
+    // 분류 이름은 DB 검색에 없어서, 맞는 분류가 있으면 이 보기의 목록을 읽어 분류를 붙여 본다.
+    let listed = [], insights = new Map();
+    if (keys.some(found => found.length)) {
+      listed = await readRows(view, '', signal);
+      insights = await loadInsights(client, listed.map(itemId), signal);
+    }
+    const lists = await Promise.all(words.map(async (word, index) => {
+      const hits = await (view === 'archive-trash'
+        ? readChunks('clipboard_archive_trash_page', {p_term:word}, max, signal)
+        : readChunks('search_clipboard_items', {p_view:view, p_term:word}, max, signal));
+      return [...hits, ...listed.filter(row => keys[index].includes(insights.get(itemId(row))?.category))];
+    }));
+    return rowsInAll(lists, view === 'archive' ? 'archived_at' : view === 'all' ? 'created_at' : 'deleted_at');
+  }
   async function readRows(view, search, signal) {
     const max = quick ? screenLimit : dashboardPageSize;
-    if (view === 'archive-trash') return readChunks('clipboard_archive_trash_page', {p_term:search}, max, signal);
-    if (search) return readChunks('search_clipboard_items', {p_view:view, p_term:search}, max, signal);
+    if (search) return searchRows(view, search, signal);
+    if (view === 'archive-trash') return readChunks('clipboard_archive_trash_page', {p_term:''}, max, signal);
     const archived = view === 'archive';
     const orderColumn = archived ? 'archived_at' : view === 'trash' ? 'deleted_at' : 'created_at';
     let query = client.from(archived ? archiveTable : table).select(archived ? archiveColumns : itemColumns)

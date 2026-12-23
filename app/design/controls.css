@@ -1,0 +1,11 @@
+/* 검색·필터·정렬 줄. 순서는 검색 → 필터 → 정렬. 작업공간과 공개 '전체 글'이 같이 쓴다(theme.css가 불러온다). */
+.ui-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.5rem 0; }
+.ui-controls > :is(.control, .button) { height:var(--control-height); padding-block:0; }
+.ui-controls > .control { width:auto; flex:0 1 auto; min-width:0; }
+.ui-controls > input.control.ui-search { flex:1 1 14rem; max-width:var(--width-field, 22rem); }
+.ui-controls > select.control.ui-select { min-width:8rem; max-width:100%; }
+.ui-controls > input.control[type="month"] { min-width:9.5rem; }
+@media (max-width:40rem) {
+  .ui-controls > input.control.ui-search { flex-basis:100%; max-width:100%; }
+  .ui-controls > :is(select.control.ui-select, input.control[type="month"], .button) { flex:1 1 8rem; }
+}

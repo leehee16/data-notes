@@ -1,5 +1,7 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
-import { normalizeSearch, parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
+import { controls, fillPicker, picker, searchBox } from '../../design/ui.js';
+import { matchesWords, searchWords } from '../../search.js';
+import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 
 const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at';
 
@@ -25,17 +27,9 @@ function field(caption, control) {
   label.append(title, control);
   return label;
 }
-function option(label, value) {
-  const result = el('option', label);
-  result.value = value;
-  return result;
-}
-function select() { return el('select', null, 'control'); }
 function setChoices(control, label, values) {
-  const current = control.value;
   const unique = [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
-  control.replaceChildren(option(label, ''), ...unique.map(v => option(v,v)));
-  if (unique.includes(current)) control.value = current;
+  fillPicker(control, [['', label], ...unique.map(v => [v,v])]);
 }
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
@@ -59,15 +53,11 @@ export function mountDraftManager(client, owner, openDraft, head) {
   const setLoading = busy => head.setBusy(busy);
   toolbar.append(tabs);
 
-  const filters = el('div', null, 'draft-manager-filters');
-  const search = el('input', null, 'control');
-  search.type = 'search';
-  search.placeholder = '제목, 주제, 태그 검색';
-  const category = select();
-  const topic = select();
-  const sort = select();
-  sort.append(option('최근 수정순','updated'), option('최근 작성순','created'), option('제목순','title'));
-  filters.append(field('검색',search), field('주제',category), field('태그',topic), field('정렬',sort));
+  const search = searchBox('글');
+  const category = picker('주제');
+  const topic = picker('태그');
+  const sort = picker('정렬', [['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
+  const filters = controls(search, category, topic, sort);
 
   const status = el('p',null,'status draft-manager-status');
   status.setAttribute('role','status');
@@ -248,12 +238,9 @@ export function mountDraftManager(client, owner, openDraft, head) {
     const group = items.filter(item => Boolean(item.trashed_at) === trash);
     setChoices(category,'모든 주제',group.map(item=>item.category));
     setChoices(topic,'모든 태그',group.flatMap(item=>item.topics ?? []));
-    const words = normalizeSearch(search.value).split(/\s+/).filter(Boolean);
-    const filtered = group.filter(item => {
-      const haystack = normalizeSearch([item.title,item.category,...(item.topics ?? [])].join(' '));
-      return words.every(word => haystack.includes(word)) &&
-        (!category.value || item.category === category.value) && (!topic.value || item.topics?.includes(topic.value));
-    });
+    const words = searchWords(search.value);
+    const filtered = group.filter(item => matchesWords([item.title,item.category,...(item.topics ?? [])], words) &&
+      (!category.value || item.category === category.value) && (!topic.value || item.topics?.includes(topic.value)));
     const byDate = row => sort.value === 'created' ? row.created_at :
       (trash && row.trashed_at) || row.updated_at || row.created_at;
     filtered.sort((a,b) => sort.value === 'title' ? a.title.localeCompare(b.title,'ko') :

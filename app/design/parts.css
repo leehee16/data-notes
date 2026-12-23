@@ -61,6 +61,10 @@
 .ui-chip:is([aria-pressed="true"],[aria-current="true"],[aria-selected="true"]) { background:var(--active-surface); border-color:var(--accent); font-weight:650; }
 .ui-chip:disabled { opacity:.45; cursor:default; }
 @media (pointer:coarse) { .ui-chip { min-height:44px; } }
+/* 여러 개를 켜고 끄는 칩(data-multi): 하나 고르기와 달리 켠 것에 ✓, 끈 것은 흐리게 */
+.ui-chips[data-multi] .ui-chip[aria-pressed="true"] { background:var(--field); border-color:var(--edge); font-weight:400; }
+.ui-chips[data-multi] .ui-chip[aria-pressed="true"]:not(:disabled)::after { content:"✓"; }
+.ui-chips[data-multi] .ui-chip[aria-pressed="false"] { background:transparent; color:var(--quiet); }
 
 /* 상태 글자와 점 */
 .ui-status { color:var(--quiet); font-size:var(--type-small); }

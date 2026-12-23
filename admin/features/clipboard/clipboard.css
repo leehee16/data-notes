@@ -46,7 +46,6 @@
 .clipboard-updated { font-size:var(--type-label); color:var(--quiet); white-space:nowrap; font-variant-numeric:tabular-nums; }
 .clipboard-scroll { min-width:0; max-block-size:12rem; overflow:auto; scrollbar-width:thin; }
 .clipboard-quick .clipboard-scroll { max-block-size:none; overflow:visible; }
-.clipboard-search { width:100%; margin:.3rem 0 0; box-sizing:border-box; }
 .clipboard-all { display:inline-flex; align-items:center; min-height:44px; margin-inline:.6rem; font-size:var(--type-label); color:var(--quiet); }
 .clipboard-all:hover,.clipboard-all:focus-visible { color:var(--ink); }
 .clipboard-copy-message { margin:.35rem .25rem; }
@@ -103,17 +102,13 @@
 .clipboard-row .clipboard-copy { flex:1; width:auto; }
 .clipboard-hover-preview { pointer-events:none; overflow:hidden; }
 
-/* 보기 줄: 분류 관리·보관함·휴지통은 작은 글자 버튼 */
-.clipboard-viewbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:0 .25rem; }
-.clipboard-viewbar [hidden] { display:none; }
-.clipboard-view-name { margin:0; font-size:var(--type-small); }
-.clipboard-viewbar > .clipboard-link:first-child:not([hidden]) + .clipboard-view-name { margin-inline-end:auto; }
+/* 보기 줄: 목록·보관함·휴지통 칩(공통 ui-chip). '분류 관리'는 작은 글자 버튼 */
+.clipboard-viewbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem; margin-top:.3rem; }
 .clipboard-link {
   min-height:44px; padding:0 .55rem; border:0; border-radius:var(--radius-control);
   background:transparent; color:var(--quiet); font:inherit; font-size:var(--type-label); cursor:pointer;
 }
-.clipboard-link:hover,.clipboard-link:focus-visible,.clipboard-link[aria-pressed="true"] { color:var(--ink); }
-.clipboard-link[aria-pressed="true"] { font-weight:650; }
+.clipboard-link:hover,.clipboard-link:focus-visible { color:var(--ink); }
 
 /* 왼쪽 분류 목록 + 항목 */
 .clipboard-quick .clipboard-body { margin-top:.25rem; }
