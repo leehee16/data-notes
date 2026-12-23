@@ -56,17 +56,41 @@ export function usageSpeed(history, minutes) {
   return speed >= 10 ? Math.round(speed) : Math.round(speed * 10) / 10;
 }
 
-// 지금 5시간 창에서 쓴 양의 흐름: x는 창 안의 위치(0 시작, 1 재설정), used는 쓴 %. 창은 0에서 시작한다.
-const windowLength = 300 * 60000;
-export function usageLine(history, row) {
-  const end = row?.resets_at ? Date.parse(row.resets_at) : NaN;
-  if (!Number.isFinite(end) || percent(row.remaining_pct) === null) return null;
-  const start = end - windowLength;
-  const used = new Map([[start, 0]]);
+// 최근 24시간 동안 5시간 한도에서 쓴 %. x는 0(24시간 전)~1(asOf).
+// 창(resets_at이 같은 행들)마다 선을 따로 두어 초기화를 넘어 잇지 않고, 지난 초기화 시각은 resets에 담는다.
+const daySpan = 24 * 3600000, windowSpan = 5 * 3600000, sameReset = 5 * 60000;
+export function usageDay(history, row, asOf) {
+  const from = asOf - daySpan;
+  const byTime = new Map();
   for (const r of [...history, row]) {
-    const at = Date.parse(r.checked_at);
-    const sameWindow = r.window_minutes === 300 && Math.abs(Date.parse(r.resets_at) - end) <= 5 * 60000;
-    if (sameWindow && at > start && at <= end && percent(r.remaining_pct) !== null) used.set(at, 100 - r.remaining_pct);
+    const at = Date.parse(r?.checked_at);
+    if (r?.window_minutes !== 300 || percent(r.remaining_pct) === null || !(at <= asOf)) continue;
+    byTime.set(at, {at, used:100 - r.remaining_pct, reset:r.resets_at ? Date.parse(r.resets_at) : null});
   }
-  return [...used].sort((a, b) => a[0] - b[0]).map(([at, value]) => ({x:(at - start) / windowLength, used:value}));
+  const windows = [];
+  for (const point of [...byTime.values()].sort((a, b) => a.at - b.at)) {
+    const open = windows[windows.length - 1];
+    const before = open?.points[open.points.length - 1];
+    const same = open && (open.reset === null || point.reset === null ? open.reset === point.reset : Math.abs(open.reset - point.reset) <= sameReset);
+    if (same && before.used - point.used <= roundingNoise) { open.points.push(point); continue; }
+    // 새 창은 시작 시각에 0에서 출발한다. 같은 창이 중간에 채워진 경우는 시작을 모르니 그 기록부터 그린다.
+    const start = !same && point.reset !== null ? point.reset - windowSpan : null;
+    const known = start !== null && start < point.at && !(before && start < before.at);
+    windows.push({reset:point.reset, points:known ? [{at:start, used:0}, point] : [point]});
+  }
+  const x = at => (at - from) / daySpan;
+  // 왼쪽 끝을 걸치는 선은 그 자리의 값을 이어 구해 자른다.
+  const segments = windows.map(({points}) => {
+    const first = points.findIndex(p => p.at >= from);
+    if (first < 0) return [];
+    const kept = points.slice(first), prev = points[first - 1];
+    if (prev && kept[0].at > from) {
+      const part = (from - prev.at) / (kept[0].at - prev.at);
+      kept.unshift({at:from, used:prev.used + (kept[0].used - prev.used) * part});
+    }
+    return kept.map(p => ({x:x(p.at), used:p.used}));
+  }).filter(points => points.length);
+  if (!segments.length) return null;
+  const resets = [...new Set(windows.map(w => w.reset))].filter(at => at !== null && at >= from && at <= asOf).map(x);
+  return {segments, resets};
 }

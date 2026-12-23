@@ -1,6 +1,6 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import {createNotice} from '../../design/notice.js';
-import {claudeWindow, countdown, resetText, usageLine, usageSpeed} from './quota-logic.js';
+import {claudeWindow, countdown, resetText, usageDay, usageSpeed} from './quota-logic.js';
 
 const staleAfter = 60 * 60 * 1000;
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -56,7 +56,8 @@ function quotaRing(value, locked) {
 // 줄어드는 시계. 보이는 숫자는 초마다, 읽기 프로그램용 말은 분 단위로만 바꾼다.
 function resetClock(value) {
   const at = value ? Date.parse(value) : NaN;
-  if (!Number.isFinite(at)) return el('p', null, 'quota-note');
+  // 열린 창이 없으면(다 남은 상태) 줄 자리만 지켜 두 칸의 높이를 맞춘다.
+  if (!Number.isFinite(at)) return el('p', '\u00a0', 'quota-note');
   const line = el('p', null, 'quota-note');
   const clock = el('span', null, 'quota-clock');
   clock.setAttribute('aria-hidden', 'true');
@@ -85,26 +86,30 @@ function quotaWindow(name, {row, remaining, locked, warn}, emptyMessage) {
   }
   return box;
 }
-// 지금 5시간 창의 사용량 그래프. 왼쪽 끝이 창 시작, 오른쪽 끝이 재설정, 윗선이 한도(100%)다.
-function usageGraph(line, speed) {
+// 최근 24시간의 5시간 한도 사용량 그래프. 오른쪽 끝이 지금, 윗선이 한도(100%), 세로선이 초기화다.
+function usageGraph({segments, resets}, speed) {
   const box = el('div', null, 'quota-graph');
   const plot = el('div', null, 'quota-plot');
-  const last = line[line.length - 1];
+  const lastLine = segments[segments.length - 1];
+  const last = lastLine[lastLine.length - 1];
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 100 100');
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `지금 5시간 한도에서 쓴 양, 현재 ${Math.round(last.used * 10) / 10}%`);
-  const points = line.map(({x, used}) => `${(x * 100).toFixed(2)},${(100 - used).toFixed(2)}`);
+  svg.setAttribute('aria-label', `최근 24시간 5시간 한도 사용량, 현재 ${Math.round(last.used * 10) / 10}%, 초기화 ${resets.length}번`);
   const shape = (d, className) => {
     const path = document.createElementNS(svgNS, 'path');
     path.setAttribute('d', d);
     path.setAttribute('class', className);
     svg.append(path);
   };
-  if (points.length > 1) {
-    shape(`M${points.join('L')}L${(last.x * 100).toFixed(2)},100Z`, 'quota-area');
-    shape(`M${points.join('L')}`, 'quota-line');
+  const across = x => (x * 100).toFixed(2);
+  for (const x of resets) shape(`M${across(x)},0L${across(x)},100`, 'quota-reset');
+  for (const line of segments) {
+    if (line.length < 2) continue;
+    const points = line.map(({x, used}) => `${across(x)},${(100 - used).toFixed(2)}`).join('L');
+    shape(`M${points}L${across(line[line.length - 1].x)},100L${across(line[0].x)},100Z`, 'quota-area');
+    shape(`M${points}`, 'quota-line');
   }
   const dot = el('span', null, 'quota-dot');
   dot.style.left = `${last.x * 100}%`;
@@ -160,13 +165,13 @@ export function createQuotaCard() {
       if (message) notice.bad(message); else notice.clear();
       status.textContent = message ? '' : 'Claude 사용량이 갱신되었습니다.';
     },
-    render(rows, emptyMessage, history = []) {
+    render(rows, emptyMessage, history = [], asOf = Date.now()) {
       const short = claudeWindow(rows, 300);
       const weekly = claudeWindow(rows, 10080);
-      const line = usageLine(history, short.row);
+      const day = usageDay(history, short.row, asOf);
       const speed = isStale(short.row) ? null : usageSpeed(history, 300);
       // 바뀐 게 없으면 다시 그리지 않는다(열린 사유와 초점이 그대로 남게).
-      const next = JSON.stringify([short, weekly, isStale(short.row), isStale(weekly.row), emptyMessage, line, speed]);
+      const next = JSON.stringify([short, weekly, isStale(short.row), isStale(weekly.row), emptyMessage, day, speed]);
       if (next === drawn) return;
       drawn = next;
       const windows = el('div', null, 'quota-windows');
@@ -174,7 +179,7 @@ export function createQuotaCard() {
         quotaWindow('5시간 한도', short, emptyMessage),
         quotaWindow('주간 한도', weekly, emptyMessage),
       );
-      grid.replaceChildren(...(line ? [usageGraph(line, speed)] : []), windows);
+      grid.replaceChildren(...(day ? [usageGraph(day, speed)] : []), windows);
     },
   };
 }

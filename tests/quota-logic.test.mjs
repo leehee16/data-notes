@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {claudeWindow, countdown, resetText, usageLine, usageSpeed} from '../admin/features/collection/quota-logic.js';
+import {claudeWindow, countdown, resetText, usageDay, usageSpeed} from '../admin/features/collection/quota-logic.js';
 
 const row = (extra = {}) => ({provider:'anthropic', window_minutes:10080, remaining_pct:95.9, severity:'normal', locked_reason:null, ...extra});
 
@@ -63,13 +63,37 @@ test('채워진 뒤부터만 세고, 기록이 모자라면 속도를 내지 않
   assert.equal(usageSpeed(past(300, [[60,80],[0,60]]), 10080), null);
 });
 
-test('그래프는 지금 5시간 창의 쓴 양만, 창 시작 0에서 이어 그린다', () => {
-  const end = '2026-12-23T17:20:00Z'; // 창 시작 12:20Z
-  const at = (time, left, resets_at = end, minutes = 300) => ({window_minutes:minutes, remaining_pct:left, resets_at, checked_at:`2026-12-23T${time}:00Z`});
-  const now = at('14:50', 70);
-  assert.deepEqual(usageLine([at('13:20', 90), at('11:43', 16, '2026-12-23T11:50:00Z'), at('13:50', 97, '2026-12-26T17:00:00Z', 10080), now], now),
-    [{x:0, used:0}, {x:.2, used:10}, {x:.5, used:30}]);
-  assert.deepEqual(usageLine([], now), [{x:0, used:0}, {x:.5, used:30}]);
-  assert.equal(usageLine([], null), null);
-  assert.equal(usageLine([], {...now, resets_at:null}), null);
+// 24시간 창: 12-22 14:00Z ~ 12-23 14:00Z. 한 시간이 1/24.
+const asOf = Date.parse('2026-12-23T14:00:00Z');
+const reading = (time, left, resets_at, minutes = 300) => ({window_minutes:minutes, remaining_pct:left, resets_at, checked_at:`2026-12-${time}:00Z`});
+const hours = list => list.map(points => points.map(p => [+(p.x * 24).toFixed(3), +p.used.toFixed(3)]));
+
+test('24시간 그래프는 초기화를 넘어 잇지 않고, 창마다 0에서 다시 시작한다', () => {
+  const a = '2026-12-23T08:00:00Z', b = '2026-12-23T16:00:00Z';
+  const now = reading('23T13:30', 70, b);
+  const {segments, resets} = usageDay([
+    reading('23T07:30', 0, a), reading('23T05:00', 60, a),
+    reading('23T09:00', 100, null), reading('23T10:00', 100, null),
+    reading('23T12:00', 90, b), reading('23T12:30', 50, '2026-12-27T00:00:00Z', 10080), now,
+  ], now, asOf);
+  assert.deepEqual(hours(segments), [[[13,0],[15,40],[17.5,100]], [[19,0],[20,0]], [[21,0],[22,10],[23.5,30]]]);
+  // 이미 지난 초기화만 세로선이 된다(16:00Z는 아직).
+  assert.deepEqual(resets.map(x => +(x * 24).toFixed(3)), [18]);
+});
+
+test('24시간 그래프는 왼쪽 끝에서 잘리고, 같은 창이 채워지면 선을 끊는다', () => {
+  const old = '2026-12-22T16:00:00Z', c = '2026-12-23T15:00:00Z';
+  const cut = usageDay([reading('22T13:30', 50, old), reading('22T14:30', 40, old)], null, asOf);
+  assert.deepEqual(hours(cut.segments), [[[0,55],[.5,60]]]);
+  assert.deepEqual(cut.resets.map(x => x * 24), [2]);
+  const refilled = usageDay([reading('23T12:00', 40, c), reading('23T13:00', 99, c), reading('23T14:00', 95, c)], null, asOf);
+  assert.deepEqual(hours(refilled.segments), [[[20,0],[22,60]], [[23,1],[24,5]]]);
+});
+
+test('24시간 그래프는 기록이 하나뿐이거나 없어도 된다', () => {
+  const now = reading('23T13:00', 70, '2026-12-23T16:00:00Z');
+  assert.deepEqual(hours(usageDay([], now, asOf).segments), [[[21,0],[23,30]]]);
+  assert.deepEqual(hours(usageDay([], {...now, resets_at:null, remaining_pct:100}, asOf).segments), [[[23,0]]]);
+  assert.equal(usageDay([], null, asOf), null);
+  assert.equal(usageDay([], {...now, remaining_pct:null}, asOf), null);
 });
