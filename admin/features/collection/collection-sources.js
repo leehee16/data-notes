@@ -96,6 +96,26 @@ export function orderByLatest(rows) {
   return [...rows].sort((a, b) => (lastAt(b) ?? -Infinity) - (lastAt(a) ?? -Infinity) || a.name.localeCompare(b.name, 'ko'));
 }
 
+// 관제 화면의 정렬·필터.
+export const sortChoices = [['problem','문제 먼저'], ['latest','최신순'], ['oldest','오래된순'], ['name','이름순']];
+export const stateChoices = [['','전체'], ['ok','정상'], ['problem','문제']];
+const stateGroups = {
+  ok:['fresh','ok','recorded','running'],
+  problem:['delayed','stale','failed','canceled','waiting','missing','unknown'],
+};
+
+export function filterRows(rows, {source = '', state = ''} = {}) {
+  return rows.filter(row => (!source || row.source === source) && (!state || stateGroups[state]?.includes(row.state)));
+}
+
+export function sortRows(rows, sort) {
+  if (sort === 'latest') return orderByLatest(rows);
+  // 시각이 없는 줄은 어느 쪽으로 정렬해도 맨 뒤.
+  if (sort === 'oldest') return [...rows].sort((a, b) => (lastAt(a) ?? Infinity) - (lastAt(b) ?? Infinity) || a.name.localeCompare(b.name, 'ko'));
+  if (sort === 'name') return [...rows].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  return orderCollectionRows(rows);
+}
+
 // Problems first, then healthy jobs, each group by name.
 export function orderCollectionRows(rows) {
   const rank = state => {

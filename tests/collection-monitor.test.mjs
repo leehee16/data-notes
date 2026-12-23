@@ -106,3 +106,21 @@ test('rows show how long ago, with a word only for problems, newest first', () =
   ]).map(r => r.name);
   assert.deepEqual(order, ['new','mid','old','none']);
 });
+
+import {filterRows, sortRows} from '../admin/features/collection/collection-sources.js';
+
+test('the collection page sorts and filters rows', () => {
+  const rows = [
+    {name:'b', source:'n8n', state:'fresh', checkedAt:now - 60000},
+    {name:'a', source:'hojin-dw', state:'failed', checkedAt:now - 120000},
+    {name:'c', source:'hojin-dw', state:'missing', checkedAt:null},
+  ];
+  const names = list => list.map(r => r.name);
+  assert.deepEqual(names(sortRows(rows, 'problem')), ['a','c','b']);
+  assert.deepEqual(names(sortRows(rows, 'latest')), ['b','a','c']);
+  assert.deepEqual(names(sortRows(rows, 'oldest')), ['a','b','c']);
+  assert.deepEqual(names(sortRows(rows, 'name')), ['a','b','c']);
+  assert.deepEqual(names(filterRows(rows, {source:'hojin-dw'})), ['a','c']);
+  assert.deepEqual(names(filterRows(rows, {state:'ok'})), ['b']);
+  assert.deepEqual(names(filterRows(rows, {source:'hojin-dw', state:'problem'})), ['a','c']);
+});
