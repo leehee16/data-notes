@@ -188,3 +188,13 @@ test('unpack a pack and split one off', async () => {
   assert.equal(splitOneCount({qty:12}), 0);
   assert.equal(splitOneCount({qty:2}), 2);
 });
+
+test('unpack into single pieces', async () => {
+  const {unpackPieces} = await import('../admin/features/items/items-logic.js');
+  assert.equal(unpackPieces({qty:1}, {inner_count:2}), 2);
+  assert.equal(unpackPieces({qty:2}, {inner_count:3}), 6);
+  assert.equal(unpackPieces({qty:3}, null), 3);
+  assert.equal(unpackPieces({qty:1}, null), 0);
+  assert.equal(unpackPieces({qty:1, unit:'개'}, {inner_count:2}), 0);
+  assert.equal(unpackPieces({qty:1}, {inner_count:100}), 0);
+});
