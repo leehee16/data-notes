@@ -1,4 +1,4 @@
-import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, sizeLine, positiveOrNull, haveOf, packCount, unpackPieces, sourceLabel, sourceFacts, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, sizeLine, positiveOrNull, haveOf, packCount, unpackPieces, eventText, quickDays, kstStamp, sourceLabel, sourceFacts, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 import {page, pageHead, card as uiCard, chips, status as uiStatus} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
@@ -70,7 +70,7 @@ export function mountItems(client) {
   const controller = new AbortController();
   const signal = controller.signal;
   let tab = 'pending', query = '', source = 'all', category = 'all', sort = 'newest', shown = SHOW;
-  let sources = [], items = [], links = new Map(), summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
+  let sources = [], items = [], links = new Map(), events = new Map(), openHistory = new Set(), summary = new Map(), products = new Map(), productsByKey = new Map(), research = new Map();
 
   const root = page({className:'items-view'});
   // 구매 기록이 없는 물건을 바로 등록. 이름과 종류만 받는다.
@@ -104,10 +104,13 @@ export function mountItems(client) {
   tools.append(search, sourcePick, categoryPick, sortPick);
   const status = uiStatus().element;
   status.classList.add('items-status');
+  // 방금 한 일의 실제 날짜를 바로 넣는 줄(오늘·어제·그제·날짜 고르기).
+  const whenBar = el('div', null, 'items-when');
+  whenBar.hidden = true;
   const list = el('div', null, 'items-list');
   const more = button('더 보기', 'button items-more');
   const body = uiCard(null, {className:'items-body'});
-  body.append(addForm, tabs.element, tools, status, list, more);
+  body.append(addForm, tabs.element, tools, status, whenBar, list, more);
   root.append(head.element, body);
 
   const run = async op => {
@@ -161,6 +164,24 @@ export function mountItems(client) {
 
   const ITEM_COLUMNS = 'id,product_id,name,kind,qty,unit,have,gone_reason,owned_on,owned_marked_at,tags,warranty_until,reorder_every_days,acquired_at,paid_amount,currency,note,updated_at';
   const PRODUCT_COLUMNS = 'id,product_key,key_basis,name,short_name,aliases,category,subcategory,tags,description,model,kind_hint,enrich_status,enrich_basis,enrich_note,size_value,size_unit,pack_count,inner_count';
+  // 물건 이력(item_events): item_id → [이력], 기록한 때 최신이 앞.
+  const EVENT_COLUMNS = 'id,item_id,kind,detail,happened_on,recorded_at,updated_at';
+  function groupEvents(rows) {
+    const out = new Map();
+    for (const e of rows) {
+      if (!out.has(e.item_id)) out.set(e.item_id, []);
+      out.get(e.item_id).push(e);
+    }
+    for (const list of out.values()) list.sort((a, b) => String(b.recorded_at).localeCompare(String(a.recorded_at)));
+    return out;
+  }
+  const readEvents = async () => groupEvents(await readAll('item_events', EVENT_COLUMNS));
+  async function reloadEvents(itemId) {
+    const rows = await run(client.from('item_events').select(EVENT_COLUMNS).eq('item_id', itemId).abortSignal(signal));
+    events.set(itemId, groupEvents(rows).get(itemId) ?? []);
+    return events.get(itemId);
+  }
+
   // 물건 하나에 붙은 구매 줄(item_source_links): item_id → [source_id].
   async function readLinks() {
     const out = new Map();
@@ -180,16 +201,17 @@ export function mountItems(client) {
   async function load() {
     status.textContent = '불러오는 중…';
     try {
-      const [s, i, sum, p, rs, ln] = await Promise.all([
+      const [s, i, sum, p, rs, ln, ev] = await Promise.all([
         readSources(),
         readAll('items', ITEM_COLUMNS, q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
         readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,last_delivered,options'),
         readAll('item_products', PRODUCT_COLUMNS),
         readAll('item_research', 'id,product_id,item_id,status,summary,facts,sources,note,requested_at,researched_at'),
         readLinks(),
+        readEvents(),
       ]);
       if (signal.aborted) return;
-      sources = s; items = i; links = ln;
+      sources = s; items = i; links = ln; events = ev;
       summary = new Map(sum.map(r => [r.item_id, r]));
       setProducts(p);
       research = latestResearch(rs);
@@ -216,14 +238,15 @@ export function mountItems(client) {
   // 받은 뒤 내 물건 목록만 조용히 새로 읽기(후보 받아 오기는 다시 돌리지 않는다).
   let itemsStale = false;
   async function reloadItems() {
-    const [i, sum, p, ln] = await Promise.all([
+    const [i, sum, p, ln, ev] = await Promise.all([
       readAll('items', ITEM_COLUMNS, q => q.order('acquired_at', {ascending:false, nullsFirst:false})),
       readAll('item_purchase_summary', 'item_id,purchases,total_paid,last_bought,last_delivered,options'),
       readAll('item_products', PRODUCT_COLUMNS),
       readLinks(),
+      readEvents(),
     ]);
     if (signal.aborted) return;
-    items = i; links = ln;
+    items = i; links = ln; events = ev;
     summary = new Map(sum.map(r => [r.item_id, r]));
     setProducts(p);
     itemsStale = false;
@@ -325,6 +348,92 @@ export function mountItems(client) {
     return out;
   }
 
+  // 실제 날짜 고르기: 오늘·어제·그제 한 번에, 다른 날은 날짜 칸.
+  function datePicker(current, onPick) {
+    const row = el('span', null, 'items-datepick');
+    for (const [label, day] of quickDays()) {
+      const b = button(label, 'items-datepick-btn');
+      b.title = day;
+      if (day === current) b.setAttribute('aria-pressed', 'true');
+      b.onclick = () => onPick(day, row);
+      row.append(b);
+    }
+    const input = el('input', null, 'items-datepick-input');
+    input.type = 'date';
+    input.value = current ?? '';
+    input.max = quickDays()[0][1];
+    input.setAttribute('aria-label', '실제 날짜');
+    input.onchange = () => { if (input.value) onPick(input.value, row); };
+    row.append(input);
+    return row;
+  }
+
+  async function setHappened(e, day, control) {
+    for (const b of control.querySelectorAll('button,input')) b.disabled = true;
+    try {
+      const rows = await run(client.from('item_events').update({happened_on: day}).eq('id', e.id).select(EVENT_COLUMNS).abortSignal(signal));
+      Object.assign(e, rows[0] ?? {happened_on: day});
+      return true;
+    } catch {
+      if (!signal.aborted) status.textContent = '실제 날짜를 넣지 못했습니다. 다시 시도해 주세요.';
+      for (const b of control.querySelectorAll('button,input')) b.disabled = false;
+      return false;
+    }
+  }
+
+  // 방금 남은 이력(kind)의 실제 날짜를 위 줄에서 바로 넣게 한다.
+  async function askWhen(item, kind) {
+    try {
+      const list = await reloadEvents(item.id);
+      const e = list.find(x => x.kind === kind);
+      if (!e || signal.aborted) return;
+      whenBar.replaceChildren(el('span', `${item.name}: ${eventText(e)}, 실제로 언제였나요?`, 'items-when-text'),
+        datePicker(null, async (day, row) => { if (await setHappened(e, day, row)) { whenBar.hidden = true; status.textContent = `${item.name}: 실제 날짜 ${day}로 남겼습니다.`; render(); } }));
+      const skip = button('나중에', 'items-datepick-btn');
+      skip.onclick = () => { whenBar.hidden = true; };
+      whenBar.append(skip);
+      whenBar.hidden = false;
+      render();
+    } catch {}
+  }
+
+  // 물건 이력: 실제 날짜 | 무엇 | 기록한 때·날짜 고친 때. 실제 날짜가 없으면 바로 고르기.
+  function historyBlock(item) {
+    const list = events.get(item.id) ?? [];
+    if (!list.length) return [];
+    const box = el('details', null, 'items-history');
+    box.open = openHistory.has(item.id);
+    box.ontoggle = () => { if (box.open) openHistory.add(item.id); else openHistory.delete(item.id); };
+    const missing = list.filter(e => !e.happened_on).length;
+    box.append(el('summary', `이력 ${list.length}${missing ? ` · 날짜 모름 ${missing}` : ''}`));
+    const ol = el('ol', null, 'items-history-list');
+    for (const e of list) {
+      const li = el('li', null, 'items-history-row');
+      const when = el('div', null, 'items-history-when');
+      const fill = () => {
+        when.replaceChildren();
+        if (e.happened_on) {
+          const b = button(e.happened_on, 'items-history-day');
+          b.title = '실제 날짜 바꾸기';
+          b.onclick = () => when.replaceChildren(datePicker(e.happened_on, async (day, row) => { if (await setHappened(e, day, row)) { fill(); meta.textContent = metaText(); } }));
+          when.append(b);
+        } else {
+          when.append(el('span', '날짜 모름', 'items-history-none'),
+            datePicker(null, async (day, row) => { if (await setHappened(e, day, row)) { fill(); meta.textContent = metaText(); box.querySelector('summary').textContent = `이력 ${list.length}${list.filter(x => !x.happened_on).length ? ` · 날짜 모름 ${list.filter(x => !x.happened_on).length}` : ''}`; } }));
+        }
+      };
+      const metaText = () => `기록 ${kstStamp(e.recorded_at)}${e.updated_at ? ` · 날짜 고침 ${kstStamp(e.updated_at)}` : ''}`;
+      const meta = el('span', metaText(), 'items-history-meta');
+      fill();
+      const what = el('div', null, 'items-history-what');
+      what.append(el('span', eventText(e)), meta);
+      li.append(when, what);
+      ol.append(li);
+    }
+    box.append(ol);
+    return [box];
+  }
+
   const WIDE = new Set(['상품명', '옵션']);
   // 출처 칩: 구매 줄마다 하나. 누르면 그 줄의 내용이 아래에 펼쳐진다(다시 누르면 접힘).
   function sourceBlock(rows) {
@@ -406,8 +515,11 @@ export function mountItems(client) {
         Object.assign(product, patch);
         if (item) {
           const itemPatch = {kind: kind.value, owned_on: ownedOn.value || null, gone_reason: reason.value.trim() || null, tags: splitList(myTags.value)};
+          const kindChanged = item.kind !== itemPatch.kind;
           await run(client.from('items').update(itemPatch).eq('id', item.id).abortSignal(signal));
           Object.assign(item, itemPatch);
+          if (kindChanged) void askWhen(item, 'kind');
+          else void reloadEvents(item.id).then(() => render()).catch(() => {});
         }
         status.textContent = `${name}: 저장했습니다.`;
         after();
@@ -596,7 +708,7 @@ export function mountItems(client) {
       ['없는 사유', haveOf(item) === 'gone' ? item.gone_reason : ''],
     ]));
     const mySources = (links.get(item.id) ?? []).map(id => sourceById.get(id)).filter(Boolean);
-    info.append(...tagRow(product, item.tags ?? []), ...researchBlock(product, item), ...sourceBlock(mySources));
+    info.append(...tagRow(product, item.tags ?? []), ...researchBlock(product, item), ...sourceBlock(mySources), ...historyBlock(item));
     const edit = el('div', null, 'items-actions items-quiet');
     const decide = decideGroup({current: haveOf(item), onPick: async (pick, group) => {
       setBusy(group, true);
@@ -615,6 +727,7 @@ export function mountItems(client) {
         if (!gone) item.owned_marked_at = new Date().toISOString();
         render();
         status.textContent = `${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다. 없는 사유는 고치기에서 적을 수 있어요.' : '"소유"로 옮겼습니다.'}`;
+        void askWhen(item, gone ? 'gone' : 'have');
       } catch {
         if (signal.aborted) return;
         status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
@@ -637,6 +750,7 @@ export function mountItems(client) {
   async function unpackItem(item, pack, pieces, control) {
     control.disabled = true;
     try {
+      await run(client.from('item_events').insert({item_id: item.id, kind: 'unpack', detail: {pieces, pack: pack || null}}).abortSignal(signal));
       if (pack) {
         await run(client.from('items').update({qty: pieces, unit: '개'}).eq('id', item.id).abortSignal(signal));
         item.qty = pieces; item.unit = '개';
@@ -644,6 +758,7 @@ export function mountItems(client) {
       for (let k = 1; k < pieces; k++) await run(client.rpc('item_split', {p_item_id: item.id, p_count: 1}).abortSignal(signal));
       status.textContent = `${item.name}: 묶음을 풀어 낱개 ${pieces}개로 나눴습니다.`;
       await reloadItems();
+      void askWhen(item, 'unpack');
     } catch {
       if (signal.aborted) return;
       status.textContent = '묶음을 다 풀지 못했습니다. 새로고침해서 확인한 뒤 다시 눌러 주세요.';

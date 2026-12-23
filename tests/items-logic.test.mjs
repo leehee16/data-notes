@@ -198,3 +198,15 @@ test('unpack into single pieces', async () => {
   assert.equal(unpackPieces({qty:1, unit:'개'}, {inner_count:2}), 0);
   assert.equal(unpackPieces({qty:1}, {inner_count:100}), 0);
 });
+
+test('history lines and quick dates', async () => {
+  const {eventText, quickDays, kstStamp} = await import('../admin/features/items/items-logic.js');
+  assert.equal(eventText({kind:'created', detail:{}}), '들어옴');
+  assert.equal(eventText({kind:'created', detail:{from_item:'x'}}), '묶음 풀기로 나옴');
+  assert.equal(eventText({kind:'kind', detail:{from:'durable', to:'food'}}), '종류 바꿈: 오래 쓰는 물건 → 음식');
+  assert.equal(eventText({kind:'edit', detail:{fields:['name', 'tags']}}), '고침: 이름 · 내 태그');
+  assert.equal(eventText({kind:'unpack', detail:{pieces:2}}), '묶음 풀기: 낱개 2개로');
+  const now = Date.parse('2026-12-23T00:30:00Z'); // KST 09:30
+  assert.deepEqual(quickDays(now).map(([, d]) => d), ['2026-12-23', '2026-12-22', '2026-12-21']);
+  assert.equal(kstStamp('2026-12-23T00:30:00Z'), '2026-12-23 09:30');
+});
