@@ -18,9 +18,8 @@ function relativeTime(value, now = Date.now()) {
   if (abs < 7 * 86400) return relative.format(Math.round(seconds / 86400), 'day');
   return shortDate.format(new Date(value));
 }
-const updatedTime = new Intl.DateTimeFormat('ko-KR', {
-  hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZone:'Asia/Seoul',
-});
+// 새로 읽지 못했을 때, 보이는 목록이 언제 것인지 알리는 시각
+const staleTime = new Intl.DateTimeFormat('ko-KR', {hour:'2-digit', minute:'2-digit', hourCycle:'h23', timeZone:'Asia/Seoul'});
 // 대시보드 카드는 안에서 스크롤해 최근 항목을 더 봄
 const dashboardPageSize = 20;
 // 클립보드 화면은 분류별로 골라 볼 수 있게 한 번에 읽음
@@ -195,9 +194,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   element.setAttribute('aria-labelledby', 'clipboard-heading');
   const title = quick ? null : node('h2', '클립보드');
   const head = node('div', null, 'workspace-section-head');
-  const updated = node('span', null, 'clipboard-updated');
-  const updatedValue = node('time', '—');
-  updated.append('마지막 갱신 ', updatedValue);
+  let loadedAt = null;
   const refreshButton = createRefreshButton('클립보드 새로고침');
   refreshButton.element.addEventListener('click', () => refresh(true));
   const form = node('form', null, 'clipboard-form');
@@ -225,8 +222,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   message.setAttribute('role', 'status');
   form.append(field, send);
   if (title) head.append(title);
-  // 클립보드 화면의 첫 줄: [붙여넣기] [입력칸] [마지막 갱신 · 새로고침]. 화면 제목(h1)은 공통 제목 줄에 남는다.
-  const pageTitle = quick ? pageHead('클립보드', {actions:[updated, refreshButton.element]}) : null;
+  // 클립보드 화면의 첫 줄: [붙여넣기] [입력칸] [새로고침]. 화면 제목(h1)은 공통 제목 줄에 남는다.
+  const pageTitle = quick ? pageHead('클립보드', {actions:[refreshButton.element]}) : null;
   (pageTitle?.heading ?? title).id = 'clipboard-heading';
   // 붙여넣으면 바로 저장한다. 그 저장은 붙여넣기 버튼에 체크를 띄운다(직접 쓰고 Enter면 화살표 자리).
   let pasted = false;
@@ -315,6 +312,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     searchTimer = null;
     shown = null;
     list.replaceChildren();
+    loadedAt = null;
     preview.reset();
     for (const timer of rowTimers.values()) clearTimeout(timer);
     rowTimers.clear();
@@ -885,13 +883,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         if (!disposed && current === revision) {
           categories = loaded;
           render(rows);
-          const now = new Date();
-          updatedValue.dateTime = now.toISOString();
-          updatedValue.textContent = updatedTime.format(now);
-          updatedValue.title = time.format(now) + ' KST';
+          loadedAt = new Date();
         }
       } catch {
-        if (!disposed && current === revision) listStatus.textContent = '목록을 불러오지 못했습니다.';
+        if (!disposed && current === revision) listStatus.textContent = '목록을 불러오지 못했습니다.'
+          + (quick && loadedAt ? ` ${staleTime.format(loadedAt)} 기준으로 표시합니다.` : '');
       } finally {
         clearTimeout(timeout);
       }
