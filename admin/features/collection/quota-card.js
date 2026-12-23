@@ -174,7 +174,7 @@ export function createQuotaCard() {
         quotaWindow('5시간 한도', short, emptyMessage),
         quotaWindow('주간 한도', weekly, emptyMessage),
       );
-      grid.replaceChildren(windows, ...(line ? [usageGraph(line, speed)] : []));
+      grid.replaceChildren(...(line ? [usageGraph(line, speed)] : []), windows);
     },
   };
 }
