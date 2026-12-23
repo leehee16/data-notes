@@ -56,11 +56,12 @@ export function usageSpeed(history, minutes) {
   return speed >= 10 ? Math.round(speed) : Math.round(speed * 10) / 10;
 }
 
-// 최근 24시간 동안 5시간 한도에서 쓴 %. x는 0(24시간 전)~1(asOf).
+// 최근 24시간 동안 5시간 한도에서 쓴 %. x는 0(24시간 전)~1. 오른쪽 끝(1)은 다음 초기화이고, 그 시각을 모르면 asOf다.
 // 창(resets_at이 같은 행들)마다 선을 따로 두어 초기화를 넘어 잇지 않고, 지난 초기화 시각은 resets에 담는다.
 const daySpan = 24 * 3600000, windowSpan = 5 * 3600000, sameReset = 5 * 60000;
-export function usageDay(history, row, asOf) {
+export function usageDay(history, row, asOf, next = null) {
   const from = asOf - daySpan;
+  const to = next !== null && next > asOf ? next : asOf;
   const byTime = new Map();
   for (const r of [...history, row]) {
     const at = Date.parse(r?.checked_at);
@@ -78,7 +79,7 @@ export function usageDay(history, row, asOf) {
     const known = start !== null && start < point.at && !(before && start < before.at);
     windows.push({reset:point.reset, points:known ? [{at:start, used:0}, point] : [point]});
   }
-  const x = at => (at - from) / daySpan;
+  const x = at => (at - from) / (to - from);
   // 왼쪽 끝을 걸치는 선은 그 자리의 값을 이어 구해 자른다.
   const segments = windows.map(({points}) => {
     const first = points.findIndex(p => p.at >= from);
@@ -92,7 +93,17 @@ export function usageDay(history, row, asOf) {
   }).filter(points => points.length);
   if (!segments.length) return null;
   const resets = [...new Set(windows.map(w => w.reset))].filter(at => at !== null && at >= from && at <= asOf).map(x);
-  return {segments, resets};
+  return {segments, resets, next:to > asOf, x};
+}
+
+// 지금 속도가 이어지면 초기화 때 몇 %일지, 그 전에 한도에 닿으면 언제인지.
+export function usageAhead(row, speed, next, now) {
+  const used = 100 - (percent(row?.remaining_pct) ?? 0);
+  const at = Date.parse(row?.checked_at);
+  if (speed === null || next === null || next <= now || used >= 100 || row.locked_reason || !(at < next)) return null;
+  const expected = used + speed * (next - at) / 3600000;
+  if (expected < 100) return {at:next, used:expected, full:false};
+  return {at:at + (100 - used) / speed * 3600000, used:100, full:true};
 }
 
 // 이번 주 한도에서 쓴 양을 5시간 창마다 나눈 몫(주간 한도의 %), 오래된 것부터. 합은 지금까지 쓴 양과 같다.

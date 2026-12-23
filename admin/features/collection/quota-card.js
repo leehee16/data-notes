@@ -1,8 +1,9 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import {createNotice} from '../../design/notice.js';
-import {claudeWindow, countdown, resetText, usageDay, usageSpeed, weeklyPieces} from './quota-logic.js';
+import {claudeWindow, countdown, resetText, usageAhead, usageDay, usageSpeed, weeklyPieces} from './quota-logic.js';
 
 const staleAfter = 60 * 60 * 1000;
+const clockTime = new Intl.DateTimeFormat('ko-KR', {hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'Asia/Seoul'});
 const pieceGap = .9, pieceMin = .5; // 고리 한 바퀴를 100으로 본 길이
 const svgNS = 'http://www.w3.org/2000/svg';
 const formatTime = new Intl.DateTimeFormat('ko-KR', {
@@ -97,8 +98,9 @@ function quotaWindow(name, {row, remaining, locked, warn}, emptyMessage, pieces)
   }
   return box;
 }
-// 최근 24시간의 5시간 한도 사용량 그래프. 오른쪽 끝이 지금, 윗선이 한도(100%), 세로선이 초기화다.
-function usageGraph({segments, resets}, speed) {
+// 최근 24시간의 5시간 한도 사용량 그래프. 점이 지금, 오른쪽 끝이 다음 초기화, 윗선이 한도(100%), 세로선이 초기화다.
+// 점선은 지금 속도가 이어질 때의 예상(ahead)이다.
+function usageGraph({segments, resets, next, x:place}, speed, ahead) {
   const box = el('div', null, 'quota-graph');
   const plot = el('div', null, 'quota-plot');
   const lastLine = segments[segments.length - 1];
@@ -115,19 +117,28 @@ function usageGraph({segments, resets}, speed) {
     svg.append(path);
   };
   const across = x => (x * 100).toFixed(2);
-  for (const x of resets) shape(`M${across(x)},0L${across(x)},100`, 'quota-reset');
+  for (const x of next ? [...resets, 1] : resets) shape(`M${across(x)},0L${across(x)},100`, 'quota-reset');
   for (const line of segments) {
     if (line.length < 2) continue;
     const points = line.map(({x, used}) => `${across(x)},${(100 - used).toFixed(2)}`).join('L');
     shape(`M${points}L${across(line[line.length - 1].x)},100L${across(line[0].x)},100Z`, 'quota-area');
     shape(`M${points}`, 'quota-line');
   }
+  if (ahead) shape(`M${across(last.x)},${(100 - last.used).toFixed(2)}L${across(place(ahead.at))},${(100 - ahead.used).toFixed(2)}`, 'quota-ahead');
   const dot = el('span', null, 'quota-dot');
   dot.style.left = `${last.x * 100}%`;
   dot.style.top = `${100 - last.used}%`;
   plot.append(svg, dot);
   box.append(plot);
-  if (speed !== null) box.append(el('p', `${speed}%/h`, 'quota-speed'));
+  if (speed !== null) {
+    const line = el('p', null, 'quota-speed');
+    line.append(el('b', `${speed}%/h`));
+    if (ahead) {
+      const words = ahead.full ? `${clockTime.format(ahead.at)}에 한도 도달` : `초기화 때 약 ${Math.round(ahead.used)}%`;
+      line.append(el('span', words, ahead.full ? 'quota-note-warn' : null));
+    }
+    box.append(line);
+  }
   return box;
 }
 export function createQuotaCard() {
@@ -179,20 +190,23 @@ export function createQuotaCard() {
     render(rows, emptyMessage, history = [], asOf = Date.now()) {
       const short = claudeWindow(rows, 300);
       const weekly = claudeWindow(rows, 10080);
-      const day = usageDay(history, short.row, asOf);
-      const speed = isStale(short.row) ? null : usageSpeed(history, 300);
+      const fresh = short.row && !isStale(short.row);
+      const speed = fresh ? usageSpeed(history, 300) : null;
+      const next = fresh && short.row.resets_at ? Date.parse(short.row.resets_at) : null;
+      const day = usageDay(history, short.row, asOf, next);
+      const ahead = usageAhead(short.row, speed, next, Date.now());
       const pieces = weeklyPieces(history, weekly.row);
       // 바뀐 게 없으면 다시 그리지 않는다(열린 사유와 초점이 그대로 남게).
-      const next = JSON.stringify([short, weekly, isStale(short.row), isStale(weekly.row), emptyMessage, day, speed, pieces]);
-      if (next === drawn) return;
-      drawn = next;
+      const state = JSON.stringify([short, weekly, isStale(short.row), isStale(weekly.row), emptyMessage, day, speed, ahead, pieces]);
+      if (state === drawn) return;
+      drawn = state;
       const windows = el('div', null, 'quota-windows');
       windows.append(
         quotaWindow('5시간 한도', short, emptyMessage),
         quotaWindow('주간 한도', weekly, emptyMessage, pieces),
       );
       // 고리는 늘 첫 줄: 그래프가 나중에 읽혀도 고리가 밀리지 않는다.
-      grid.replaceChildren(windows, ...(day ? [usageGraph(day, speed)] : []));
+      grid.replaceChildren(windows, ...(day ? [usageGraph(day, speed, ahead)] : []));
     },
   };
 }

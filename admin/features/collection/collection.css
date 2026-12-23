@@ -27,14 +27,16 @@ button.quota-ring { position:relative; padding:0; border:0; border-radius:50%; b
 .quota-note:empty { display:none; }
 .quota-clock { font-size:var(--type-small); }
 .quota-note-warn { color:var(--warn); }
-/* 24시간 사용량 그래프: 윗선이 한도, 아랫선이 0, 세로선이 초기화 */
-.quota-plot { position:relative; height:4.75rem; border-block:1px solid var(--line); }
+/* 24시간 사용량 그래프: 윗선이 한도, 아랫선이 0, 세로선이 초기화(오른쪽 끝은 다음 초기화), 점선이 예상 */
+.quota-plot { position:relative; box-sizing:border-box; height:4.6rem; border-block:1px solid var(--line); }
 .quota-plot > svg { display:block; width:100%; height:100%; overflow:visible; }
 .quota-line { fill:none; stroke:var(--ink); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
 .quota-reset { fill:none; stroke:var(--quiet); stroke-width:1; opacity:.55; vector-effect:non-scaling-stroke; }
 .quota-area { fill:var(--ink); opacity:.1; }
+.quota-ahead { fill:none; stroke:var(--ink); stroke-width:2; stroke-dasharray:2 4; stroke-linecap:round; opacity:.75; vector-effect:non-scaling-stroke; }
 .quota-dot { position:absolute; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:var(--ink); box-shadow:0 0 0 2px var(--panel); }
-.quota-speed { margin:.35rem 0 0; font-size:var(--type-small); font-weight:600; line-height:1.4; font-variant-numeric:tabular-nums; }
+.quota-speed { display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; margin:.7rem 0 0; font-size:var(--type-small); line-height:1.4; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.quota-speed > b { font-size:var(--type-body); font-weight:650; }
 
 /* Collection health is independent of remaining model quota.
    관제 화면은 공통 틀(.ui-page·.ui-page-head·.ui-card), 대시보드 카드는 workspace-section 칸을 쓴다. */
