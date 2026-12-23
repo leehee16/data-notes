@@ -2,6 +2,7 @@
 // 색: 성공 초록 · 실패 빨강 · 되돌리기 하늘색 · 그 밖(진행·알림) 흰색. 모양은 parts.css.
 // 성공·알림은 잠깐 떴다 사라지고, 실패는 다음 안내나 화면을 옮길 때까지 남는다.
 // 되돌리기가 떠 있는 동안 온 다른 안내는 되돌리기가 끝난 뒤에 보인다.
+// 팝업 창이 열려 있으면 헤더가 가려지므로 실패 안내는 그 창에 띄우고, 창이 닫히면 로고 옆으로 돌아온다.
 const SHOW_MS = 3000;
 const NS = 'http://www.w3.org/2000/svg';
 let region, bubble, shape, outline, check, label, button, timer;
@@ -14,14 +15,11 @@ function svg(tag, attributes) {
   return element;
 }
 
-// 헤더가 있으면 로고 옆, 없으면(작성기 창) 화면 아래.
-function mount() {
+function build() {
+  if (region) return true;
   if (typeof document === 'undefined' || !document.body?.append || !document.createElementNS) return false;
-  const host = document.querySelector('.masthead .brand-hello') ?? document.body;
-  if (region?.parentElement === host) return true;
-  region?.remove();
   region = document.createElement('div');
-  region.className = host === document.body ? 'notice notice-loose' : 'notice';
+  region.className = 'notice';
   region.setAttribute('role', 'status');
   bubble = document.createElement('div');
   bubble.className = 'notice-bubble';
@@ -41,9 +39,24 @@ function mount() {
   button.addEventListener('click', () => undo?.run());
   bubble.append(shape, check, label, button);
   region.append(bubble);
-  host.append(region);
   if (typeof ResizeObserver === 'function') new ResizeObserver(draw).observe(bubble);
   return true;
+}
+
+const watched = new WeakSet();
+const openDialog = () => [...document.querySelectorAll('dialog[open]')].filter(dialog => dialog.matches(':modal')).at(-1) ?? null;
+
+// 헤더가 있으면 로고 옆, 없으면(작성기 창) 화면 아래.
+function place(tone) {
+  const dialog = tone === 'bad' ? openDialog() : null;
+  const header = document.querySelector('.masthead .brand-hello');
+  const host = dialog ?? header ?? document.body;
+  region.className = dialog ? 'notice notice-dialog' : header ? 'notice' : 'notice notice-loose';
+  if (region.parentElement !== host) host.append(region);
+  if (dialog && !watched.has(dialog)) {
+    watched.add(dialog);
+    dialog.addEventListener('close', () => { watched.delete(dialog); paint(); }, {once:true});
+  }
 }
 
 // 손그림 선을 말풍선 실제 크기로 그린다(늘려 그리면 긴 말에서 꼬리가 같이 커진다).
@@ -63,6 +76,7 @@ function paint() {
   const now = undo ? {text:undo.text, tone:'undo'} : message;
   bubble.hidden = !now;
   if (!now) { label.textContent = ''; return; }
+  place(now.tone);
   bubble.dataset.tone = now.tone;
   check.toggleAttribute('hidden', now.tone !== 'ok');
   button.hidden = now.tone !== 'undo';
@@ -81,7 +95,7 @@ export function clearNotice() {
 export function createNotice(owner) {
   const from = {};
   function whenShown(show) {
-    if (!mount()) return;
+    if (!build()) return;
     if (owner.isConnected !== false) show();
     else setTimeout(() => { if (owner.isConnected) show(); }, 0);
   }
