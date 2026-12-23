@@ -1,4 +1,4 @@
-import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, sizeLine, positiveOrNull, haveOf, packCount, splitOneCount, sourceLabel, sourceFacts, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
+import {CATEGORIES, KINDS, KIND_LABEL, SOURCE_LABEL, sizeLine, positiveOrNull, haveOf, packCount, unpackPieces, sourceLabel, sourceFacts, itemTab, SORTS, sortByTime, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 import {page, pageHead, card as uiCard, chips, status as uiStatus} from '../../design/ui.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
@@ -554,8 +554,8 @@ export function mountItems(client) {
       tools.append(kind);
       const parts = splitCount(g.qty);
       if (parts) {
-        const splitAccept = button(`${parts}개로 나눠 소유`);
-        splitAccept.title = '한 개씩 따로 물건으로 받아요. 하나는 선물로 준 경우처럼 따로 관리할 때 씁니다.';
+        const splitAccept = button(`묶음 풀어 소유(${parts}개)`);
+        splitAccept.title = `${parts}개를 한 개씩 따로 물건으로 받아요.`;
         splitAccept.onclick = () => acceptGroup(g, kind.value, null, true, true);
         tools.append(splitAccept);
       }
@@ -621,52 +621,39 @@ export function mountItems(client) {
         setBusy(group, false);
       }
     }});
-    const parts = splitOneCount(item);
-    const splitOne = parts ? button('하나 떼어 내기') : null;
-    if (splitOne) splitOne.onclick = () => splitItem(item, splitOne);
-    // 한 묶음 N개입: 묶음을 낱개로 풀고 하나를 따로 떼어 낸다.
-    const pack = packCount(item, product);
-    const unpack = pack ? button(`묶음 풀어 ${pack}개 중 하나 떼어 내기`) : null;
+    // 묶음 풀기: 수량 여러 개나 한 묶음 N개입을 낱개 물건 하나하나로 나눈다.
+    const pieces = unpackPieces(item, product);
+    const unpack = pieces ? button(`묶음 풀기(${pieces}개)`) : null;
     if (unpack) {
-      unpack.title = `한 묶음 ${pack}개입을 낱개 ${Number(item.qty) * pack}개로 바꾸고, 하나를 따로 물건으로 떼어 내요.`;
-      unpack.onclick = () => unpackItem(item, pack, unpack);
+      unpack.title = `낱개 ${pieces}개를 하나씩 따로 물건으로 나눠요. 금액도 나눠서 가져가요.`;
+      unpack.onclick = () => unpackItem(item, packCount(item, product), pieces, unpack);
     }
-    edit.append(...(splitOne ? [splitOne] : []), ...(unpack ? [unpack] : []), ...editButtons(product, card, item));
+    edit.append(...(unpack ? [unpack] : []), ...editButtons(product, card, item));
     card.append(info, decide);
     if (edit.childNodes.length) card.append(edit);
     return card;
   }
 
-  async function unpackItem(item, pack, control) {
+  async function unpackItem(item, pack, pieces, control) {
     control.disabled = true;
     try {
-      const qty = Number(item.qty) * pack;
-      await run(client.from('items').update({qty, unit: '개'}).eq('id', item.id).abortSignal(signal));
-      item.qty = qty; item.unit = '개';
-      await run(client.rpc('item_split', {p_item_id: item.id, p_count: 1}).abortSignal(signal));
-      status.textContent = `${item.name}: 묶음을 낱개 ${qty}개로 풀고 하나를 떼어 냈습니다.`;
+      if (pack) {
+        await run(client.from('items').update({qty: pieces, unit: '개'}).eq('id', item.id).abortSignal(signal));
+        item.qty = pieces; item.unit = '개';
+      }
+      for (let k = 1; k < pieces; k++) await run(client.rpc('item_split', {p_item_id: item.id, p_count: 1}).abortSignal(signal));
+      status.textContent = `${item.name}: 묶음을 풀어 낱개 ${pieces}개로 나눴습니다.`;
       await reloadItems();
     } catch {
       if (signal.aborted) return;
-      status.textContent = '묶음을 풀지 못했습니다. 새로고침해서 확인해 주세요.';
+      status.textContent = '묶음을 다 풀지 못했습니다. 새로고침해서 확인한 뒤 다시 눌러 주세요.';
       control.disabled = false;
-    }
-  }
-
-  async function splitItem(item, control) {
-    control.disabled = true;
-    try {
-      await run(client.rpc('item_split', {p_item_id: item.id, p_count: 1}).abortSignal(signal));
-      status.textContent = `${item.name}: 하나를 따로 떼어 냈습니다.`;
-      await reloadItems();
-    } catch {
-      if (!signal.aborted) { status.textContent = '떼어 내지 못했습니다. 다시 시도해 주세요.'; control.disabled = false; }
     }
   }
 
   function acceptGroup(g, kind, itemId, have, split = false) {
     const ids = g.ids;
-    const label = itemId ? '기존 물건에 붙였습니다' : split ? `${g.qty}개로 나눠 소유로 넣었습니다` : have ? '소유로 넣었습니다' : '소유하지 않음으로 넣었습니다';
+    const label = itemId ? '기존 물건에 붙였습니다' : split ? `묶음을 풀어 ${g.qty}개를 소유로 넣었습니다` : have ? '소유로 넣었습니다' : '소유하지 않음으로 넣었습니다';
     status.textContent = `${g.title}: ${label}.`;
     enqueue(sources.filter(r => ids.includes(r.id)), 'accepted',
       () => client.rpc('item_accept', {p_source_ids: ids, p_item_id: itemId, p_name: null, p_kind: kind, p_split: split, p_have: have}),

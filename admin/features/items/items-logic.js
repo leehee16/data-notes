@@ -214,6 +214,13 @@ export function splitOneCount(item) {
   if (item?.unit === '개') return Number.isInteger(q) && q >= 2 ? q : 0;
   return splitCount(q);
 }
+// 묶음 풀기: 한 묶음 N개입이면 수량×N, 아니면 나눌 수 있는 수량. 낱개 물건 몇 개가 되는지(2~50), 못 풀면 0.
+export const UNPACK_MAX = 50;
+export function unpackPieces(item, product) {
+  const pack = packCount(item, product);
+  const n = pack ? Number(item.qty) * pack : splitOneCount(item);
+  return n >= 2 && n <= UNPACK_MAX ? n : 0;
+}
 // 시간순 정렬: newest(최신순) / oldest(오래된 순). 날짜 없는 것은 늘 맨 뒤.
 export const SORTS = [['newest', '최신순'], ['oldest', '오래된 순']];
 export function sortByTime(list, timeOf, order = 'newest') {
