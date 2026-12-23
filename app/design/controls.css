@@ -1,5 +1,6 @@
 /* 검색·필터·정렬 한 줄: [검색 또는 건수] [필터] [정렬]. 작업공간과 공개 '전체 글'이 같이 쓴다(theme.css가 불러온다). */
 .ui-controls { display:flex; align-items:center; gap:.4rem; min-width:0; margin:.5rem 0; }
+.ui-controls.ui-card-top { margin-top:0; }
 .ui-controls > input.control.ui-search { flex:1 1 0; width:0; min-width:0; max-width:none; height:var(--control-height); padding-block:0; }
 .ui-summary { flex:1 1 0; min-width:0; overflow:hidden; color:var(--quiet); font-size:.85rem; white-space:nowrap; text-overflow:ellipsis; }
 .ui-filter { flex:none; display:flex; }
@@ -38,3 +39,10 @@
 .ui-text:hover { color:var(--ink); }
 @media (pointer:coarse) { .ui-option { min-height:44px; } }
 @media (min-width:40rem) { .ui-sheet { margin:auto; border-radius:1.25rem; } }
+
+/* 좁은 작업공간 화면: 필터·정렬은 아이콘만 남겨 첫 줄에 검색칸과 버튼이 함께 들어가게 한다. */
+@media (max-width:40rem) {
+  .ui-page .ui-filter > .ui-tool { justify-content:center; gap:0; min-width:var(--control-height); padding:0 .5rem; font-size:0; }
+  .ui-page .ui-sort { position:relative; justify-content:center; width:var(--control-height); padding:0; }
+  .ui-page .ui-sort select { position:absolute; inset:0; width:100%; opacity:0; field-sizing:fixed; }
+}

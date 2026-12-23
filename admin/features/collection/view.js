@@ -53,7 +53,7 @@ export function mountCollection({client, owner}) {
   const quota = quotaReader(client);
   const monitor = createCollectionMonitor({description:collectionDescription});
   const flow = createCollectionFlow();
-  monitor.body.prepend(flow.element);
+  monitor.toolbar.after(flow.element);
   let quotaRows = [];
   let pipelineRows = [], dbRows = [], pipelineReadAt = null;
   let loaded = false;

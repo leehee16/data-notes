@@ -9,7 +9,6 @@
   border-top:1px solid var(--line);
   margin-top:.15rem; padding-top:.15rem;
 }
-.clipboard-quick .clipboard-card > .workspace-section-head { grid-template-columns:minmax(0,1fr); }
 .clipboard-card > .workspace-section-head {
   display:grid; grid-template-columns:max-content minmax(0,1fr); gap:clamp(.6rem,2vw,1.1rem);
 }
@@ -181,4 +180,39 @@
   /* 시각·분류·적은 곳은 잘리지 않게 다음 줄로 */
   .clipboard-quick .clipboard-row-meta { flex-wrap:wrap; white-space:normal; }
   .clipboard-quick .clipboard-row-meta > .clipboard-source { flex:none; max-width:100%; }
+}
+
+/* 클립보드 화면 첫 줄: [붙여넣기] [입력칸] [마지막 갱신 · 새로고침] */
+.clipboard-quick .clipboard-card > .workspace-section-head { display:flex; flex-wrap:nowrap; align-items:flex-start; gap:.6rem; }
+.clipboard-quick .clipboard-card > .workspace-section-head > .clipboard-form { position:relative; flex:1 1 0; width:0; max-width:none; border-radius:22px; }
+.clipboard-quick .clipboard-form .clipboard-input { field-sizing:content; max-height:9rem; border-radius:22px; }
+/* 휴대폰: 입력칸 자리를 위해 갱신 시각은 숨긴다(새로고침은 남는다). */
+@media (max-width:40rem) { .clipboard-quick .clipboard-updated { display:none; } }
+
+/* 붙여넣기 버튼: 자판 두 개. 누르는 키는 검게 들어간다. */
+.clipboard-paste { flex:none; display:inline-flex; align-items:center; gap:.3rem; height:var(--control-height); padding:0; border:0; background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
+.clipboard-paste kbd {
+  box-sizing:border-box; display:grid; place-items:center; min-width:36px; height:36px; padding:0 .5rem;
+  border:1px solid transparent; border-radius:var(--radius-control); background:var(--hover);
+  box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 20%,var(--bg)); font:650 var(--type-label)/1 var(--sans);
+  transition:transform .07s, background-color .07s, box-shadow .07s;
+}
+.clipboard-paste:hover kbd { background:color-mix(in srgb,var(--ink) 24%,var(--bg)); }
+.clipboard-paste kbd[data-down], .clipboard-paste:active kbd { background:var(--bg); border-color:var(--quiet); box-shadow:0 0 0 transparent; transform:translateY(3px); }
+.clipboard-paste .ui-icon { display:none; }
+@media (pointer:coarse) {
+  .clipboard-paste { justify-content:center; width:var(--control-height); border-radius:var(--radius-control); background:var(--field); }
+  .clipboard-paste:active { background:var(--bg); }
+  .clipboard-paste kbd { display:none; }
+  .clipboard-paste .ui-icon { display:block; }
+}
+
+/* 붙여넣는 순간: 지그재그 형광펜이 긋고, 삐죽빼죽한 테두리가 따라 그려졌다 사라진다. */
+.clipboard-spark { position:absolute; inset:-12px; width:calc(100% + 24px); height:calc(100% + 24px); overflow:visible; pointer-events:none; }
+.clipboard-spark path { fill:none; stroke:var(--ink); stroke-linejoin:miter; stroke-dasharray:1; stroke-dashoffset:1; opacity:var(--spark); animation:clipboard-spark .75s ease-out forwards; }
+.clipboard-spark-mark { --spark:.17; stroke-width:6; }
+.clipboard-spark-edge { --spark:.95; stroke-width:1.5; }
+@keyframes clipboard-spark {
+  50% { stroke-dashoffset:0; opacity:var(--spark); }
+  100% { stroke-dashoffset:0; opacity:0; }
 }
