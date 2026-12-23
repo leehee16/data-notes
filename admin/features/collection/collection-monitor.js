@@ -53,13 +53,11 @@ function picker(name, choices, onChange) {
 }
 
 // Every collected source in one list: AI usage written by n8n and every job in
-// pipeline_inventory, whatever its source. onSelect opens a job's detail.
-export function createCollectionMonitor({description, href, onSelect}) {
+// pipeline_inventory, whatever its source.
+export function createCollectionMonitor({description, href}) {
   const sources = el('ul', null, 'collection-monitor-sources');
   const status = el('p', null, 'collection-monitor-feedback');
   status.setAttribute('role', 'status');
-  const detail = el('div', null, 'collection-monitor-detail');
-  detail.setAttribute('aria-live', 'polite');
   let element, body, setBusy, controls = null, shown = null, refreshHandlers = [];
   if (href) {
     // 대시보드 카드: 대시보드 칸 모양(workspace-section)을 그대로 쓴다.
@@ -74,7 +72,7 @@ export function createCollectionMonitor({description, href, onSelect}) {
     const refresh = createRefreshButton('수집 상태 새로고침');
     refresh.element.addEventListener('click', () => refreshHandlers.forEach(fn => fn()));
     head.append(title, refresh.element);
-    element.append(head, sources, status, detail);
+    element.append(head, sources, status);
     body = element;
     setBusy = busy => refresh.setBusy(busy);
   } else {
@@ -91,7 +89,7 @@ export function createCollectionMonitor({description, href, onSelect}) {
     const toolbar = el('div', null, 'collection-monitor-toolbar');
     toolbar.append(sort.select, origin.select, state.select);
     controls = {sort, origin, state, seen:''};
-    body.append(toolbar, sources, status, detail);
+    body.append(toolbar, sources, status);
     element.append(head.element, body);
     setBusy = head.setBusy;
   }
@@ -101,7 +99,6 @@ export function createCollectionMonitor({description, href, onSelect}) {
     sources.setAttribute('role', 'table');
     sources.setAttribute('aria-label', '수집 항목');
   }
-  let selected = null;
 
   function render(sourceRows, options) {
     shown = [sourceRows, options];
@@ -125,19 +122,7 @@ export function createCollectionMonitor({description, href, onSelect}) {
     sources.replaceChildren(...(table ? [headerRow()] : []), ...rows.map(source => {
       const item = el('li', null, 'collection-monitor-source');
       const nameBox = el('span', null, 'collection-monitor-name');
-      const name = onSelect && source.pipeline
-        ? el('button', source.name, 'collection-monitor-provider collection-monitor-open')
-        : el('strong', source.name, 'collection-monitor-provider');
-      if (name.tagName === 'BUTTON') {
-        name.type = 'button';
-        name.setAttribute('aria-pressed', String(selected === source.key));
-        name.onclick = () => {
-          selected = source.key;
-          for (const b of sources.querySelectorAll('.collection-monitor-open')) b.setAttribute('aria-pressed', 'false');
-          name.setAttribute('aria-pressed', 'true');
-          onSelect(source.pipeline, detail);
-        };
-      }
+      const name = el('strong', source.name, 'collection-monitor-provider');
       nameBox.append(name);
       const tag = source.source ? el('span', source.source, 'collection-monitor-tag') : null;
       if (tag && !table) nameBox.append(tag);
