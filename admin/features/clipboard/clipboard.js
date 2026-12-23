@@ -204,8 +204,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   form.setAttribute('aria-label', '클립보드 입력');
   const field = node('textarea', null, 'control clipboard-input');
   field.rows = 1;
-  // 클립보드 화면은 붙여넣고 Enter로 저장, 대시보드 칸은 붙여넣는 즉시 저장.
-  field.placeholder = quick ? 'Enter로 저장' : '붙여넣어 바로 저장';
+  field.placeholder = '붙여넣어 바로 저장';
   field.setAttribute('aria-label', '저장할 텍스트 또는 링크');
   const send = action(null);
   send.classList.add('clipboard-send');
@@ -229,7 +228,14 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   // 클립보드 화면의 첫 줄: [붙여넣기] [입력칸] [마지막 갱신 · 새로고침]. 화면 제목(h1)은 공통 제목 줄에 남는다.
   const pageTitle = quick ? pageHead('클립보드', {actions:[updated, refreshButton.element]}) : null;
   (pageTitle?.heading ?? title).id = 'clipboard-heading';
-  const paste = quick ? createPasteButton({form, field, onFail:text => {
+  // 붙여넣으면 바로 저장한다. 그 저장은 붙여넣기 버튼에 체크를 띄운다(직접 쓰고 Enter면 화살표 자리).
+  let pasted = false;
+  const savePasted = () => {
+    pasted = true;
+    syncSend();
+    if (!writing) form.requestSubmit();
+  };
+  const paste = quick ? createPasteButton({form, field, onPasted:savePasted, check:CHECK_ICON, onFail:text => {
     message.dataset.kind = 'error';
     message.textContent = text;
   }}) : null;
@@ -896,6 +902,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const viaPaste = pasted;
+    pasted = false;
     if (disposed || writing) return;
     const content = field.value;
     if (!content.trim()) return;
@@ -918,7 +926,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         message.dataset.kind = 'success';
         message.textContent = field.value ? '저장했습니다. 남은 입력은 Enter로 저장하세요.' : '저장했습니다.';
         selected = null;
-        showSaved(true);
+        if (viaPaste && paste) paste.showSaved();
+        else showSaved(true);
         refresh();
       }
     } catch {
@@ -939,13 +948,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     if (message.dataset.kind === 'success') message.textContent = '';
   });
   field.addEventListener('paste', event => {
-    if (quick) return;
-    const pasted = event.clipboardData?.getData('text/plain');
-    if (!pasted) return;
+    const text = event.clipboardData?.getData('text/plain');
+    if (!text) return;
     event.preventDefault();
-    field.setRangeText(pasted, field.selectionStart, field.selectionEnd, 'end');
-    syncSend();
-    if (!writing) form.requestSubmit();
+    field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
+    savePasted();
   });
   field.addEventListener('keydown', event => {
     if (!event.isComposing && event.key === 'Enter' && !event.shiftKey) {

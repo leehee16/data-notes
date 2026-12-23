@@ -189,21 +189,18 @@
 /* 휴대폰: 입력칸 자리를 위해 갱신 시각은 숨긴다(새로고침은 남는다). */
 @media (max-width:40rem) { .clipboard-quick .clipboard-updated { display:none; } }
 
-/* 붙여넣기 버튼: 버튼 하나(Ctrl | V). 모양과 누르는 반응은 다른 버튼과 같고, 누르는 키 쪽만 눌린다. */
-.clipboard-paste { flex:none; display:inline-flex; align-items:center; height:var(--control-height); padding:0; border:0; background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
-.clipboard-paste kbd {
-  box-sizing:border-box; display:grid; place-items:center; height:var(--control-height); border:0; background:var(--field);
-  font:650 var(--type-label)/1 var(--sans); transition:transform .07s, background-color .07s, box-shadow .07s;
-}
-.clipboard-paste kbd:first-of-type { min-width:46px; padding:0 .55rem 0 .7rem; border-radius:var(--radius-control) 0 0 var(--radius-control); }
-.clipboard-paste kbd:last-of-type { min-width:40px; padding:0 .7rem 0 .55rem; border-radius:0 var(--radius-control) var(--radius-control) 0; border-inline-start:1px solid var(--hover); }
-.clipboard-paste:hover kbd { background:var(--hover); }
-.clipboard-paste kbd[data-down], .clipboard-paste:active kbd { background:var(--press-bg); box-shadow:var(--press-edge); transform:translateY(var(--press-shift)); }
+/* 붙여넣기 버튼: 다른 버튼(.button)과 같은 모양. Ctrl = 테두리 하이라이트, V = 일반 버튼처럼 눌림, 저장되면 초록 체크. */
+.clipboard-paste.button { flex:none; display:inline-grid; place-items:center; min-width:5rem; font-size:var(--type-label); }
+.clipboard-paste > * { grid-area:1/1; }
+.clipboard-paste.button[data-down] { background:var(--hover); }
+.clipboard-paste.button[data-ctrl] { box-shadow:inset 0 0 0 2px var(--ink); }
 .clipboard-paste .ui-icon { display:none; }
+.clipboard-paste-check { width:1.125rem; height:1.125rem; color:var(--ok); opacity:0; }
+.clipboard-paste[data-saved] .clipboard-paste-check { opacity:1; }
+.clipboard-paste[data-saved] :is(.clipboard-paste-label, .ui-icon) { opacity:0; }
 @media (pointer:coarse) {
-  .clipboard-paste { justify-content:center; width:var(--control-height); border-radius:var(--radius-control); background:var(--field); }
-  .clipboard-paste:active { background:var(--press-bg); box-shadow:var(--press-edge); transform:translateY(var(--press-shift)); }
-  .clipboard-paste kbd { display:none; }
+  .clipboard-paste.button { min-width:var(--control-height); padding:0; }
+  .clipboard-paste-label { display:none; }
   .clipboard-paste .ui-icon { display:block; }
 }
 
