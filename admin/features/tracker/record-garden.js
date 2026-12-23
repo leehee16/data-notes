@@ -144,20 +144,21 @@ function renderTotals(stats){
 }
 function renderPlot(stats=aggregates()){
  const plot=$('plot'),board=plot.parentElement,split=getComputedStyle(plot).position==='absolute',width=Math.max(272,Math.floor(board.clientWidth||760));
- const cols=Math.max(1,Math.min(stats.length,width<580?2:3)),rows=Math.max(1,Math.ceil(stats.length/cols));
+ const fixed=split?board.clientHeight:0;
+ const cols=Math.max(1,split?Math.min(stats.length,Math.max(2,Math.ceil(Math.sqrt(stats.length*width/fixed)))):Math.min(stats.length,width<580?2:3)),rows=Math.max(1,Math.ceil(stats.length/cols));
  const base=rows>1?rows*126+34:(width<540?188:232);
  board.style.setProperty('--plot-height',base+'px');
- // 옆에 놓일 때는 왼쪽 체크 칸 높이만큼 늘어난다.
- const height=split?Math.max(base,board.clientHeight):base,usable=height-28,cx=width/2,cy=usable*.45;plot.setAttribute('viewBox','0 0 '+width+' '+height);
+ const height=split?fixed:base,usable=height-28,cx=width/2,cy=usable*.45;plot.setAttribute('viewBox','0 0 '+width+' '+height);
  const field=svg('g',{'data-gravity-field':''});
  stats.forEach(({group,points},i)=>{
   const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,stats.length-row*cols);
   const x=cx+(col-(items-1)/2)*Math.min(190,width/(items+.8)),
     y=(rows===1?cy:(row+.47)*usable/rows)+(stats.length>1?(col%2?-1:1)*8:0);
-  const radius=2.3,cluster=svg('g',{'data-category':group.id});
+  const scale=split?Math.min(1,Math.min(190,width/(items+.8))/100,usable/rows/108):1;
+  const radius=2.3*Math.max(.7,scale),cluster=svg('g',{'data-category':group.id});
   const ordered=[...points].sort((p,q)=>p.day.localeCompare(q.day)||p.t.id.localeCompare(q.t.id));
   for(const [j,{day,t}] of ordered.entries()){
-   const angle=j*2.399963-.7,distance=Math.min(49,8.6+5.8*Math.sqrt(j));
+   const angle=j*2.399963-.7,distance=Math.min(49,8.6+5.8*Math.sqrt(j))*scale;
    const dot=svg('circle',{cx:x+Math.cos(angle)*distance,cy:y+Math.sin(angle)*distance*.83,r:radius,fill:t.color,
      class:'spot'+(day===selected?' current':''),'data-track':t.id,'data-date':day});
    const label=svg('title',{});label.textContent=short(day)+' '+t.name;dot.append(label);cluster.append(dot);
@@ -172,8 +173,9 @@ function renderRecord(focus){
  $('selected').dateTime=selected;$('selected').textContent=fmt(selected,{month:'long',day:'numeric',weekday:'short'});
  const visibleGroups=groups.map(g=>({g,items:trackDots(g).filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
  const empty=make('p',recordsReady?'트래커 없음':'','muted');
+ const scrolled=new Map([...$('checks').querySelectorAll('.track-list')].map(e=>[e.dataset.group,e.scrollLeft]));
  $('checks').replaceChildren(...(visibleGroups.length?visibleGroups.map(({g,items})=>{
-   const box=make('section',null,'group'),rows=make('div',null,'track-list');box.append(make('h3',g.name),rows);
+   const box=make('section',null,'group'),rows=make('div',null,'track-list');rows.dataset.group=g.id;box.append(make('h3',g.name),rows);
    for(const t of items){
      const isOn=hits.has(t.id),row=make('div',null,'track'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name+(g.archived||t.archived?' · 보관됨':'')));
      const date=selected;
@@ -193,6 +195,7 @@ function renderRecord(focus){
    }
    return box;
  }):[empty]));
+ for(const e of $('checks').querySelectorAll('.track-list'))e.scrollLeft=scrolled.get(e.dataset.group)??0;
  if(focus&&!focus.startsWith('day:')) $('checks').querySelector('[data-track="'+focus+'"]')?.focus({preventScroll:true});
 }
 function renderManage(){
