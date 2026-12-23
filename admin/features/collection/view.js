@@ -19,7 +19,7 @@ function quotaReader(client) {
     const timeout = setTimeout(() => request.abort(), 10000);
     try {
       return await client.from('model_quota_latest')
-        .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at,severity,locked_reason,usage_breakdown,scoped_limits')
+        .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at,severity,locked_reason,usage_breakdown')
         .abortSignal(request.signal);
     } finally {
       clearTimeout(timeout);

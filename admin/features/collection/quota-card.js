@@ -1,6 +1,6 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import {createNotice} from '../../design/notice.js';
-import {claudeWindow, modelLimits, usageSources} from './quota-logic.js';
+import {claudeWindow, resetText, usageSources} from './quota-logic.js';
 
 const staleAfter = 60 * 60 * 1000;
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -48,7 +48,7 @@ function quotaRing(value) {
 function quotaWindow(name, {row, remaining, locked, warn}, emptyMessage) {
   const box = el('article', null, 'quota-window');
   const stale = isStale(row);
-  const reset = remaining !== null && row.resets_at ? `재설정 ${date(row.resets_at)}` : null;
+  const reset = remaining !== null ? resetText(row.resets_at) : null;
   box.append(quotaRing(remaining), el('h3', name));
   if (stale) {
     const late = el('p', '갱신 지연', 'quota-note quota-note-warn');
@@ -76,14 +76,9 @@ function usageShare(sources) {
     item.append(el('b', `${share}%`));
     list.append(item);
   }
-  box.append(el('h3', '이번 주 쓴 곳'), bar, list);
+  list.setAttribute('aria-label', '이번 주 쓴 곳');
+  box.append(bar, list);
   return box;
-}
-function modelLimit({name, remaining, warn}) {
-  const line = el('p', `${name} 한도`, 'quota-model');
-  line.append(el('b', `${remaining}% 남음`));
-  if (warn) line.dataset.low = '';
-  return line;
 }
 export function createQuotaCard() {
   const element = el('section', null, 'workspace-section quota-card');
@@ -119,7 +114,7 @@ export function createQuotaCard() {
         quotaWindow('주간 한도', weekly, emptyMessage),
       );
       // 값이 없는 항목은 자리도 두지 않는다.
-      grid.replaceChildren(windows, ...(sources.length ? [usageShare(sources)] : []), ...modelLimits(weekly.row).map(modelLimit));
+      grid.replaceChildren(windows, ...(sources.length ? [usageShare(sources)] : []));
     },
   };
 }

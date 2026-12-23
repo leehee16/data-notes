@@ -1,37 +1,34 @@
-/* Claude 사용량 카드: 한도 고리 둘, 이번 주 쓴 곳, 모델별 한도 */
+/* Claude 사용량 카드: 한도 고리 둘, 이번 주 쓴 곳 */
 .quota-card { position:relative; }
 .quota-card > .workspace-section-head { position:absolute; inset-block-start:.35rem; inset-inline-end:.35rem; z-index:1; }
-.quota-grid { display:grid; gap:.8rem; }
-.quota-windows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.quota-grid { display:grid; gap:1.1rem; }
+.quota-windows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
 .quota-window { min-width:0; }
-.quota-window h3,.quota-usage h3 { margin:0; font-size:var(--type-label); font-weight:600; line-height:1.4; }
-.quota-window h3 { margin-top:.45rem; }
-.quota-ring { display:grid; place-items:center; width:4.5rem; aspect-ratio:1; color:inherit; }
+.quota-window h3 { margin:.45rem 0 0; font-size:var(--type-label); font-weight:600; line-height:1.4; }
+.quota-ring { display:grid; place-items:center; width:5.25rem; aspect-ratio:1; color:inherit; }
 .quota-ring svg,.quota-value { grid-area:1/1; }
 .quota-ring svg { display:block; width:100%; height:100%; stroke-width:3.4; }
 .quota-track { stroke:currentColor; opacity:.18; }
 .quota-arc { stroke:currentColor; }
-.quota-value { display:grid; justify-items:center; font-size:1rem; font-weight:700; line-height:1.15; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+.quota-value { display:grid; justify-items:center; font-size:1.15rem; font-weight:700; line-height:1.15; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
 .quota-value small { font-size:var(--type-label); font-weight:500; letter-spacing:0; opacity:.7; }
-.quota-window[data-low] > .quota-ring,.quota-model[data-low] > b { color:var(--warn); }
+.quota-window[data-low] > .quota-ring { color:var(--warn); }
 .quota-window[data-stale] > .quota-ring { color:var(--quiet); }
 .quota-note { margin:.1rem 0 0; color:var(--quiet); font-size:var(--type-label); line-height:1.4; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .quota-note:empty { display:none; }
 .quota-note-warn { color:var(--warn); }
-.quota-usage { padding-top:.7rem; border-top:1px solid var(--line); }
-.quota-usage-bar { display:flex; gap:2px; height:.5rem; margin:.4rem 0 .35rem; overflow:hidden; border-radius:var(--radius-pill); }
+.quota-usage { padding-top:1.1rem; border-top:1px solid var(--line); }
+.quota-usage-bar { display:flex; gap:2px; height:.5rem; margin:0 0 .4rem; overflow:hidden; border-radius:var(--radius-pill); }
 .quota-usage-bar > span { flex:0 0 3px; background:var(--share); }
 .quota-usage-list { display:flex; flex-wrap:wrap; gap:.1rem .9rem; margin:0; padding:0; list-style:none; }
 .quota-usage-list > li { display:flex; align-items:center; gap:.35rem; white-space:nowrap; font-size:var(--type-label); line-height:1.5; }
 .quota-usage-list > li::before { content:''; flex:none; width:.5rem; height:.5rem; border-radius:50%; background:var(--share); }
-.quota-usage b,.quota-model b { font-weight:650; font-variant-numeric:tabular-nums; }
+.quota-usage b { font-weight:650; font-variant-numeric:tabular-nums; }
 /* 출처는 무채색 밝기로만 나눈다(많이 쓴 순) */
 .quota-usage :is(span,li) { --share:color-mix(in srgb, var(--ink) 22%, var(--panel)); }
 .quota-usage :is(span,li):nth-child(1) { --share:var(--ink); }
 .quota-usage :is(span,li):nth-child(2) { --share:color-mix(in srgb, var(--ink) 58%, var(--panel)); }
 .quota-usage :is(span,li):nth-child(3) { --share:color-mix(in srgb, var(--ink) 36%, var(--panel)); }
-.quota-model { display:flex; justify-content:space-between; gap:.5rem; margin:0; font-size:var(--type-label); line-height:1.4; }
-.quota-model > b { font-weight:600; }
 
 /* Collection health is independent of remaining model quota.
    관제 화면은 공통 틀(.ui-page·.ui-page-head·.ui-card), 대시보드 카드는 workspace-section 칸을 쓴다. */
