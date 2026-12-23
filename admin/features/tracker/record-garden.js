@@ -3,7 +3,7 @@ import {createNotice} from '../../design/notice.js';
 
 export function mountRecordGarden(client,initialTracker){
 const root=page({width:'wide',className:'record-garden'});
-root.innerHTML='\n<section class="ui-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 최근 7일 체크 기록" id="rg-plot"></svg></div>\n\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span><div class="ui-pager" aria-label="날짜 이동"><button id="rg-older" aria-label="이전 7일">‹</button><button data-today id="rg-today">오늘</button><button id="rg-newer" aria-label="다음 7일">›</button></div></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><div><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2><p class="muted"></p></div><button type="button" class="soft" id="rg-new-group">+ 카테고리</button></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n<dialog class="editor" id="rg-editor" aria-labelledby="rg-editor-title">\n<form id="rg-editor-form">\n<div class="editor-heading"><h2 class="ui-card-title" id="rg-editor-title"></h2><p id="rg-editor-desc" class="muted"></p></div>\n<label class="field">이름<input id="rg-editor-name" autocomplete="off" maxlength="30" required></label>\n<label class="field" id="rg-parent-field">카테고리<select id="rg-editor-parent"></select></label>\n<div class="field" id="rg-color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="rg-editor-colors"></div></div>\n<p class="move-note" id="rg-move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>\n<p class="error" id="rg-editor-error" role="alert"></p>\n<div class="editor-actions"><button type="button" class="soft archive-btn" id="rg-archive-btn">보관</button><button type="button" class="soft" id="rg-editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>\n</form>\n</dialog>\n';
+root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="record-split">\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 최근 7일 체크 기록" id="rg-plot"></svg></div>\n<div class="record-entry">\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span><div class="ui-pager" aria-label="날짜 이동"><button id="rg-older" aria-label="이전 7일">‹</button><button data-today id="rg-today">오늘</button><button id="rg-newer" aria-label="다음 7일">›</button></div></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</div>\n</div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><div><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2><p class="muted"></p></div><button type="button" class="soft" id="rg-new-group">+ 카테고리</button></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n<dialog class="editor" id="rg-editor" aria-labelledby="rg-editor-title">\n<form id="rg-editor-form">\n<div class="editor-heading"><h2 class="ui-card-title" id="rg-editor-title"></h2><p id="rg-editor-desc" class="muted"></p></div>\n<label class="field">이름<input id="rg-editor-name" autocomplete="off" maxlength="30" required></label>\n<label class="field" id="rg-parent-field">카테고리<select id="rg-editor-parent"></select></label>\n<div class="field" id="rg-color-field">카테고리 색<div class="colors" role="group" aria-label="카테고리 색" id="rg-editor-colors"></div></div>\n<p class="move-note" id="rg-move-note" hidden>카테고리를 바꿔도 날짜와 체크 기록은 남고, 집계는 새 카테고리로 옮겨집니다.</p>\n<p class="error" id="rg-editor-error" role="alert"></p>\n<div class="editor-actions"><button type="button" class="soft archive-btn" id="rg-archive-btn">보관</button><button type="button" class="soft" id="rg-editor-cancel">취소</button><button type="submit" class="soft primary">저장</button></div>\n</form>\n</dialog>\n';
 
 root.prepend(pageHead('기록 잔디').element);
 const $=id=>root.querySelector('#rg-'+id);
@@ -143,10 +143,12 @@ function renderTotals(stats){
  $('totals').replaceChildren(...rows);
 }
 function renderPlot(stats=aggregates()){
- const plot=$('plot'),board=plot.parentElement,width=Math.max(272,Math.floor(board.clientWidth||760));
+ const plot=$('plot'),board=plot.parentElement,split=getComputedStyle(plot).position==='absolute',width=Math.max(272,Math.floor(board.clientWidth||760));
  const cols=Math.max(1,Math.min(stats.length,width<580?2:3)),rows=Math.max(1,Math.ceil(stats.length/cols));
- const height=rows>1?rows*126+34:(width<540?188:232),usable=height-28,cx=width/2,cy=usable*.45;
- board.style.setProperty('--plot-height',height+'px');plot.setAttribute('viewBox','0 0 '+width+' '+height);
+ const base=rows>1?rows*126+34:(width<540?188:232);
+ board.style.setProperty('--plot-height',base+'px');
+ // 옆에 놓일 때는 왼쪽 체크 칸 높이만큼 늘어난다.
+ const height=split?Math.max(base,board.clientHeight):base,usable=height-28,cx=width/2,cy=usable*.45;plot.setAttribute('viewBox','0 0 '+width+' '+height);
  const field=svg('g',{'data-gravity-field':''});
  stats.forEach(({group,points},i)=>{
   const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,stats.length-row*cols);
@@ -309,10 +311,10 @@ $('newer').onclick=()=>jump(7);
 $('today').onclick=()=>jump(null);
 renderRecord();renderManage();void loadRecords({catalog:true});
 if('ResizeObserver' in window){
- let lastWidth=$('plot').parentElement.clientWidth;
+ let lastSize='';
  const observer=new ResizeObserver(([e])=>{
-   const width=Math.round(e.contentRect.width);
-   if(width!==lastWidth){lastWidth=width;renderPlot()}
+   const size=Math.round(e.contentRect.width)+'x'+Math.round(e.contentRect.height);
+   if(size!==lastSize){lastSize=size;renderPlot()}
  });
  observer.observe($('plot').parentElement);
  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
