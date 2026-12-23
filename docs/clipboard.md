@@ -14,3 +14,7 @@
 - **보관함·휴지통**: 화면 위 글자 버튼. 휴지통 항목은 30일 뒤 `clipboard-housekeeping` 작업이 지운다.
 
 내 메모와 AI 정리 패널은 화면에서 뺐다(2026-12). `clipboard_item_memos`와 AI 결과 테이블은 그대로 남아 있다. 배포 전 `_supabase/migrations/20261222235500_clipboard_categories.sql`을 대상 DB에 적용한다.
+
+## 이미지·파일
+
+파일은 비공개 버킷 `clipboard-files`(하나에 50MB)에 두고, `clipboard_items`에는 파일 이름(content)과 `file_path`·`file_type`·`file_size`만 적는다. 화면에서는 붙여넣거나 끌어 놓으면 저장되고, 이미지는 누르면 클립보드에 복사, 다른 파일은 내려받는다. 항목과 보관본이 모두 지워진 파일은 매시간 `clipboard-files-cleanup`이 edge function `clipboard`(`?cleanup=1`)를 불러 저장소에서 지운다. 파일 항목은 글 분류 작업 대상이 아니다.

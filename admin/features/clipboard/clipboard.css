@@ -205,3 +205,9 @@
 @media (prefers-reduced-motion: reduce) {
   .clipboard-quick .clipboard-form .clipboard-send > svg { transition:none; }
 }
+
+/* 이미지·파일 */
+.clipboard-thumb { display:block; max-width:100%; max-height:5rem; margin-bottom:.2rem; border-radius:.4rem; object-fit:contain; }
+.workspace-tile .clipboard-thumb { display:none; }
+.clipboard-detail-image { display:block; max-width:100%; max-height:40dvh; margin:.75rem auto 0; border-radius:.4rem; }
+.clipboard-detail-image[hidden] { display:none; }
