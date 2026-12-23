@@ -29,7 +29,7 @@ export function mountPurchases(client) {
   let counts = null;
   let ticket = 0;          // 늦게 온 응답은 버린다
   let loading = false;
-  const open = new Set();  // 펼쳐 둔 결제
+  let openKey = null;      // 팝업에 띄운 결제(대표 기록의 주문 번호)
   const things = new Map();      // '주문#줄' → {id, review, linked}
   const activities = new Map();  // order_key → [{entry_id, record_date, tracker_id, category_id}]
   let names = null;              // 기록 잔디 이름
@@ -58,7 +58,12 @@ export function mountPurchases(client) {
   top.append(modes.element, head.actions);
   body.append(top, filterRow, status.element, columns, list, more);
   const notice = createNotice(root), loadNotice = createNotice(root);
-  root.append(head.element, body);
+  // 결제를 누르면 상세는 가운데 팝업으로 뜬다(줄 아래로 펼치지 않는다). Esc·닫기·바깥 누르면 닫힌다.
+  const dialog = el('dialog', null, 'purchases-dialog');
+  dialog.setAttribute('aria-label', '결제 상세');
+  dialog.onclick = event => { if (event.target === dialog) closeDetail(); };
+  dialog.onclose = () => { openKey = null; };
+  root.append(head.element, body, dialog);
 
   // 끝이 가까워지면 다음 2주를 읽는다.
   const watcher = typeof IntersectionObserver === 'function'
@@ -167,6 +172,7 @@ export function mountPurchases(client) {
       await call({op:'decide', action, order_key:orderKey, ...(target ? {target} : {})});
       if (signal.aborted) return;
       await read('same');
+      renderDetail();
       notice.ok(`${label}: ${ACTION_DONE[action]}.`);
     } catch {
       if (signal.aborted) return;
@@ -335,6 +341,7 @@ export function mountPurchases(client) {
       await readActivities(purchases.flatMap(p => p.members.map(m => m.order_key)));
       if (signal.aborted) return;
       render();
+      renderDetail();
       notice.ok(`${label}: ${on ? '연결했습니다' : '연결을 풀었습니다'}.`);
     } catch {
       if (signal.aborted) return;
@@ -367,20 +374,56 @@ export function mountPurchases(client) {
     return box;
   }
 
-  function payCell(p) {
-    const cell = el('div', null, 'purchases-pay');
-    const toggle = el('button', null, 'purchases-open');
-    toggle.type = 'button';
-    toggle.setAttribute('aria-expanded', String(open.has(p.purchase_id)));
-    toggle.append(el('span', storeName(p), 'purchases-store'), el('strong', money(p.net, p.currency) || '금액 없음', 'purchases-amount'));
-    toggle.onclick = () => { if (open.has(p.purchase_id)) open.delete(p.purchase_id); else open.add(p.purchase_id); render(); };
-    cell.append(toggle, el('p', paymentSummary(p, today), 'purchases-meta'));
+  function marksFor(p) {
     const marks = el('p', null, 'purchases-marks');
     if (p.members.length > 1) marks.append(badge(`기록 ${p.members.length}건 ${p.members.some(m => m.manual) ? '연결' : '인식'}`));
     if (p.estimated) marks.append(badge('추정', 'warn'));
     const state = STATE.get(p.state);
     if (state && (p.state === 'cancelled' || p.state === 'mismatch')) marks.append(badge(state.label, state.tone));
     for (const e of linkedEntries(p)) marks.append(badge('잔디 · ' + entryName(e)));
+    return marks;
+  }
+
+  const amountText = p => money(p.net, p.currency) || '금액 없음';
+
+  function openDetail(p) {
+    openKey = canonicalMember(p).order_key;
+    renderDetail();
+    if (!dialog.open) dialog.showModal();
+  }
+  function closeDetail() {
+    openKey = null;
+    if (dialog.open) dialog.close();
+  }
+  // 팝업 내용. 저장한 뒤 다시 읽으면 묶음이 바뀔 수 있어 기록 번호로 다시 찾는다.
+  function renderDetail() {
+    if (!openKey) return;
+    const p = purchases.find(x => x.members.some(m => m.order_key === openKey));
+    if (!p) { closeDetail(); return; }
+    const top_ = el('div', null, 'purchases-dialog-head');
+    const title = el('div', null, 'purchases-dialog-title');
+    title.append(el('h2', storeName(p)), el('strong', amountText(p)));
+    top_.append(title, el('p', paymentSummary(p, today), 'purchases-meta'));
+    const marks = marksFor(p);
+    if (marks.childNodes.length) top_.append(marks);
+    const foot = el('div', null, 'purchases-dialog-foot');
+    const done = button('닫기');
+    done.onclick = closeDetail;
+    foot.append(done);
+    const y = dialog.scrollTop;
+    dialog.replaceChildren(top_, detail(p), foot);
+    dialog.scrollTop = y;
+  }
+
+  function payCell(p) {
+    const cell = el('div', null, 'purchases-pay');
+    const opener = el('button', null, 'purchases-open');
+    opener.type = 'button';
+    opener.setAttribute('aria-haspopup', 'dialog');
+    opener.append(el('span', storeName(p), 'purchases-store'), el('strong', amountText(p), 'purchases-amount'));
+    opener.onclick = () => openDetail(p);
+    cell.append(opener, el('p', paymentSummary(p, today), 'purchases-meta'));
+    const marks = marksFor(p);
     if (marks.childNodes.length) cell.append(marks);
     return cell;
   }
@@ -401,7 +444,6 @@ export function mountPurchases(client) {
     items.classList.add('purchases-items');
     grid.append(payCell(p), order, ship, items);
     row.append(grid);
-    if (open.has(p.purchase_id)) row.append(detail(p));
     return row;
   }
 
@@ -422,5 +464,5 @@ export function mountPurchases(client) {
   }
 
   void load();
-  return {element:root, dispose() { controller.abort(); watcher?.disconnect(); }};
+  return {element:root, leave() { closeDetail(); }, dispose() { controller.abort(); watcher?.disconnect(); closeDetail(); }};
 }
