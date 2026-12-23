@@ -1,17 +1,11 @@
 // 붙여넣기 버튼(Ctrl V, 맥은 ⌘ V). 다른 버튼과 같은 버튼 하나. Ctrl을 누르면 테두리가 켜지고, V를 누르면 일반 버튼처럼 눌린다.
 // 버튼과 Ctrl V는 같은 동작: 붙여넣고 바로 저장하고, 저장되면 버튼이 초록 체크로 바뀐다. 휴대폰에서는 글자 대신 아이콘.
 import { pastedFiles } from './clipboard-files.js';
-
-const NS = 'http://www.w3.org/2000/svg';
+import { icon } from '../../design/ui.js';
+import { tip } from '../../design/tip.js';
 
 export function modifierKey(platform = globalThis.navigator?.platform ?? '') {
   return /Mac|iPhone|iPad|iPod/.test(platform) ? {label:'⌘', key:'Meta'} : {label:'Ctrl', key:'Control'};
-}
-
-function svg(tag, attrs) {
-  const node = document.createElementNS(NS, tag);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-  return node;
 }
 
 const editable = target => {
@@ -42,17 +36,11 @@ export function createPasteButton({form, field, onPasted, onFiles, onFail, check
   element.type = 'button';
   element.className = 'button clipboard-paste';
   element.setAttribute('aria-label', '붙여넣기');
-  element.title = `붙여넣기 (${modifier.label} V)`;
   const label = document.createElement('span');
   label.className = 'clipboard-paste-label';
   label.textContent = `${modifier.label}\u00a0 V`; // 두 칸: 한 칸은 좁아서 붙어 보인다.
-  const drawing = (className, d) => {
-    const root = svg('svg', {viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':'2', 'stroke-linecap':'round',
-      'stroke-linejoin':'round', 'aria-hidden':'true', class:className});
-    root.append(svg('path', {d}));
-    return root;
-  };
-  element.append(label, drawing('ui-icon', 'M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4'), drawing('clipboard-paste-check', check));
+  element.append(label, icon('M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4'), icon(check, 'clipboard-paste-check'));
+  tip(element, `붙여넣기 (${modifier.label} V)`);
 
   const mark = (name, on) => element.toggleAttribute(name, on);
   const release = () => { mark('data-ctrl', false); mark('data-down', false); };
@@ -110,12 +98,12 @@ export function createPasteButton({form, field, onPasted, onFiles, onFail, check
       const {text, files} = await readClipboard();
       if (signal.aborted) return;
       if (files.length) { onFiles(files); return; }
-      if (!text) { onFail('클립보드에 붙여넣을 것이 없습니다.'); return; }
+      if (!text) { onFail('클립보드에 붙여넣을 것이 없어요.'); return; }
       insert(text);
     } catch {
       if (signal.aborted) return;
       field.focus();
-      onFail(`클립보드를 읽지 못했습니다. ${modifier.label} V로 붙여넣어 주세요.`);
+      onFail(`클립보드를 읽지 못했어요. ${modifier.label} V로 붙여넣어 주세요.`);
     }
   });
 

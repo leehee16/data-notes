@@ -1,6 +1,7 @@
 // 작업공간 공통 부품을 만드는 함수. CSS는 parts.css.
 // 기능 폴더에서 import { pageHead, chips, … } from '../../design/ui.js';
 import { createRefreshButton } from './refresh-button.js';
+import { tip } from './tip.js';
 
 export function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -9,9 +10,10 @@ export function el(tag, text, className) {
   return node;
 }
 
-export function button(text, {primary = false, onClick} = {}) {
-  const node = el('button', text, primary ? 'button button-primary' : 'button');
-  node.type = 'button';
+// 높이는 보통 44px, small이면 36px. submit이면 폼을 보낸다.
+export function button(text, {primary = false, small = false, submit = false, onClick, className} = {}) {
+  const node = el('button', text, ['button', primary && 'button-primary', small && 'button-small', className].filter(Boolean).join(' '));
+  node.type = submit ? 'submit' : 'button';
   if (onClick) node.addEventListener('click', onClick);
   return node;
 }
@@ -92,20 +94,68 @@ export function controls(...nodes) {
   return element;
 }
 
-const icons = {
+// 24칸 선 그림. 이름을 주거나 path를 그대로 준다.
+export const icons = {
   filter:'M4 6h16M7 12h10M10 18h4',
   sort:'M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3',
   plus:'M12 5v14M5 12h14',
+  close:'M6 6l12 12M18 6 6 18',
+  check:'m20 6-11 11-5-5',
+  trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  restore:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
 };
-function icon(name) {
+export function icon(name, className = 'ui-icon') {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   for (const [key, value] of Object.entries({viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':'2',
-    'stroke-linecap':'round', 'stroke-linejoin':'round', 'aria-hidden':'true', class:'ui-icon'})) svg.setAttribute(key, value);
+    'stroke-linecap':'round', 'stroke-linejoin':'round', 'aria-hidden':'true', class:className})) svg.setAttribute(key, value);
   const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', icons[name]);
+  path.setAttribute('d', icons[name] ?? name);
   svg.append(path);
   return svg;
+}
+
+// 아이콘만 있는 버튼. label은 읽기 프로그램용 이름이고, 마우스를 올리면 hint(없으면 label)가 이름표로 뜬다.
+export function iconButton(label, name, {className = 'button button-icon', hint, onClick} = {}) {
+  const element = el('button', null, className);
+  element.type = 'button';
+  element.setAttribute('aria-label', label);
+  element.append(icon(name));
+  if (onClick) element.addEventListener('click', onClick);
+  return tip(element, hint ?? label);
+}
+
+// 이름 붙은 입력칸. 이름은 칸 위에 작은 회색으로 붙는다.
+export function field(label, control) {
+  const element = el('label', null, 'ui-field');
+  element.append(el('span', label), control);
+  return element;
+}
+
+// 고르기: choices = [[value, label]]. 진짜 select라 휴대폰에서는 휴대폰 고르기 창이 뜬다.
+export function pick(choices, {value, label} = {}) {
+  const element = el('select', null, 'control ui-pick');
+  if (label) element.setAttribute('aria-label', label);
+  element.append(...choices.map(([key, text]) => {
+    const option = el('option', text);
+    option.value = key;
+    return option;
+  }));
+  if (value !== undefined) element.value = value;
+  return element;
+}
+
+// 빈 목록: 카드 안에 작은 회색 글 한 줄
+export const empty = text => el('p', text, 'ui-empty');
+
+// 묶음 접기. 자세히 보기는 접기가 아니라 팝업으로 연다(popup.js).
+export function fold(summary, {open = false, className = ''} = {}) {
+  const element = el('details', null, ('ui-fold ' + className).trim());
+  const head = el('summary');
+  head.append(...[summary].flat());
+  element.append(head);
+  element.open = open;
+  return element;
 }
 
 // 새로 만들기: 새로고침과 같은 모양의 + 버튼. href를 주면 링크.
@@ -113,9 +163,8 @@ export function addButton(label, {href} = {}) {
   const element = el(href ? 'a' : 'button', null, 'button button-icon ui-add');
   if (href) element.href = href; else element.type = 'button';
   element.setAttribute('aria-label', label);
-  element.title = label;
   element.append(icon('plus'));
-  return element;
+  return tip(element, label);
 }
 
 // 정렬: choices = [[value, label]]
@@ -224,16 +273,6 @@ export function dot(color) {
   return element;
 }
 
-export function toggle(label, {pressed = false, onChange} = {}) {
-  const element = el('button', pressed ? '✓' : '+', 'ui-toggle');
-  element.type = 'button';
-  element.setAttribute('aria-label', label);
-  const set = value => { element.setAttribute('aria-pressed', String(value)); element.textContent = value ? '✓' : '+'; };
-  set(pressed);
-  element.addEventListener('click', () => { const next = element.getAttribute('aria-pressed') !== 'true'; set(next); onChange?.(next); });
-  return {element, set};
-}
-
 // 이전·오늘·다음
 export function pager({onPrev, onToday, onNext, prevLabel = '이전', nextLabel = '다음', todayLabel = '오늘'} = {}) {
   const element = el('div', null, 'ui-pager');
@@ -246,7 +285,3 @@ export function pager({onPrev, onToday, onNext, prevLabel = '이전', nextLabel 
   element.append(prev, today, next);
   return {element, prev, today, next};
 }
-
-// 분류색 이름 → CSS 값. 기록 잔디 카테고리 색 키와 같은 이름을 쓴다.
-export const seriesNames = ['green', 'blue', 'violet', 'orange', 'pink', 'teal', 'red', 'slate'];
-export const seriesColor = name => `var(--series-${seriesNames.includes(name) ? name : 'slate'})`;

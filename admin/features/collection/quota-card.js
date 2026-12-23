@@ -1,4 +1,5 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
+import {el} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {claudeWindow, countdown, resetText, usageAhead, usageDay, usageSpeed, weeklyPieces} from './quota-logic.js';
 
@@ -9,12 +10,6 @@ const svgNS = 'http://www.w3.org/2000/svg';
 const formatTime = new Intl.DateTimeFormat('ko-KR', {
   month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'Asia/Seoul',
 });
-function el(tag, content, className) {
-  const result = document.createElement(tag);
-  if (className) result.className = className;
-  if (content) result.textContent = content;
-  return result;
-}
 function date(value) {
   const timestamp = value ? Date.parse(value) : NaN;
   return Number.isFinite(timestamp) ? formatTime.format(timestamp) : '시각 미확인';
@@ -181,11 +176,11 @@ export function createQuotaCard() {
     onRefresh(handler) { refresh.element.addEventListener('click', handler); },
     setBusy(busy) {
       refresh.setBusy(busy);
-      if (busy) status.textContent = 'Claude 사용량을 확인하고 있습니다.';
+      if (busy) status.textContent = 'Claude 사용량 불러오는 중…';
     },
     setResult(message) {
       if (message) notice.bad(message); else notice.clear();
-      status.textContent = message ? '' : 'Claude 사용량이 갱신되었습니다.';
+      status.textContent = message ? '' : 'Claude 사용량이 갱신됐어요.';
     },
     render(rows, emptyMessage, history = [], asOf = Date.now()) {
       const short = claudeWindow(rows, 300);

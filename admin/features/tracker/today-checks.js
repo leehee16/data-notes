@@ -1,3 +1,5 @@
+import {dot as colorDot,el,empty} from '../../design/ui.js';
+
 // 기록 잔디 화면과 대시보드 카드가 같이 쓰는 트래커 색·한 칸, 그리고 대시보드의 '오늘 체크'.
 export const colorKeys=['green','blue','violet','orange','pink','teal','red','slate'];
 // 색 값은 공통 부품(design/parts.css)의 --series-* 토큰에서 읽는다. 저장되는 값은 그대로 hex.
@@ -16,18 +18,14 @@ export function shade(color,index){
  }).join('');
 }
 
-const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
-
-// 마지막 기록일에서 오늘까지 며칠 지났는지. 둘 다 서울 날짜(YYYY-MM-DD)이고, 기록이 없으면 null.
-export const daysSince=(last,day)=>last?Math.round((Date.parse(day)-Date.parse(last))/86400000):null;
+const make=el;
 
 // 트래커 한 칸. 단위가 있으면 이름 옆에 그날 합계와 − + (+ 한 번은 규모만큼, 예전 기록은 1).
 // 단위가 없으면 '했음/안 함' 체크 하나.
 export function trackChip({name,color,unit},saved){
- const row=make('div',null,'track'),head=make('span',null,'track-name'),text=make('span',null,'track-text'),dot=make('span',null,'ui-dot');
- dot.style.setProperty('--dot',color);dot.setAttribute('aria-hidden','true');
+ const row=make('div',null,'track'),head=make('span',null,'track-name'),text=make('span',null,'track-text');
  text.append(make('span',name));
- head.append(dot,text);
+ head.append(colorDot(color),text);
  const sign=(txt,label)=>{const b=make('button',txt,'ui-toggle');b.type='button';b.setAttribute('aria-label',label);return b};
  row.append(head);
  if(!unit){
@@ -81,7 +79,7 @@ export function todayChecks({client,trackerId,signal,notice}){
    }
    return row;
   });
-  list.replaceChildren(...(rows.length?rows:[make('p','트래커 없음')]));
+  list.replaceChildren(...(rows.length?rows:[empty('아직 트래커가 없어요.')]));
  }
  async function write(control,day,work){
   if(writing||signal?.aborted)return;
@@ -90,9 +88,9 @@ export function todayChecks({client,trackerId,signal,notice}){
   try{
    // 날짜가 바뀐 채 열려 있던 카드면 쓰지 않고 오늘 것을 다시 읽는다.
    if(day===today())await work();
-  }catch{if(!signal?.aborted)notice.bad('저장하지 못했습니다. 다시 시도해 주세요.')}
+  }catch{if(!signal?.aborted)notice.bad('저장하지 못했어요. 다시 눌러 주세요.')}
   try{await load()}
-  catch{if(!signal?.aborted)notice.bad('기록을 불러오지 못했습니다. 새로고침해 주세요.')}
+  catch{if(!signal?.aborted)notice.bad('기록을 불러오지 못했어요. 새로고침해 주세요.')}
   finally{writing=false}
   list.querySelector('[data-key="'+control.dataset.key+'"]')?.focus({preventScroll:true});
  }

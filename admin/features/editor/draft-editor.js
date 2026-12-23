@@ -2,22 +2,17 @@ import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
 import { MarkdownIt } from '../../vendor/editor-deps.js';
 import {createNotice} from '../../design/notice.js';
+import {ask} from '../../design/popup.js';
+import {button} from '../../design/ui.js';
 
 // head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다.
 export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   const element = id => panel.querySelector('#' + id);
   const editor = element('editor');
   const saveButton = element('save');
-  const saveStatus = element('save-status');
   const notice = createNotice(panel);
   let current, manager, back;
   let dirty = false;
-  const warning = '저장하지 않은 변경사항이 사라집니다. 이 페이지를 나갈까요?';
-  const unsavedNote = document.createElement('p');
-  unsavedNote.className = 'draft-unsaved-note';
-  unsavedNote.textContent = '저장하지 않고 나가면 변경사항이 사라집니다.';
-  unsavedNote.hidden = true;
-  if (view === 'new') saveButton.parentNode.insertBefore(unsavedNote,saveButton);
   const markdown = new MarkdownIt({ html: false });
   markdown.disable('image');
   markdown.validateLink = href => {
@@ -46,8 +41,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
 
   function clearEditor() {
     element('publish-status')?.replaceChildren();
-    delete saveStatus.dataset.state;
-    saveStatus.textContent = '';
     current = null;
     setDirty(false);
     markdownControl?.destroy();
@@ -59,8 +52,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   }
   function showDraft(row) {
     element('publish-status')?.replaceChildren();
-    delete saveStatus.dataset.state;
-    saveStatus.textContent = '';
     current = row;
     for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
     editor.elements.tags.value = (row.topics ?? []).join(', ');
@@ -70,13 +61,12 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     if (editor.isConnected) editor.elements.title.focus();
     void enhanceMarkdown();
   }
-  const canLeave = () => !dirty || confirm('저장하지 않은 변경을 닫을까요?');
+  const canLeave = async () => !dirty || ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기');
   function beforeUnload(event) {
     if (dirty) { event.preventDefault(); event.returnValue = ''; }
   }
   function setDirty(value) {
     dirty = value;
-    unsavedNote.hidden = !value;
     if (value) window.addEventListener('beforeunload',beforeUnload);
     else window.removeEventListener('beforeunload',beforeUnload);
   }
@@ -87,14 +77,13 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       inputs.body.value !== current.body ||
       JSON.stringify(parseTags(inputs.tags.value)) !== JSON.stringify(current.topics ?? []);
     if (nextDirty !== dirty && saveButton.getAttribute('aria-busy') !== 'true') {
-      delete saveStatus.dataset.state;
-      saveStatus.textContent = nextDirty ? '저장하지 않은 변경사항' : '';
+      if (nextDirty) notice.info('저장하지 않은 내용이 있어요.'); else notice.clear('info');
     }
     setDirty(nextDirty);
     element('preview').innerHTML = markdown.render(inputs.body.value);
   };
-  element('fresh').onclick = () => {
-    if (canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category: '', body: '', revision: 0 });
+  element('fresh').onclick = async () => {
+    if (await canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category: '', body: '', revision: 0 });
   };
   if (view === 'editor') {
     element('draft-list-title').hidden = true;
@@ -105,13 +94,10 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       back.hidden = false;
       showDraft(row);
     }, head);
-    back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'button draft-back';
-    back.textContent = '목록으로';
+    back = button('목록으로', {className:'draft-back'});
     back.hidden = true;
-    back.onclick = () => {
-      if (saveButton.getAttribute('aria-busy') === 'true' || !canLeave()) return;
+    back.onclick = async () => {
+      if (saveButton.getAttribute('aria-busy') === 'true' || !await canLeave()) return;
       clearEditor();
       back.hidden = true;
       manager.element.hidden = false;
@@ -131,12 +117,10 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     const topics = parseTags(submittedTags);
     const fields = {title: editor.elements.title.value.trim(), category: submittedCategory.trim(),
       body: editor.elements.body.value, topics};
-    if (!fields.title) { notice.bad('제목을 입력해 주세요.'); return; }
+    if (!fields.title) { notice.bad('제목을 적어 주세요.'); return; }
     if (!validTags(topics)) { notice.bad(tagLimitMessage); return; }
     saveButton.setAttribute('aria-disabled', 'true');
     saveButton.setAttribute('aria-busy', 'true');
-    delete saveStatus.dataset.state;
-    saveStatus.textContent = '';
     notice.busy('저장 중…');
     const submittedTitle = editor.elements.title.value;
     try {
@@ -148,7 +132,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       if (owner !== account) return;
       if (error) throw error;
       if (!data) {
-        notice.bad('다른 곳에서 변경된 글입니다. 현재 입력은 그대로 남아 있어요.');
+        notice.bad('다른 곳에서 바뀐 글이에요. 쓰던 글은 그대로 있어요.');
         return;
       }
       if (current === row) {
@@ -161,12 +145,12 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
           editor.elements.category.value = data.category;
           editor.elements.tags.value = (data.topics ?? []).join(', ');
         }
-        notice.ok(dirty ? '이전 내용 저장 완료 · 새 변경사항은 임시저장해 주세요.' : '임시저장 완료');
+        notice.ok(dirty ? '저장했어요. 그 뒤에 쓴 글은 한 번 더 저장해 주세요.' : '저장했어요.');
       }
       onSaved();
     } catch {
       if (owner === account && current === row) {
-        notice.bad('임시저장을 확인하지 못했습니다. 입력 내용은 편집기에 남아 있습니다.');
+        notice.bad('저장하지 못했어요. 쓰던 글은 그대로 있어요.');
       }
     } finally { if (owner === account) { saveButton.removeAttribute('aria-disabled'); saveButton.removeAttribute('aria-busy'); } }
   };
@@ -177,10 +161,10 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       const row = current;
       const output = element('publish-status');
       if (!owner || !row?.revision || dirty || saveButton.getAttribute('aria-disabled') === 'true') {
-        notice.bad('먼저 현재 내용을 임시저장해 주세요.');
+        notice.bad('먼저 임시저장해 주세요.');
         return;
       }
-      if (!confirm('저장한 버전을 공개 글로 발행할까요?')) return;
+      if (!await ask('저장한 글을 공개 글로 발행할까요?', '발행') || current !== row) return;
       publishButton.disabled = true;
       try {
         const {error} = await client.rpc('publish_blog_draft', {draft:row.id, expected_revision:row.revision});
@@ -191,7 +175,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
         link.textContent = '발행한 글 보기';
         output.replaceChildren(link);
       } catch {
-        if (current === row) notice.bad('발행하지 못했습니다. 저장 버전을 확인해 주세요.');
+        if (current === row) notice.bad('발행하지 못했어요. 저장한 글을 확인해 주세요.');
       } finally { publishButton.disabled = false; }
     };
   }
@@ -199,8 +183,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),
     leave: () => manager?.leave(),
-    confirmExit() {
-      if (dirty && !window.confirm(warning)) return false;
+    async confirmExit() {
+      if (!await canLeave()) return false;
       window.removeEventListener('beforeunload',beforeUnload);
       return true;
     },

@@ -37,10 +37,10 @@ function showEditor(client) {
   back.href = list;
   back.className = 'button compose-back';
   back.textContent = '← 글 관리로 돌아가기';
-  back.onclick = event => {
+  back.onclick = async event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (editor?.confirmExit()) location.replace(list);
+    if (await editor?.confirmExit()) location.replace(list);
   };
 
   const panel = document.createElement('section');
@@ -71,12 +71,12 @@ async function start() {
   const {data,error} = await client.auth.getUser();
   if (closed) return;
   if (error && ![401,403].includes(error.status) && error.name !== 'AuthSessionMissingError') {
-    errorMessage('로그인 상태를 확인하지 못했습니다.');
+    errorMessage('로그인 상태를 확인하지 못했어요.');
     return;
   }
   if (!data?.user) { requireLogin(true); return; }
   if (data.user.app_metadata?.blog_admin !== true) {
-    errorMessage('작성 권한이 없는 계정입니다.');
+    errorMessage('글을 쓸 권한이 없는 계정이에요.');
     return;
   }
   owner = data.user.id;
@@ -87,5 +87,5 @@ window.addEventListener('pageshow',event => { if (event.persisted) location.relo
 start().catch(() => {
   clear();
   access.hidden = false;
-  errorMessage('작성기를 열지 못했습니다.');
+  errorMessage('작성기를 열지 못했어요.');
 });

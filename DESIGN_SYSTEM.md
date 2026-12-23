@@ -4,7 +4,7 @@
 
 ## 원본 파일
 
-- [토큰](app/design/tokens.css)에서 값을 정한다. 캔버스·표면·입력은 `--bg / --panel / --field`, 본문·보조 글자는 `--ink / --quiet`, 강조·오류·포커스는 `--accent / --error / --focus`를 쓴다.
+- [토큰](app/design/tokens.css)에서 값을 정한다. 캔버스·표면·입력은 `--bg / --panel / --field`, 본문·보조 글자는 `--ink / --quiet`, 강조·오류·포커스는 `--accent / --bad / --focus`를 쓴다.
 - 글꼴은 UI·한글 본문 `--sans`, 제목 `--display`, 코드 `--mono`다. 본문·메타·읽기·섹션·표제에 대응하는 `--type-*`를 선택한다. 간격은 `--space-xs`에서 `--space-xl`, 카드 안쪽은 `--pad`, 모서리는 `--radius-control / --radius / --radius-pill`이다.
 - [프리미티브](app/design/primitives.css)는 공통 동작과 상태를, [화면 스타일](app/theme.css)은 배치와 홈 일러스트를 담당한다. Next가 공개 CSS를 묶고, [관리자 에셋 준비](scripts/admin-assets.mjs)가 동일한 파일을 로그인·복구·콜백에 제공한다. 생성 디렉터리의 파일을 직접 편집하지 않는다.
 

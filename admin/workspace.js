@@ -171,22 +171,22 @@ function buildNav() {
 
 async function showWorkspace() {
   const checking = createNotice(root.parentElement);
-  checking.busy('로그인 상태를 확인하고 있습니다.');
+  checking.busy('로그인 확인하는 중…');
   const { data: auth, error } = await client.auth.getUser();
   checking.clear();
   if (closed) return;
   if (error && ![401,403].includes(error.status) && error.name !== 'AuthSessionMissingError') {
-    access.replaceChildren('로그인 상태를 확인하지 못했습니다. ', link('로그인 화면', signIn));
+    access.replaceChildren('로그인 상태를 확인하지 못했어요. ', link('로그인 화면', signIn));
     return;
   }
   if (!auth?.user) { requireLogin(); return; }
   if (auth.user.app_metadata?.blog_admin !== true) {
     clear();
-    access.replaceChildren('이 계정에는 작업공간 권한이 없습니다.');
+    access.replaceChildren('이 계정은 작업공간을 쓸 수 없어요.');
     const other = button('다른 계정으로 로그인');
     other.addEventListener('click', async () => {
       const result = await client.auth.signOut({scope:'local'});
-      if (result.error) access.firstChild.textContent = '로그아웃에 실패했습니다. 다시 시도해 주세요. ';
+      if (result.error) access.firstChild.textContent = '로그아웃하지 못했어요. 다시 눌러 주세요. ';
     });
     access.append(' ',other);
     return;
@@ -227,8 +227,8 @@ async function showWorkspace() {
     try {
       const result = await client.auth.registerPasskey();
       if (result.error || !result.data) throw Error();
-      notice.ok('패스키를 등록했습니다.');
-    } catch { notice.bad('패스키 등록이 완료되지 않았습니다. 다시 시도할 수 있습니다.'); }
+      notice.ok('패스키를 등록했어요.');
+    } catch { notice.bad('패스키를 등록하지 못했어요. 다시 눌러 주세요.'); }
     finally { passkey.disabled = false; }
   };
   out.onclick = async () => {
@@ -237,7 +237,7 @@ async function showWorkspace() {
       const {error: signOutError} = await client.auth.signOut({scope:'local'});
       if (signOutError) throw signOutError;
     } catch {
-      notice.bad('로그아웃에 실패했습니다. 다시 시도해 주세요.');
+      notice.bad('로그아웃하지 못했어요. 다시 눌러 주세요.');
       out.disabled = false;
     }
   };
@@ -330,8 +330,9 @@ async function showView(view, force = false) {
       viewRoot.replaceChildren(instance.element);
     } catch {
       if (ticket !== navigation || current !== placeholder) return;
-      placeholder.instance = {element:el('p', '화면을 열지 못했습니다. 메뉴를 다시 눌러 주세요.', 'workspace-empty'), broken:true};
+      placeholder.instance = {element:el('div'), broken:true};
       viewRoot.replaceChildren(placeholder.instance.element);
+      createNotice(placeholder.instance.element).bad('화면을 열지 못했어요. 메뉴를 다시 눌러 주세요.');
     }
   }
   if (focusWasInView) menu.find(item => item.dataset.workspaceView === view)?.focus({preventScroll:true});
@@ -356,6 +357,6 @@ if (!url || !key?.startsWith('sb_publishable_')) {
   });
   showWorkspace().catch(() => {
     clear();
-    access.replaceChildren('작업공간에 연결하지 못했습니다. ',link('로그인 화면',signIn));
+    access.replaceChildren('작업공간에 연결하지 못했어요. ',link('로그인 화면',signIn));
   });
 }

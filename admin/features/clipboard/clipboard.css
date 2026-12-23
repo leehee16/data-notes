@@ -1,3 +1,9 @@
+/* 목록과 줄. 밀어서 옮기는 줄은 공통 부품(design/swipe-row.js, .ui-swipe-*) */
+.clipboard-list { list-style:none; margin:0; padding:.15rem .2rem .3rem; }
+.clipboard-row { display:flex; align-items:center; gap:.15rem; }
+.clipboard-row[hidden] { display:none; }
+.clipboard-list .clipboard-row + .clipboard-row { border-top:1px solid var(--line); margin-top:.25rem; padding-top:.25rem; }
+
 .workspace-tile .clipboard-card {
   display:flex; flex-direction:column; overflow:hidden;
 }
@@ -32,9 +38,8 @@
   display:grid; place-items:center; min-width:44px; min-height:44px; padding:0;
   border:0; border-radius:999px; background:transparent; color:var(--ink);
 }
-.clipboard-send:disabled { opacity:.35; }
 .clipboard-send-arrow { width:1.05rem; height:1.05rem; }
-.clipboard-date,.clipboard-list-status,.clipboard-copy-message,.clipboard-source {
+.clipboard-date,.clipboard-copy-message,.clipboard-source {
   font-size:var(--type-label); color:var(--quiet);
 }
 .clipboard-saved { min-width:0; }
@@ -43,12 +48,10 @@
 .clipboard-all { display:inline-flex; align-items:center; min-height:44px; margin-inline:.6rem; font-size:var(--type-label); color:var(--quiet); }
 .clipboard-all:hover,.clipboard-all:focus-visible { color:var(--ink); }
 .clipboard-copy-message { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.clipboard-list-status { margin:.5rem .25rem; }
-.clipboard-list-status:empty { display:none; }
 .clipboard-row .clipboard-copy {
   display:grid; box-sizing:border-box; width:100%; min-width:0; min-height:44px;
   grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.55rem;
-  padding:.48rem .6rem; border:0; border-radius:.625rem; background:transparent;
+  padding:.48rem .6rem; border:0; border-radius:var(--radius-control); background:transparent;
   text-align:start; white-space:normal; justify-content:stretch; cursor:pointer;
 }
 .clipboard-row .clipboard-copy:hover,.clipboard-row .clipboard-copy:focus-visible,
@@ -86,7 +89,7 @@
 .clipboard-hover-preview {
   position:fixed; z-index:1000; box-sizing:border-box; margin:0; padding:.65rem .8rem;
   inline-size:max-content; max-inline-size:min(30rem, calc(100vw - 16px)); overflow:auto;
-  color:var(--ink); background:var(--panel); border:1px solid var(--quiet); border-radius:.6rem;
+  color:var(--ink); background:var(--panel); border:1px solid var(--quiet); border-radius:var(--radius-control);
   box-shadow:var(--shadow-pop); font-size:var(--type-small); line-height:1.4;
   white-space:pre-wrap; overflow-wrap:anywhere;
 }
@@ -108,28 +111,10 @@
 .workspace-tile .clipboard-title { display:none; }
 .workspace-tile .clipboard-title + .clipboard-text { color:inherit; }
 
-/* 수정 창과 분류 관리 창 */
-.clipboard-detail {
-  box-sizing:border-box; width:min(42rem, calc(100vw - 2rem)); max-height:85dvh;
-  padding:1.2rem; color:var(--ink); background:var(--panel); border:1px solid var(--quiet);
-  border-radius:.8rem;
-}
-.clipboard-detail::backdrop { background:var(--scrim); }
-.clipboard-detail-head { display:flex; align-items:center; justify-content:space-between; gap:.8rem; }
-.clipboard-detail h2 { margin:0; font-size:var(--type-body); }
-.clipboard-edit-field { display:grid; gap:.3rem; margin-top:.75rem; }
-.clipboard-edit-field > span { font-size:var(--type-label); color:var(--quiet); }
-.clipboard-edit-input { box-sizing:border-box; display:block; width:100%; min-height:7rem; resize:vertical; overflow-wrap:anywhere; }
-.clipboard-edit-meta { margin:.6rem 0 0; font-size:var(--type-label); color:var(--quiet); }
-.clipboard-detail-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.5rem; margin-top:.85rem; }
-.clipboard-detail-status { font-size:var(--type-small); margin:.6rem 0 0; }
-.clipboard-detail-status:empty { display:none; }
-.clipboard-detail-status[data-error] { color:var(--warn); }
-.clipboard-category-dialog { width:min(26rem, calc(100vw - 2rem)); }
-/* 분류 한 줄: [손잡이] [이름(누르면 고침)] [지우기] */
-.clipboard-category-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; margin-top:.75rem; }
-.clipboard-category-add .control { max-width:none; }
-.clipboard-category-list { list-style:none; margin:.6rem 0 0; padding:0; }
+/* 분류 관리 창의 한 줄: [손잡이] [이름(누르면 고침)] [지우기] */
+.clipboard-category-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; }
+.clipboard-category-list { list-style:none; padding:0; }
+.clipboard-category-list:empty { display:none; }
 .clipboard-category-list li { display:flex; align-items:center; gap:.25rem; min-height:52px; background:var(--panel); }
 .clipboard-category-list li + li { border-top:1px solid var(--line); }
 .clipboard-category-list li[data-dragging] { background:var(--active-surface); }
@@ -139,22 +124,15 @@
 }
 .clipboard-category-name:hover { background:var(--field); }
 .clipboard-category-name:focus { background:var(--field); outline:1px solid var(--quiet); }
-.clipboard-category-grip, .clipboard-category-remove {
-  display:grid; place-items:center; flex:none; width:40px; height:var(--control-height); padding:0;
-  border:0; border-radius:var(--radius-control); background:transparent; color:var(--quiet); cursor:pointer;
+.clipboard-category-grip {
+  display:grid; place-items:center; flex:none; width:32px; height:var(--control-height); padding:0;
+  border:0; border-radius:var(--radius-control); background:transparent; color:var(--quiet); cursor:grab; touch-action:none;
 }
-.clipboard-category-grip { width:32px; cursor:grab; touch-action:none; }
 .clipboard-category-list li[data-dragging] .clipboard-category-grip { cursor:grabbing; }
-:is(.clipboard-category-grip, .clipboard-category-remove):hover { color:var(--ink); }
-.clipboard-category-question { flex:1 1 0; min-width:0; overflow-wrap:anywhere; font-size:var(--type-small); line-height:1.4; }
+.clipboard-category-grip:hover { color:var(--ink); }
+.clipboard-edit-input { min-height:7rem; overflow-wrap:anywhere; }
 /* 필터 옆 분류 버튼 */
 .clipboard-quick .ui-controls > .ui-tool[hidden] { display:none; }
-@media (max-width:40rem) {
-  .clipboard-quick .ui-controls > .ui-tool { justify-content:center; gap:0; min-width:var(--control-height); padding:0 .5rem; font-size:0; }
-}
-@media (max-width:550px) {
-  .clipboard-detail { width:calc(100vw - 1rem); max-height:88dvh; padding:1rem .85rem; }
-}
 
 /* 대시보드 카드 */
 .workspace-tile .clipboard-copy { padding-block:1px; }
@@ -167,8 +145,6 @@
 .workspace-tile .clipboard-card .button-refresh { display:none; }
 .workspace-tile .clipboard-list .clipboard-row + .clipboard-row { margin-top:.15rem; padding-top:.15rem; }
 
-/* 밀어서 보관: 원문 칸 위치를 그 줄 안에서 재도록(클립보드만) */
-.clipboard-card .clipboard-swipe-track { position:relative; }
 
 /* 시간·위치·브라우저를 한 줄로: "1시간 전 · Chrome · macOS" */
 .clipboard-row-meta { flex-wrap:nowrap; min-width:0; overflow:hidden; white-space:nowrap; }
@@ -185,7 +161,7 @@
   .clipboard-quick .clipboard-row .clipboard-copy { gap:0; padding-inline:.4rem; }
   .clipboard-quick .clipboard-copy-feedback { min-width:1.2rem; }
   .clipboard-quick .clipboard-copy:not([data-copied]) .clipboard-copy-feedback { display:none; }
-  .clipboard-quick .clipboard-archive-action { width:36px; flex-basis:36px; }
+  .clipboard-quick .ui-row-action { width:36px; flex-basis:36px; }
   /* 시각·분류·적은 곳은 잘리지 않게 다음 줄로 */
   .clipboard-quick .clipboard-row-meta { flex-wrap:wrap; white-space:normal; }
   .clipboard-quick .clipboard-row-meta > .clipboard-source { flex:none; max-width:100%; }
@@ -223,7 +199,7 @@
 }
 
 /* 이미지·파일 */
-.clipboard-thumb { display:block; max-width:100%; max-height:5rem; margin-bottom:.2rem; border-radius:.4rem; object-fit:contain; }
+.clipboard-thumb { display:block; max-width:100%; max-height:5rem; margin-bottom:.2rem; border-radius:var(--radius-control); object-fit:contain; }
 .workspace-tile .clipboard-thumb { display:none; }
-.clipboard-detail-image { display:block; max-width:100%; max-height:40dvh; margin:.75rem auto 0; border-radius:.4rem; }
+.clipboard-detail-image { display:block; max-width:100%; max-height:40dvh; margin-inline:auto; border-radius:var(--radius-control); }
 .clipboard-detail-image[hidden] { display:none; }

@@ -1,13 +1,6 @@
 import { homeTiles } from '../../home-tiles.js';
-import { page, pageHead, card } from '../../design/ui.js';
+import { button, card, el, page, pageHead } from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
-
-function el(tag, text, className) {
-  const n = document.createElement(tag);
-  if (text != null) n.textContent = text;
-  if (className) n.className = className;
-  return n;
-}
 
 // 메인 홈 맨 위에 고정할 카드를 켜고 끈다. 고정 목록은 hojin-apps home_pins.
 export function mountHomeManager(client) {
@@ -17,18 +10,14 @@ export function mountHomeManager(client) {
   const root = page({className:'home-manager'});
   const body = card(null, {className:'home-manager-card'});
   root.append(pageHead('홈 관리').element, body);
-  const status = el('p', '', 'home-manager-status');
-  status.setAttribute('role', 'status');
   const list = el('ul', null, 'home-manager-list');
-  body.append(status, list);
+  body.append(list);
   const notice = createNotice(root), loadNotice = createNotice(root);
-  loadNotice.busy('고정 목록을 읽는 중…');
+  loadNotice.busy('불러오는 중…');
 
   const rows = homeTiles.map(tile => {
     const item = el('li');
-    const toggle = el('button', null, 'button');
-    toggle.type = 'button';
-    toggle.addEventListener('click', () => flip(tile, toggle));
+    const toggle = button(null, {onClick:() => flip(tile, toggle)});
     item.append(el('span', tile.name), toggle);
     list.append(item);
     return [tile, toggle];
@@ -64,10 +53,9 @@ export function mountHomeManager(client) {
   client.from('home_pins').select('tile_key').then(({data, error}) => {
     if (disposed) return;
     loadNotice.clear();
-    if (error) { status.textContent = ''; notice.bad('고정 목록을 읽지 못했어요.'); return; }
+    if (error) { notice.bad('고정 목록을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.'); return; }
     for (const row of data) pinned.add(row.tile_key);
     paint();
-    status.textContent = '고정한 카드는 메인 홈 맨 위에 크게 보여요.';
   });
   return {element: root, dispose() { disposed = true; }};
 }

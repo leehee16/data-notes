@@ -2,7 +2,7 @@ import { normalizeSearch } from '../../search.js';
 
 // Keep the existing storage fields: category = one topic, topics = multiple tags.
 export { normalizeSearch };
-export const tagLimitMessage = '태그는 10개, 한 태그당 40자까지 입력할 수 있습니다.';
+export const tagLimitMessage = '태그는 10개까지, 태그 하나는 40자까지예요.';
 
 export function parseTags(text) {
   const seen = new Set();

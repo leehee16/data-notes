@@ -64,9 +64,8 @@ permalink: /admin/
 <label class="field">제목<input class="control" name="title" maxlength="200" required></label>{% if site.workspace_panel %}
 <div class="draft-taxonomy-fields">
   <label class="field">주제<input class="control" name="category" placeholder="예: 홈서버"></label>
-  <label class="field">태그<input class="control" name="tags" maxlength="600" placeholder="예: 서피스, Ubuntu, Docker" aria-describedby="draft-tags-hint"></label>
+  <label class="field">태그 (쉼표로 구분)<input class="control" name="tags" maxlength="600" placeholder="예: 서피스, Ubuntu, Docker"></label>
 </div>
-<p class="draft-meta-hint" id="draft-tags-hint">태그는 쉼표로 구분하세요. 주제와 태그는 비워도 됩니다.</p>
 {% else %}<label class="field">분류<input class="control" name="category"></label>{% endif %}
 <label class="field">Markdown 본문<textarea class="control" rows="12" name="body"></textarea></label>
 <button class="button button-primary" id="save" type="submit">임시저장</button>

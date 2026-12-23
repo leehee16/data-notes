@@ -1,5 +1,6 @@
 // 커넥터 탭: 데이터 출처마다 방식·가져오는 법·마지막 데이터 날짜·갱신 주기를 보고 저장한다.
-import {el, card, controls, filter, sorter, summary, addButton, pageHead} from '../../design/ui.js';
+import {el, button, card, controls, empty, field, filter, pick, sorter, summary, addButton, pageHead} from '../../design/ui.js';
+import {popup} from '../../design/popup.js';
 import {createNotice} from '../../design/notice.js';
 import {methods, dataSources, stateLabels, connectorView, ageText, everyText, sortViews} from './connectors-logic.js';
 
@@ -22,37 +23,18 @@ function cell(tag, text, className, role = 'cell') {
   return node;
 }
 
-function option([value, label]) {
-  const node = el('option', label);
-  node.value = value;
-  return node;
-}
-
-function field(label, control) {
-  const node = el('label', null, 'connector-field');
-  node.append(el('span', label, 'ui-label'), control);
-  return node;
-}
-
 // 추가·고치기 창. submit(values)가 true를 돌려주면 닫는다.
-function createEditor({submit, remove}) {
-  const dialog = el('dialog', null, 'ui-sheet connector-editor');
-  const form = el('form', null, 'ui-sheet-body');
-  const title = el('h2', '', 'ui-card-title');
-  title.id = 'connector-editor-title';
-  dialog.setAttribute('aria-labelledby', title.id);
-
+function createEditor({submit, remove, notice}) {
+  let editing = null, views = null, before = '';
+  const box = popup({changed:() => snapshot() !== before, onSubmit:save, onClose:() => notice.clear('bad')});
   const name = el('input', null, 'control');
-  name.required = true;
   name.maxLength = 80;
   name.autocomplete = 'off';
-  const method = el('select', null, 'control');
-  method.append(...methods.map(option));
+  const method = pick(methods);
   const howTo = el('textarea', null, 'control');
   howTo.rows = 8;
   howTo.maxLength = 20000;
-  const source = el('select', null, 'control');
-  source.append(...[['', '직접 입력'], ...dataSources.map(([key, label]) => [key, 'DB에서 읽기 · ' + label])].map(option));
+  const source = pick([['', '직접 입력'], ...dataSources.map(([key, label]) => [key, 'DB에서 읽기 · ' + label])]);
   const date = el('input', null, 'control');
   date.type = 'date';
   date.setAttribute('aria-label', '마지막 데이터 날짜 직접 입력');
@@ -63,27 +45,12 @@ function createEditor({submit, remove}) {
   every.max = 3650;
   every.step = 1;
   every.inputMode = 'numeric';
+  const removeButton = button('지우기', {className:'ui-popup-start', onClick:() => { const row = editing; box.close(); remove(row); }});
+  box.body.append(field('이름', name), field('방식', method), field('가져오는 법', howTo),
+    field('마지막 데이터 날짜', source), date, dbDate, field('갱신 주기(일)', every));
+  box.foot.append(removeButton, button('취소', {onClick:box.requestClose}), button('저장', {primary:true, submit:true}));
 
-  const dateBox = field('마지막 데이터 날짜', source);
-  const extra = el('div', null, 'connector-date-value');
-  extra.append(date, dbDate);
-  const error = el('p', '', 'connector-error');
-  error.setAttribute('role', 'alert');
-  const removeButton = el('button', '삭제', 'ui-text connector-remove');
-  removeButton.type = 'button';
-  const cancel = el('button', '취소', 'button');
-  cancel.type = 'button';
-  const save = el('button', '저장', 'button button-primary');
-  save.type = 'submit';
-  const foot = el('div', null, 'connector-foot');
-  const right = el('div');
-  right.append(cancel, save);
-  foot.append(removeButton, right);
-  form.append(title, field('이름', name), field('방식', method), field('가져오는 법', howTo), dateBox, extra,
-    field('갱신 주기(일)', every), error, foot);
-  dialog.append(form);
-
-  let editing = null, views = null;
+  const snapshot = () => JSON.stringify([name, method, howTo, source, date, every].map(control => control.value));
   const paintDate = () => {
     const key = source.value;
     date.hidden = Boolean(key);
@@ -93,52 +60,48 @@ function createEditor({submit, remove}) {
     dbDate.textContent = view.date ? `${view.date} · ${ageText(view.age)}` : stateLabels[view.state];
   };
   source.addEventListener('change', paintDate);
-  cancel.addEventListener('click', () => dialog.close());
-  removeButton.addEventListener('click', () => { const row = editing; dialog.close(); remove(row); });
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (!name.value.trim()) { error.textContent = '이름을 적어 주세요.'; return; }
-    save.disabled = true;
-    error.textContent = '';
+  async function save() {
+    if (!name.value.trim()) { notice.bad('이름을 적어 주세요.'); name.focus(); return; }
+    box.setBusy(true);
+    notice.busy('저장 중…');
     const ok = await submit(editing?.id ?? null, {
       name:name.value.trim(), method:method.value, how_to:howTo.value,
       data_key:source.value || null,
       last_data_on:source.value ? null : date.value || null,
       every_days:every.value ? Number(every.value) : null,
     });
-    save.disabled = false;
-    if (ok) dialog.close();
-    else error.textContent = '저장하지 못했어요. 다시 눌러 주세요.';
-  });
+    box.setBusy(false);
+    if (ok) box.close();
+    else notice.bad('저장하지 못했어요. 다시 눌러 주세요.');
+  }
 
   return {
-    element:dialog,
+    element:box.element,
     open(row, dates) {
       editing = row;
       views = dates;
-      title.textContent = row ? '커넥터 고치기' : '커넥터 추가';
+      box.heading.textContent = row ? '커넥터 고치기' : '커넥터 추가';
       name.value = row?.name ?? '';
       method.value = row?.method ?? 'manual';
       howTo.value = row?.how_to ?? '';
       source.value = row?.data_key ?? '';
       date.value = row?.last_data_on ?? '';
       every.value = row?.every_days ?? '';
-      error.textContent = '';
-      save.disabled = false;
       removeButton.hidden = !row;
       paintDate();
-      dialog.showModal();
+      before = snapshot();
+      box.open(row ? null : name);
     },
-    close() { if (dialog.open) dialog.close(); },
+    close:box.close,
   };
 }
 
 export function createConnectors(client) {
   const element = card(null, {className:'connectors-card'});
-  const pick = {method:'', state:''};
+  const chosen = {method:'', state:''};
   const count = summary();
   const sort = sorter([['old', '오래된순'], ['new', '최신순']]);
-  const filters = filter({onReset:() => { pick.method = pick.state = ''; draw(); }});
+  const filters = filter({onReset:() => { chosen.method = chosen.state = ''; draw(); }});
   const add = addButton('커넥터 추가');
   const head = pageHead('커넥터', {actions:[add], refreshLabel:'커넥터 새로고침', onRefresh:() => void load()});
   const toolbar = controls(count, filters.element, sort.element);
@@ -147,11 +110,10 @@ export function createConnectors(client) {
   const list = el('ul', null, 'collection-monitor-sources collection-monitor-table connectors-list');
   list.setAttribute('role', 'table');
   list.setAttribute('aria-label', '커넥터');
-  const message = el('p', '', 'collection-monitor-feedback');
-  message.setAttribute('role', 'status');
-  const editor = createEditor({submit:store, remove});
-  element.append(toolbar, list, message, editor.element);
-  const notice = createNotice(element);
+  const none = empty('');
+  const notice = createNotice(element), loadNotice = createNotice(element);
+  const editor = createEditor({submit:store, remove, notice});
+  element.append(toolbar, list, none, editor.element);
 
   let rows = [], dates = null, loaded = false, busy = false, alive = true, undoTimer = 0;
   const request = new AbortController();
@@ -162,6 +124,7 @@ export function createConnectors(client) {
     if (busy) return;
     busy = true;
     head.setBusy(true);
+    if (!loaded) loadNotice.busy('불러오는 중…');
     draw();
     const [list_, read] = await Promise.allSettled([
       client.from('connectors').select(FIELDS).order('created_at').abortSignal(request.signal),
@@ -175,11 +138,12 @@ export function createConnectors(client) {
     else failed.push('커넥터 목록');
     if (read.status === 'fulfilled' && read.value) dates = read.value;
     else failed.push('DB의 마지막 데이터 날짜');
-    message.textContent = failed.length ? failed.join(', ') + '을 읽지 못했어요. 새로고침으로 다시 확인할 수 있어요.' : '';
+    if (failed.length) loadNotice.bad(failed.join(', ') + '을 불러오지 못했어요. 새로고침을 눌러 주세요.');
+    else loadNotice.clear();
     draw();
   }
 
-  async function store(id, values) {
+  async function store(id, values, done = '저장했어요.') {
     const query = id ? client.from('connectors').update(values).eq('id', id) : client.from('connectors').insert(values);
     const {data, error} = await query.select(FIELDS).single();
     if (!alive) return true;
@@ -187,7 +151,7 @@ export function createConnectors(client) {
     rows = id ? rows.map(row => row.id === id ? data : row) : [...rows, data];
     loaded = true;
     draw();
-    notice.ok('저장했어요.');
+    notice.ok(done);
     return true;
   }
 
@@ -206,13 +170,13 @@ export function createConnectors(client) {
     if (error) {
       rows = [...rows, row];
       draw();
-      notice.bad(`${row.name}을(를) 삭제하지 못했어요.`);
+      notice.bad(`${row.name}을(를) 지우지 못했어요.`);
       return;
     }
-    notice.undo(`${row.name}을(를) 삭제했어요.`, async () => {
+    notice.undo(`${row.name}을(를) 지웠어요.`, async () => {
       endUndo();
       const {id, ...values} = row;
-      if (!await store(null, values) && alive) notice.bad(`${row.name}을(를) 되살리지 못했어요.`);
+      if (!await store(null, values, `${row.name}을(를) 되살렸어요.`) && alive) notice.bad(`${row.name}을(를) 되살리지 못했어요.`);
     });
     undoTimer = setTimeout(endUndo, 5000);
   }
@@ -230,7 +194,7 @@ export function createConnectors(client) {
     open.type = 'button';
     nameBox.append(open);
     const method = cell('span', null, 'collection-monitor-origin');
-    method.append(el('span', methodName[view.row.method] ?? view.row.method, 'collection-monitor-tag'));
+    method.append(el('span', methodName[view.row.method] ?? view.row.method, 'ui-tag'));
     const state = cell('span', stateLabels[view.state], 'collection-monitor-state');
     state.dataset.state = {late:'stale', fresh:'fresh'}[view.state] ?? view.state;
     const last = cell('span', view.date ? `${view.date} · ${ageText(view.age)}` : '—', 'collection-monitor-last');
@@ -242,19 +206,20 @@ export function createConnectors(client) {
 
   function draw() {
     const all = rows.map(row => connectorView(row, dates));
-    const options = (key, choices) => choices.map(([value, label]) => ({value, label, pressed:pick[key] === value}));
-    const choose = key => value => { pick[key] = value; draw(); };
+    const options = (key, choices) => choices.map(([value, label]) => ({value, label, pressed:chosen[key] === value}));
+    const choose = key => value => { chosen[key] = value; draw(); };
     filters.set([
-      {label:'방식', active:Boolean(pick.method), onPick:choose('method'), options:options('method', [['', '전체'], ...methods])},
-      {label:'상태', active:Boolean(pick.state), onPick:choose('state'),
+      {label:'방식', active:Boolean(chosen.method), onPick:choose('method'), options:options('method', [['', '전체'], ...methods])},
+      {label:'상태', active:Boolean(chosen.state), onPick:choose('state'),
         options:options('state', [['', '전체'], ['late', stateLabels.late], ['fresh', stateLabels.fresh], ['nodate', stateLabels.nodate]])},
     ]);
-    const views = sortViews(all.filter(view => (!pick.method || view.row.method === pick.method) && (!pick.state || view.state === pick.state)), sort.select.value);
-    const narrowed = [pick.method && methodName[pick.method], pick.state && stateLabels[pick.state]].filter(Boolean);
+    const views = sortViews(all.filter(view => (!chosen.method || view.row.method === chosen.method) && (!chosen.state || view.state === chosen.state)), sort.select.value);
+    const narrowed = [chosen.method && methodName[chosen.method], chosen.state && stateLabels[chosen.state]].filter(Boolean);
     const late = all.filter(view => view.state === 'late').length;
-    count.textContent = !loaded ? (busy ? '읽는 중…' : '—')
+    count.textContent = !loaded ? '—'
       : `${views.length}건 · ${narrowed.join(' · ') || '전체'}${late && !narrowed.length ? ` · 주기 지남 ${late}` : ''}`;
     list.hidden = !views.length;
+    none.textContent = !loaded || views.length ? '' : narrowed.length ? '고른 조건에 맞는 커넥터가 없어요.' : '아직 커넥터가 없어요.';
     list.replaceChildren(headerRow(), ...views.map(line));
   }
 
