@@ -221,6 +221,30 @@ export function unpackPieces(item, product) {
   const n = pack ? Number(item.qty) * pack : splitOneCount(item);
   return n >= 2 && n <= UNPACK_MAX ? n : 0;
 }
+// 이력 한 줄의 글: 무엇이 바뀌었는지.
+const FIELD_LABEL = new Map([['name', '이름'], ['tags', '내 태그'], ['owned_on', '직접 적은 날'], ['gone_reason', '없는 사유'], ['note', '메모'], ['warranty_until', '보증 끝 날'], ['reorder_every_days', '다시 살 주기']]);
+export function eventText(e) {
+  const d = e?.detail ?? {};
+  switch (e?.kind) {
+    case 'created': return d.from_item ? '묶음 풀기로 나옴' : '들어옴';
+    case 'have': return '소유로 바꿈';
+    case 'gone': return '소유하지 않음으로 바꿈';
+    case 'kind': return `종류 바꿈: ${KIND_LABEL.get(d.from) ?? d.from ?? '?'} → ${KIND_LABEL.get(d.to) ?? d.to ?? '?'}`;
+    case 'edit': return '고침: ' + (d.fields ?? []).map(f => FIELD_LABEL.get(f) ?? f).join(' · ');
+    case 'unpack': return `묶음 풀기: 낱개 ${d.pieces ?? '?'}개로`;
+    default: return e?.kind ?? '';
+  }
+}
+// 실제 날짜 빠른 고르기: 오늘·어제·그제(KST).
+export function quickDays(now = Date.now()) {
+  return [['오늘', kstDay(new Date(now).toISOString())], ['어제', kstDay(new Date(now - 86400000).toISOString())], ['그제', kstDay(new Date(now - 2 * 86400000).toISOString())]];
+}
+// 기록한 때: KST 날짜와 시각.
+const kstTime = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hour12:false});
+export function kstStamp(at) {
+  const day = kstDay(at);
+  return day ? `${day} ${kstTime.format(new Date(Date.parse(at)))}` : '';
+}
 // 시간순 정렬: newest(최신순) / oldest(오래된 순). 날짜 없는 것은 늘 맨 뒤.
 export const SORTS = [['newest', '최신순'], ['oldest', '오래된 순']];
 export function sortByTime(list, timeOf, order = 'newest') {

@@ -75,3 +75,33 @@
 .items-spec dd { margin:0; }
 .items-sources { margin:.3rem 0 0; padding-left:1.1rem; }
 .items-actions [hidden] { display:none; }
+
+/* 방금 한 일의 실제 날짜 넣기 줄. */
+.items-when { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .6rem; margin:.4rem 0; padding:.5rem .7rem; border:1px solid var(--edge); border-radius:var(--radius-control); font-size:var(--type-small); }
+.items-when[hidden] { display:none; }
+.items-when-text { color:var(--ink); }
+/* 실제 날짜 고르기: 오늘·어제·그제 칩과 날짜 칸. */
+.items-datepick { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.25rem; }
+.items-datepick-btn { min-height:28px; padding:.1rem .6rem; border:1px solid var(--line); border-radius:var(--radius-pill); background:transparent; color:var(--ink); font:inherit; font-size:var(--type-label); cursor:pointer; }
+.items-datepick-btn:hover { background:var(--hover); }
+.items-datepick-btn[aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+.items-datepick-input { min-height:28px; padding:.1rem .4rem; border:1px solid var(--line); border-radius:var(--radius-pill); background:transparent; color:var(--ink); font:inherit; font-size:var(--type-label); color-scheme:dark; }
+@media (pointer:coarse) { .items-datepick-btn, .items-datepick-input { min-height:36px; } }
+.items-datepick :disabled { opacity:.5; }
+
+/* 물건 이력: 실제 날짜 | 무엇(+기록한 때). */
+.items-history { margin:.5rem 0 0; font-size:var(--type-small); }
+.items-history summary { cursor:pointer; color:var(--quiet); font-size:var(--type-label); min-height:28px; display:flex; align-items:center; }
+.items-history summary:hover { color:var(--ink); }
+.items-history-list { list-style:none; margin:.3rem 0 0; padding:0; display:grid; gap:.1rem; }
+.items-history-row { display:grid; grid-template-columns:minmax(7.5rem,auto) minmax(0,1fr); gap:.2rem 1rem; align-items:baseline; padding:.4rem 0; border-top:1px solid var(--line); }
+.items-history-when { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; }
+.items-history-day { padding:0; border:0; background:transparent; color:var(--ink); font:inherit; font-variant-numeric:tabular-nums; cursor:pointer; text-decoration:underline dotted var(--quiet); text-underline-offset:3px; }
+.items-history-none { color:var(--quiet); }
+.items-history-what { display:grid; gap:.1rem; min-width:0; }
+.items-history-meta { color:var(--quiet); font-size:var(--type-label); }
+@media (max-width:40rem) { .items-history-row { grid-template-columns:minmax(0,1fr); } }
+.items-history summary { list-style:none; gap:.35rem; }
+.items-history summary::-webkit-details-marker { display:none; }
+.items-history summary::after { content:""; inline-size:.32rem; block-size:.32rem; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:translateY(-.12rem) rotate(45deg); }
+.items-history[open] summary::after { transform:translateY(.08rem) rotate(-135deg); }
