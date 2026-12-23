@@ -41,6 +41,14 @@
 .record-garden .muted{font-size:var(--type-small);color:var(--quiet)}
 .record-garden .board{position:relative;overflow:hidden;isolation:isolate;height:auto;min-height:var(--plot-height,210px);border-radius:14px;margin:14px 0 18px;border:1px solid var(--line);background:var(--bg)}
 .record-garden .board svg{display:block;width:100%;height:var(--plot-height,210px)}
+/* 넓은 화면: 기록 카드 왼쪽에 날짜·체크, 오른쪽에 좌우를 줄인 space 화면. 좁으면 위아래 그대로. */
+.record-garden .record-card{container-type:inline-size}
+@container (min-width:680px){
+.record-garden .record-split{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-top:14px}
+.record-garden .record-entry{grid-column:1;grid-row:1;min-width:0}
+.record-garden .record-split>.board{grid-column:2;grid-row:1;margin:0}
+.record-garden .record-split>.board svg{position:absolute;inset:0;height:100%}
+}
 .record-garden .spot{stroke:none}
 .record-garden .date-area> .section-title{margin-bottom:10px}
 .record-garden .soft{border:1px solid var(--edge);background:var(--field);color:var(--ink);border-radius:9px;min-height:36px;padding:0 12px;white-space:nowrap;font-size:var(--type-small)}
