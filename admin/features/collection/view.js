@@ -19,7 +19,7 @@ function quotaReader(client) {
     const timeout = setTimeout(() => request.abort(), 10000);
     try {
       return await client.from('model_quota_latest')
-        .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at,severity,locked_reason,usage_breakdown')
+        .select(statusOnly ? 'provider,checked_at' : 'provider,window_minutes,remaining_pct,resets_at,checked_at,severity,locked_reason')
         .abortSignal(request.signal);
     } finally {
       clearTimeout(timeout);
@@ -27,6 +27,17 @@ function quotaReader(client) {
     }
   };
   return {read, abort() { quotaRequest?.abort(); }};
+}
+
+// 지금 5시간 창의 Claude 한도 이력(그래프·사용 속도). 못 읽으면 그래프가 지금 값만으로 그려진다.
+async function readQuotaHistory(client, signal) {
+  try {
+    const {data, error} = await client.from('model_quota_history')
+      .select('window_minutes,remaining_pct,resets_at,checked_at').eq('provider', 'anthropic').eq('window_minutes', 300)
+      .gte('checked_at', new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString())
+      .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(10000)]));
+    return error ? [] : data ?? [];
+  } catch { return []; }
 }
 
 // Quota rows, pipeline jobs and the DB reads are read separately so one failing read keeps the others' rows.
@@ -141,12 +152,12 @@ export function dashboardWidgets({client, owner, hrefOf}) {
   const card = createQuotaCard();
   const summary = createCollectionMonitor({description:'', href:hrefOf('collection')});
   let pipelineRows = [], dbRows = [];
-  let rows = [];
+  let rows = [], history = [];
   let loaded = false;
   let hadError = false;
   let busy = true;
   const render = () => {
-    card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—');
+    card.render(rows, loaded ? '값 없음' : hadError ? '확인 실패' : '—', history);
     summary.render([...modelCollectionSources(rows, loaded, busy), ...pipelineRows, ...dbRows], {loaded, busy, failed:hadError});
   };
   render();
@@ -158,14 +169,15 @@ export function dashboardWidgets({client, owner, hrefOf}) {
     render();
     let feedback = '한도를 불러오지 못했습니다.';
     try {
-      const [{data, error: readError}, pipeline] = await Promise.all([
-        quota.read(), readPipelineRows(client, owner, request.signal),
+      const [{data, error: readError}, pipeline, recent] = await Promise.all([
+        quota.read(), readPipelineRows(client, owner, request.signal), readQuotaHistory(client, request.signal),
       ]);
       if (!alive) return;
       if (pipeline.pipeline) pipelineRows = pipeline.pipeline;
       dbRows = mergeKept(dbRows, pipeline.db, pipeline.dbFailed);
       if (readError) throw readError;
       rows = data ?? [];
+      history = recent;
       loaded = true;
       feedback = '';
     } catch {
@@ -194,6 +206,7 @@ export function dashboardWidgets({client, owner, hrefOf}) {
       alive = false;
       request.abort();
       quota.abort();
+      card.dispose();
       clearInterval(freshnessTimer);
     },
   };
