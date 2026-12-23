@@ -6,6 +6,8 @@ import { createCollectionMonitor } from './collection-monitor.js';
 import { createCollectionFlow, readFlow } from './collection-flow.js';
 import { modelCollectionSources } from './model-collection-source.js';
 import { createQuotaCard } from './quota-card.js';
+import { createConnectors } from './connectors.js';
+import { chips } from '../../design/ui.js';
 
 const collectionDescription = 'AI 사용량, 자동화 작업(n8n·홈서버), DB 예약 작업과 표의 마지막 기록 · KST';
 
@@ -46,7 +48,7 @@ function mergeKept(before, fresh, partial) {
   return [...fresh, ...before.filter(row => !keys.has(row.key))];
 }
 
-export function mountCollection({client, owner}) {
+export function mountCollection({client, owner, params}) {
   let alive = true;
   let refreshing = false;
   const request = new AbortController();
@@ -54,6 +56,22 @@ export function mountCollection({client, owner}) {
   const monitor = createCollectionMonitor({description:collectionDescription});
   const flow = createCollectionFlow();
   monitor.toolbar.after(flow.element);
+  // 보기 탭: 수집 상태 / 커넥터. 커넥터 탭은 처음 열 때 읽는다(/collection/?view=connectors 로 바로 열 수 있다).
+  const statusCard = monitor.element.querySelector('.collection-monitor-card');
+  let connectors = null;
+  const show = view => {
+    statusCard.hidden = view !== 'status';
+    if (view === 'connectors' && !connectors) {
+      connectors = createConnectors(client);
+      monitor.element.append(connectors.element);
+    }
+    if (connectors) connectors.element.hidden = view !== 'connectors';
+  };
+  const tabs = chips([{value:'status', label:'수집 상태'}, {value:'connectors', label:'커넥터'}], {
+    tabs:true, label:'관제 보기', selected:params?.get('view') === 'connectors' ? 'connectors' : 'status', onChange:show,
+  });
+  monitor.element.prepend(tabs.element);
+  show(tabs.value);
   let quotaRows = [];
   let pipelineRows = [], dbRows = [], pipelineReadAt = null;
   let loaded = false;
@@ -110,6 +128,7 @@ export function mountCollection({client, owner}) {
     request.abort();
     quota.abort();
     clearInterval(freshnessTimer);
+    connectors?.dispose();
   }};
 }
 
