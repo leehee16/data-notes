@@ -190,18 +190,24 @@ function renderRecord(focus){
      const date=selected,closed=g.archived||t.archived;
      const saved=entries.get(date+'/'+t.id)??[];
      const manual=saved.filter(r=>!r.source_id);
-     const {row,minus,plus}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit},saved);
-     const step=(action,off,work)=>{
+     const {row,minus,plus,done}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit},saved);
+     const step=(action,sign,off,work)=>{
        action.addEventListener('click',()=>{
          if(writing||reading||!recordsReady)return;
          action.disabled=true;
          void write(work,async()=>{await loadRecords();if(selected===date)renderRecord(action.dataset.key)}).finally(()=>{if(action.isConnected)action.disabled=off||reading||!recordsReady});
        });
-       action.dataset.key=t.id+action.textContent;action.disabled=off||reading||!recordsReady;
+       action.dataset.key=t.id+sign;action.disabled=off||reading||!recordsReady;
      };
-     // −는 손으로 넣은 마지막 한 번만 뺀다. 누를 때의 규모를 기록에 남겨 나중에 규모를 바꿔도 지난 기록은 그대로다.
-     step(minus,!manual.length,async()=>check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
-     step(plus,closed,async()=>check(await client.from('tracker_entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount:t.size??1}).abortSignal(signal)));
+     const add=amount=>async()=>check(await client.from('tracker_entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount}).abortSignal(signal));
+     if(done){
+       // 단위가 없으면 했음/안 함. 끄면 그날 손으로 넣은 기록을 모두 지우고, 자동 기록만 있으면 끌 수 없다.
+       step(done,'✓',saved.length?!manual.length:closed,saved.length?async()=>check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).eq('category_id',t.id).abortSignal(signal)):add(1));
+     }else{
+       // −는 손으로 넣은 마지막 한 번만 뺀다. 누를 때의 규모를 기록에 남겨 나중에 규모를 바꿔도 지난 기록은 그대로다.
+       step(minus,'−',!manual.length,async()=>check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
+       step(plus,'+',closed,add(t.size??1));
+     }
      rows.append(row);
    }
    return box;
@@ -223,7 +229,7 @@ function renderManage(){
   if(!active.length)body.append(make('p','아직 트래커가 없습니다.','muted tree-empty'));
   for(const t of active){
    const row=make('div',null,'tree-child'),name=make('span',null,'track-name');name.append(dot(t),make('span',t.name));
-   const setting=t.unit||t.size>1?'+'+(t.size??1).toLocaleString('ko-KR')+(t.unit??''):'';
+   const setting=t.unit?'+'+(t.size??1).toLocaleString('ko-KR')+t.unit:'';
    if(setting)name.append(make('span',setting,'muted'));
    row.append(name,button('편집',g.name+'의 '+t.name+' 편집',()=>openEditor('child',g,t),'soft'));body.append(row);
   }

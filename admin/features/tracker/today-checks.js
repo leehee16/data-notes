@@ -18,16 +18,25 @@ export function shade(color,index){
 
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 
-// 트래커 한 칸: 점, 이름 옆에 그날 합계, − +. + 한 번은 규모만큼이고 예전 기록은 1.
+// 트래커 한 칸. 단위가 있으면 이름 옆에 그날 합계와 − + (+ 한 번은 규모만큼, 예전 기록은 1).
+// 단위가 없으면 '했음/안 함' 체크 하나.
 export function trackChip({name,color,unit},saved){
  const row=make('div',null,'track'),head=make('span',null,'track-name'),text=make('span',null,'track-text'),dot=make('span',null,'ui-dot');
  dot.style.setProperty('--dot',color);dot.setAttribute('aria-hidden','true');
- const sum=saved.reduce((total,r)=>total+(r.amount??1),0);
- text.append(make('span',name),make('span',saved.length?sum.toLocaleString('ko-KR')+(unit??''):'','track-total'));
+ text.append(make('span',name));
  head.append(dot,text);
  const sign=(txt,label)=>{const b=make('button',txt,'ui-toggle');b.type='button';b.setAttribute('aria-label',label);return b};
+ row.append(head);
+ if(!unit){
+  const done=sign(saved.length?'✓':'',name+' 했음');
+  done.classList.add('track-done');done.setAttribute('aria-pressed',String(saved.length>0));
+  row.append(done);
+  return {row,done};
+ }
+ const sum=saved.reduce((total,r)=>total+(r.amount??1),0);
+ text.append(make('span',saved.length?sum.toLocaleString('ko-KR')+unit:'','track-total'));
  const minus=sign('−',name+' 한 번 빼기'),plus=sign('+',name+' 한 번 더하기');
- row.append(head,minus,plus);
+ row.append(minus,plus);
  return {row,minus,plus};
 }
 
@@ -53,11 +62,18 @@ export function todayChecks({client,trackerId,signal,notice}){
   date.textContent='오늘 · '+new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'}).format(new Date(day+'T00:00:00Z'));
   const rows=categories.map((c,i)=>({...c,color:shade(color,i)})).filter(c=>!c.archived_at).map(c=>{
    const saved=entries.filter(r=>r.category_id===c.id),manual=saved.filter(r=>!r.source_id);
-   const {row,minus,plus}=trackChip({name:c.name,color:c.color,unit:c.unit},saved);
-   minus.dataset.key=c.id+'−';plus.dataset.key=c.id+'+';
-   minus.disabled=!manual.length;
-   minus.onclick=()=>void write(minus,day,async()=>check(await client.from('tracker_entries').delete().eq('record_date',day).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
-   plus.onclick=()=>void write(plus,day,async()=>check(await client.from('tracker_entries').insert({tracker_id:trackerId,category_id:c.id,record_date:day,amount:c.unit_price??1}).abortSignal(signal)));
+   const {row,minus,plus,done}=trackChip({name:c.name,color:c.color,unit:c.unit},saved);
+   const add=amount=>async()=>check(await client.from('tracker_entries').insert({tracker_id:trackerId,category_id:c.id,record_date:day,amount}).abortSignal(signal));
+   const on=(button,sign,work)=>{button.dataset.key=c.id+sign;button.onclick=()=>void write(button,day,work)};
+   if(done){
+    // 자동으로 들어온 기록만 있으면 끌 수 없다. 끄면 그날 손으로 넣은 기록을 모두 지운다.
+    done.disabled=saved.length>0&&!manual.length;
+    on(done,'✓',saved.length?async()=>check(await client.from('tracker_entries').delete().eq('record_date',day).is('source_id',null).eq('category_id',c.id).abortSignal(signal)):add(1));
+   }else{
+    minus.disabled=!manual.length;
+    on(minus,'−',async()=>check(await client.from('tracker_entries').delete().eq('record_date',day).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
+    on(plus,'+',add(c.unit_price??1));
+   }
    return row;
   });
   list.replaceChildren(...(rows.length?rows:[make('p','트래커 없음')]));

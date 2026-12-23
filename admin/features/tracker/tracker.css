@@ -76,6 +76,7 @@
 :is(.record-garden,.tracker-today) .track-total:empty{display:none}
 .record-garden .unit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .record-garden .tree-child .track-name{flex-wrap:wrap}
+:is(.record-garden,.tracker-today) .track-done[aria-pressed="true"]{color:var(--ok);border-color:var(--ok)}
 /* 대시보드의 오늘 체크: 같은 트래커 칸을 쓴다. */
 .tracker-today .ui-toggle{font:inherit;cursor:pointer}
 .tracker-today .ui-toggle:disabled{cursor:default}
