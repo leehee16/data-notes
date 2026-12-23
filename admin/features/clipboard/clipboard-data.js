@@ -17,8 +17,10 @@ export async function loadInsights(client, ids, signal) {
   return map;
 }
 
+// 정한 순서대로. 순서가 아직 없는 새 분류는 맨 뒤에 만든 순서로.
 export async function loadCategories(client, signal) {
   const {data, error} = await client.from('clipboard_categories').select('id,key,name,created_at')
+    .order('position', {ascending:true, nullsFirst:false})
     .order('created_at', {ascending:true}).order('id', {ascending:true}).abortSignal(signal);
   if (error) throw error;
   return data ?? [];

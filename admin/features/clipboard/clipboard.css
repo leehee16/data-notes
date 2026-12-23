@@ -95,11 +95,6 @@
 .clipboard-row .clipboard-copy { flex:1; width:auto; }
 .clipboard-hover-preview { pointer-events:none; overflow:hidden; }
 
-.clipboard-link {
-  min-height:44px; padding:0 .55rem; border:0; border-radius:var(--radius-control);
-  background:transparent; color:var(--quiet); font:inherit; font-size:var(--type-label); cursor:pointer;
-}
-.clipboard-link:hover,.clipboard-link:focus-visible { color:var(--ink); }
 .clipboard-quick .clipboard-body { margin-top:.25rem; }
 .clipboard-main { min-width:0; }
 
@@ -131,11 +126,32 @@
 .clipboard-detail-status:empty { display:none; }
 .clipboard-detail-status[data-error] { color:var(--warn); }
 .clipboard-category-dialog { width:min(26rem, calc(100vw - 2rem)); }
-.clipboard-category-list { list-style:none; margin:.75rem 0; padding:0; }
-.clipboard-category-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.4rem; padding:.3rem 0; }
+/* 분류 한 줄: [손잡이] [이름(누르면 고침)] [지우기] */
+.clipboard-category-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; margin-top:.75rem; }
+.clipboard-category-add .control { max-width:none; }
+.clipboard-category-list { list-style:none; margin:.6rem 0 0; padding:0; }
+.clipboard-category-list li { display:flex; align-items:center; gap:.25rem; min-height:52px; background:var(--panel); }
 .clipboard-category-list li + li { border-top:1px solid var(--line); }
-.clipboard-category-list li > span { margin-inline-end:auto; min-width:0; overflow-wrap:anywhere; font-size:var(--type-small); }
-.clipboard-category-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; }
+.clipboard-category-list li[data-dragging] { background:var(--active-surface); }
+.clipboard-category-name {
+  flex:1 1 0; min-width:0; height:var(--control-height); padding:0 .5rem; border:0; border-radius:var(--radius-control);
+  background:transparent; color:var(--ink); font:inherit; font-size:var(--type-body); text-overflow:ellipsis;
+}
+.clipboard-category-name:hover { background:var(--field); }
+.clipboard-category-name:focus { background:var(--field); outline:1px solid var(--quiet); }
+.clipboard-category-grip, .clipboard-category-remove {
+  display:grid; place-items:center; flex:none; width:40px; height:var(--control-height); padding:0;
+  border:0; border-radius:var(--radius-control); background:transparent; color:var(--quiet); cursor:pointer;
+}
+.clipboard-category-grip { width:32px; cursor:grab; touch-action:none; }
+.clipboard-category-list li[data-dragging] .clipboard-category-grip { cursor:grabbing; }
+:is(.clipboard-category-grip, .clipboard-category-remove):hover { color:var(--ink); }
+.clipboard-category-question { flex:1 1 0; min-width:0; overflow-wrap:anywhere; font-size:var(--type-small); line-height:1.4; }
+/* 필터 옆 분류 버튼 */
+.clipboard-quick .ui-controls > .ui-tool[hidden] { display:none; }
+@media (max-width:40rem) {
+  .clipboard-quick .ui-controls > .ui-tool { justify-content:center; gap:0; min-width:var(--control-height); padding:0 .5rem; font-size:0; }
+}
 @media (max-width:550px) {
   .clipboard-detail { width:calc(100vw - 1rem); max-height:88dvh; padding:1rem .85rem; }
 }
