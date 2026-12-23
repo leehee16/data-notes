@@ -1,5 +1,7 @@
+import { normalizeSearch } from '../../search.js';
+
 // Keep the existing storage fields: category = one topic, topics = multiple tags.
-export const normalizeSearch = value => value.normalize('NFKC').trim().toLocaleLowerCase('ko-KR');
+export { normalizeSearch };
 export const tagLimitMessage = '태그는 10개, 한 태그당 40자까지 입력할 수 있습니다.';
 
 export function parseTags(text) {

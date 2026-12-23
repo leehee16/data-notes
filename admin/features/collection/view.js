@@ -1,5 +1,5 @@
 // 데이터 수집 관제 화면과, 대시보드에 올리는 모델 한도·관제 요약 카드.
-import { readPipelineStatus, openPipelineDetail } from './pipeline-monitor.js';
+import { readPipelineStatus } from './pipeline-monitor.js';
 import { pipelineCollectionSources } from './collection-sources.js';
 import { readDbMonitorRows } from './db-monitor.js';
 import { createCollectionMonitor } from './collection-monitor.js';
@@ -51,11 +51,7 @@ export function mountCollection({client, owner}) {
   let refreshing = false;
   const request = new AbortController();
   const quota = quotaReader(client);
-  let closeDetail = () => {};
-  const monitor = createCollectionMonitor({description:collectionDescription, onSelect:(row, detail) => {
-    closeDetail();
-    closeDetail = openPipelineDetail(client, owner, row, detail, () => alive);
-  }});
+  const monitor = createCollectionMonitor({description:collectionDescription});
   const flow = createCollectionFlow();
   monitor.body.prepend(flow.element);
   let quotaRows = [];
@@ -113,12 +109,11 @@ export function mountCollection({client, owner}) {
     alive = false;
     request.abort();
     quota.abort();
-    closeDetail();
     clearInterval(freshnessTimer);
   }};
 }
 
-// 대시보드 카드: 모델 한도(작은 칸)와 데이터 수집 관제 요약(넓은 칸). 한 번 읽어 두 카드에 같이 그린다.
+// 대시보드 카드: 모델 한도와 데이터 수집 관제 요약(각 한 칸). 한 번 읽어 두 카드에 같이 그린다.
 export function dashboardWidgets({client, owner, hrefOf}) {
   let alive = true;
   let refreshing = false;
@@ -174,7 +169,7 @@ export function dashboardWidgets({client, owner, hrefOf}) {
   return {
     widgets:[
       {key:'quota', order:10, name:'모델 한도', element:card.element, tile:true},
-      {key:'collection', order:30, name:'데이터 수집 관제', element:summary.element, wide:true},
+      {key:'collection', order:30, name:'데이터 수집 관제', element:summary.element, tile:true},
     ],
     dispose() {
       alive = false;

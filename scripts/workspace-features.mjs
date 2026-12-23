@@ -3,7 +3,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-export const featureGroups = ['모으기', '기록', '살림', '글'];
+export const featureGroups = ['관리'];
 
 export async function featureFolders(base = 'admin/features') {
   const result = [];

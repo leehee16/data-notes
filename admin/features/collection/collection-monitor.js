@@ -1,6 +1,6 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
-import { page, pageHead, card } from '../../design/ui.js';
-import { stateNames, runNames, orderCollectionRows } from './collection-sources.js';
+import {page, pageHead, card, controls, fillPicker, picker} from '../../design/ui.js';
+import { runNames, stateText, orderByLatest, sortRows, filterRows, sortChoices, stateChoices } from './collection-sources.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone:'Asia/Seoul', month:'numeric', day:'numeric',
@@ -21,15 +21,27 @@ function every(minutes) {
   return minutes + '분마다';
 }
 
+// 관제 화면은 한 줄에 항목 하나, 값마다 칸을 나눈다. 대시보드 카드는 이름·상태만 있는 목록.
+const columns = ['이름', '출처', '상태', '마지막 기록', '주기'];
+
+function cellRole(node, role = 'cell') {
+  node.setAttribute('role', role);
+  return node;
+}
+
+function headerRow() {
+  const row = cellRole(el('li', null, 'collection-monitor-source collection-monitor-columns'), 'row');
+  row.append(...columns.map(label => cellRole(el('span', label), 'columnheader')));
+  return row;
+}
+
 // Every collected source in one list: AI usage written by n8n and every job in
-// pipeline_inventory, whatever its source. onSelect opens a job's detail.
-export function createCollectionMonitor({description, href, onSelect}) {
+// pipeline_inventory, whatever its source.
+export function createCollectionMonitor({description, href}) {
   const sources = el('ul', null, 'collection-monitor-sources');
   const status = el('p', null, 'collection-monitor-feedback');
   status.setAttribute('role', 'status');
-  const detail = el('div', null, 'collection-monitor-detail');
-  detail.setAttribute('aria-live', 'polite');
-  let element, body, setBusy, refreshHandlers = [];
+  let element, body, setBusy, picks = null, shown = null, refreshHandlers = [];
   if (href) {
     // 대시보드 카드: 대시보드 칸 모양(workspace-section)을 그대로 쓴다.
     element = el('section', null, 'workspace-section collection-monitor');
@@ -43,7 +55,7 @@ export function createCollectionMonitor({description, href, onSelect}) {
     const refresh = createRefreshButton('수집 상태 새로고침');
     refresh.element.addEventListener('click', () => refreshHandlers.forEach(fn => fn()));
     head.append(title, refresh.element);
-    element.append(head, sources, status, detail);
+    element.append(head, sources, status);
     body = element;
     setBusy = busy => refresh.setBusy(busy);
   } else {
@@ -54,32 +66,49 @@ export function createCollectionMonitor({description, href, onSelect}) {
     head.heading.id = 'collection-monitor-title';
     element.setAttribute('aria-labelledby', head.heading.id);
     body = card(null, {className:'collection-monitor-card'});
-    body.append(sources, status, detail);
+    const origin = picker('출처', [['','모든 출처']]);
+    const state = picker('상태', stateChoices);
+    const sort = picker('정렬', sortChoices);
+    for (const select of [origin, state, sort]) select.addEventListener('change', () => draw());
+    picks = {origin, state, sort, seen:''};
+    body.append(controls(origin, state, sort), sources, status);
     element.append(head.element, body);
     setBusy = head.setBusy;
   }
-  let selected = null;
+  const table = !href;
+  if (table) {
+    sources.classList.add('collection-monitor-table');
+    sources.setAttribute('role', 'table');
+    sources.setAttribute('aria-label', '수집 항목');
+  }
 
-  function render(sourceRows, {loaded, busy, failed, note = ''}) {
-    sources.replaceChildren(...orderCollectionRows(sourceRows).map(source => {
+  function render(sourceRows, options) {
+    shown = [sourceRows, options];
+    draw();
+  }
+  // 대시보드 카드는 최신 갱신순, 관제 화면은 고른 정렬·필터대로.
+  function visibleRows(rows) {
+    if (!picks) return orderByLatest(rows);
+    const names = [...new Set(rows.map(row => row.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+    // 출처가 달라졌을 때만 다시 채워, 열어 둔 고르기가 닫히지 않게 한다.
+    if (names.length && names.join() !== picks.seen) {
+      picks.seen = names.join();
+      fillPicker(picks.origin, [['','모든 출처'], ...names.map(name => [name, name])]);
+    }
+    return sortRows(filterRows(rows, {source:picks.origin.value, state:picks.state.value}), picks.sort.value);
+  }
+  function draw() {
+    if (!shown) return;
+    const [sourceRows, {loaded, busy, failed, note = ''}] = shown;
+    const rows = visibleRows(sourceRows);
+    sources.replaceChildren(...(table ? [headerRow()] : []), ...rows.map(source => {
       const item = el('li', null, 'collection-monitor-source');
       const nameBox = el('span', null, 'collection-monitor-name');
-      const name = onSelect && source.pipeline
-        ? el('button', source.name, 'collection-monitor-provider collection-monitor-open')
-        : el('strong', source.name, 'collection-monitor-provider');
-      if (name.tagName === 'BUTTON') {
-        name.type = 'button';
-        name.setAttribute('aria-pressed', String(selected === source.key));
-        name.onclick = () => {
-          selected = source.key;
-          for (const b of sources.querySelectorAll('.collection-monitor-open')) b.setAttribute('aria-pressed', 'false');
-          name.setAttribute('aria-pressed', 'true');
-          onSelect(source.pipeline, detail);
-        };
-      }
+      const name = el('strong', source.name, 'collection-monitor-provider');
       nameBox.append(name);
-      if (source.source) nameBox.append(el('span', source.source, 'collection-monitor-tag'));
-      const state = el('span', stateNames[source.state] ?? stateNames.unknown, 'collection-monitor-state');
+      const tag = source.source ? el('span', source.source, 'collection-monitor-tag') : null;
+      if (tag && !table) nameBox.append(tag);
+      const state = el('span', stateText(source), 'collection-monitor-state');
       state.dataset.state = source.state;
       const last = el('span', null, 'collection-monitor-last');
       const stamp = ts => { const t = el('time', date.format(ts)); t.dateTime = new Date(ts).toISOString(); return t; };
@@ -90,20 +119,30 @@ export function createCollectionMonitor({description, href, onSelect}) {
         last.append(' / 마지막 성공: ');
         if (source.successAt != null) last.append(stamp(source.successAt)); else last.append('—');
       } else if (source.checkedAt !== null) {
-        const time = el('time', date.format(source.checkedAt));
-        time.dateTime = new Date(source.checkedAt).toISOString();
-        last.append('마지막 ', time);
+        if (!table) last.append('마지막 ');
+        last.append(stamp(source.checkedAt));
       } else {
-        last.textContent = '마지막 —';
+        last.textContent = table ? '—' : '마지막 —';
       }
-      if (source.every) last.append(' · ' + every(source.every));
-      if (source.state === 'failed' && source.detail) last.append(' · ' + source.detail);
-      item.append(nameBox, state, last);
+      const failDetail = source.state === 'failed' ? source.detail : '';
+      if (!table) {
+        if (source.every) last.append(' · ' + every(source.every));
+        if (failDetail) last.append(' · ' + failDetail);
+        item.append(nameBox, state, last);
+        return item;
+      }
+      cellRole(item, 'row');
+      const sourceCell = el('span', null, 'collection-monitor-origin');
+      sourceCell.append(tag ?? '—');
+      const period = el('span', every(source.every) || '—', 'collection-monitor-every');
+      item.append(...[nameBox, sourceCell, state, last, period].map(node => cellRole(node)));
+      if (failDetail) item.append(cellRole(el('span', failDetail, 'collection-monitor-error')));
       return item;
     }));
     const feedback = busy ? '수집 상태를 조회하고 있습니다.'
       : failed ? loaded ? '새 기록을 읽지 못해 저장된 기록의 마지막 시각을 표시합니다.'
-        : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.' : note;
+        : '수집 기록을 읽지 못했습니다. 새로고침으로 다시 확인할 수 있습니다.'
+      : note || (sourceRows.length && !rows.length ? '고른 조건에 맞는 항목이 없습니다.' : '');
     if (status.textContent !== feedback) status.textContent = feedback;
     setBusy(busy);
   }

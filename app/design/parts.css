@@ -29,6 +29,9 @@
   --width-narrow: var(--width-page);
   --width-wide: var(--width-page);
   --radius-card: 1.25rem;
+  /* 입력칸 폭: 한 줄 입력·고르기 / 긴 값(제목·붙여넣기) */
+  --width-field: 22rem;
+  --width-field-long: 36rem;
 }
 
 /* 화면: 모든 작업공간 화면이 메뉴 줄과 같은 폭을 쓴다(좌우 끝이 메뉴와 맞음) */
@@ -58,6 +61,10 @@
 .ui-chip:is([aria-pressed="true"],[aria-current="true"],[aria-selected="true"]) { background:var(--active-surface); border-color:var(--accent); font-weight:650; }
 .ui-chip:disabled { opacity:.45; cursor:default; }
 @media (pointer:coarse) { .ui-chip { min-height:44px; } }
+/* 여러 개를 켜고 끄는 칩(data-multi): 하나 고르기와 달리 켠 것에 ✓, 끈 것은 흐리게 */
+.ui-chips[data-multi] .ui-chip[aria-pressed="true"] { background:var(--field); border-color:var(--edge); font-weight:400; }
+.ui-chips[data-multi] .ui-chip[aria-pressed="true"]:not(:disabled)::after { content:"✓"; }
+.ui-chips[data-multi] .ui-chip[aria-pressed="false"] { background:transparent; color:var(--quiet); }
 
 /* 상태 글자와 점 */
 .ui-status { color:var(--quiet); font-size:var(--type-small); }
@@ -81,3 +88,8 @@
 .ui-pager > button { min-width:38px; min-height:40px; padding:0 8px; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; cursor:pointer; }
 .ui-pager > button:disabled { opacity:.4; cursor:default; }
 .ui-pager > [data-today] { font-size:var(--type-small); padding-inline:12px; }
+
+/* 입력칸은 화면 폭을 다 채우지 않는다. 좁은 화면에서는 칸 폭이 이보다 작아 그대로 꽉 찬다. */
+.ui-page :is(input.control, select.control) { max-width:var(--width-field); }
+.ui-page select.control { width:auto; min-width:min(10rem,100%); }
+.ui-page :is(input.control[name="title"], .clipboard-form) { max-width:var(--width-field-long); }

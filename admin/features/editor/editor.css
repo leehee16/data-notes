@@ -2,9 +2,6 @@
   display:flex; flex-wrap:wrap; align-items:center; gap:.4rem;
 }
 .draft-manager-toolbar { justify-content:space-between; }
-.draft-manager-filters { display:grid; grid-template-columns:2fr repeat(3,minmax(0,1fr)); gap:.75rem; margin-block:1rem .65rem; }
-.draft-manager-filters .field { margin:0; min-width:0; }
-.draft-manager-filters .control { min-width:0; }
 .draft-manager-status,.draft-count,.draft-empty,.draft-meta-hint { font-size:var(--type-small); color:var(--quiet); }
 .draft-count { margin:.25rem 0; }
 .draft-count:empty { display:none; }
@@ -41,8 +38,6 @@ button.draft-row-title:hover { text-decoration:underline; }
 .ui-page.workspace-draft #editor.ui-card { margin-top:0; }
 .ui-page.workspace-draft #editor h2 { font-size:var(--type-body); margin:1.25rem 0 .5rem; }
 @media (max-width:42rem) {
-  .draft-manager-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .draft-manager-filters .field:first-child { grid-column:1/-1; }
   .draft-row { grid-template-columns:minmax(0,1fr); gap:.5rem; }
   .draft-row-side { justify-content:space-between; } }
 @media (pointer:coarse) {
