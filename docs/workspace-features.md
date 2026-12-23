@@ -76,7 +76,7 @@
 
 ## 아직 남은 겹침
 
-- 대시보드 기록 잔디 카드(`dashboard-layout.js`)가 `tracker/activity-tracker.js`의 `recentDays`를 불러온다.
+- 대시보드 기록 잔디 카드(`dashboard-layout.js`)가 `tracker/today-checks.js`의 `todayChecks`를 불러온다.
 - 택배 추적 화면이 클립보드 CSS(밀어서 보관·되돌리기 줄)를 같이 쓴다.
 - `admin/home-tiles.js`는 공개 홈(`app/page.jsx`)도 읽어서 기능 폴더 밖에 둔다.
 

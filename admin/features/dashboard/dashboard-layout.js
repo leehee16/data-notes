@@ -1,4 +1,4 @@
-import {recentDays} from '../tracker/activity-tracker.js';
+import {todayChecks} from '../tracker/today-checks.js';
 import {createNotice} from '../../design/notice.js';
 const defaults=['quota','clipboard','collection'];
 const valid=new Set(defaults);
@@ -62,23 +62,18 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
  }
  function addTracker(row){
   const key='tracker:'+row.id, section=node('section',null,'workspace-section dashboard-tracker-card'), h=node('h2',row.name), link=node('a','잔디 열기');const destination=new URL(trackerUrl,location.href);destination.searchParams.set('tracker',row.id);link.href=destination.href;
-  const main=node('div',null,'dashboard-tracker-body');const summary=node('p','최근 12주'), dots=node('div',null,'dashboard-tracker-dots');main.append(summary,dots);section.append(main,link);
+  const checks=todayChecks({client,trackerId:row.id,signal,notice:createNotice(section)}),loading=createNotice(section),failed=node('p');
+  checks.element.classList.add('dashboard-tracker-body');section.append(checks.element,link);
   const tile=node('div',null,'workspace-tile');h.className='workspace-tile-label';tile.append(section,h);options.set(key,{name:row.name+' · 잔디',element:tile});
   return async()=>{
    // 읽는 중이거나 이미 읽었으면 다시 부르지 않는다. 실패하면 캐시에서 빼서 다시 읽을 수 있게 한다.
    if(cache.has(key))return;
    cache.set(key,true);
-   summary.textContent='최근 12주';dots.replaceChildren();
-   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts().filter(x=>x.type!=='literal');
-   const t=Object.fromEntries(today.map(x=>[x.type,x.value]));const date=t.year+'-'+t.month+'-'+t.day,days=recentDays(date);
-   try{
-    const {data,error}=await client.rpc('tracker_v2_day_counts',{p_tracker_id:row.id,p_category_id:null,p_from:days[0],p_to:date}).abortSignal(signal);
-    if(error)throw error;
-    const counts=new Set((data??[]).map(x=>x.record_date));summary.textContent='최근 12주 · '+counts.size+'일 기록';
-    for(const day of days){const dot=node('span');dot.dataset.recorded=String(counts.has(day));dot.dataset.future=String(day>date);dot.title=day;dots.append(dot);}
-   }catch{
-    cache.delete(key);
-    if(!signal?.aborted){summary.textContent='최근 기록을 읽지 못했습니다. ';const retry=btn('다시 읽기',()=>void tasks.get(key)?.());summary.append(retry);}
+   failed.remove();loading.busy('불러오는 중…');
+   try{await checks.load();loading.clear();}
+   catch{
+    cache.delete(key);loading.clear();
+    if(!signal?.aborted){failed.textContent='기록을 읽지 못했습니다. ';failed.append(btn('다시 읽기',()=>void tasks.get(key)?.()));checks.element.append(failed);}
    }
   };
  }

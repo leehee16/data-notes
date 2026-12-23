@@ -30,13 +30,8 @@
 .dashboard-layout-handle{cursor:grab;padding:.25rem .45rem}
 .dashboard-layout-handle:active{cursor:grabbing}
 .dashboard-tracker-card{padding:1rem;display:flex;flex-direction:column;justify-content:space-between}
-.dashboard-tracker-dots{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-template-columns:repeat(12,1fr);gap:3px}
-.dashboard-tracker-dots span{aspect-ratio:1;min-width:0;border-radius:2px;background:color-mix(in srgb,currentColor 12%,transparent)}
-.dashboard-tracker-dots span[data-recorded=true]{background:var(--ok)}
 @media (pointer:coarse) {.dashboard-layout-handle{display:none}.dashboard-layout-controls button{min-height:44px;min-width:44px}
 }
-
-.dashboard-tracker-dots span[data-future=true]{opacity:.25}
 
 /* Dashboard: fill the row on wide screens; edit button sits apart from the logout button. */
 .dashboard-layout-toolbar { margin-top:clamp(.75rem,2vw,1.25rem); }
@@ -47,7 +42,7 @@
   .dashboard-layout-grid > .dashboard-layout-wide { grid-column:span 2; }
 }
 .dashboard-tracker-card.workspace-section { padding:1rem; }
-.dashboard-tracker-body p { margin:0 0 .6rem; font-size:.8rem; color:var(--quiet); }
+.dashboard-tracker-body > p { margin:0 0 .4rem; font-size:.8rem; color:var(--quiet); }
 .dashboard-tracker-card > a { font-size:.8rem; color:var(--quiet); }
 
 /* 대시보드 정리: 카드 이름은 위에 또렷하게, 덜 쓰는 버튼과 설명은 숨김 */
