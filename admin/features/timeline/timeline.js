@@ -3,7 +3,7 @@ import {
   fromDrafts, fromParcels, fromTracker, fromWarehouse, groupByDay, kindLabel, kstDay, mergeEvents, originLabel,
   sortEvents, timeLabel,
 } from './timeline-events.js';
-import { card, dot, page, pageHead, status as statusLine } from '../../design/ui.js';
+import { card, controls, dot, page, pageHead, picker, status as statusLine } from '../../design/ui.js';
 
 // hojin-dw의 읽기 창구. 배포 전이면 404가 오고, 화면은 작업공간 출처만 보여 준다.
 const WAREHOUSE_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/timeline-events';
@@ -47,18 +47,16 @@ export function mountTimeline(client) {
   const root = page({className:'timeline-view'});
   const head = pageHead('타임라인');
   const frame = card(null, {className:'timeline-card'});
-  const tools = el('div', null, 'timeline-tools');
   const filters = el('div', null, 'ui-chips timeline-filters');
   filters.setAttribute('role', 'group');
   filters.setAttribute('aria-label', '보일 기록');
-  const order = button('');
-  const jumpLabel = el('label', null, 'timeline-jump');
+  filters.dataset.multi = '';
+  const order = picker('정렬', [['newest','최신순'], ['oldest','오래된순']], {value:newestFirst ? 'newest' : 'oldest'});
   const jump = el('input', null, 'control');
   jump.type = 'month';
   jump.max = today.slice(0, 7);
   jump.setAttribute('aria-label', '달로 이동');
-  jumpLabel.append(jump);
-  tools.append(order, jumpLabel);
+  const tools = controls(jump, order);
   const status = statusLine();
   const earlier = button('이전 30일 더 보기', 'button timeline-more');
   const later = button('이후 30일 더 보기', 'button timeline-more');
@@ -112,8 +110,6 @@ export function mountTimeline(client) {
 
   function render({keepScroll = null} = {}) {
     renderFilters();
-    order.textContent = newestFirst ? '최신 순 ↑' : '오래된 순 ↓';
-    order.setAttribute('aria-label', newestFirst ? '지금 최신 순. 오래된 순으로 바꾸기' : '지금 오래된 순. 최신 순으로 바꾸기');
     head.setNote(from + ' ~ ' + addDays(to, -1) + ' · KST');
     const visible = sortEvents(events.filter(e => !hidden.has(e.source)), newestFirst);
     const groups = groupByDay(visible);
@@ -131,7 +127,10 @@ export function mountTimeline(client) {
     const top = newestFirst ? later : earlier;
     const bottom = newestFirst ? earlier : later;
     list.replaceChildren(...rows);
+    // 다시 붙여도 고르던 칸에 초점이 남게 한다
+    const focused = document.activeElement;
     frame.replaceChildren(filters, tools, status.element, top, list, bottom);
+    if (focused === order || focused === jump) focused.focus({preventScroll:true});
     if (keepScroll === 'top') window.scrollBy(0, document.documentElement.scrollHeight - before);
   }
 
@@ -229,8 +228,8 @@ export function mountTimeline(client) {
     if (to > addDays(today, 1)) to = addDays(today, 1);
     void load(f, to, {keepScroll:newestFirst ? 'top' : null});
   };
-  order.onclick = () => {
-    newestFirst = !newestFirst;
+  order.onchange = () => {
+    newestFirst = order.value === 'newest';
     store(orderKey, newestFirst);
     render();
   };
