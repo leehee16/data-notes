@@ -176,3 +176,15 @@ test('order number without storage prefixes', async () => {
   assert.equal(orderNumber({order_key:'gmail-1a27a2ac96f95543', platform:'coupang'}), '');
   assert.equal(orderNumber({order_key:'coupang-0c276194375b', platform:'coupang'}), '');
 });
+
+test('unpack a pack and split one off', async () => {
+  const {packCount, splitOneCount} = await import('../admin/features/items/items-logic.js');
+  assert.equal(packCount({qty:1}, {inner_count:2}), 2);
+  assert.equal(packCount({qty:1, unit:'개'}, {inner_count:2}), 0);
+  assert.equal(packCount({qty:1}, {inner_count:1}), 0);
+  assert.equal(packCount({qty:1}, null), 0);
+  assert.equal(splitOneCount({qty:1}), 0);
+  assert.equal(splitOneCount({qty:12, unit:'개'}), 12);
+  assert.equal(splitOneCount({qty:12}), 0);
+  assert.equal(splitOneCount({qty:2}), 2);
+});

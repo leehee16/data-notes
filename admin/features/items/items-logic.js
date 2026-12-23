@@ -201,6 +201,19 @@ export function sourceFacts(row) {
     ['주문 번호', orderNumber(row)],
   ].filter(([, v]) => v != null && String(v).trim() !== '');
 }
+// 묶음 풀기: 제품이 "한 묶음 N개입"(N ≥ 2)이고 아직 낱개로 풀지 않은(unit 없음) 물건이면 N, 아니면 0.
+export function packCount(item, product) {
+  const n = Number(product?.inner_count);
+  const q = Number(item?.qty);
+  if (item?.unit || !Number.isInteger(n) || n < 2 || !Number.isInteger(q) || q < 1) return 0;
+  return n;
+}
+// 하나 떼어 낼 수 있는 수량: 낱개로 푼 물건(unit '개')은 2개 이상이면, 아니면 splitCount(2~10).
+export function splitOneCount(item) {
+  const q = Number(item?.qty);
+  if (item?.unit === '개') return Number.isInteger(q) && q >= 2 ? q : 0;
+  return splitCount(q);
+}
 // 시간순 정렬: newest(최신순) / oldest(오래된 순). 날짜 없는 것은 늘 맨 뒤.
 export const SORTS = [['newest', '최신순'], ['oldest', '오래된 순']];
 export function sortByTime(list, timeOf, order = 'newest') {
