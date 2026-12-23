@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {claudeWindow, countdown, resetText, usageDay, usageSpeed} from '../admin/features/collection/quota-logic.js';
+import {claudeWindow, countdown, resetText, usageDay, usageSpeed, weeklyPieces} from '../admin/features/collection/quota-logic.js';
 
 const row = (extra = {}) => ({provider:'anthropic', window_minutes:10080, remaining_pct:95.9, severity:'normal', locked_reason:null, ...extra});
 
@@ -96,4 +96,41 @@ test('24시간 그래프는 기록이 하나뿐이거나 없어도 된다', () =
   assert.deepEqual(hours(usageDay([], {...now, resets_at:null, remaining_pct:100}, asOf).segments), [[[23,0]]]);
   assert.equal(usageDay([], null, asOf), null);
   assert.equal(usageDay([], {...now, remaining_pct:null}, asOf), null);
+});
+
+const week = '2026-12-26T17:00:00Z';
+const both = (time, left, shortReset, reset = week) => [reading(time, left, reset, 10080), reading(time, 50, shortReset)];
+const w1 = '2026-12-23T01:00:00Z', w2 = '2026-12-23T06:00:00Z', w3 = '2026-12-23T11:00:00Z';
+const sum = list => +list.reduce((a, b) => a + b, 0).toFixed(6);
+const round = list => list.map(n => +n.toFixed(3));
+
+test('주간 조각은 5시간 창마다 쓴 몫이고, 합은 쓴 양과 같다', () => {
+  const history = [
+    ...both('22T19:00', 21, '2026-12-22T19:30:00Z'), // 채워지기 전
+    ...both('22T21:00', 98, w1), ...both('23T00:30', 82, w1),
+    ...both('23T01:30', 81, null), // 창이 없던 때 줄어든 1은 앞 창에
+    ...both('23T02:00', 80, w2), ...both('23T05:30', 65, w2),
+    ...both('23T07:00', 65, w3), ...both('23T08:00', 64, w3),
+  ];
+  const now = reading('23T08:10', 63.5, week, 10080);
+  const pieces = weeklyPieces([...history].reverse(), now);
+  assert.deepEqual(round(pieces), [19, 16, 1.5]);
+  assert.equal(sum(pieces), 36.5);
+});
+
+test('주간 조각은 새 주에서 다시 시작하고, 반올림으로 뒤로 간 값에도 합이 맞는다', () => {
+  const history = [
+    ...both('22T21:00', 96, w1), // 아래와 재설정 시각이 다른 지난주
+    ...both('23T02:00', 96, w2, '2026-12-30T17:00:00Z'), ...both('23T07:00', 96.6, w3, '2026-12-30T17:00:00Z'),
+  ];
+  const pieces = weeklyPieces(history, reading('23T07:10', 96.2, '2026-12-30T17:00:00Z', 10080));
+  assert.equal(sum(pieces), 3.8);
+  assert.ok(pieces.every(share => share > 0));
+});
+
+test('주간 조각은 이력이 없으면 쓴 양 하나, 안 썼으면 없음', () => {
+  assert.deepEqual(round(weeklyPieces([], reading('23T07:10', 95, week, 10080))), [5]);
+  assert.deepEqual(weeklyPieces([], reading('23T07:10', 100, week, 10080)), []);
+  assert.deepEqual(weeklyPieces([], null), []);
+  assert.deepEqual(weeklyPieces([], reading('23T07:10', null, week, 10080)), []);
 });

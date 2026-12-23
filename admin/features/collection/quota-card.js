@@ -1,8 +1,9 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import {createNotice} from '../../design/notice.js';
-import {claudeWindow, countdown, resetText, usageDay, usageSpeed} from './quota-logic.js';
+import {claudeWindow, countdown, resetText, usageDay, usageSpeed, weeklyPieces} from './quota-logic.js';
 
 const staleAfter = 60 * 60 * 1000;
+const pieceGap = .9, pieceMin = .5; // 고리 한 바퀴를 100으로 본 길이
 const svgNS = 'http://www.w3.org/2000/svg';
 const formatTime = new Intl.DateTimeFormat('ko-KR', {
   month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'Asia/Seoul',
@@ -22,7 +23,8 @@ function isStale(row) {
   return !!row && (!Number.isFinite(checked) || Date.now() - checked >= staleAfter);
 }
 // 막혔을 때는 '남음' 자리에 '막힘'을 두고, 고리를 누르거나 올리면 사유가 뜬다(자리는 그대로).
-function quotaRing(value, locked) {
+// pieces가 있으면 쓴 부분을 5시간 창마다 쓴 몫대로 잘라 그린다. 12시 자리가 가장 오래된 조각이다.
+function quotaRing(value, locked, pieces = []) {
   const ring = el(locked ? 'button' : 'div', null, 'quota-ring');
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 60 60');
@@ -35,7 +37,16 @@ function quotaRing(value, locked) {
     svg.append(node);
     return node;
   };
-  circle('quota-track');
+  if (!pieces.length) circle('quota-track');
+  let from = 100;
+  for (const share of pieces) {
+    // 틈은 조각 안에서 떼어, 아주 작은 조각도 제자리에 가늘게 남는다.
+    const length = Math.max(Math.min(share, pieceMin), share - pieceGap);
+    const piece = circle('quota-piece');
+    piece.setAttribute('stroke-dasharray', `${length.toFixed(3)} 100`);
+    piece.setAttribute('transform', `rotate(${((from - (share + length) / 2) * 3.6 - 90).toFixed(3)} 30 30)`);
+    from -= share;
+  }
   if (value > 0) {
     const arc = circle('quota-arc');
     arc.setAttribute('stroke-dasharray', value === 100 ? '100 0' : `${value} 100`);
@@ -71,10 +82,10 @@ function resetClock(value) {
   line.tick();
   return line;
 }
-function quotaWindow(name, {row, remaining, locked, warn}, emptyMessage) {
+function quotaWindow(name, {row, remaining, locked, warn}, emptyMessage, pieces) {
   const box = el('article', null, 'quota-window');
   const stale = isStale(row);
-  box.append(quotaRing(remaining, stale ? null : locked), el('h3', name));
+  box.append(quotaRing(remaining, stale ? null : locked, pieces), el('h3', name));
   if (stale) {
     const late = el('p', '갱신 지연', 'quota-note quota-note-warn');
     late.title = `마지막 확인 ${date(row.checked_at)}`;
@@ -170,14 +181,15 @@ export function createQuotaCard() {
       const weekly = claudeWindow(rows, 10080);
       const day = usageDay(history, short.row, asOf);
       const speed = isStale(short.row) ? null : usageSpeed(history, 300);
+      const pieces = weeklyPieces(history, weekly.row);
       // 바뀐 게 없으면 다시 그리지 않는다(열린 사유와 초점이 그대로 남게).
-      const next = JSON.stringify([short, weekly, isStale(short.row), isStale(weekly.row), emptyMessage, day, speed]);
+      const next = JSON.stringify([short, weekly, isStale(short.row), isStale(weekly.row), emptyMessage, day, speed, pieces]);
       if (next === drawn) return;
       drawn = next;
       const windows = el('div', null, 'quota-windows');
       windows.append(
         quotaWindow('5시간 한도', short, emptyMessage),
-        quotaWindow('주간 한도', weekly, emptyMessage),
+        quotaWindow('주간 한도', weekly, emptyMessage, pieces),
       );
       grid.replaceChildren(...(day ? [usageGraph(day, speed)] : []), windows);
     },
