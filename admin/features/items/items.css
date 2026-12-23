@@ -1,6 +1,6 @@
 /* 물건 대장. 화면 틀·제목 줄·카드·칩은 공통 부품(ui-page, ui-page-head, ui-card, ui-chip). */
 .items-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
-.items-tabs { margin:.5rem 0 .75rem; }
+.items-tabs { margin-top:.25rem; }
 .items-tabs[hidden] { display:none; }
 .items-body > .items-add:first-child { margin-top:0; }
 .items-list { display:grid; gap:0; overflow-wrap:anywhere; }
