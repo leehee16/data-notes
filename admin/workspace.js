@@ -9,7 +9,7 @@ const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
 const { url, key } = document.body.dataset;
 const signIn = '/admin/';
-const groups = ['모으기', '기록', '살림', '글'];
+const groups = ['관리'];
 const byKey = new Map(features.map(feature => [feature.key, feature]));
 const hrefOf = name => byKey.get(name)?.href;
 const returnKey = 'data-notes-return-to-workspace-view';
@@ -27,7 +27,7 @@ function locationView(target = new URL(location.href)) {
 }
 
 let client, owner, activeView, activeLocation = null, closed = false;
-let viewRoot, menu, navHandler, historyHandler, navigation = 0;
+let viewRoot, menu, drawer, navHandler, historyHandler, navigation = 0;
 // current: 지금 보이는 화면. persistentViews: 한 번 연 persistent 화면(글 관리).
 // behind: persistent 화면을 보는 동안 세워 둔 keepBehindPersistent 화면 하나(대시보드·클립보드).
 let current = null, behind = null;
@@ -62,8 +62,49 @@ function dispose(view) {
   try { view?.instance?.dispose?.(); } catch {}
 }
 
+// 좁은 화면에서는 사이드바가 버튼으로 여는 서랍이 된다. 화면 폭이 넓어지면 서랍 상태를 없앤다.
+let closeDrawer = () => {};
+window.matchMedia?.('(max-width: 53.75rem)').addEventListener('change', () => closeDrawer());
+
+function icon(shape) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [name, value] of Object.entries({viewBox:'0 0 24 24', width:'18', height:'18', fill:'none', stroke:'currentColor', 'stroke-width':'2', 'stroke-linecap':'round', 'stroke-linejoin':'round', 'aria-hidden':'true'})) svg.setAttribute(name, value);
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', shape);
+  svg.append(path);
+  return svg;
+}
+function buildDrawer(side) {
+  const opener = button('');
+  opener.className = 'button workspace-menu-button';
+  const label = el('span');
+  opener.append(icon('M4 4h16v16H4z M9.5 4v16'), label);
+  opener.setAttribute('aria-controls', 'workspace-side');
+  opener.setAttribute('aria-expanded', 'false');
+  const scrim = el('div', null, 'workspace-scrim');
+  const set = open => {
+    const shell = side.parentElement;
+    if (!shell) return;
+    shell.toggleAttribute('data-menu-open', open);
+    opener.setAttribute('aria-expanded', String(open));
+    viewRoot.inert = open;
+  };
+  closeDrawer = () => set(false);
+  const dismiss = () => { set(false); opener.focus({preventScroll:true}); };
+  opener.addEventListener('click', () => {
+    set(true);
+    (side.querySelector('[aria-current="page"]') ?? side.querySelector('a'))?.focus();
+  });
+  scrim.addEventListener('click', dismiss);
+  side.addEventListener('keydown', event => { if (event.key === 'Escape') dismiss(); });
+  side.addEventListener('click', event => { if (event.target.closest('a[data-workspace-view]')) dismiss(); });
+  return {opener, scrim, setLabel:text => { label.textContent = text; }};
+}
+
 function clear() {
   navigation++;
+  closeDrawer = () => {};
   dispose(current);
   dispose(behind);
   for (const view of persistentViews.values()) dispose(view);
@@ -91,7 +132,10 @@ function requireLogin(remember = true) {
   location.replace(remember ? signIn : signIn + '?signed_out=1');
 }
 
-// 메뉴: 묶음 없는 화면(대시보드)을 맨 앞에, 나머지는 groups 순서로 묶는다.
+function gridIcon() {
+  return icon('M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z');
+}
+// 메뉴(왼쪽 사이드바): 대시보드는 아이콘과 선으로 따로 두고, 묶음 없는 화면을 그 아래에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
 function buildNav() {
   const nav = el('nav', null, 'workspace-nav');
   nav.setAttribute('aria-label', '작업공간 메뉴');
@@ -102,14 +146,23 @@ function buildNav() {
     menu.push(a);
     return a;
   };
-  for (const feature of features) if (!feature.group) nav.append(item(feature));
+  for (const feature of features) {
+    if (feature.group) continue;
+    const entry = item(feature);
+    nav.append(entry);
+    if (feature.key !== 'dashboard') continue;
+    entry.prepend(gridIcon());
+    nav.append(el('hr', null, 'workspace-nav-line'));
+  }
   for (const name of groups) {
     const members = features.filter(feature => feature.group === name);
     if (!members.length) continue;
     const group = el('div', null, 'workspace-nav-group');
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', name);
-    group.append(...members.map(item));
+    const heading = el('p', name, 'workspace-nav-label');
+    heading.setAttribute('aria-hidden', 'true');
+    group.append(heading, ...members.map(item));
     nav.append(group);
   }
   return nav;
@@ -151,21 +204,16 @@ async function showWorkspace() {
     }
   } catch {}
 
-  const toolbar = el('div', null, 'workspace-top');
-  const actions = el('div', null, 'workspace-actions');
+  const side = el('aside', null, 'workspace-side');
+  side.id = 'workspace-side';
   const out = button('로그아웃');
   const nav = buildNav();
   const passkey = location.origin === 'https://hojinlee.com' && window.PublicKeyCredential && !isOneTime() ? button('패스키 등록') : null;
-  actions.append(nav);
-  // 자주 안 쓰는 계정 동작은 "더보기" 안으로
-  const more = el('details', null, 'workspace-more');
-  const moreLabel = el('summary', '더보기', 'button');
-  const moreMenu = el('div', null, 'workspace-more-menu');
-  if (passkey) moreMenu.append(passkey);
-  moreMenu.append(out);
-  more.append(moreLabel, moreMenu);
-  actions.append(more);
-  toolbar.append(actions);
+  // 계정 동작은 메뉴 맨 아래
+  const account = el('div', null, 'workspace-account');
+  if (passkey) account.append(passkey);
+  account.append(out);
+  side.append(nav, account);
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   if (isOneTime()) note.textContent = '일회용 로그인 · 이 탭에서만 유지';
@@ -190,7 +238,12 @@ async function showWorkspace() {
   };
 
   viewRoot = el('div', null, 'workspace-view');
-  root.replaceChildren(toolbar, note, viewRoot);
+  drawer = buildDrawer(side);
+  const shell = el('div', null, 'workspace-shell');
+  const main = el('div', null, 'workspace-main');
+  main.append(drawer.opener, note, viewRoot);
+  shell.append(side, drawer.scrim, main);
+  root.replaceChildren(shell);
   access.replaceChildren();
   access.hidden = true;
   root.hidden = false;
@@ -244,6 +297,7 @@ async function showView(view, force = false) {
   activeView = view;
   activeLocation = feature.reloadOnQuery ? location.pathname + location.search : null;
   document.title = feature.label;
+  drawer.setLabel(feature.label);
   for (const item of menu) {
     if (item.dataset.workspaceView === view) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
