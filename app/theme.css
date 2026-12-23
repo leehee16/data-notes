@@ -24,7 +24,9 @@ a { color: inherit; text-underline-offset: .25em; }
 .nav-lock { flex: none; opacity: .75; }
 /* 주 메뉴: 삐뚤빼뚤 세 줄 버튼, 누르면 손그림 칸에 홈·전체 글·작업공간이 아래로 펼쳐진다. 큰 화면·휴대폰 같다. */
 .menu-slot { position: relative; flex: none; }
-.menu-open { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; transform: rotate(-3deg); }
+.menu-open { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; -webkit-tap-highlight-color: transparent; transform: rotate(-3deg); }
+/* 손가락으로 누르는 화면에서는 누른 뒤에도 버튼 둘레에 네모 테두리가 남지 않게. 마우스·키보드 화면의 초점 표시는 그대로다. */
+@media (pointer: coarse) { .menu-open:focus, .menu-open:focus-visible { outline: none; } }
 .bar .site-menu { position: absolute; align-items: stretch; z-index: 20; top: calc(100% + .35rem); right: 0; display: flex; flex-direction: column; gap: .15rem; min-width: 10.5rem; padding: .6rem; transform: rotate(.6deg); }
 .bar .site-menu .nav-link { position: relative; justify-content: flex-start; min-height: 44px; padding: .5rem .8rem; gap: .35rem; border-radius: var(--radius-control); font-size: var(--type-body); }
 .brand-hello { display: flex; align-items: center; gap: .9rem; min-width: 0; }
