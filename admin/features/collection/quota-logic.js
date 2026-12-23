@@ -1,5 +1,5 @@
 // Claude 한도 행(model_quota_latest)에서 카드에 그릴 값만 뽑는다. 화면 없이 Node에서 시험한다.
-// 새 열(severity·locked_reason·usage_breakdown·scoped_limits)은 비어 있을 수 있다.
+// 새 열(severity·locked_reason·usage_breakdown)은 비어 있을 수 있다.
 const sourceNames = {claude_duet:'Claude Duet', claude_code:'Claude Code', chat:'채팅', cowork:'Cowork', other:'기타'};
 const lowAt = 20;
 
@@ -29,10 +29,13 @@ export function usageSources(row) {
     .sort((a, b) => b.share - a.share);
 }
 
-export function modelLimits(row) {
-  if (!Array.isArray(row?.scoped_limits)) return [];
-  return row.scoped_limits
-    .map(limit => ({name:limit?.name ?? limit?.key, remaining:percent(limit?.remaining_pct), severity:limit?.severity}))
-    .filter(limit => limit.name && limit.remaining !== null)
-    .map(({name, remaining, severity}) => ({name, remaining, warn:remaining <= lowAt || alarming(severity)}));
+// 재설정까지 남은 시간. 하루가 넘으면 일·시간, 아니면 시간·분. 지난 시각은 음수로 쓰지 않는다.
+export function resetText(value, now = Date.now()) {
+  const at = value ? Date.parse(value) : NaN;
+  if (!Number.isFinite(at)) return null;
+  if (at <= now) return '재설정됨';
+  const minutes = Math.ceil((at - now) / 60000);
+  const [d, h, m] = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24, minutes % 60];
+  const parts = d ? [`${d}일`, h && `${h}시간`] : [h && `${h}시간`, m && `${m}분`];
+  return parts.filter(Boolean).join(' ') + ' 뒤 재설정';
 }
