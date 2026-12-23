@@ -1,5 +1,6 @@
 import {CATEGORIES, HAVE_PICK, KINDS, KIND_LABEL, SOURCE_LABEL, categoryLine, sizeLine, positiveOrNull, ownedSince, haveOf, latestResearch, safeUrl, splitCount, warrantyUntil, defaultKind, groupCandidates, itemMatches, kstDay, matches, money, optionText, splitList} from './items-logic.js';
 import {page, pageHead, card as uiCard, chips, status as uiStatus} from '../../design/ui.js';
+import {createNotice} from '../../design/notice.js';
 
 // 물건 대장 v0: 구매 줄(item_sources)을 확인해서 내 물건(items)으로 받는 화면.
 function el(tag, text, className) {
@@ -78,6 +79,7 @@ export function mountItems(client) {
   tools.append(search, sourcePick, categoryPick);
   const status = uiStatus().element;
   status.classList.add('items-status');
+  const notice = createNotice(root), loadNotice = createNotice(root);
   const list = el('div', null, 'items-list');
   const more = button('더 보기', 'button items-more');
   const body = uiCard(null, {className:'items-body'});
@@ -158,9 +160,10 @@ export function mountItems(client) {
       setProducts(p);
       research = latestResearch(rs);
       status.textContent = '';
+      loadNotice.clear();
       render();
     } catch {
-      if (!signal.aborted) status.textContent = '물건 목록을 불러오지 못했습니다. 새로고침해 주세요.';
+      if (!signal.aborted) { status.textContent = ''; loadNotice.bad('물건 목록을 불러오지 못했습니다. 새로고침해 주세요.'); }
       return;
     }
     try {
@@ -172,7 +175,7 @@ export function mountItems(client) {
       const local = new Map(sources.map(r => [r.id, r.review]));
       sources = s.map(r => pendingIds.has(r.id) ? {...r, review: local.get(r.id) ?? r.review} : r);
       setProducts(p);
-      if (!failedSince) status.textContent = `새 구매 줄 ${changed}개를 받았습니다.`;
+      if (!failedSince) notice.info(`새 구매 줄 ${changed}개를 받았습니다.`);
       render();
     } catch {}
   }
@@ -211,7 +214,7 @@ export function mountItems(client) {
         if (signal.aborted) return;
         for (const [r, review] of prev) r.review = review;
         failedSince = true;
-        status.textContent = failText;
+        notice.bad(failText);
         render();
       } finally {
         for (const r of rows) pendingIds.delete(r.id);
@@ -306,7 +309,7 @@ export function mountItems(client) {
       if (!name) { shortName.focus(); return; }
       const nums = [[sizeValue, positiveOrNull(sizeValue.value)], [packCount, positiveOrNull(packCount.value)], [innerCount, positiveOrNull(innerCount.value)]];
       const bad = nums.find(([, v]) => v === undefined);
-      if (bad) { status.textContent = '크기와 개수는 0보다 큰 숫자로 적어 주세요.'; bad[0].focus(); return; }
+      if (bad) { notice.bad('크기와 개수는 0보다 큰 숫자로 적어 주세요.'); bad[0].focus(); return; }
       const [sv, pc, ic] = nums.map(([, v]) => v);
       const patch = {
         short_name: name.slice(0, 80), aliases: splitList(aliases.value), category: cat.value || null,
@@ -323,10 +326,10 @@ export function mountItems(client) {
           await run(client.from('items').update(itemPatch).eq('id', item.id).abortSignal(signal));
           Object.assign(item, itemPatch);
         }
-        status.textContent = `${name}: 저장했습니다.`;
+        notice.ok(`${name}: 저장했습니다.`);
         after();
       } catch {
-        if (!signal.aborted) { status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; save.disabled = false; }
+        if (!signal.aborted) { notice.bad('저장하지 못했습니다. 다시 시도해 주세요.'); save.disabled = false; }
       }
     };
     card.append(form);
@@ -338,10 +341,10 @@ export function mountItems(client) {
     try {
       await run(client.from('item_products').update({enrich_status: 'confirmed'}).eq('id', product.id).abortSignal(signal));
       product.enrich_status = 'confirmed';
-      status.textContent = `${product.short_name ?? product.name}: 확정했습니다.`;
+      notice.ok(`${product.short_name ?? product.name}: 확정했습니다.`);
       render();
     } catch {
-      if (!signal.aborted) { status.textContent = '확정하지 못했습니다. 다시 시도해 주세요.'; control.disabled = false; }
+      if (!signal.aborted) { notice.bad('확정하지 못했습니다. 다시 시도해 주세요.'); control.disabled = false; }
     }
   }
 
@@ -352,10 +355,10 @@ export function mountItems(client) {
       const rows = await run(client.from('item_research').insert({product_id: product.id, item_id: item?.id ?? null})
         .select('id,product_id,item_id,status,summary,facts,sources,note,requested_at,researched_at').abortSignal(signal));
       research.set(product.id, rows[0]);
-      status.textContent = `${product.short_name ?? product.name}: 조사를 요청했습니다.`;
+      notice.ok(`${product.short_name ?? product.name}: 조사를 요청했습니다.`);
       render();
     } catch {
-      if (!signal.aborted) { status.textContent = '조사를 요청하지 못했습니다. 이미 요청한 제품인지 새로고침해 확인해 주세요.'; control.disabled = false; }
+      if (!signal.aborted) { notice.bad('조사를 요청하지 못했습니다. 이미 요청한 제품인지 새로고침해 확인해 주세요.'); control.disabled = false; }
     }
   }
 
@@ -410,10 +413,10 @@ export function mountItems(client) {
     try {
       await run(client.from('items').update(patch).eq('id', item.id).abortSignal(signal));
       Object.assign(item, patch);
-      status.textContent = `${item.name}: 저장했습니다.`;
+      notice.ok(`${item.name}: 저장했습니다.`);
       render();
     } catch {
-      if (!signal.aborted) { status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; control.disabled = false; }
+      if (!signal.aborted) { notice.bad('저장하지 못했습니다. 다시 시도해 주세요.'); control.disabled = false; }
     }
   }
 
@@ -529,7 +532,7 @@ export function mountItems(client) {
           items = items.filter(i => i.id !== item.id);
           sources = await readSources();
           render();
-          status.textContent = `${item.name}: "인식하지 않음"으로 옮겼습니다.`;
+          notice.ok(`${item.name}: "인식하지 않음"으로 옮겼습니다.`);
           return;
         }
         const gone = pick === 'gone';
@@ -537,11 +540,11 @@ export function mountItems(client) {
         item.have = !gone;
         if (!gone) item.owned_marked_at = new Date().toISOString();
         render();
-        status.textContent = `${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다. 없는 사유는 고치기에서 적을 수 있어요.' : '"물건"으로 옮겼습니다.'}`;
+        notice.ok(`${item.name}: ${gone ? '"소유하지 않음"으로 옮겼습니다. 없는 사유는 고치기에서 적을 수 있어요.' : '"물건"으로 옮겼습니다.'}`);
       } catch {
         if (signal.aborted) return;
         havePickItem.value = haveOf(item);
-        status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
+        notice.bad('저장하지 못했습니다. 다시 시도해 주세요.');
       } finally { havePickItem.disabled = false; }
     };
     const parts = splitCount(item.qty);
@@ -556,17 +559,17 @@ export function mountItems(client) {
     control.disabled = true;
     try {
       await run(client.rpc('item_split', {p_item_id: item.id, p_count: 1}).abortSignal(signal));
-      status.textContent = `${item.name}: 하나를 따로 떼어 냈습니다.`;
+      notice.ok(`${item.name}: 하나를 따로 떼어 냈습니다.`);
       await reloadItems();
     } catch {
-      if (!signal.aborted) { status.textContent = '떼어 내지 못했습니다. 다시 시도해 주세요.'; control.disabled = false; }
+      if (!signal.aborted) { notice.bad('떼어 내지 못했습니다. 다시 시도해 주세요.'); control.disabled = false; }
     }
   }
 
   function acceptGroup(g, kind, itemId, have, split = false) {
     const ids = g.ids;
     const label = itemId ? '기존 물건에 붙였습니다' : split ? `${g.qty}개로 나눠 물건으로 넣었습니다` : have ? '물건으로 넣었습니다' : '소유하지 않음으로 넣었습니다';
-    status.textContent = `${g.title}: ${label}.`;
+    notice.ok(`${g.title}: ${label}.`);
     enqueue(sources.filter(r => ids.includes(r.id)), 'accepted',
       () => client.rpc('item_accept', {p_source_ids: ids, p_item_id: itemId, p_name: null, p_kind: kind, p_split: split, p_have: have}),
       `${g.title}: 저장하지 못해 후보로 되돌렸습니다.`);
@@ -574,7 +577,7 @@ export function mountItems(client) {
 
   function setReview(g, review) {
     const ids = g.ids;
-    status.textContent = review === 'ignored' ? `${g.title}: 인식하지 않음으로 옮겼습니다.` : `${g.title}: 후보로 되돌렸습니다.`;
+    notice.ok(review === 'ignored' ? `${g.title}: 인식하지 않음으로 옮겼습니다.` : `${g.title}: 후보로 되돌렸습니다.`);
     enqueue(sources.filter(r => ids.includes(r.id)), review,
       () => client.rpc('item_set_review', {p_source_ids: ids, p_review: review}),
       `${g.title}: 저장하지 못해 되돌렸습니다.`);
@@ -616,9 +619,9 @@ export function mountItems(client) {
       query = name;
       shown = SHOW;
       await reloadItems();
-      status.textContent = `${name}: 물건으로 등록했습니다.`;
+      notice.ok(`${name}: 물건으로 등록했습니다.`);
     } catch {
-      if (!signal.aborted) status.textContent = '등록하지 못했습니다. 다시 시도해 주세요.';
+      if (!signal.aborted) notice.bad('등록하지 못했습니다. 다시 시도해 주세요.');
     } finally { addSave.disabled = false; }
   };
 

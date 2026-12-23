@@ -7,9 +7,6 @@
   .parcel-form .control { flex-basis:0; }
   .parcel-form .parcel-autostart { order:1; flex-basis:100%; }
 }
-.parcel-status { margin:.25rem 0; font-size:var(--type-small); }
-.parcel-status:empty { display:none; }
-.parcel-status[data-error] { color:var(--error); }
 .parcel-bar { margin-bottom:.5rem; }
 .parcel-counts { font-size:var(--type-label); color:var(--quiet); }
 .parcel-list { display:grid; gap:.9rem; overflow-wrap:anywhere; }
@@ -81,17 +78,6 @@
 .parcel-swipe-row[data-swipe-ready] .parcel-swipe-side { color:var(--error); background:color-mix(in srgb, var(--error) 32%, var(--panel)); }
 .parcel-swipe-row[data-swipe-ready] .parcel-swipe-icon { transform:scale(1.33); }
 .parcel-swipe-track[data-dragging] { cursor:grabbing; user-select:none; }
-
-/* 되돌리기 */
-.parcel-undo {
-  position:fixed; inset-inline:0; bottom:max(1rem, env(safe-area-inset-bottom)); z-index:20;
-  display:flex; align-items:center; gap:.75rem; width:max-content; max-width:calc(100vw - 2rem);
-  margin-inline:auto; padding:.35rem .4rem .35rem 1rem;
-  background:var(--field); color:var(--ink); border:1px solid color-mix(in srgb, var(--quiet) 30%, transparent);
-  border-radius:var(--radius-pill); box-shadow:0 6px 24px #0008; font-size:var(--type-small);
-}
-.parcel-undo[hidden] { display:none; }
-.parcel-undo .button { min-height:var(--control-height); color:var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
   .parcel-chevron,.parcel-swipe-icon,.parcel-swipe-side { transition:none; }

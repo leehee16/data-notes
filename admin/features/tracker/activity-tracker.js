@@ -1,4 +1,5 @@
 import {page,pageHead,card} from '../../design/ui.js';
+import {createNotice} from '../../design/notice.js';
 
 const DAY=86400000;
 const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'});
@@ -16,6 +17,7 @@ export function mountActivityTracker(client,initialTracker){
  const element=page({className:'tracker-settings'}), body=card(null,{className:'tracker-view'});
  const head=pageHead('기록 잔디',{note:'최근 12주에 남긴 기록입니다. 표시가 없는 날은 기록이 없다는 뜻입니다.'});
  const feedback=make('p');feedback.setAttribute('role','status');
+ const notice=createNotice(element);
  const creation=make('form'), name=make('input');
  name.required=true;name.maxLength=80;name.className='control';
  creation.append(label('트래커 이름',name),button('+ 트래커','submit'));
@@ -149,10 +151,10 @@ export function mountActivityTracker(client,initialTracker){
  }
  async function run(work,done=''){
    if(busy||disposed)return;busy=true;const request=ctrl=new AbortController();const timer=setTimeout(()=>request.abort(),10000);sync();feedback.textContent='불러오는 중…';
-   try{await work(request.signal);if(!disposed)feedback.textContent=done;}
-   catch(e){if(!disposed)feedback.textContent=['42P01','PGRST202','PGRST205','42883'].includes(e?.code)
+   try{await work(request.signal);if(!disposed){feedback.textContent='';if(done)notice.ok(done);}}
+   catch(e){if(!disposed){feedback.textContent='';notice.bad(['42P01','PGRST202','PGRST205','42883'].includes(e?.code)
     ?'기록 저장소가 이 환경에 아직 연결되지 않았습니다. 저장이 완료되지 않았습니다.'
-    :'요청 결과를 확인하지 못했습니다. 다시 열어 저장 여부를 확인해 주세요.';}
+    :'요청 결과를 확인하지 못했습니다. 다시 열어 저장 여부를 확인해 주세요.');}}
    finally{clearTimeout(timer);busy=false;if(!disposed)sync();}
  }
  creation.onsubmit=e=>{e.preventDefault();const value=name.value.trim();if(!value)return;void run(async signal=>{

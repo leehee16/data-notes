@@ -1,4 +1,5 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
+import {createNotice} from '../../design/notice.js';
 
 const staleAfter = 60 * 60 * 1000;
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -88,11 +89,10 @@ export function createQuotaCard() {
   const refresh = createRefreshButton('모델 한도 새로고침');
   const status = el('p', null, 'quota-sr-only');
   status.setAttribute('role', 'status');
-  const error = el('p', null, 'workspace-note');
-  error.setAttribute('role', 'status');
   const grid = el('div', null, 'quota-grid');
   head.append(title, refresh.element);
-  element.append(head, grid, status, error);
+  element.append(head, grid, status);
+  const notice = createNotice(element);
 
   return {
     element,
@@ -102,7 +102,7 @@ export function createQuotaCard() {
       if (busy) status.textContent = '모델 한도를 확인하고 있습니다.';
     },
     setResult(message) {
-      error.textContent = message;
+      if (message) notice.bad(message); else notice.clear();
       status.textContent = message ? '' : '모델 한도가 갱신되었습니다.';
     },
     render(rows, emptyMessage) {

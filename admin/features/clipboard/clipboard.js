@@ -3,6 +3,7 @@ import { createCategoryDialog } from './clipboard-categories.js';
 import { createRefreshButton } from '../../design/refresh-button.js';
 import { createPasteButton } from './paste-button.js';
 import { chips, controls, filter, pageHead, searchBox } from '../../design/ui.js';
+import {createNotice} from '../../design/notice.js';
 
 const bytes = new TextEncoder();
 const time = new Intl.DateTimeFormat('ko-KR', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Seoul'});
@@ -218,8 +219,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     send.toggleAttribute('data-saved', on);
     if (on) savedTimer = setTimeout(() => send.removeAttribute('data-saved'), 1500);
   };
-  const message = node('span', null, 'clipboard-message');
-  message.setAttribute('role', 'status');
+  // 안내는 로고 옆 말풍선. 목록 읽기 실패는 다시 읽히면 지워지게 따로 둔다.
+  const notice = createNotice(element), loadNotice = createNotice(element);
   form.append(field, send);
   if (title) head.append(title);
   // 클립보드 화면의 첫 줄: [붙여넣기] [입력칸] [새로고침]. 화면 제목(h1)은 공통 제목 줄에 남는다.
@@ -233,8 +234,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     if (!writing) form.requestSubmit();
   };
   const paste = quick ? createPasteButton({form, field, onPasted:savePasted, check:CHECK_ICON, onFail:text => {
-    message.dataset.kind = 'error';
-    message.textContent = text;
+    notice.bad(text);
   }}) : null;
   if (quick) head.append(paste.element, form, pageTitle.actions);
   else head.append(form, refreshButton.element);
@@ -296,7 +296,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     all.href = historyUrl;
     saved.append(all);
   }
-  element.append(head, message, saved);
+  element.append(head, saved);
   if (detail) element.append(detail.element, categoryDialog.element);
 
   let disposed = false, running = false, pending = false;
@@ -316,8 +316,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     preview.reset();
     for (const timer of rowTimers.values()) clearTimeout(timer);
     rowTimers.clear();
-    copyMessage.removeAttribute('data-error');
     copyMessage.textContent = '';
+    loadNotice.clear();
     listStatus.textContent = '목록을 불러오는 중입니다.';
   }
   function link(label, onClick) {
@@ -375,8 +375,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           return;
         }
         dialog.close();
-        message.dataset.kind = 'success';
-        message.textContent = done;
+        notice.ok(done);
         refresh();
       } catch {
         if (!disposed) { fail(failed); refresh(); }
@@ -482,17 +481,9 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   const undoDelay = 5000;
   const pendingTrash = new Set();
   let pendingMove = null;
-  const undoBar = node('div', null, 'clipboard-undo');
-  const undoText = node('span', null, 'clipboard-undo-text');
-  undoText.setAttribute('role', 'status');
-  const undoButton = action('되돌리기', () => cancelMove());
-  undoBar.append(undoText, undoButton);
-  undoBar.hidden = true;
-  if (quick) element.append(undoBar);
-  function hideUndo() { undoBar.hidden = true; undoText.textContent = ''; }
   async function commitMove(move) {
     clearTimeout(move.timer);
-    if (pendingMove === move) { pendingMove = null; hideUndo(); }
+    if (pendingMove === move) { pendingMove = null; notice.endUndo(); }
     try {
       if (move.op === 'archive') {
         await archive(move.row);
@@ -505,8 +496,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       }
     } catch {
       if (!disposed) {
-        copyMessage.setAttribute('data-error', '');
-        copyMessage.textContent = move.op === 'archive' ? '보관하지 못했습니다.' : '휴지통으로 옮기지 못했습니다.';
+        notice.bad(move.op === 'archive' ? '보관하지 못했습니다.' : '휴지통으로 옮기지 못했습니다.');
       }
     } finally {
       pendingTrash.delete(move.row.id);
@@ -516,7 +506,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   function queueMove(row, op) {
     if (pendingMove) void commitMove(pendingMove);
     if (op === 'archive' && row.archived) {
-      copyMessage.removeAttribute('data-error');
       copyMessage.textContent = '이미 보관한 항목입니다.';
       return;
     }
@@ -527,8 +516,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       pendingTrash.add(row.id);
       list.querySelector(`[data-row-id="${CSS.escape(row.id)}"]`)?.setAttribute('hidden', '');
     }
-    undoText.textContent = op === 'archive' ? '보관함에 저장합니다.' : '휴지통으로 옮겼습니다.';
-    undoBar.hidden = false;
+    notice.undo(op === 'archive' ? '보관함에 저장합니다.' : '휴지통으로 옮겼습니다.', cancelMove);
   }
   function cancelMove() {
     const move = pendingMove;
@@ -543,7 +531,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       const track = entry.querySelector('.clipboard-swipe-track');
       if (track) { track.removeAttribute('data-committed'); alignTrack(track); }
     }
-    hideUndo();
+    notice.endUndo();
   }
   // 밀기는 행마다 가로 스크롤 트랙(scroll-snap)으로: [휴지통 | 내용 | 보관]
   // 손가락을 그대로 따라가고, 반 넘게 밀면 그쪽으로 붙고, 아니면 튕겨 돌아옴(브라우저 기본 동작).
@@ -691,18 +679,16 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         clearTimeout(rowTimers.get(copy));
         copy.setAttribute('data-copied', '');
         copy.setAttribute('aria-label', '복사 완료');
-        copyMessage.removeAttribute('data-error');
         copyMessage.textContent = '복사했습니다.';
         rowTimers.set(copy, setTimeout(() => {
           copy.removeAttribute('data-copied');
           copy.setAttribute('aria-label', '항목 복사');
           rowTimers.delete(copy);
-          if (!rowTimers.size && !copyMessage.hasAttribute('data-error')) copyMessage.textContent = '';
+          if (!rowTimers.size) copyMessage.textContent = '';
         }, 1500));
       } catch {
         if (!disposed && copy.isConnected) {
-          copyMessage.setAttribute('data-error', '');
-          copyMessage.textContent = '클립보드에 쓰지 못했습니다. 브라우저 권한을 확인해 주세요.';
+          notice.bad('클립보드에 쓰지 못했습니다. 브라우저 권한을 확인해 주세요.');
         }
       } finally {
         copy.removeAttribute('data-copy-pending');
@@ -884,10 +870,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
           categories = loaded;
           render(rows);
           loadedAt = new Date();
+          loadNotice.clear();
         }
       } catch {
-        if (!disposed && current === revision) listStatus.textContent = '목록을 불러오지 못했습니다.'
-          + (quick && loadedAt ? ` ${staleTime.format(loadedAt)} 기준으로 표시합니다.` : '');
+        if (!disposed && current === revision) {
+          listStatus.textContent = '';
+          loadNotice.bad('목록을 불러오지 못했습니다.' + (quick && loadedAt ? ` ${staleTime.format(loadedAt)} 기준으로 표시합니다.` : ''));
+        }
       } finally {
         clearTimeout(timeout);
       }
@@ -904,13 +893,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     const content = field.value;
     if (!content.trim()) return;
     if (bytes.encode(content).length > maxSize) {
-      message.dataset.kind = 'error';
-      message.textContent = '한 번에 32KB까지 저장할 수 있습니다.'; return;
+      notice.bad('한 번에 32KB까지 저장할 수 있습니다.'); return;
     }
     writing = true;
     send.disabled = true;
-    message.textContent = '저장 중';
-    message.dataset.kind = 'pending';
+    notice.busy('저장 중');
     write = new AbortController();
     try {
       const {error} = await client.from(table).insert({content, ...browserDetails()}).abortSignal(write.signal);
@@ -919,8 +906,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         // 저장하는 동안 이어 붙인 글이 있으면 보낸 부분만 지우고 새로 넣은 글만 남긴다.
         if (field.value === content) field.value = '';
         else if (field.value.startsWith(content)) field.value = field.value.slice(content.length).replace(/^\n+/, '');
-        message.dataset.kind = 'success';
-        message.textContent = field.value ? '저장했습니다. 남은 입력은 Enter로 저장하세요.' : '저장했습니다.';
+        notice.ok(field.value ? '저장했습니다. 남은 입력은 Enter로 저장하세요.' : '저장했습니다.');
         selected = null;
         if (viaPaste && paste) paste.showSaved();
         else showSaved(true);
@@ -928,8 +914,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       }
     } catch {
       if (!disposed) {
-        message.dataset.kind = 'error';
-        message.textContent = '저장하지 못했습니다. Enter로 다시 시도하세요.';
+        notice.bad('저장하지 못했습니다. Enter로 다시 시도하세요.');
       }
     } finally {
       writing = false;
@@ -941,7 +926,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     syncSend();
     showSaved(false);
     // 새 글이 들어오면 앞의 '저장했습니다'는 지운다(아직 저장 전인 글로 오해하지 않게).
-    if (message.dataset.kind === 'success') message.textContent = '';
+    notice.clear('ok');
   });
   field.addEventListener('paste', event => {
     const text = event.clipboardData?.getData('text/plain');
