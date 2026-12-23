@@ -1,5 +1,6 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import {createNotice} from '../../design/notice.js';
+import {claudeWindow, modelLimits, usageSources} from './quota-logic.js';
 
 const staleAfter = 60 * 60 * 1000;
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -15,11 +16,6 @@ function el(tag, content, className) {
 function date(value) {
   const timestamp = value ? Date.parse(value) : NaN;
   return Number.isFinite(timestamp) ? formatTime.format(timestamp) : '시각 미확인';
-}
-function percentage(row) {
-  const value = row?.remaining_pct;
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
-    ? value : null;
 }
 function isStale(row) {
   const checked = row?.checked_at ? Date.parse(row.checked_at) : NaN;
@@ -45,48 +41,57 @@ function quotaRing(value) {
     arc.setAttribute('transform', 'rotate(-90 30 30)');
   }
   const label = el('span', value === null ? '—' : `${value}%`, 'quota-value');
-  label.setAttribute('aria-hidden', 'true');
+  if (value !== null) label.append(el('small', '남음'));
   ring.append(svg, label);
   return ring;
 }
-function quotaProvider(provider, rows, emptyMessage) {
-  const box = el('article', null, 'quota-provider');
-  const name = provider === 'openai' ? 'OpenAI' : 'Claude';
-  const weekly = rows.find(r => r.provider === provider && r.window_minutes === 10080);
-  const short = rows.find(r => r.provider === provider && r.window_minutes === 300);
-  const current = percentage(short);
-  const week = percentage(weekly);
-  const mainStale = isStale(short);
-  const details = el('div', null, 'quota-details');
-  const shortLine = el('p', current === null ? `5시간 · ${emptyMessage}` : '5시간 한도', 'quota-kicker');
-  if (current !== null) shortLine.prepend(el('span', `${current}% `, 'quota-sr-only'));
-  details.append(el('h3', name), shortLine);
-  const resetTime = current !== null && short.resets_at ? date(short.resets_at) : null;
-  const reset = el('p', mainStale ? '갱신 지연' : resetTime ? `재설정 ${resetTime}` : '—', 'quota-reset');
-  if (mainStale) {
-    reset.classList.add('quota-reset-stale');
-    reset.setAttribute('title', `마지막 확인 ${date(short.checked_at)}`);
-  } else if (!resetTime) {
-    reset.setAttribute('aria-hidden', 'true');
-    reset.dataset.empty = '';
+function quotaWindow(name, {row, remaining, locked, warn}, emptyMessage) {
+  const box = el('article', null, 'quota-window');
+  const stale = isStale(row);
+  const reset = remaining !== null && row.resets_at ? `재설정 ${date(row.resets_at)}` : null;
+  box.append(quotaRing(remaining), el('h3', name));
+  if (stale) {
+    const late = el('p', '갱신 지연', 'quota-note quota-note-warn');
+    late.title = `마지막 확인 ${date(row.checked_at)}`;
+    box.append(late);
+    box.dataset.stale = '';
+  } else {
+    if (locked) box.append(el('p', `막힘 · ${locked}`, 'quota-note quota-note-warn'));
+    box.append(el('p', remaining !== null ? reset : emptyMessage === '—' ? null : emptyMessage, 'quota-note'));
+    if (warn) box.dataset.low = '';
   }
-  const weeklyLine = week === null ? '주간 —' : `주간 ${week}% 남음${isStale(weekly) && !mainStale ? ' · 갱신 지연' : ''}`;
-  details.append(reset, el('p', weeklyLine, 'quota-secondary'));
-  box.append(quotaRing(current), details);
-  if (!mainStale && current !== null && current <= 20) {
-    box.dataset.low = '';
-    box.append(el('p', '5시간 한도 부족', 'quota-state quota-sr-only'));
-  }
-  if (mainStale) box.dataset.stale = '';
   return box;
+}
+// 이번 주에 쓴 양이 어디서 나왔는지: 막대 하나와 이름표
+function usageShare(sources) {
+  const box = el('div', null, 'quota-usage');
+  const bar = el('div', null, 'quota-usage-bar');
+  bar.setAttribute('aria-hidden', 'true');
+  const list = el('ul', null, 'quota-usage-list');
+  for (const {name, share} of sources) {
+    const part = el('span');
+    part.style.flexGrow = share;
+    bar.append(part);
+    const item = el('li', name);
+    item.append(el('b', `${share}%`));
+    list.append(item);
+  }
+  box.append(el('h3', '이번 주 쓴 곳'), bar, list);
+  return box;
+}
+function modelLimit({name, remaining, warn}) {
+  const line = el('p', `${name} 한도`, 'quota-model');
+  line.append(el('b', `${remaining}% 남음`));
+  if (warn) line.dataset.low = '';
+  return line;
 }
 export function createQuotaCard() {
   const element = el('section', null, 'workspace-section quota-card');
   element.setAttribute('aria-labelledby', 'quota-title');
   const head = el('div', null, 'workspace-section-head');
-  const title = el('h2', '모델 한도');
+  const title = el('h2', 'Claude 사용량');
   title.id = 'quota-title';
-  const refresh = createRefreshButton('모델 한도 새로고침');
+  const refresh = createRefreshButton('Claude 사용량 새로고침');
   const status = el('p', null, 'quota-sr-only');
   status.setAttribute('role', 'status');
   const grid = el('div', null, 'quota-grid');
@@ -99,16 +104,22 @@ export function createQuotaCard() {
     onRefresh(handler) { refresh.element.addEventListener('click', handler); },
     setBusy(busy) {
       refresh.setBusy(busy);
-      if (busy) status.textContent = '모델 한도를 확인하고 있습니다.';
+      if (busy) status.textContent = 'Claude 사용량을 확인하고 있습니다.';
     },
     setResult(message) {
       if (message) notice.bad(message); else notice.clear();
-      status.textContent = message ? '' : '모델 한도가 갱신되었습니다.';
+      status.textContent = message ? '' : 'Claude 사용량이 갱신되었습니다.';
     },
     render(rows, emptyMessage) {
-      grid.replaceChildren(...['openai', 'anthropic'].map(provider =>
-        quotaProvider(provider, rows, emptyMessage)
-      ));
+      const weekly = claudeWindow(rows, 10080);
+      const sources = usageSources(weekly.row);
+      const windows = el('div', null, 'quota-windows');
+      windows.append(
+        quotaWindow('5시간 한도', claudeWindow(rows, 300), emptyMessage),
+        quotaWindow('주간 한도', weekly, emptyMessage),
+      );
+      // 값이 없는 항목은 자리도 두지 않는다.
+      grid.replaceChildren(windows, ...(sources.length ? [usageShare(sources)] : []), ...modelLimits(weekly.row).map(modelLimit));
     },
   };
 }
