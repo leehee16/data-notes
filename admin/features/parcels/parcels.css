@@ -6,10 +6,8 @@
 .parcel-status { margin:.25rem 0; font-size:var(--type-small); }
 .parcel-status:empty { display:none; }
 .parcel-status[data-error] { color:var(--error); }
-.parcel-bar { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-height:44px; }
+.parcel-bar { margin-bottom:.5rem; }
 .parcel-counts { font-size:var(--type-label); color:var(--quiet); }
-/* 보기 버튼(전체·휴지통): 공통 칩 .ui-chips */
-.parcel-views > [hidden] { display:none; }
 .parcel-list { display:grid; gap:.9rem; overflow-wrap:anywhere; }
 .parcel-group-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin:0 .2rem .15rem; }
 .parcel-group-head h2 { margin:0; font-size:var(--type-label); font-weight:600; color:var(--quiet); }

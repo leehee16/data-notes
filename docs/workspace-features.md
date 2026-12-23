@@ -55,12 +55,12 @@
 | 카드 | `.ui-card` / `card(title)` |
 | 고르기 칩 | `.ui-chips` `.ui-chip[aria-pressed]` / `chips(items, {selected, onChange})` |
 | 상태 글자·점 | `.ui-status[data-tone]`, `.ui-dot` / `status()`, `dot(color)` |
-| 검색·필터·정렬 줄 | `.ui-controls`(`app/design/controls.css`) / `controls()`, `searchBox('○○')`, `picker(이름, [[값, 글]])` |
-| 여러 개 켜고 끄는 칩 | `.ui-chips[data-multi]` — 켠 것에 ✓ |
+| 검색·필터·정렬 한 줄 | `.ui-controls`(`app/design/controls.css`) / `controls(searchBox('○○') 또는 summary(), filter().element, sorter([[값, 글]]).element)` |
+| 보기 탭 | `.ui-tabs` `.ui-tab[aria-pressed]` / `chips(…, {tabs:true})` |
 | 체크 토글 | `.ui-toggle[aria-pressed]` / `toggle()` |
 | 이전·오늘·다음 | `.ui-pager` / `pager()` |
 
-검색·필터·정렬은 **검색 → 필터 → 정렬** 순서로 놓는다. 검색칸 안내 글은 '○○ 검색'이고, 띄어 쓴 단어가 모두 있으면 찾는다(`admin/search.js`). 정렬은 고르기 하나이고 '최신순'·'오래된순'으로 쓴다. 목록을 바꾸는 보기(휴지통·보관함·탭)는 그 위의 칩 줄에 둔다.
+검색·필터·정렬은 모든 화면에서 **[검색] [필터] [정렬] 한 줄**이다. 검색이 없는 화면은 그 자리에 '○건 · 전체'를 둔다. 필터는 줄에 늘어놓지 않고 필터 판 안에 둔다. 검색칸 안내 글은 '○○ 검색'이고, 띄어 쓴 단어가 모두 있으면 찾는다(`admin/search.js`). 정렬은 고르기 하나이고 '최신순'·'오래된순'으로 쓴다. 목록을 바꾸는 보기(휴지통·보관함·분류 탭)는 그 위의 탭 줄에 둔다.
 
 기능 CSS에는 색을 hex로 적지 않는다(`npm test`가 막는다. 그림자의 검정만 예외). 쓰는 토큰이 정의돼 있는지도 테스트가 본다.
 

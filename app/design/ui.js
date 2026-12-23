@@ -47,14 +47,15 @@ export function card(title, {className = ''} = {}) {
 }
 
 // 고르기 칩: items = [{value, label}], 하나만 켜진다. onChange(value)
-export function chips(items, {selected, onChange, label, scroll = false} = {}) {
-  const element = el('div', null, 'ui-chips');
+// tabs: 보기를 바꾸는 탭(밑줄) 모양. 목록·보관함·휴지통처럼 보이는 목록이 바뀌는 곳에 쓴다.
+export function chips(items, {selected, onChange, label, scroll = false, tabs = false} = {}) {
+  const element = el('div', null, tabs ? 'ui-tabs' : 'ui-chips');
   element.setAttribute('role', 'group');
   if (label) element.setAttribute('aria-label', label);
   if (scroll) element.dataset.scroll = '';
   let current = selected ?? items[0]?.value;
   const buttons = items.map(item => {
-    const node = el('button', item.label, 'ui-chip');
+    const node = el('button', item.label, tabs ? 'ui-tab' : 'ui-chip');
     node.type = 'button';
     node.dataset.value = item.value;
     node.addEventListener('click', () => { if (current !== item.value) { set(item.value); onChange?.(item.value); } });
@@ -69,7 +70,7 @@ export function chips(items, {selected, onChange, label, scroll = false} = {}) {
   return {element, set, get value() { return current; }};
 }
 
-// 검색·필터·정렬: controls(검색칸, …필터, 정렬) 순서로 한 줄에 놓는다. 모양은 controls.css.
+// 검색·필터·정렬 한 줄: controls(searchBox 또는 summary, filter.element, sorter.element). 모양은 controls.css.
 export function searchBox(subject) {
   const element = el('input', null, 'control ui-search');
   element.type = 'search';
@@ -78,22 +79,10 @@ export function searchBox(subject) {
   return element;
 }
 
-// 고르기: choices = [[value, label]]. 다시 채워도 고른 값이 남아 있으면 지킨다.
-export function fillPicker(element, choices) {
-  const current = element.value;
-  element.replaceChildren(...choices.map(([value, label]) => {
-    const node = el('option', label);
-    node.value = value;
-    return node;
-  }));
-  if (choices.some(([value]) => value === current)) element.value = current;
-}
-
-export function picker(label, choices = [], {value} = {}) {
-  const element = el('select', null, 'control ui-select');
-  element.setAttribute('aria-label', label);
-  fillPicker(element, choices);
-  if (value !== undefined) element.value = value;
+// 검색이 없는 화면에서 검색칸 자리에 두는 건수 줄
+export function summary() {
+  const element = el('p', null, 'ui-summary');
+  element.setAttribute('role', 'status');
   return element;
 }
 
@@ -101,6 +90,108 @@ export function controls(...nodes) {
   const element = el('div', null, 'ui-controls');
   element.append(...nodes);
   return element;
+}
+
+const icons = {
+  filter:'M4 6h16M7 12h10M10 18h4',
+  sort:'M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3',
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [key, value] of Object.entries({viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':'2',
+    'stroke-linecap':'round', 'stroke-linejoin':'round', 'aria-hidden':'true', class:'ui-icon'})) svg.setAttribute(key, value);
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', icons[name]);
+  svg.append(path);
+  return svg;
+}
+
+// 정렬: choices = [[value, label]]
+export function sorter(choices, {value} = {}) {
+  const element = el('label', null, 'ui-sort');
+  const select = el('select');
+  select.setAttribute('aria-label', '정렬');
+  select.append(...choices.map(([key, label]) => {
+    const node = el('option', label);
+    node.value = key;
+    return node;
+  }));
+  if (value !== undefined) select.value = value;
+  element.append(icon('sort'), select);
+  return {element, select};
+}
+
+// 필터: 버튼을 누르면 판이 열리고, 고르면 바로 적용된다.
+// set(groups): [{label, options:[{value, label, pressed, disabled}], multi, onPick(value), node, active}]
+//   node를 주면 options 대신 그 요소를 넣는다. active는 버튼의 숫자(걸린 필터 수)에 센다.
+export function filter({onReset} = {}) {
+  const element = el('div', null, 'ui-filter');
+  const open = el('button', null, 'ui-tool');
+  open.type = 'button';
+  open.setAttribute('aria-haspopup', 'dialog');
+  const badge = el('span', null, 'ui-badge');
+  badge.hidden = true;
+  open.append(icon('filter'), '필터', badge);
+  const dialog = el('dialog', null, 'ui-sheet');
+  dialog.setAttribute('aria-label', '필터');
+  const body = el('div', null, 'ui-sheet-body');
+  const groupsBox = el('div');
+  const foot = el('div', null, 'ui-sheet-foot');
+  const reset = el('button', '초기화', 'ui-text');
+  reset.type = 'button';
+  reset.addEventListener('click', () => onReset?.());
+  const done = button('닫기', {primary:true, onClick:() => dialog.close()});
+  foot.append(reset, done);
+  body.append(groupsBox, foot);
+  dialog.append(body);
+  open.addEventListener('click', () => dialog.showModal());
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  element.append(open, dialog);
+
+  const sections = new Map();
+  // 열어 둔 채 다시 그려도 누른 칸의 초점이 남게, 있는 요소는 다시 쓰고 순서가 바뀔 때만 옮긴다.
+  const place = (parent, children) => {
+    if (children.length !== parent.children.length || children.some((node, i) => parent.children[i] !== node)) parent.replaceChildren(...children);
+  };
+  function set(groups) {
+    const shown = groups.map(group => {
+      const key = group.label || 'extra';
+      let entry = sections.get(key);
+      if (!entry) {
+        const section = el('section');
+        const box = el('div', null, 'ui-sheet-options');
+        box.setAttribute('role', 'group');
+        if (group.label) { section.append(el('h3', group.label)); box.setAttribute('aria-label', group.label); }
+        section.append(box);
+        sections.set(key, entry = {section, box, buttons:new Map()});
+      }
+      if (group.node) place(entry.box, [group.node]);
+      else place(entry.box, group.options.map(option => {
+        let node = entry.buttons.get(option.value);
+        if (!node) {
+          node = el('button', null, 'ui-option');
+          node.type = 'button';
+          node.dataset.value = option.value;
+          if (group.multi) node.dataset.multi = '';
+          node.addEventListener('click', () => node.pick?.(option.value));
+          entry.buttons.set(option.value, node);
+        }
+        node.pick = group.onPick;
+        if (node.textContent !== option.label) node.textContent = option.label;
+        node.disabled = Boolean(option.disabled);
+        node.setAttribute('aria-pressed', String(Boolean(option.pressed)));
+        return node;
+      }));
+      return entry.section;
+    });
+    place(groupsBox, shown);
+    const count = groups.filter(group => group.active).length;
+    badge.textContent = count || '';
+    badge.hidden = !count;
+    open.setAttribute('aria-label', count ? `필터 (${count}개 적용)` : '필터');
+  }
+  return {element, set, close:() => dialog.close()};
 }
 
 // 상태 글자: tone은 'ok' | 'warn' | 'bad' | 없음
