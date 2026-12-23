@@ -113,3 +113,18 @@
 .collection-flow-head[data-tone='good'] path { fill:var(--ok); }
 .collection-flow-head[data-tone='warn'] path { fill:var(--warn); }
 .collection-flow-head[data-tone='bad'] path { fill:var(--bad); }
+
+/* 커넥터 탭: 수집 상태와 같은 칸 맞춤. 줄을 누르면 고치기 창이 열린다. */
+.connectors-list { margin-top:.25rem; }
+.connectors-row { cursor:pointer; }
+.connectors-row:hover { background:var(--field); }
+.connectors-open { padding:0; border:0; background:transparent; color:var(--ink); font:inherit; font-size:var(--type-small); font-weight:700; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
+.connector-field { display:grid; gap:.3rem; margin-top:.75rem; }
+.connector-editor textarea.control { padding-block:.6rem; line-height:1.5; resize:vertical; }
+.ui-sheet.connector-editor input.control, .ui-sheet.connector-editor select.control, .ui-sheet.connector-editor textarea.control { width:100%; max-width:none; }
+.connector-date-value { margin-top:.4rem; }
+.connector-db-date { margin:0; color:var(--quiet); font-size:var(--type-small); }
+.connector-error { margin:.6rem 0 0; color:var(--bad); font-size:var(--type-small); }
+.connector-error:empty { display:none; }
+.connector-foot { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-top:1rem; }
+.connector-foot > div { display:flex; gap:.4rem; margin-inline-start:auto; }

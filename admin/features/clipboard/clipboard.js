@@ -1,3 +1,4 @@
+import { createFileLinks, fileSize, isImage, maxFileSize, pastedFiles, takeFile, uploadFile } from './clipboard-files.js';
 import { categoryKeys, categoryOf, categoryTabs, rowsIn, rowsInAll, loadCategories, loadInsights, uncategorized } from './clipboard-data.js';
 import { createCategoryDialog } from './clipboard-categories.js';
 import { createRefreshButton } from '../../design/refresh-button.js';
@@ -25,10 +26,10 @@ const staleTime = new Intl.DateTimeFormat('ko-KR', {hour:'2-digit', minute:'2-di
 const dashboardPageSize = 20;
 // 클립보드 화면은 분류별로 골라 볼 수 있게 한 번에 읽음
 const screenLimit = 500;
-const archiveColumns = 'id,clipboard_item_id,content,created_at,archived_at,source,browser,os,kind';
+const archiveColumns = 'id,clipboard_item_id,content,created_at,archived_at,source,browser,os,kind,file_path,file_type,file_size';
 const maxSize = 32 * 1024;
 const table = 'clipboard_items';
-const itemColumns = 'id,content,created_at,source,browser,os,updated_at,deleted_at';
+const itemColumns = 'id,content,created_at,source,browser,os,updated_at,deleted_at,file_path,file_type,file_size';
 // 휴지통 항목은 옮긴 지 30일 뒤 DB 정리 작업이 지움
 const trashDays = 30;
 const archiveTable = 'clipboard_archive';
@@ -233,7 +234,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     syncSend();
     if (!writing) form.requestSubmit();
   };
-  const paste = quick ? createPasteButton({form, field, onPasted:savePasted, check:CHECK_ICON, onFail:text => {
+  const paste = quick ? createPasteButton({form, field, onPasted:savePasted, onFiles:files => void saveFiles(files), check:CHECK_ICON, onFail:text => {
     notice.bad(text);
   }}) : null;
   if (quick) head.append(paste.element, form, pageTitle.actions);
@@ -304,6 +305,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   let request, write, channel, revision = 0, searchTimer;
   const rowTimers = new Map();
   const preview = createRowPreview();
+  const linkFiles = createFileLinks(client);
   let manage;
   function resetList() {
     revision++;
@@ -351,8 +353,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       return wrap;
     };
     const meta = node('p', null, 'clipboard-edit-meta');
+    const picture = node('img', null, 'clipboard-detail-image');
+    picture.alt = '';
+    const contentField = labelled('원문', content);
     const actions = node('div', null, 'clipboard-detail-actions');
-    edit.append(labelled('타이틀', titleInput), labelled('분류', category), labelled('원문', content), meta, actions);
+    edit.append(picture, labelled('타이틀', titleInput), labelled('분류', category), contentField, meta, actions);
     const status = node('p', null, 'clipboard-detail-status');
     status.setAttribute('role', 'status');
     dialog.append(top, edit, status);
@@ -393,16 +398,27 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     const archiveMove = (row, trashed) => signal =>
       client.rpc('clipboard_archive_set_trashed', {p_archive_id:row.id, p_trashed:trashed}).abortSignal(signal);
 
+    function fileButton(row, label, save) {
+      return action(label, async () => {
+        try {
+          const done = await takeFile(row, {save});
+          status.removeAttribute('data-error');
+          status.textContent = done;
+        } catch { fail(save ? '파일을 받지 못했습니다.' : '복사하지 못했습니다. 받기를 눌러 주세요.'); }
+      });
+    }
     function showActions(row) {
       actions.replaceChildren();
-      const copy = action('복사', async () => {
+      if (row.file_path) {
+        if (isImage(row)) actions.append(fileButton(row, '복사', false));
+        actions.append(fileButton(row, '받기', true));
+      } else actions.append(action('복사', async () => {
         try {
           await navigator.clipboard.writeText(content.value);
           status.removeAttribute('data-error');
           status.textContent = '원문을 복사했습니다.';
         } catch { fail('클립보드에 쓰지 못했습니다. 브라우저 권한을 확인해 주세요.'); }
-      });
-      actions.append(copy);
+      }));
       if (mode === 'archive') {
         actions.append(action('보관본 삭제', () => void run(archiveMove(row, true), '보관본을 휴지통으로 옮겼습니다.', '보관본을 옮기지 못했습니다.')));
       } else if (mode === 'archive-trash') {
@@ -439,6 +455,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
     dialog.addEventListener('close', () => {
       openRow = null;
+      picture.removeAttribute('src');
       titleInput.value = content.value = '';
       actions.replaceChildren();
       status.textContent = '';
@@ -457,6 +474,11 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         category.value = categoryOf(row, categories)?.key ?? '';
         titleInput.value = row.insight?.title ?? '';
         content.value = row.content;
+        // 파일 항목의 원문은 파일 이름이다.
+        contentField.firstElementChild.textContent = row.file_path ? '파일 이름' : '원문';
+        content.rows = row.file_path ? 2 : 8;
+        picture.hidden = !(row.url && isImage(row));
+        if (!picture.hidden) picture.src = row.url;
         titleInput.readOnly = content.readOnly = !editable;
         category.disabled = !editable;
         meta.textContent = [time.format(new Date(row.created_at)), whereOf(row)].filter(Boolean).join(' · ');
@@ -662,6 +684,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   function createRow(row) {
     const entry = node('li', null, 'clipboard-row');
     entry.dataset.rowId = row.id;
+    const file = Boolean(row.file_path);
+    const copyLabel = file && !isImage(row) ? '파일 받기' : '항목 복사';
     const text = node('span', row.content, 'clipboard-text');
     const itemTitle = row.insight?.title?.trim();
     const heading = itemTitle && itemTitle !== row.content.trim().replace(/\s+/g, ' ')
@@ -674,28 +698,28 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       if (copy.hasAttribute('data-copy-pending')) return;
       copy.setAttribute('data-copy-pending', '');
       try {
-        await navigator.clipboard.writeText(row.content);
+        const done = file ? await takeFile(row) : await navigator.clipboard.writeText(row.content).then(() => '복사했습니다.');
         if (disposed || !copy.isConnected) return;
         clearTimeout(rowTimers.get(copy));
         copy.setAttribute('data-copied', '');
         copy.setAttribute('aria-label', '복사 완료');
-        copyMessage.textContent = '복사했습니다.';
+        copyMessage.textContent = done;
         rowTimers.set(copy, setTimeout(() => {
           copy.removeAttribute('data-copied');
-          copy.setAttribute('aria-label', '항목 복사');
+          copy.setAttribute('aria-label', copyLabel);
           rowTimers.delete(copy);
           if (!rowTimers.size) copyMessage.textContent = '';
         }, 1500));
       } catch {
         if (!disposed && copy.isConnected) {
-          notice.bad('클립보드에 쓰지 못했습니다. 브라우저 권한을 확인해 주세요.');
+          notice.bad(file ? '파일을 가져오지 못했습니다. 연필 버튼에서 받기를 눌러 주세요.' : '클립보드에 쓰지 못했습니다. 브라우저 권한을 확인해 주세요.');
         }
       } finally {
         copy.removeAttribute('data-copy-pending');
       }
     });
     copy.classList.add('clipboard-copy');
-    copy.setAttribute('aria-label', '항목 복사');
+    copy.setAttribute('aria-label', copyLabel);
     const body = node('span', null, 'clipboard-row-body');
     const meta = node('span', null, 'clipboard-row-meta');
     meta.append(stamp);
@@ -706,16 +730,25 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     }
     const where = whereOf(row);
     if (where) meta.append(node('span', where, 'clipboard-source'));
+    if (file) meta.append(node('span', fileSize(row.file_size), 'clipboard-source'));
     if (mode === 'trash') {
       const left = Math.ceil((Date.parse(row.deleted_at) + trashDays * 864e5 - Date.now()) / 864e5);
       const removed = node('time', left > 0 ? left + '일 뒤 삭제' : '곧 삭제', 'clipboard-source');
       removed.dateTime = row.deleted_at;
       meta.append(removed);
     }
+    if (file && row.url && isImage(row)) {
+      const thumb = node('img', null, 'clipboard-thumb');
+      thumb.src = row.url;
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      thumb.draggable = false;
+      body.append(thumb);
+    }
     if (heading) body.append(heading);
     body.append(text, meta);
     copy.append(body, copyFeedback(quick));
-    preview.bind(copy, row.content);
+    if (!file) preview.bind(copy, row.content);
     entry.append(copy);
     if (quick) {
       const editable = mode === 'all';
@@ -757,7 +790,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     const shownRows = split ? rowsIn(visible, categories, selected) : visible;
     // 바뀐 것이 없으면 다시 그리지 않음 (밀던 줄·복사 표시가 풀리지 않게)
     const next = JSON.stringify([mode, selected, categories.map(c => [c.key, c.name]), visible.map(row =>
-      [row.id, row.content, row.updated_at, row.deleted_at, row.archived, row.insight?.category, row.insight?.title])]);
+      [row.id, row.content, row.updated_at, row.deleted_at, row.archived, row.insight?.category, row.insight?.title, row.file_path, Boolean(row.url)])]);
     if (next !== shown) {
       shown = next;
       preview.reset();
@@ -856,6 +889,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         const itemId = row => byArchive ? row.clipboard_item_id : row.id;
         const insights = await loadInsights(client, rows.map(itemId), controller.signal);
         for (const row of rows) row.insight = insights.get(itemId(row)) ?? null;
+        // 주소를 못 받아도 이름은 보여 줌
+        await linkFiles(rows).catch(() => {});
         if (view === 'all' && rows.length) {
           const kept = new Set();
           for (let i = 0; i < rows.length; i += 150) {
@@ -923,6 +958,39 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     }
   });
   function syncSend() { send.disabled = writing || !field.value.trim(); }
+  // 붙여넣거나 끌어 놓은 이미지·파일은 바로 저장한다.
+  async function saveFiles(files) {
+    if (disposed || writing || !files.length) return;
+    if (files.some(file => !file.size || file.size > maxFileSize)) {
+      notice.bad('파일은 하나에 50MB까지, 빈 파일은 저장할 수 없습니다.'); return;
+    }
+    writing = true;
+    send.disabled = true;
+    notice.busy('저장 중');
+    write = new AbortController();
+    try {
+      for (const file of files) await uploadFile(client, owner, file, browserDetails(), write.signal);
+      if (!disposed) {
+        notice.ok('저장했습니다.');
+        selected = null;
+        if (paste) paste.showSaved();
+        else showSaved(true);
+      }
+    } catch {
+      if (!disposed) notice.bad('파일을 저장하지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      writing = false;
+      syncSend();
+      if (!disposed) refresh();
+    }
+  }
+  const hasFiles = event => [...(event.dataTransfer?.types ?? [])].includes('Files');
+  element.addEventListener('dragover', event => { if (hasFiles(event)) event.preventDefault(); });
+  element.addEventListener('drop', event => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    void saveFiles([...event.dataTransfer.files]);
+  });
   field.addEventListener('input', () => {
     syncSend();
     showSaved(false);
@@ -930,6 +998,12 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     notice.clear('ok');
   });
   field.addEventListener('paste', event => {
+    const files = pastedFiles(event.clipboardData);
+    if (files.length) {
+      event.preventDefault();
+      void saveFiles(files);
+      return;
+    }
     const text = event.clipboardData?.getData('text/plain');
     if (!text) return;
     event.preventDefault();
