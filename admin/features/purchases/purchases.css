@@ -27,7 +27,14 @@
 .purchases-thing { display:inline-grid; place-items:center; min-height:2rem; font-size:var(--type-label); }
 span.purchases-thing { background:var(--field); border-radius:var(--radius-control); }
 .purchases-line .button.purchases-thing { padding:0 .4rem; }
-.purchases-detail { display:grid; gap:.4rem; margin-top:.6rem; padding:.75rem; background:var(--bg); border-radius:var(--radius-control); }
+.purchases-dialog { box-sizing:border-box; width:min(40rem, calc(100vw - 2rem)); max-height:calc(100dvh - 3rem); margin:auto; padding:0; border:1px solid var(--edge); border-radius:var(--radius-card); background:var(--panel); color:var(--ink); overflow:auto; overflow-wrap:anywhere; }
+.purchases-dialog::backdrop { background:var(--scrim); }
+.purchases-dialog-head { padding:1rem 1.1rem 0; }
+.purchases-dialog-title { display:flex; justify-content:space-between; align-items:baseline; gap:.75rem; }
+.purchases-dialog-title h2 { margin:0; font-size:var(--type-body); }
+.purchases-dialog-title strong { flex:none; }
+.purchases-dialog-foot { position:sticky; bottom:0; display:flex; justify-content:flex-end; padding:.7rem 1.1rem; background:var(--panel); border-top:1px solid var(--line); }
+.purchases-detail { display:grid; gap:.4rem; padding:.75rem 1.1rem; }
 .purchases-label { margin:.25rem 0 0; color:var(--quiet); font-size:var(--type-label); font-weight:600; }
 .purchases-rows, .purchases-members, .purchases-candidates { list-style:none; margin:0; padding:0; display:grid; gap:.3rem; font-size:var(--type-small); }
 .purchases-member, .purchases-candidate { padding:.35rem .5rem; border:1px solid var(--line); border-radius:var(--radius-control); }
