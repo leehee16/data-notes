@@ -1,0 +1,392 @@
+// 글 읽기: 왼쪽은 글, 오른쪽은 같은 높이의 코멘트. 글 속 질문 칸에는 그 자리에서 답을 쓴다.
+// 좁은 화면은 코멘트 칸을 접고, 문단 옆 숫자를 누르면 팝업으로 연다.
+import { button, el } from '../../design/ui.js';
+import { ask, popup } from '../../design/popup.js';
+import { createNotice } from '../../design/notice.js';
+import { createMarkdown } from './markdown.js';
+import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
+
+const fields = 'id,quote,before_text,after_text,content,created_at';
+const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
+
+// 글자 start~end를 <mark>로 감싼다. 굵은 글자·링크를 걸쳐도 글자마다 나눠 감싼다.
+function wrapText(root, start, end, make) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let node = walker.nextNode(), at = 0; node; node = walker.nextNode()) {
+    const from = Math.max(start - at, 0), to = Math.min(end - at, node.length);
+    if (from < to) nodes.push([node, from, to]);
+    at += node.length;
+  }
+  for (const [node, from, to] of nodes) {
+    if (!node.data.slice(from, to).trim()) continue;
+    const range = document.createRange();
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    range.surroundContents(make());
+  }
+}
+
+const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
+function textarea(label, className) {
+  const area = el('textarea', null, className);
+  area.rows = 1;
+  area.setAttribute('aria-label', label);
+  return area;
+}
+// Ctrl(⌘)+Enter로 저장
+const saveKey = (area, run) => area.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.isComposing) return;
+  event.preventDefault();
+  run();
+});
+
+function commentCard(comment, {withQuote}) {
+  const card = el('article', null, 'note-card');
+  card.dataset.comment = comment.id;
+  const time = el('time', stamp(comment.created_at));
+  time.dateTime = comment.created_at;
+  card.append(time);
+  // 글에서 지워진 문구는 줄을 그어 남긴다.
+  if (comment.quote && (withQuote || comment.lost)) card.append(el(comment.lost ? 'del' : 'q', comment.quote, 'note-quote'));
+  card.append(el('p', comment.content, 'note-text'));
+  return card;
+}
+
+export function mountReader(client, owner, {onBack}) {
+  const element = el('section', null, 'reader');
+  element.hidden = true;
+  element.setAttribute('aria-label', '글 읽기');
+  const notice = createNotice(element);
+  const markdown = createMarkdown();
+  const back = button('목록으로', {className:'draft-back', onClick:() => void leave()});
+  const card = el('div', null, 'ui-card reader-card');
+  const picker = button('코멘트', {small:true, className:'reader-pick'});
+  picker.hidden = true;
+  element.append(back, card, picker);
+
+  let request = 0, disposed = false, places = [], text = null, side = null, compose = null, picked = null, sheet = null;
+  let env = {};
+  const narrow = () => !side || getComputedStyle(side).display === 'none';
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => layout()) : null;
+
+  // ---- 저장
+  async function save(place, anchor, content) {
+    const words = content.trim();
+    if (!words) return null;
+    notice.busy('저장 중…');
+    const {data, error} = await client.from('blog_comments')
+      .insert({paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
+    if (disposed) return null;
+    if (error || !data) {
+      notice.bad(error?.code === '42501' || error?.code === '23503' ? '그 사이에 글이 바뀌었어요. 글을 다시 열어 주세요.' : '저장하지 못했어요. 쓰던 글은 그대로 있어요.');
+      return null;
+    }
+    place.comments.push(data);
+    notice.ok('저장했어요.');
+    return data;
+  }
+
+  // ---- 문단과 밑줄
+  function paint(place) {
+    place.text.innerHTML = markdown.render(place.content, env);
+    for (const link of place.text.querySelectorAll('a')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+    const words = place.text.textContent;
+    const mark = (anchor, id) => {
+      const at = findQuote(words, anchor);
+      if (at < 0) return false;
+      wrapText(place.text, at, at + anchor.quote.length, () => {
+        const node = el('mark', null, 'reader-mark');
+        if (id) node.dataset.comment = id; else node.dataset.fresh = '';
+        return node;
+      });
+      return true;
+    };
+    for (const comment of place.comments) comment.lost = Boolean(comment.quote) && !mark(comment, comment.id);
+    if (compose?.place === place && compose.anchor) mark(compose.anchor);
+    const count = place.comments.length;
+    place.button.replaceChildren(el('span', '+', 'reader-plus'), el('span', count ? String(count) : '', 'reader-count'));
+    place.button.setAttribute('aria-label', '이 문단에 코멘트 쓰기' + (count ? ` (${count}개 있음)` : ''));
+  }
+  function paragraph(place) {
+    const row = el('div', null, 'reader-para');
+    row.dataset.id = place.id;
+    place.row = row;
+    if (place.ask) {
+      row.append(askElement(place));
+      return row;
+    }
+    place.text = el('div', null, 'reader-para-text');
+    place.button = el('button', null, 'reader-add');
+    place.button.type = 'button';
+    place.button.addEventListener('click', () => start(place, null));
+    row.append(place.text, place.button);
+    paint(place);
+    return row;
+  }
+
+  // ---- 질문 칸
+  function answerElement(comment) {
+    const answer = el('div', null, 'ask-answer');
+    answer.dataset.comment = comment.id;
+    const time = el('time', stamp(comment.created_at));
+    time.dateTime = comment.created_at;
+    answer.append(time, el('p', comment.content));
+    return answer;
+  }
+  function askElement(place) {
+    const box = el('div', null, 'ask');
+    const answers = el('div', null, 'ask-answers');
+    answers.append(...place.comments.map(answerElement));
+    const pen = el('div', null, 'ask-line');
+    const area = place.area = textarea(place.ask.question + ' 답', 'ask-pen');
+    const submit = button('저장', {small:true});
+    submit.hidden = true;
+    const run = async () => {
+      if (submit.disabled || !area.value.trim()) return;
+      submit.disabled = true;
+      const saved = await save(place, null, area.value);
+      submit.disabled = false;
+      if (!saved) return;
+      const answer = answerElement(saved);
+      answer.dataset.fresh = '';
+      answers.append(answer);
+      area.value = '';
+      submit.hidden = true;
+      grow(area);
+    };
+    area.addEventListener('input', () => { submit.hidden = !area.value.trim(); grow(area); });
+    saveKey(area, run);
+    submit.addEventListener('click', run);
+    pen.addEventListener('click', event => { if (event.target === pen) area.focus(); });
+    pen.append(area, submit);
+    box.append(el('p', place.ask.question, 'ask-question'), answers, pen);
+    return box;
+  }
+
+  // ---- 코멘트 쓰기: 넓으면 오른쪽 칸, 좁으면 팝업
+  function start(place, anchor) {
+    hidePicker();
+    getSelection()?.removeAllRanges();
+    if (narrow()) { openSheet(place, anchor); return; }
+    if (compose?.area.value.trim()) {
+      notice.info('쓰던 코멘트를 먼저 저장하거나 취소해 주세요.');
+      compose.area.focus();
+      return;
+    }
+    if (compose) endCompose();
+    begin(place, anchor);
+  }
+  function begin(place, anchor) {
+    const box = el('form', null, 'note-card note-compose');
+    const area = textarea('코멘트', 'note-pen');
+    const submit = button('저장', {small:true, primary:true, submit:true});
+    const foot = el('div', null, 'note-foot');
+    foot.append(button('취소', {small:true, onClick:() => { endCompose(); place.button.focus({preventScroll:true}); }}), submit);
+    box.append(area, foot);
+    compose = {place, anchor, area, element:box};
+    const run = async () => {
+      if (submit.disabled || !area.value.trim()) return;
+      submit.disabled = true;
+      const saved = await save(place, anchor, area.value);
+      submit.disabled = false;
+      if (saved) endCompose(saved.id);
+    };
+    box.addEventListener('submit', event => { event.preventDefault(); void run(); });
+    area.addEventListener('input', () => { grow(area); layout(); });
+    area.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing && !area.value.trim()) endCompose(); });
+    saveKey(area, run);
+    paint(place);
+    drawSide();
+    grow(area);
+    layout();
+    area.focus({preventScroll:true});
+  }
+  function endCompose(savedId) {
+    const place = compose?.place;
+    compose = null;
+    if (place) paint(place);
+    drawSide();
+    if (savedId) point(savedId);
+  }
+  function openSheet(place, anchor) {
+    const area = textarea('코멘트', 'control');
+    area.rows = 3;
+    const box = popup({title:'코멘트', changed:() => Boolean(area.value.trim()), onClose:() => box.element.remove(), onSubmit:async () => {
+      if (!area.value.trim()) return;
+      box.setBusy(true);
+      const saved = await save(place, anchor, area.value);
+      box.setBusy(false);
+      if (!saved) return;
+      paint(place);
+      drawSide();
+      box.close();
+    }});
+    if (anchor) box.body.append(el('q', anchor.quote, 'note-quote'));
+    else box.body.append(...place.comments.map(comment => commentCard(comment, {withQuote:true})));
+    box.body.append(area);
+    box.foot.append(button('취소', {onClick:box.requestClose}), button('저장', {primary:true, submit:true}));
+    sheet = box;
+    box.open(area);
+  }
+
+  // ---- 오른쪽 칸
+  function drawSide() {
+    if (!side) return;
+    const cards = [];
+    for (const place of places) {
+      if (place.position === null || place.ask) continue;
+      const group = place.comments.map(comment => ({comment, at:comment.quote && !comment.lost ? findQuote(place.text.textContent, comment) : -1, node:commentCard(comment, {})}));
+      if (compose?.place === place) group.push({at:compose.anchor ? findQuote(place.text.textContent, compose.anchor) : -1, node:compose.element, fresh:true});
+      group.sort((a, b) => a.at - b.at || Number(Boolean(a.fresh)) - Number(Boolean(b.fresh)) || new Date(a.comment?.created_at) - new Date(b.comment?.created_at));
+      for (const item of group) { item.node.place = place; cards.push(item.node); }
+    }
+    side.replaceChildren(...cards);
+    layout();
+  }
+  function layout() {
+    if (!side || element.hidden || narrow()) return;
+    const base = side.getBoundingClientRect().top;
+    const cards = [...side.children];
+    const tops = stackCards(cards.map(node => {
+      const id = node.dataset.comment;
+      const target = node.place.text.querySelector(id ? `mark[data-comment="${id}"]` : 'mark[data-fresh]') ?? node.place.row;
+      return {top:Math.max(0, target.getBoundingClientRect().top - base), height:node.offsetHeight};
+    }));
+    cards.forEach((node, i) => { node.style.top = tops[i] + 'px'; });
+    side.style.minHeight = cards.length ? tops.at(-1) + cards.at(-1).offsetHeight + 'px' : '';
+  }
+
+  // 코멘트 하나를 짚는다: 카드와 글 속 밑줄이 같이 밝아진다.
+  const nodesOf = id => element.querySelectorAll(`[data-comment="${id}"]`);
+  function light(id) {
+    for (const node of element.querySelectorAll('[data-lit]')) node.removeAttribute('data-lit');
+    if (!id) return;
+    for (const node of nodesOf(id)) node.setAttribute('data-lit', '');
+    // 문단 전체에 남긴 코멘트는 밑줄이 없어 문단을 밝힌다.
+    const place = places.find(item => item.comments.some(comment => comment.id === id && !comment.quote));
+    if (place && !place.ask) place.row?.setAttribute('data-lit', '');
+  }
+  function point(id) {
+    light(id);
+    const place = places.find(item => item.comments.some(comment => comment.id === id));
+    const target = [...nodesOf(id)].find(node => node.getClientRects().length) ?? place?.row;
+    if (!target?.scrollIntoView) return;
+    const {top, bottom} = target.getBoundingClientRect();
+    if (top < 80 || bottom > innerHeight) target.scrollIntoView({block:'center'});
+  }
+  card.addEventListener('pointerover', event => {
+    if (event.pointerType === 'mouse') light(event.target.closest('[data-comment]')?.dataset.comment);
+  });
+  card.addEventListener('pointerleave', () => light(null));
+  card.addEventListener('click', event => {
+    const mark = event.target.closest('mark[data-comment]');
+    if (!mark || event.target.closest('a') || !getSelection()?.isCollapsed) return;
+    const place = places.find(item => item.row?.contains(mark));
+    if (narrow()) openSheet(place, null); else point(mark.dataset.comment);
+  });
+
+  // ---- 글자 고르기 → '코멘트' 버튼
+  function hidePicker() { picker.hidden = true; picked = null; }
+  function onSelect() {
+    const selection = getSelection();
+    if (element.hidden || !text || !selection?.rangeCount || selection.isCollapsed) { hidePicker(); return; }
+    const range = selection.getRangeAt(0);
+    const place = places.find(item => item.text?.contains(range.startContainer));
+    if (!place || place.position === null) { hidePicker(); return; }
+    // 고른 글이 여러 문단에 걸치면 첫 문단까지만 잡는다.
+    const inside = document.createRange();
+    inside.selectNodeContents(place.text);
+    if (place.text.contains(range.endContainer)) inside.setEnd(range.endContainer, range.endOffset);
+    const end = inside.toString().length;
+    inside.setEnd(range.startContainer, range.startOffset);
+    const anchor = anchorAt(place.text.textContent, inside.toString().length, end);
+    if (!anchor) { hidePicker(); return; }
+    picked = {place, anchor};
+    const rects = range.getClientRects(), last = rects[rects.length - 1], base = element.getBoundingClientRect();
+    if (!last) { hidePicker(); return; }
+    picker.hidden = false;
+    picker.style.top = last.bottom - base.top + 8 + 'px';
+    picker.style.left = Math.max(0, Math.min(last.right - base.left - picker.offsetWidth / 2, base.width - picker.offsetWidth)) + 'px';
+  }
+  document.addEventListener('selectionchange', onSelect);
+  // 손가락으로 누르면 고른 글이 먼저 풀리므로, 떼기 전에(pointerdown) 받는다. 키보드는 click으로 온다.
+  const usePicked = event => { event.preventDefault(); if (picked) start(picked.place, picked.anchor); };
+  picker.addEventListener('pointerdown', usePicked);
+  picker.addEventListener('click', usePicked);
+
+  // ---- 열기·닫기
+  function render(draft) {
+    env = {};
+    markdown.parse(draft.body, env); // 글 아래쪽에 적은 링크 주소도 문단마다 쓸 수 있게
+    const title = el('h2', draft.title, 'reader-title');
+    title.tabIndex = -1;
+    const written = draft.updated_at || draft.created_at;
+    const meta = el('p', [draft.blog_writers?.name, day.format(new Date(written)), draft.category].filter(Boolean).join(' · '), 'reader-meta');
+    text = el('div', null, 'reader-text');
+    side = el('aside', null, 'reader-side');
+    side.setAttribute('aria-label', '코멘트');
+    const live = places.filter(place => place.position !== null), gone = places.filter(place => place.position === null && place.comments.length);
+    text.append(title, meta, ...live.map(paragraph));
+    // 문단이 통째로 지워진 코멘트와 답은 글 아래에 그 문단과 함께 남긴다.
+    if (gone.length) {
+      const box = el('section', null, 'reader-gone');
+      box.append(el('h3', '지금 글에 없는 자리'));
+      for (const place of gone) {
+        const item = el('div');
+        item.append(el('del', place.ask?.question ?? brief(place.content), 'note-quote'), ...place.comments.map(comment => commentCard(comment, {})));
+        place.row = item;
+        box.append(item);
+      }
+      text.append(box);
+    }
+    const body = el('div', null, 'reader-body');
+    body.append(text, side);
+    card.replaceChildren(body);
+    observer?.disconnect();
+    observer?.observe(text);
+    drawSide();
+    return title;
+  }
+  // 못 열면 false
+  async function open(draftId, commentId) {
+    const token = ++request;
+    notice.busy('불러오는 중…');
+    const [draft, rows] = await Promise.all([
+      client.from('blog_drafts').select('id,title,category,body,created_at,updated_at,blog_writers(name)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.from('blog_draft_paragraphs').select(`id,position,content,blog_comments(${fields})`).eq('draft_id', draftId).order('position'),
+    ]);
+    if (disposed || token !== request) return false;
+    if (draft.error || rows.error || !draft.data) {
+      notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.');
+      return false;
+    }
+    notice.clear();
+    compose = null;
+    places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
+      comments:[...row.blog_comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
+    element.hidden = false;
+    const title = render(draft.data);
+    if (commentId) point(commentId);
+    else { title.focus({preventScroll:true}); if (element.getBoundingClientRect().top < 0) element.scrollIntoView({block:'start'}); }
+    return true;
+  }
+  const dirty = () => Boolean(compose?.area.value.trim()) || places.some(place => place.area?.value.trim());
+  function close() {
+    request++;
+    compose = null;
+    places = [];
+    text = side = null;
+    observer?.disconnect();
+    hidePicker();
+    card.replaceChildren();
+    element.hidden = true;
+  }
+  async function leave() {
+    if (dirty() && !await ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기')) return;
+    close();
+    onBack();
+  }
+  return {element, open, dirty, leave() { sheet?.close(); hidePicker(); },
+    dispose() { disposed = true; document.removeEventListener('selectionchange', onSelect); sheet?.close(); close(); }};
+}

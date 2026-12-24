@@ -1,28 +1,31 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
-import { button, chips, controls, el, empty as emptyText, field, filter, searchBox, sorter, addButton } from '../../design/ui.js';
+import { button, chips, controls, el, empty as emptyText, field, filter, searchBox, sorter, summary as keptSummary, addButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { matchesWords, searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import {createNotice} from '../../design/notice.js';
+import { mountKeptList } from './kept-list.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,blog_writers(name)';
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
 const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
-export function mountDraftManager(client, owner, openDraft, head) {
+// readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다.
+export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
-  let trash = false, page = 0, mutation = false;
+  let view = 'active', trash = false, page = 0, mutation = false;
   const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','임시글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
-  const views = chips([{value:'active', label:'임시글'}, {value:'trash', label:'휴지통'}],
-    {label:'글 상태', tabs:true, onChange:value => switchTo(value === 'trash')});
+  const views = chips([{value:'active', label:'임시글'}, {value:'kept', label:'남긴 것'}, {value:'trash', label:'휴지통'}],
+    {label:'글 상태', tabs:true, onChange:switchTo});
   const tabs = views.element;
   const activeTab = tabs.querySelector('[data-value="active"]');
   const trashTab = tabs.querySelector('[data-value="trash"]');
+  const keptTab = tabs.querySelector('[data-value="kept"]');
   head.actions.prepend(addButton('새 글', {href:'/admin/?view=new'}));
   const setLoading = busy => head.setBusy(busy);
   toolbar.append(tabs);
@@ -31,7 +34,8 @@ export function mountDraftManager(client, owner, openDraft, head) {
   let category = '', topic = '';
   const picks = filter({onReset:() => { category = topic = ''; reset(); }});
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
-  const filters = controls(search, picks.element, sort.element);
+  const keptCount = keptSummary(); // 남긴 것에는 검색이 없어 그 자리에 건수를 둔다
+  const filters = controls(search, keptCount, picks.element, sort.element);
   // 카드 첫 줄: 검색·필터·정렬·새 글·새로고침. 보기 탭은 그 아래.
   filters.classList.add('ui-card-top');
   filters.append(head.actions);
@@ -48,6 +52,12 @@ export function mountDraftManager(client, owner, openDraft, head) {
     revealPageTop(rows, fromButton);
   });
   const empty = emptyText('');
+  const list = el('div');
+  list.append(summary, empty, rows, pager.element);
+  const kept = mountKeptList(client, {onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
+    keptTab.textContent = '남긴 것 ' + total;
+    keptCount.textContent = total + '개';
+  }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
 
   const categoryInput = el('input',null,'control');
   categoryInput.maxLength = 160;
@@ -61,7 +71,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
   const box = popup({title:'주제·태그 고치기', changed:() => snapshot() !== before, onSubmit:() => void saveMeta(), onClose:() => notice.clear('bad')});
   box.body.append(context,field('주제',categoryInput),field('태그 (쉼표로 구분, 10개까지)',topicsInput));
   box.foot.append(button('취소',{onClick:box.requestClose}),button('저장',{primary:true, submit:true}));
-  root.append(filters,toolbar,summary,empty,rows,pager.element,box.element);
+  root.append(filters,toolbar,list,kept.element,box.element);
 
   function editMeta(row) {
     if (mutation) return;
@@ -173,9 +183,15 @@ export function mountDraftManager(client, owner, openDraft, head) {
     const time = el('time',date.format(new Date(timestamp)));
     time.dateTime = timestamp;
     time.title = row.trashed_at ? '휴지통으로 보낸 날' : row.updated_at ? '마지막으로 수정한 날' : '작성한 날';
-    right.append(time);
+    const written = el('span', null, 'draft-row-written');
+    if (row.blog_writers) written.append(row.blog_writers.name + ' · ');
+    written.append(time);
+    right.append(written);
     const controls = el('div',null,'draft-row-actions');
     if (!row.trashed_at) {
+      const read = button('읽기', {small:true, onClick:() => readDraft(row.id)});
+      read.setAttribute('aria-label',row.title + ' 읽기');
+      controls.append(read);
       const edit = button('주제·태그', {small:true, onClick:() => editMeta(row)});
       edit.setAttribute('aria-label',row.title + ' 주제·태그 고치기');
       controls.append(edit);
@@ -193,7 +209,10 @@ export function mountDraftManager(client, owner, openDraft, head) {
     const activeCount = items.filter(item => !item.trashed_at).length;
     activeTab.textContent = '임시글 ' + (loaded ? activeCount : '');
     trashTab.textContent = '휴지통 ' + (loaded ? items.length-activeCount : '');
-    views.set(trash ? 'trash' : 'active');
+    views.set(view);
+    list.hidden = view === 'kept';
+    kept.element.hidden = keptCount.hidden = !list.hidden;
+    search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
     const group = items.filter(item => Boolean(item.trashed_at) === trash);
     const categories = unique(group.map(item=>item.category)), topics = unique(group.flatMap(item=>item.topics ?? []));
     // 고치거나 옮겨서 없어진 주제·태그를 고른 채로 두지 않는다
@@ -222,10 +241,11 @@ export function mountDraftManager(client, owner, openDraft, head) {
   }
   function reset() { page = 0; render(); }
   function switchTo(next) {
-    if (next === trash) return;
+    if (next === view) return;
     opening++;
     loadNotice.clear();
-    trash = next;
+    view = next;
+    trash = view === 'trash';
     // 휴지통에서는 첫 정렬이 실제로 휴지통으로 옮긴 순서라 이름도 그렇게 보인다.
     sort.select.options[0].textContent = trash ? '최근 휴지통 이동순' : '최근 수정순';
     category = topic = '';
@@ -243,6 +263,7 @@ export function mountDraftManager(client, owner, openDraft, head) {
     rows.setAttribute('aria-busy','true');
     if (!loaded) loadNotice.busy('불러오는 중…');
     try {
+      const keptRead = kept.refresh();
       const found = [];
       let after = null;
       while (true) {
@@ -259,8 +280,9 @@ export function mountDraftManager(client, owner, openDraft, head) {
       }
       items = found;
       loaded = true;
-        loadNotice.clear();
+      loadNotice.clear();
       render();
+      if (!await keptRead && !disposed && token === request) loadNotice.bad('남긴 것을 불러오지 못했어요. 새로고침을 눌러 주세요.');
       return true;
     } catch {
       if (!disposed && token === request) { loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.'); }
@@ -273,5 +295,5 @@ export function mountDraftManager(client, owner, openDraft, head) {
     }
   }
   render();
-  return {element:root, refresh, leave() { opening++; endUndo(); box.close(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); box.close(); rows.replaceChildren();}};
+  return {element:root, refresh, leave() { opening++; endUndo(); box.close(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); box.close(); kept.dispose(); rows.replaceChildren();}};
 }
