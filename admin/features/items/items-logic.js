@@ -1,80 +1,12 @@
-import { matchesWords, searchWords } from '../../search.js';
-// 물건 대장 화면의 계산만 모은 곳(브라우저와 node 시험에서 같이 씀).
-export const SOURCE_LABEL = new Map([
-  ['coupang_api', '쿠팡'], ['naverpay_order', '네이버페이'], ['mail_order', '메일 주문'], ['taobao', '타오바오'], ['manual', '직접'],
-]);
-export const KINDS = [
-  ['durable', '오래 쓰는 물건'], ['consumable', '소모품'], ['digital', '디지털'], ['service', '서비스'], ['food', '음식'], ['other', '기타'],
-];
-export const KIND_LABEL = new Map(KINDS);
-// 보유 여부는 있음/없음 둘만(items.have). 없으면 사유를 자유 글로(items.gone_reason).
-export const HAVE = [['have', '소유함'], ['gone', '소유하지 않음']];
-// 물건 카드의 소유 여부 고르기: 소유함 / 소유하지 않음 / 인식하지 않음(물건에서 빼고 '인식하지 않음' 탭으로).
-export const HAVE_PICK = [...HAVE, ['ignored', '인식하지 않음']];
-export function haveOf(item) {
-  return item?.have === false ? 'gone' : 'have';
-}
-// 개수대로 나눠 받을 수 있는 수량: 2~10의 정수. 10을 넘는 수량은 길이·개수 단위일 수 있어 나누지 않음.
-export function splitCount(qty) {
-  const n = Number(qty);
-  return Number.isInteger(n) && n >= 2 && n <= 10 ? n : 0;
-}
-// hojin-apps item_products.category 검사 목록과 같아야 함.
-export const CATEGORIES = ['공구','전자기기','컴퓨터·주변기기','가전','주방','생활용품','청소·세탁','욕실·위생','가구·인테리어',
-  '의류','신발·가방·잡화','식품','건강·의약','뷰티','문구·사무','도서·음반','취미·운동','자동차','반려동물',
-  '담배','디지털 콘텐츠','서비스','기타'];
+import {matchesWords, searchWords} from '../../search.js';
+// 물건 화면의 계산만 모은 곳(브라우저와 node 시험에서 같이 씀).
+// 자료: 제품(product) ─ 산 기록(line) ─ 물건(thing). 물건은 실제로 있는 것 하나라 2개를 샀으면 둘이다.
 
-// "a, b\nc" → ['a','b','c'] (빈 값·중복 제거, 12개·40자까지)
-export function splitList(text) {
-  const out = [];
-  for (const part of String(text ?? '').split(/[,\n]/)) {
-    const v = part.trim().slice(0, 40);
-    if (v && !out.includes(v)) out.push(v);
-    if (out.length === 12) break;
-  }
-  return out;
-}
-
-export function categoryLine(product) {
-  if (!product?.category) return '';
-  return product.subcategory ? `${product.category} › ${product.subcategory}` : product.category;
-}
-
-// 소유 시작: 직접 입력한 날 → 소유함으로 둔 날 → 주문일. {day, basis}, 없으면 null.
-export function ownedSince(item) {
-  if (!item) return null;
-  if (item.owned_on) return {day: String(item.owned_on).slice(0, 10), basis: '직접 입력'};
-  const marked = kstDay(item.owned_marked_at);
-  if (marked) return {day: marked, basis: '소유함으로 둔 날'};
-  const ordered = kstDay(item.acquired_at);
-  return ordered ? {day: ordered, basis: '주문일'} : null;
-}
-
-// 크기·개수 한 줄: "1000ml · 12개 · 한 묶음 12개입". 없으면 빈 글.
-function num(v) { const n = Number(v); return Number.isFinite(n) ? String(+n.toFixed(3)) : ''; }
-export function sizeLine(product) {
-  if (!product) return '';
-  const parts = [];
-  if (product.size_value != null && product.size_unit) parts.push(num(product.size_value) + product.size_unit);
-  if (product.pack_count != null) parts.push(num(product.pack_count) + '개');
-  if (product.inner_count != null) parts.push('한 묶음 ' + num(product.inner_count) + '개입');
-  return parts.join(' · ');
-}
-
-// 고치기 칸의 숫자: 비우면 null, 0보다 큰 수만.
-export function positiveOrNull(text) {
-  const t = String(text ?? '').trim().replace(/,/g, '');
-  if (!t) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n > 0 ? n : undefined;
-}
-
-// 제품의 찾기용 글(짧은 이름·별칭·태그·분류·설명·모델·원래 이름)
-export function productText(product) {
-  if (!product) return [];
-  return [product.short_name, product.name, product.model, product.category, product.subcategory, product.description,
-    ...(product.aliases ?? []), ...(product.tags ?? [])].filter(Boolean);
-}
+// 소유: 저장하는 말은 있음/없음. 비어 있으면 아직 안 정한 후보.
+export const OWNERSHIP = {have:'있음', gone:'없음'};
+// 제품의 구분. 남는 물건만 물건이 된다.
+export const LASTING = '남는 물건', CONSUMABLE = '소모품', NOT_THING = '물건 아님';
+export const KINDS = [LASTING, CONSUMABLE, NOT_THING];
 
 const kstDate = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit'});
 export function kstDay(at) {
@@ -91,158 +23,148 @@ export function money(amount, currency = 'KRW') {
   return n.toLocaleString('ko-KR', {maximumFractionDigits:2}) + ' ' + currency;
 }
 
-// 같은 제품 키를 가진 확인 전 줄을 한 묶음으로. 쿠팡은 상품번호라 정확, 나머지는 이름이라 추정.
-export function groupCandidates(rows, productOf = () => null) {
+// 받은 자료를 이어 붙인다: 제품에 산 기록, 물건에 제품과 산 기록(몇 개 중 몇 번째인지까지).
+export function connect({products = [], lines = [], things = []} = {}) {
+  const productById = new Map(products.map(p => [p.id, {...p, lines:[]}]));
+  const lineById = new Map(lines.map(line => [line.id, line]));
+  for (const line of lines) productById.get(line.product)?.lines.push(line);
+  for (const p of productById.values()) p.lines = newestFirst(p.lines);
+  return {
+    products:[...productById.values()],
+    things:things.map(thing => {
+      const own = newestFirst(thing.lines.filter(l => lineById.has(l.id)).map(l => ({...lineById.get(l.id), unit:l.unit, of:l.of})));
+      return {...thing, lines:own, product:productById.get(own[0]?.product) ?? null};
+    }).sort((a, b) => String(a.lines[0]?.id).localeCompare(String(b.lines[0]?.id)) || (a.lines[0]?.unit ?? 0) - (b.lines[0]?.unit ?? 0)), // 한 번에 산 것은 첫째부터
+  };
+}
+
+// 물건이 들어갈 탭. 제품이 물건이 아니게 되면(저장 중에도) 목록에서 빠진다.
+export function thingTab(thing) {
+  if (thing.product?.kind === CONSUMABLE || thing.product?.kind === NOT_THING) return null;
+  return thing.ownership === OWNERSHIP.have ? 'have' : thing.ownership === OWNERSHIP.gone ? 'gone' : 'pending';
+}
+// 제품째로 보이는 탭: 구분을 아직 모르면 후보, 물건이 아니면 인식하지 않음.
+export function productTab(product) {
+  if (!product.lines.length) return null;
+  return product.kind === NOT_THING ? 'ignored' : product.kind == null ? 'pending' : null;
+}
+
+// 후보는 같은 제품끼리 한 묶음. 제품을 모르면 따로.
+export function groupByProduct(things) {
   const groups = new Map();
-  for (const row of rows) {
-    const key = row.product_key || 'row:' + row.id;
-    let g = groups.get(key);
-    if (!g) {
-      g = {key, basis: row.product_key_basis || 'name_match', rows: [], name: row.product_name || '이름 없음', sources: new Set()};
-      groups.set(key, g);
-    }
-    g.rows.push(row);
-    g.sources.add(row.source);
+  for (const thing of things) {
+    const key = thing.product?.id ?? thing.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(thing);
   }
-  return [...groups.values()].map(g => {
-    g.rows.sort((a, b) => String(b.ordered_at ?? '').localeCompare(String(a.ordered_at ?? '')));
-    const latest = g.rows[0];
-    const currencies = new Set(g.rows.map(r => r.currency || 'KRW'));
-    const product = productOf(g.key) ?? null;
-    // 금액을 모르는 줄(null·빈 값)은 0원과 구분한다. 일부만 알면 확인된 금액만 더하고 partial로 표시.
-    const known = g.rows.filter(r => r.line_amount != null && r.line_amount !== '' && Number.isFinite(Number(r.line_amount)));
-    const name = latest.product_name || g.name;
-    return {
-      ...g,
-      product,
-      name,
-      title: product?.short_name || name,
-      detail: latest.product_detail || '',
-      options: optionList(g.rows),
-      count: g.rows.length,
-      orders: new Set(g.rows.map(r => r.order_key || 'row:' + r.id)).size,
-      lastDay: kstDay(latest.ordered_at),
-      firstDay: kstDay(g.rows[g.rows.length - 1].ordered_at),
-      total: currencies.size === 1 && known.length ? known.reduce((s, r) => s + Number(r.line_amount), 0) : null,
-      totalPartial: currencies.size === 1 && known.length > 0 && known.length < g.rows.length,
-      currency: currencies.size === 1 ? [...currencies][0] : null,
-      delivered: g.rows.every(r => r.delivered_at),
-      qty: g.rows.reduce((sum, r) => sum + (Number(r.qty) || 1), 0),
-      sources: [...g.sources],
-      ids: g.rows.map(r => r.id),
-    };
-  }).sort((a, b) => b.lastDay.localeCompare(a.lastDay) || a.title.localeCompare(b.title, 'ko'));
+  return [...groups.values()];
 }
 
-// 줄마다의 옵션(같은 옵션은 수량을 합침): [{detail, qty}]
-export function optionList(rows) {
-  const out = new Map();
-  for (const r of rows) {
-    const d = String(r.product_detail ?? '').trim();
-    if (!d) continue;
-    out.set(d, (out.get(d) ?? 0) + (Number(r.qty) || 1));
+// 물건 하나의 값(원). 묶음 하나로 본 것(예: 70개)은 1개 값에 수량을 곱한다. 모르면 null.
+export function thingPrice(thing) {
+  if (thing.price == null) return null;
+  const [line] = thing.lines;
+  return Number(thing.price) * (thing.lines.length === 1 && line.of === 1 && line.quantity > 1 ? line.quantity : 1);
+}
+function priceText(things) {
+  const known = things.map(thingPrice).filter(v => v != null);
+  if (!known.length) return '';
+  const guess = things.some(t => t.lines.some(l => l.currency && l.currency !== 'KRW')); // 어림 환율로 바꾼 값
+  return (known.length < things.length ? '확인된 것만 ' : '') + (guess ? '약 ' : '') + money(known.reduce((a, b) => a + b, 0));
+}
+function countText(things) {
+  if (things.length > 1) return `${things.length}개`;
+  const [line, ...rest] = things[0].lines;
+  if (!line || rest.length) return '';
+  return line.of > 1 ? `${line.of}개 중 ${line.unit}번째` : line.quantity > 1 ? `${line.quantity}개` : '';
+}
+
+const unique = list => [...new Set(list.filter(Boolean))];
+const newestFirst = lines => sortByTime(lines, l => l.ordered_at);
+// 물건 여럿이 같은 산 기록에서 나왔으면 산 기록은 한 번만.
+export const linesOf = things => newestFirst([...new Map(things.flatMap(t => t.lines).map(l => [l.id, l])).values()]);
+
+// 산 기록 묶음의 날짜 칸: "2026-01-01 ~ 2026-03-01 · 3번"
+function orderedText(lines) {
+  const days = lines.map(l => kstDay(l.ordered_at)).filter(Boolean).sort();
+  const orders = new Set(lines.map(l => l.platform + l.order_no)).size;
+  if (!days.length) return '';
+  if (orders < 2) return days.at(-1);
+  return `${days[0] === days.at(-1) ? days[0] : `${days[0]} ~ ${days.at(-1)}`} · ${orders}번`;
+}
+const deliveredText = lines => kstDay(sortByTime(lines.filter(l => l.delivered_at), l => l.delivered_at)[0]?.delivered_at);
+// 옵션마다 개수: [[옵션, 수량]] → "M ×2 · L"
+function optionText(pairs) {
+  const count = new Map();
+  for (const [option, n] of pairs) {
+    const text = String(option ?? '').trim();
+    if (text) count.set(text, (count.get(text) ?? 0) + n);
   }
-  return [...out].map(([detail, qty]) => ({detail, qty}));
+  return [...count].map(([text, n]) => n > 1 ? `${text} ×${n}` : text).join(' · ');
 }
 
-export function optionText(options) {
-  return options.map(o => o.qty > 1 ? `${o.detail} ×${o.qty}` : o.detail).join(' · ');
-}
-
-// 처음 고를 종류: 제품 보강 값이 있으면 그것, 없으면 세 번 넘게 샀을 때 소모품. 사람이 바꿈.
-export function defaultKind(group) {
-  if (group.product?.kind_hint) return group.product.kind_hint;
-  const bought = Math.max(group.orders ?? group.count, ...group.rows.map(r => Number(r.times_bought) || 1));
-  return bought >= 3 ? 'consumable' : 'durable';
-}
-
-export function matches(group, query, source, category = 'all') {
-  if (source && source !== 'all' && !group.sources.includes(source)) return false;
-  if (category && category !== 'all' && (group.product?.category ?? '') !== category) return false;
-  // 묶음 안 모든 줄의 옵션(이전 구매 옵션 포함)도 찾는다.
-  return matchesWords([group.name, group.detail, ...group.rows.map(r => r.platform || ''), ...group.rows.map(r => r.product_detail || ''),
-    ...(group.options ?? []).map(o => o.detail), ...productText(group.product)], searchWords(query));
-}
-
-// 데이터가 어디서 왔는지: 쇼핑몰 이름 + 받은 방식(주문 내역 / 주문 메일 / 주문 파일).
-export const PLATFORM_LABEL = new Map([
-  ['coupang', '쿠팡'], ['naverpay', '네이버페이'], ['aladin', '알라딘'], ['taobao', '타오바오'], ['ssg', 'SSG'],
-  ['apple_store', 'Apple Store'], ['kyobo', '교보문고'], ['11st', '11번가'], ['casetify', 'CASETiFY'],
-]);
-const SOURCE_KIND = new Map([['coupang_api', '주문 내역'], ['naverpay_order', '주문 내역'], ['mail_order', '주문 메일'], ['taobao', '주문 파일'], ['manual', '직접 등록']]);
-export function sourceLabel(row) {
-  const shop = PLATFORM_LABEL.get(row?.platform) ?? row?.platform ?? '';
-  const how = SOURCE_KIND.get(row?.source) ?? SOURCE_LABEL.get(row?.source) ?? row?.source ?? '';
-  return [shop, how].filter(Boolean).join(' ');
-}
-// 주문 번호: 저장 키에서 앞 글자(coupang_order:, aladin- 등)를 떼고, 메일 id나 만든 키(16진 12자리)는 번호가 아니라 뺀다.
-export function orderNumber(row) {
-  const key = String(row?.order_key ?? '');
-  if (!key || key.startsWith('gmail-')) return '';
-  const n = key.replace(/^[a-z_]+:/, '').replace(new RegExp('^' + String(row?.platform ?? '').replace(/[^a-z0-9_]/gi, '') + '-'), '');
-  return /^[0-9a-f]{12}$/.test(n) ? '' : n;
-}
-// 출처 한 줄을 펼쳤을 때 보여 줄 [이름, 값]. 빈 값은 뺀다.
-export function sourceFacts(row) {
-  const parcels = Array.isArray(row?.parcels) ? row.parcels.length : 0;
+// 물건 카드의 정보 칸 [이름, 값]. 물건 하나 또는 같은 제품 묶음. 빈 값은 화면이 뺀다.
+export function thingFacts(things) {
+  const lines = linesOf(things);
   return [
-    ['받은 곳', sourceLabel(row)],
-    ['상품명', row?.product_name],
-    ['옵션', row?.product_detail],
-    ['판매자', row?.seller],
-    ['주문한 날', kstDay(row?.ordered_at)],
-    ['받은 날', kstDay(row?.delivered_at)],
-    ['수량', row?.qty != null && Number(row.qty) !== 1 ? String(+Number(row.qty)) : ''],
-    ['금액', row?.line_amount != null && row.line_amount !== '' ? money(row.line_amount, row.currency) : ''],
-    ['상태', row?.status_hint],
-    ['택배', parcels ? `${parcels}개` : ''],
-    ['주문 번호', orderNumber(row)],
+    ['종류', unique(things.map(t => t.price_class)).join(' · ')],
+    ['수량', countText(things)],
+    ['금액', priceText(things)],
+    ['주문한 날', orderedText(lines)],
+    ['받은 날', deliveredText(lines)],
+    ['옵션', things.length > 1 ? optionText(things.map(t => [t.lines[0]?.option, 1])) : unique(lines.map(l => l.option)).join(' · ')],
+  ];
+}
+// 제품 카드(구분을 고르는 카드)의 정보 칸. 산 기록 그대로 더한다.
+export function productFacts(product) {
+  const {lines} = product;
+  const quantity = lines.reduce((sum, l) => sum + (l.quantity ?? 1), 0);
+  const known = lines.filter(l => l.amount != null), currencies = unique(lines.map(l => l.currency));
+  return [
+    ['수량', quantity > 1 ? `${quantity}개` : ''],
+    ['금액', known.length && currencies.length === 1
+      ? (known.length < lines.length ? '확인된 것만 ' : '') + money(known.reduce((sum, l) => sum + Number(l.amount), 0), currencies[0]) : ''],
+    ['주문한 날', orderedText(lines)],
+    ['받은 날', deliveredText(lines)],
+    ['옵션', optionText(lines.map(l => [l.option, l.quantity ?? 1]))],
+  ];
+}
+
+// 산 기록이 어디서 왔는지: 쇼핑몰 이름 + 받은 방식(주문 내역 / 주문 메일 / 주문 파일).
+export const PLATFORM_LABEL = new Map([
+  ['coupang', '쿠팡'], ['naverpay', '네이버페이'], ['aladin', '알라딘'], ['taobao', '타오바오'], ['aliexpress', '알리익스프레스'], ['ssg', 'SSG'],
+  ['applestore', 'Apple Store'], ['apple', 'App Store'], ['cafe24', '카페24'], ['shopify', 'Shopify'], ['cgv', 'CGV'], ['fastcampus', '패스트캠퍼스'],
+]);
+const platformName = platform => PLATFORM_LABEL.get(platform) ?? platform ?? '';
+export const lineLabel = line => [platformName(line.platform), line.received_by].filter(Boolean).join(' ');
+// 필터의 출처: 자료에 있는 쇼핑몰만, 산 기록이 많은 순.
+export function platformChoices(lines) {
+  const count = new Map();
+  for (const {platform} of lines) count.set(platform, (count.get(platform) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1] || platformName(a[0]).localeCompare(platformName(b[0]), 'ko')).map(([value]) => [value, platformName(value)]);
+}
+// 산 기록 한 줄의 [이름, 값]. 빈 값은 뺀다.
+export function lineFacts(line) {
+  return [
+    ['받은 곳', lineLabel(line)],
+    ['상품명', line.name],
+    ['옵션', line.option],
+    ['판매자', line.seller],
+    ['주문한 날', kstDay(line.ordered_at)],
+    ['받은 날', kstDay(line.delivered_at)],
+    ['수량', line.quantity > 1 ? String(line.quantity) : ''],
+    ['금액', money(line.amount, line.currency)],
+    ['상태', line.status],
+    ['주문 번호', line.order_no],
   ].filter(([, v]) => v != null && String(v).trim() !== '');
 }
-// 묶음 풀기: 제품이 "한 묶음 N개입"(N ≥ 2)이고 아직 낱개로 풀지 않은(unit 없음) 물건이면 N, 아니면 0.
-export function packCount(item, product) {
-  const n = Number(product?.inner_count);
-  const q = Number(item?.qty);
-  if (item?.unit || !Number.isInteger(n) || n < 2 || !Number.isInteger(q) || q < 1) return 0;
-  return n;
+
+// 찾기: 제품 이름, 산 기록의 상품명과 옵션(이전 구매 포함), 쇼핑몰 이름.
+export function matches(name, lines, query, platform = 'all') {
+  if (platform !== 'all' && !lines.some(l => l.platform === platform)) return false;
+  return matchesWords([name, ...lines.flatMap(l => [l.name, l.option, l.platform, platformName(l.platform)])], searchWords(query));
 }
-// 하나 떼어 낼 수 있는 수량: 낱개로 푼 물건(unit '개')은 2개 이상이면, 아니면 splitCount(2~10).
-export function splitOneCount(item) {
-  const q = Number(item?.qty);
-  if (item?.unit === '개') return Number.isInteger(q) && q >= 2 ? q : 0;
-  return splitCount(q);
-}
-// 묶음 풀기: 한 묶음 N개입이면 수량×N, 아니면 나눌 수 있는 수량. 낱개 물건 몇 개가 되는지(2~50), 못 풀면 0.
-export const UNPACK_MAX = 50;
-export function unpackPieces(item, product) {
-  const pack = packCount(item, product);
-  const n = pack ? Number(item.qty) * pack : splitOneCount(item);
-  return n >= 2 && n <= UNPACK_MAX ? n : 0;
-}
-// 이력 한 줄의 글: 무엇이 바뀌었는지.
-const FIELD_LABEL = new Map([['name', '이름'], ['tags', '내 태그'], ['owned_on', '직접 적은 날'], ['gone_reason', '없는 사유'], ['note', '메모'], ['warranty_until', '보증 끝 날'], ['reorder_every_days', '다시 살 주기']]);
-export function eventText(e) {
-  const d = e?.detail ?? {};
-  switch (e?.kind) {
-    case 'created': return d.from_item ? '묶음 풀기로 나옴' : '들어옴';
-    case 'have': return '소유로 바꿈';
-    case 'gone': return '소유하지 않음으로 바꿈';
-    case 'kind': return `종류 바꿈: ${KIND_LABEL.get(d.from) ?? d.from ?? '?'} → ${KIND_LABEL.get(d.to) ?? d.to ?? '?'}`;
-    case 'edit': return '고침: ' + (d.fields ?? []).map(f => FIELD_LABEL.get(f) ?? f).join(' · ');
-    case 'unpack': return `묶음 풀기: 낱개 ${d.pieces ?? '?'}개로`;
-    default: return e?.kind ?? '';
-  }
-}
-// 실제 날짜 빠른 고르기: 오늘·어제·그제(KST).
-export function quickDays(now = Date.now()) {
-  return [['오늘', kstDay(new Date(now).toISOString())], ['어제', kstDay(new Date(now - 86400000).toISOString())], ['그제', kstDay(new Date(now - 2 * 86400000).toISOString())]];
-}
-// 기록한 때: KST 날짜와 시각.
-const kstTime = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hour12:false});
-export function kstStamp(at) {
-  const day = kstDay(at);
-  return day ? `${day} ${kstTime.format(new Date(Date.parse(at)))}` : '';
-}
+
 // 시간순 정렬: newest(최신순) / oldest(오래된 순). 날짜 없는 것은 늘 맨 뒤.
 export const SORTS = [['newest', '최신순'], ['oldest', '오래된순']];
 export function sortByTime(list, timeOf, order = 'newest') {
@@ -252,45 +174,4 @@ export function sortByTime(list, timeOf, order = 'newest') {
     if (ta === null || tb === null) return (ta === null) - (tb === null);
     return order === 'oldest' ? ta - tb : tb - ta;
   });
-}
-// 소비재: 소모품과 식품(음식). 가지고 있는 소비재는 '소유'가 아니라 '소비재' 탭에 모인다.
-export const CONSUMABLE_KINDS = new Set(['consumable', 'food']);
-// 물건 탭 나누기: 없으면 gone, 있으면 소비재는 consumable, 나머지는 have.
-export function itemTab(item) {
-  if (haveOf(item) === 'gone') return 'gone';
-  return CONSUMABLE_KINDS.has(item?.kind) ? 'consumable' : 'have';
-}
-export function itemMatches(item, product, query, category = 'all', have = 'all') {
-  if (category && category !== 'all' && (product?.category ?? '') !== category) return false;
-  if (have && have !== 'all' && itemTab(item) !== have) return false;
-  return matchesWords([item.name, item.gone_reason, item.note, ...(item.tags ?? []), ...productText(product)], searchWords(query));
-}
-
-// 조사 기록: 제품마다 가장 최근 것 하나.
-export function latestResearch(rows) {
-  const out = new Map();
-  for (const r of rows) {
-    const prev = out.get(r.product_id);
-    if (!prev || String(r.requested_at) > String(prev.requested_at)) out.set(r.product_id, r);
-  }
-  return out;
-}
-
-// 산 날(KST) + 보증 개월 수 → 보증 끝나는 날(YYYY-MM-DD). 날짜가 없으면 ''.
-export function warrantyUntil(acquiredAt, months) {
-  const day = kstDay(acquiredAt);
-  const m = Number(months);
-  if (!day || !Number.isInteger(m) || m <= 0) return '';
-  const [y, mo, d] = day.split('-').map(Number);
-  const end = new Date(Date.UTC(y, mo - 1 + m, d));
-  if (end.getUTCDate() !== d) end.setUTCDate(0); // 달 끝을 넘으면 그 달 마지막 날
-  return end.toISOString().slice(0, 10);
-}
-
-// 조사 출처 주소는 https만 링크로.
-export function safeUrl(url) {
-  try {
-    const u = new URL(String(url));
-    return u.protocol === 'https:' ? u.href : '';
-  } catch { return ''; }
 }

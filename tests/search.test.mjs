@@ -22,8 +22,8 @@ test('클립보드 검색: 분류 이름으로도 찾고, 모든 단어에 걸�
 });
 
 test('물건 검색도 띄어 쓴 단어를 나눠 찾는다', async () => {
-  const {itemMatches, matches} = await import('../admin/features/items/items-logic.js');
-  assert.ok(itemMatches({name:'원두 그라인더', tags:['주방']}, null, '주방 원두'));
-  assert.ok(!itemMatches({name:'원두 그라인더'}, null, '원두 거실'));
-  assert.ok(matches({name:'티셔츠 흰색', detail:'M', rows:[], sources:[]}, 'M 티셔츠', 'all'));
+  const {matches} = await import('../admin/features/items/items-logic.js');
+  const line = {name:'티셔츠 흰색', option:'M', platform:'coupang'};
+  assert.ok(matches('티셔츠', [line], 'M 티셔츠'));
+  assert.ok(!matches('티셔츠', [line], '티셔츠 검정'));
 });
