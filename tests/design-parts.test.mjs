@@ -21,7 +21,7 @@ test('기능 CSS는 색을 직접 적지 않고 토큰을 쓴다(그림자의 �
 });
 
 test('작업공간 CSS가 쓰는 토큰은 모두 정의돼 있다', async () => {
-  const sources = ['app/design/tokens.css', 'app/design/parts.css', 'app/design/primitives.css', 'app/design/controls.css', 'admin/workspace.css', ...await featureCss()];
+  const sources = ['app/design/tokens.css', 'app/design/parts.css', 'app/design/primitives.css', 'app/design/controls.css', 'app/design/reader.css', 'admin/workspace.css', ...await featureCss()];
   const texts = await Promise.all(sources.map(f => readFile(f, 'utf8')));
   const defined = new Set(texts.flatMap(t => [...t.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1])));
   for (const [i, text] of texts.entries()) {

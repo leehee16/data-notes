@@ -5,8 +5,10 @@ import { matchesWords, searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import {createNotice} from '../../design/notice.js';
 import { mountKeptList } from './kept-list.js';
+import { mountPublicPicker } from './public-picker.js';
+import { publicLabel } from './public-logic.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,blog_writers(name)';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,blog_writers(name),blog_publications(comments_public)';
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
@@ -18,9 +20,9 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let view = 'active', trash = false, page = 0, mutation = false;
   const root = el('section', null, 'ui-card draft-manager');
-  root.setAttribute('aria-label','임시글 목록');
+  root.setAttribute('aria-label','글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
-  const views = chips([{value:'active', label:'임시글'}, {value:'kept', label:'남긴 것'}, {value:'trash', label:'휴지통'}],
+  const views = chips([{value:'active', label:'글'}, {value:'kept', label:'남긴 것'}, {value:'trash', label:'휴지통'}],
     {label:'글 상태', tabs:true, onChange:switchTo});
   const tabs = views.element;
   const activeTab = tabs.querySelector('[data-value="active"]');
@@ -71,7 +73,15 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   const box = popup({title:'주제·태그 고치기', changed:() => snapshot() !== before, onSubmit:() => void saveMeta(), onClose:() => notice.clear('bad')});
   box.body.append(context,field('주제',categoryInput),field('태그 (쉼표로 구분, 10개까지)',topicsInput));
   box.foot.append(button('취소',{onClick:box.requestClose}),button('저장',{primary:true, submit:true}));
-  root.append(filters,toolbar,list,kept.element,box.element);
+  const picker = mountPublicPicker(client, owner, {notice, onSaved:(id, publication) => {
+    items = items.map(item => item.id === id ? {...item, blog_publications:publication} : item);
+    render();
+    rows.querySelector('[data-id="' + id + '"] [data-public]')?.focus();
+  }, onGone:async () => {
+    await refresh();
+    notice.bad('다른 곳에서 글이 바뀌었어요. 목록에서 다시 골라 주세요.');
+  }});
+  root.append(filters,toolbar,list,kept.element,box.element,picker.element);
 
   function editMeta(row) {
     if (mutation) return;
@@ -183,6 +193,17 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
     const time = el('time',date.format(new Date(timestamp)));
     time.dateTime = timestamp;
     time.title = row.trashed_at ? '휴지통으로 보낸 날' : row.updated_at ? '마지막으로 수정한 날' : '작성한 날';
+    if (!row.trashed_at) {
+      // 공개한 글은 누르면 방문자가 보는 글이 새 창에 열린다.
+      const state = el(row.blog_publications ? 'a' : 'span', publicLabel(row.blog_publications), 'draft-row-public');
+      if (row.blog_publications) {
+        state.href = '/notes/published-' + row.id + '/';
+        state.target = '_blank';
+        state.rel = 'noopener';
+        state.setAttribute('aria-label', row.title + ' ' + state.textContent + ', 공개된 글 열기');
+      }
+      right.append(state);
+    }
     const written = el('span', null, 'draft-row-written');
     if (row.blog_writers) written.append(row.blog_writers.name + ' · ');
     written.append(time);
@@ -192,6 +213,10 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
       const read = button('읽기', {small:true, onClick:() => readDraft(row.id)});
       read.setAttribute('aria-label',row.title + ' 읽기');
       controls.append(read);
+      const show = button('공개', {small:true, onClick:() => { if (!mutation) void picker.open(row); }});
+      show.dataset.public = '';
+      show.setAttribute('aria-label',row.title + ' 공개 고르기');
+      controls.append(show);
       const edit = button('주제·태그', {small:true, onClick:() => editMeta(row)});
       edit.setAttribute('aria-label',row.title + ' 주제·태그 고치기');
       controls.append(edit);
@@ -207,7 +232,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
 
   function render() {
     const activeCount = items.filter(item => !item.trashed_at).length;
-    activeTab.textContent = '임시글 ' + (loaded ? activeCount : '');
+    activeTab.textContent = '글 ' + (loaded ? activeCount : '');
     trashTab.textContent = '휴지통 ' + (loaded ? items.length-activeCount : '');
     views.set(view);
     list.hidden = view === 'kept';
@@ -232,7 +257,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
       new Date(byDate(b)) - new Date(byDate(a)) || a.id.localeCompare(b.id));
     summary.textContent = loaded ? filtered.length + '개' : '';
     empty.hidden = !loaded || filtered.length > 0;
-    empty.textContent = group.length ? '고른 조건에 맞는 글이 없어요.' : trash ? '휴지통이 비어 있어요.' : '아직 저장한 임시글이 없어요.';
+    empty.textContent = group.length ? '고른 조건에 맞는 글이 없어요.' : trash ? '휴지통이 비어 있어요.' : '아직 저장한 글이 없어요.';
     const count = Math.max(1, Math.ceil(filtered.length / listPageSize));
     page = Math.min(page, count - 1);
     const offset = page * listPageSize;
@@ -295,5 +320,5 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
     }
   }
   render();
-  return {element:root, refresh, leave() { opening++; endUndo(); box.close(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); box.close(); kept.dispose(); rows.replaceChildren();}};
+  return {element:root, refresh, leave() { opening++; endUndo(); box.close(); picker.close(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); box.close(); picker.dispose(); kept.dispose(); rows.replaceChildren();}};
 }

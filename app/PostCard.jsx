@@ -8,7 +8,7 @@ export function PostCard({post}) {
       <Link className={`surface ${styles.link}`} href={'/notes/' + post.slug + '/'} aria-labelledby={titleId}>
         <h2 className={styles.title} id={titleId}>{post.title}</h2>
         <p>{post.description}</p>
-        <small>{post.category} · <time dateTime={post.date}>{post.date}</time></small>
+        <small>{post.category && post.category + ' · '}<time dateTime={post.date}>{post.date}</time></small>
       </Link>
     </article>
   );

@@ -3,7 +3,6 @@
 --   blog_draft_paragraphs: 글 속 문단. 글이 저장될 때마다 트리거가 다시 맞춘다(화면은 읽기만).
 --   blog_comments: 한 자리에 남긴 코멘트 하나. 질문 칸(```ask 이름) 문단에 남긴 것은 그 질문의 답이다.
 --   blog_write_draft: 에이전트가 글을 쓰는 함수. 로그인한 화면에서는 부를 수 없다.
-begin;
 create extension if not exists pg_trgm with schema extensions;
 
 create table public.blog_writers (
@@ -76,7 +75,6 @@ begin
   end loop;
   if btrim(buf, E' \n') <> '' then n := n + 1; content := buf; return next; end if;
 end $$;
-
 
 -- 글 속 칸의 이름. ```ask 표본 → 'ask 표본'. 이름 없는 코드 상자는 null.
 create function public.blog_block_name(p_content text) returns text language sql immutable set search_path = '' as $$
@@ -228,4 +226,3 @@ revoke execute on function public.blog_split_paragraphs(text), public.blog_block
 -- 이미 있는 글도 문단으로 나눠 둔다. 글 자체는 바꾸지 않는다.
 insert into public.blog_draft_paragraphs (draft_id, position, content)
 select d.id, s.n, s.content from public.blog_drafts d cross join lateral public.blog_split_paragraphs(d.body) s;
-commit;

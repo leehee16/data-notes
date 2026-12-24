@@ -45,4 +45,11 @@
   --auth-width: 57rem;
   --control-height: 44px;
   --touch-height: 48px;
+  /* 선과 눌림, 작은 글자: 작업공간과 공개 글이 같이 쓴다 */
+  --line: color-mix(in srgb, var(--quiet) 24%, transparent);
+  --edge: color-mix(in srgb, var(--quiet) 36%, transparent);
+  --active-surface: color-mix(in srgb, var(--panel), var(--accent) 12%);
+  --shadow-pop: 0 .45rem 1.5rem #0005;
+  --type-small: .85rem;
+  --type-label: .78rem;
 }

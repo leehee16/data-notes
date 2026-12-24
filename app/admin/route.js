@@ -3,7 +3,7 @@ import { renderWorkspace } from '../../lib/workspace-shell';
 import { siteHeader } from '../../lib/site-header';
 import { readFile } from 'node:fs/promises';
 import { Liquid } from 'liquidjs';
-import { publicSettings,publicationSettings } from '../../lib/settings';
+import { publicSettings } from '../../lib/settings';
 
 import { googleAvailable, callbackForRequest } from '../../lib/google-login';
 import { publicSiteOrigin } from '../../lib/public-url';
@@ -14,7 +14,7 @@ export async function GET(request){
   const view = params.get('view');
   if (view === 'new') return renderWorkspace('새 글', {compose:true});
   if (view === 'editor') return renderWorkspace('글 관리');
-  const site={blog_admin:await publicSettings(), next_app:true, header_html:siteHeader('로그인'), preview_publication:Boolean(await publicationSettings())};
+  const site={blog_admin:await publicSettings(), next_app:true, header_html:siteHeader('로그인')};
   // Recovery mail returns to this app's admin page, which handles the implicit recovery hash.
   // The URL must be listed in Supabase Auth Redirect URLs; otherwise Supabase falls back to its Site URL.
   if (site.blog_admin.url === 'https://wdbkbzholdoenplilwni.supabase.co') {

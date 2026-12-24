@@ -4,28 +4,11 @@ import { button, el } from '../../design/ui.js';
 import { ask, popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { createMarkdown } from './markdown.js';
+import { wrapText } from './mark-text.js';
 import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
 
 const fields = 'id,quote,before_text,after_text,content,created_at';
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
-
-// 글자 start~end를 <mark>로 감싼다. 굵은 글자·링크를 걸쳐도 글자마다 나눠 감싼다.
-function wrapText(root, start, end, make) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  for (let node = walker.nextNode(), at = 0; node; node = walker.nextNode()) {
-    const from = Math.max(start - at, 0), to = Math.min(end - at, node.length);
-    if (from < to) nodes.push([node, from, to]);
-    at += node.length;
-  }
-  for (const [node, from, to] of nodes) {
-    if (!node.data.slice(from, to).trim()) continue;
-    const range = document.createRange();
-    range.setStart(node, from);
-    range.setEnd(node, to);
-    range.surroundContents(make());
-  }
-}
 
 const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
 function textarea(label, className) {
@@ -326,6 +309,7 @@ export function mountReader(client, owner, {onBack}) {
     text = el('div', null, 'reader-text');
     side = el('aside', null, 'reader-side');
     side.setAttribute('aria-label', '코멘트');
+    side.dataset.ready = '';
     const live = places.filter(place => place.position !== null), gone = places.filter(place => place.position === null && place.comments.length);
     text.append(title, meta, ...live.map(paragraph));
     // 문단이 통째로 지워진 코멘트와 답은 글 아래에 그 문단과 함께 남긴다.
