@@ -4,4 +4,6 @@ export default {
   keepBehindPersistent:true,
   module:() => import('./view.js'),
   mount:(mod, ctx) => mod.mountDashboard(ctx),
+  // 따로 화면이 없는, 대시보드에만 있는 카드
+  widgets:(mod, ctx) => mod.dashboardWidgets(ctx),
 };

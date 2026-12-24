@@ -2,7 +2,7 @@ import {todayChecks} from '../tracker/today-checks.js';
 import {button,el as node,empty,iconButton,pick} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 const defaults=['quota','clipboard','collection'];
-const valid=new Set(defaults);
+const valid=new Set([...defaults,'location']);
 const tracker=/^tracker:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function normalizeLayout(value){
  if(!Array.isArray(value))return [...defaults];

@@ -1,0 +1,61 @@
+// location-distance (hojin-dw) — 대시보드의 '집에서 떨어진 거리' 카드가 읽는 창구.
+// connector-dates와 같은 확인 방식이고 새 키나 비밀 값은 없다.
+// - 들어오는 요청: 작업공간(hojin-apps) 로그인 세션의 access token. 공개 JWKS로 ES256 서명, 발급처, aud, 소유자, blog_admin을 확인.
+// - DB 읽기: 기본 SUPABASE_DB_URL로 silver.location_home_distance 뷰만 읽는다. 마지막 기록이 있는 날까지 14일(한국 날짜).
+// POST → 200 {"points":[{"at":"…","km":1.234},…]} (오래된 것부터)
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
+import postgres from "npm:postgres@3.4.5";
+
+const APPS_AUTH = "https://wdbkbzholdoenplilwni.supabase.co/auth/v1";
+const OWNER = "5b797113-584b-42dd-9347-f527b4a45589";
+const ORIGINS = [
+  /^https:\/\/hojinlee\.com$/,
+  /^https:\/\/www\.hojinlee\.com$/,
+  /^https:\/\/data-notes-peach\.vercel\.app$/,
+  /^https:\/\/data-notes-[a-z0-9-]+-leehee16s-projects\.vercel\.app$/,
+];
+const jwks = createRemoteJWKSet(new URL(APPS_AUTH + "/.well-known/jwks.json"));
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
+
+function cors(origin: string | null): Record<string, string> {
+  const ok = origin && ORIGINS.some((re) => re.test(origin));
+  return {
+    ...(ok ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "authorization, content-type",
+    "Access-Control-Max-Age": "600",
+    Vary: "Origin",
+  };
+}
+function json(status: number, body: unknown, origin: string | null) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "private, no-store" },
+  });
+}
+
+Deno.serve(async (req) => {
+  const origin = req.headers.get("Origin");
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
+  if (req.method !== "POST") return json(405, { error: "method" }, origin);
+  const token = /^Bearer (.+)$/.exec(req.headers.get("Authorization") ?? "")?.[1];
+  if (!token) return json(401, { error: "auth" }, origin);
+  try {
+    const { payload } = await jwtVerify(token, jwks, { issuer: APPS_AUTH, audience: "authenticated", algorithms: ["ES256"] });
+    const meta = payload.app_metadata as Record<string, unknown> | undefined;
+    if (payload.sub !== OWNER || meta?.blog_admin !== true) return json(401, { error: "auth" }, origin);
+  } catch {
+    return json(401, { error: "auth" }, origin);
+  }
+  try {
+    const points = await sql`
+      select received_at as at, round(distance_km::numeric, 3)::float8 as km from silver.location_home_distance
+      where received_at >= (select date_trunc('day', max(received_at) at time zone 'Asia/Seoul') - interval '13 days' from silver.location_home_distance) at time zone 'Asia/Seoul'
+      order by received_at`;
+    return json(200, { points }, origin);
+  } catch (e) {
+    console.error("location-distance query failed", e instanceof Error ? e.message : e);
+    return json(500, { error: "query" }, origin);
+  }
+});
