@@ -26,7 +26,7 @@ const DECIDE = [
 ];
 const DECIDE_KIND = [
   [LASTING, '남는 물건', '산 뒤에 남아요. 물건이 되어 소유를 정할 수 있어요.'],
-  [CONSUMABLE, '소모품', '쓰면 없어져요. 물건 목록에는 안 나와요.'],
+  [CONSUMABLE, '소모품', '쓰면 없어져요. 이 목록에는 안 나와요.'],
   [NOT_THING, '물건 아님', '물건으로 치지 않아요(예약·구독·서비스 등).'],
 ];
 function decideGroup(choices, {label, current = null, primary = null, onPick}) {
@@ -149,7 +149,7 @@ export function mountItems(client) {
       failText:`${name}: 저장하지 못해 되돌렸어요. 다시 눌러 주세요.`,
     });
   }
-  // 구분은 제품에 정한다. 남는 물건이 아니게 되면 그 제품의 물건이 모두 목록에서 빠지므로 되돌리기를 띄운다.
+  // 구분은 제품에 정한다. 남는 물건이 아니게 되면 그 제품의 물건이 모두 목록에서 빠지므로 되돌리기를 띄운다. 소유는 물건 아님일 때만 지워져서 그때만 되살린다.
   const KIND_DONE = {[LASTING]:'남는 물건으로 정했어요.', [CONSUMABLE]:'소모품으로 정해 목록에서 뺐어요.', [NOT_THING]:'인식하지 않음으로 옮겼어요.'};
   function saveKind(product, kind, owned = []) {
     const before = product.kind;
@@ -172,7 +172,7 @@ export function mountItems(client) {
     const text = `${product.name}: ${KIND_DONE[kind]}`;
     if (kind === LASTING) { endUndo(); notice.ok(text); }
     // 되돌리는 사이에 목록을 다시 읽었을 수 있어서 지금 있는 제품을 찾고, 목록에서 빠졌으면 처음 것으로 저장한다.
-    else offerUndo(text, () => saveKind(products.find(p => p.id === product.id) ?? product, before, before === LASTING ? owned : []));
+    else offerUndo(text, () => saveKind(products.find(p => p.id === product.id) ?? product, before, kind === NOT_THING && before !== NOT_THING ? owned : []));
   }
 
   function renderTabs() {
@@ -347,7 +347,7 @@ export function mountItems(client) {
   function productCard(product) {
     const card = el('article', null, 'items-card');
     const info = el('div', null, 'items-card-info');
-    info.append(...cardHead(product.name, product.lines[0]?.name), ...facts(productFacts(product)), ...sourceBlock(product.lines));
+    info.append(...cardHead(product.name, product.lines[0]?.name), ...facts(productFacts(product, things.filter(t => t.product === product))), ...sourceBlock(product.lines));
     card.append(info, decideGroup(DECIDE_KIND, {label:'종류', current:product.kind, onPick:kind => setKind(product, kind)}));
     return card;
   }
