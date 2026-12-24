@@ -6,6 +6,7 @@ import { openSearchPanel } from '@codemirror/search';
 import { markdown } from '@codemirror/lang-markdown';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { GFM } from '@lezer/markdown';
+import { newAskName } from './features/editor/comment-logic.js';
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -85,6 +86,13 @@ export function mountMarkdownEditor(form) {
   button(tools,'링크',() => wrap('[','](https://)','링크 이름'));
   button(tools,'목록',() => prefixLines('- '));
   button(tools,'코드',() => wrap('\n```\n','\n```\n','코드'));
+  // 질문 칸은 혼자 한 문단이어야 해서 앞뒤로 한 줄씩 비운다. 고른 글이 있으면 그 글이 질문이 된다.
+  button(tools,'질문 칸',() => {
+    const {from,to} = view.state.selection.main;
+    const head = view.state.sliceDoc(0,from), tail = view.state.sliceDoc(to);
+    wrap((!head.trim() || head.endsWith('\n\n') ? '' : head.endsWith('\n') ? '\n' : '\n\n')+'```ask '+newAskName()+'\n',
+      '\n```'+(tail.startsWith('\n\n') ? '' : tail.startsWith('\n') ? '\n' : '\n\n'),'어떻게 생각하세요?');
+  });
   button(tools,'찾기',() => { view.focus(); openSearchPanel(view); });
   button(tools,'실행 취소',() => { if (!view.composing) { undo(view); view.focus(); } });
   button(tools,'다시 실행',() => { if (!view.composing) { redo(view); view.focus(); } });
