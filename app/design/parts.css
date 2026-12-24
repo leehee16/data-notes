@@ -10,16 +10,10 @@
   --series-teal: #64dbca;
   --series-red: #f28e8e;
   --series-slate: #a5b4c6;
-  /* 선과 눌림 */
-  --line: color-mix(in srgb, var(--quiet) 24%, transparent);
-  --edge: color-mix(in srgb, var(--quiet) 36%, transparent);
-  --active-surface: color-mix(in srgb, var(--panel), var(--accent) 12%);
+  /* 선과 눌림(--line·--edge·--active-surface)·작은 글자(--type-small·--type-label)는 공개 글도 써서 tokens.css에 있다 */
   --scrim: #0009;
-  --shadow-pop: 0 .45rem 1.5rem #0005;
   /* 글자 4단계: 화면 제목 / 본문 / 작게 / 꼬리표 */
   --type-page: clamp(1.2rem, 2.5vw, 1.55rem);
-  --type-small: .85rem;
-  --type-label: .78rem;
   /* 화면 폭: 메뉴 줄과 같은 폭 하나. narrow/wide는 예전 이름으로 남겨 둔 같은 값 */
   --width-page: var(--shell-width);
   --width-narrow: var(--width-page);

@@ -36,7 +36,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   }
 
   function clearEditor() {
-    element('publish-status')?.replaceChildren();
     current = null;
     setDirty(false);
     markdownControl?.destroy();
@@ -47,7 +46,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     element('preview').replaceChildren();
   }
   function showDraft(row) {
-    element('publish-status')?.replaceChildren();
     current = row;
     for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
     editor.elements.tags.value = (row.topics ?? []).join(', ');
@@ -155,31 +153,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       }
     } finally { if (owner === account) { saveButton.removeAttribute('aria-disabled'); saveButton.removeAttribute('aria-busy'); } }
   };
-  // This control is rendered only by the Next.js preview with a separate project.
-  const publishButton = element('publish');
-  if (publishButton) {
-    publishButton.onclick = async () => {
-      const row = current;
-      const output = element('publish-status');
-      if (!owner || !row?.revision || dirty || saveButton.getAttribute('aria-disabled') === 'true') {
-        notice.bad('먼저 임시저장해 주세요.');
-        return;
-      }
-      if (!await ask('저장한 글을 공개 글로 발행할까요?', '발행') || current !== row) return;
-      publishButton.disabled = true;
-      try {
-        const {error} = await client.rpc('publish_blog_draft', {draft:row.id, expected_revision:row.revision});
-        if (error) throw error;
-        if (current !== row) return;
-        const link = document.createElement('a');
-        link.href = new URL('/notes/published-' + row.id + '/', location.origin);
-        link.textContent = '발행한 글 보기';
-        output.replaceChildren(link);
-      } catch {
-        if (current === row) notice.bad('발행하지 못했어요. 저장한 글을 확인해 주세요.');
-      } finally { publishButton.disabled = false; }
-    };
-  }
   if (view === 'new') element('fresh').click();
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),

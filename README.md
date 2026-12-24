@@ -50,7 +50,6 @@ Node.js 22 이상.
 | --- | --- |
 | `BLOG_GOOGLE_CALLBACK_URL` | 관리자 Google 로그인 콜백 전체 URL. 없으면 Google 버튼을 숨긴다 |
 | `BLOG_SUPABASE_URL`, `BLOG_SUPABASE_PUBLISHABLE_KEY` | `_config.yml` 대신 쓸 Supabase 프로젝트. 둘 다 지정해야 한다 |
-| `BLOG_PREVIEW_PUBLISH` | `1`이면 별도 Supabase 프로젝트에서 발행 미리보기를 켠다(프로덕션에서는 꺼짐) |
 | `DATA_NOTES_SITE_ORIGIN` | 공개 주소의 origin. 기본값은 `https://hojinlee.com` |
 
 서비스 역할 키, Google Client Secret 같은 비밀 값은 프런트엔드와 저장소에 넣지 않는다.
@@ -70,4 +69,4 @@ Node.js 22 이상.
 ## 마이그레이션
 
 `_supabase/migrations/`의 파일은 hojin-apps의 `supabase_migrations.schema_migrations`에 기록된 SQL과 바이트 단위로 같다.
-`202612120002_preview_publication.sql`만 예외로, 발행 미리보기용 별도 프로젝트에 적용하는 파일이다. 자세한 내용은 [`_supabase/README.md`](_supabase/README.md).
+자세한 내용은 [`_supabase/README.md`](_supabase/README.md).
