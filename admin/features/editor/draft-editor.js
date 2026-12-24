@@ -1,6 +1,7 @@
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
-import { MarkdownIt } from '../../vendor/editor-deps.js';
+import { mountReader } from './reader.js';
+import { createMarkdown } from './markdown.js';
 import {createNotice} from '../../design/notice.js';
 import {ask} from '../../design/popup.js';
 import {button} from '../../design/ui.js';
@@ -11,14 +12,9 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   const editor = element('editor');
   const saveButton = element('save');
   const notice = createNotice(panel);
-  let current, manager, back;
+  let current, manager, back, reader;
   let dirty = false;
-  const markdown = new MarkdownIt({ html: false });
-  markdown.disable('image');
-  markdown.validateLink = href => {
-    try { return ['https:', 'http:'].includes(new URL(href, location.href).protocol); }
-    catch { return false; }
-  };
+  const markdown = createMarkdown();
   let markdownControl, markdownLoading;
   async function enhanceMarkdown() {
     if (!owner || !current) return;
@@ -93,7 +89,12 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       if (head) head.actions.hidden = true;
       back.hidden = false;
       showDraft(row);
-    }, head);
+    }, head, async (draftId, commentId) => {
+      if (!await reader.open(draftId, commentId)) return;
+      manager.element.hidden = true;
+    });
+    // 글 읽기에서 목록으로 돌아오면 보던 탭과 쪽이 그대로다.
+    reader = mountReader(client, owner, {onBack:() => { manager.element.hidden = false; void manager.refresh(); }});
     back = button('목록으로', {className:'draft-back'});
     back.hidden = true;
     back.onclick = async () => {
@@ -105,7 +106,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       manager.element.querySelector('input[type="search"]').focus();
       void manager.refresh();
     };
-    editor.before(manager.element, back);
+    editor.before(manager.element, back, reader.element);
   }
   editor.onsubmit = async event => {
     event.preventDefault();
@@ -182,7 +183,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   if (view === 'new') element('fresh').click();
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),
-    leave: () => manager?.leave(),
+    leave: () => { manager?.leave(); reader?.leave(); },
     async confirmExit() {
       if (!await canLeave()) return false;
       window.removeEventListener('beforeunload',beforeUnload);
@@ -193,6 +194,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       window.removeEventListener('beforeunload', beforeUnload);
       clearEditor();
       manager?.dispose();
+      reader?.dispose();
     },
   };
 }
