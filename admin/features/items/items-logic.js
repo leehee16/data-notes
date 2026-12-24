@@ -38,10 +38,11 @@ export function connect({products = [], lines = [], things = []} = {}) {
   };
 }
 
-// 물건이 들어갈 탭. 제품이 물건이 아니게 되면(저장 중에도) 목록에서 빠진다.
+// 물건이 들어갈 탭. 소모품이나 물건 아님이 되면(저장 중에도) 목록에서 빠지고, 구분을 아직 모르면 제품 카드가 먼저 묻는다.
 export function thingTab(thing) {
   if (thing.product?.kind === CONSUMABLE || thing.product?.kind === NOT_THING) return null;
-  return thing.ownership === OWNERSHIP.have ? 'have' : thing.ownership === OWNERSHIP.gone ? 'gone' : 'pending';
+  if (thing.ownership) return thing.ownership === OWNERSHIP.have ? 'have' : 'gone';
+  return thing.product && thing.product.kind == null ? null : 'pending';
 }
 // 제품째로 보이는 탭: 구분을 아직 모르면 후보, 물건이 아니면 인식하지 않음.
 export function productTab(product) {
@@ -60,23 +61,22 @@ export function groupByProduct(things) {
   return [...groups.values()];
 }
 
-// 물건 하나의 값(원). 묶음 하나로 본 것(예: 70개)은 1개 값에 수량을 곱한다. 모르면 null.
-export function thingPrice(thing) {
-  if (thing.price == null) return null;
-  const [line] = thing.lines;
-  return Number(thing.price) * (thing.lines.length === 1 && line.of === 1 && line.quantity > 1 ? line.quantity : 1);
-}
+// 물건 하나에 든 개수. 많이 산 것(예: 70개)은 묶음 하나로 둔다.
+const pieces = thing => thing.bought ?? 1;
+// 물건 하나의 값(원). 묶음은 1개 값에 산 개수를 곱한다. 모르면 null.
+export const thingPrice = thing => thing.price == null ? null : Number(thing.price) * pieces(thing);
 function priceText(things) {
   const known = things.map(thingPrice).filter(v => v != null);
   if (!known.length) return '';
-  const guess = things.some(t => t.lines.some(l => l.currency && l.currency !== 'KRW')); // 어림 환율로 바꾼 값
+  // 어림 환율로 바꿨거나, 원 단위로 맞춘 1개 값을 곱한 값
+  const guess = things.some(t => t.bought || t.lines.some(l => l.currency && l.currency !== 'KRW'));
   return (known.length < things.length ? '확인된 것만 ' : '') + (guess ? '약 ' : '') + money(known.reduce((a, b) => a + b, 0));
 }
 function countText(things) {
-  if (things.length > 1) return `${things.length}개`;
+  const count = things.reduce((sum, t) => sum + pieces(t), 0);
+  if (count > 1) return `${count}개`;
   const [line, ...rest] = things[0].lines;
-  if (!line || rest.length) return '';
-  return line.of > 1 ? `${line.of}개 중 ${line.unit}번째` : line.quantity > 1 ? `${line.quantity}개` : '';
+  return line?.of > 1 && !rest.length ? `${line.of}개 중 ${line.unit}번째` : '';
 }
 
 const unique = list => [...new Set(list.filter(Boolean))];
@@ -112,13 +112,13 @@ export function thingFacts(things) {
     ['금액', priceText(things)],
     ['주문한 날', orderedText(lines)],
     ['받은 날', deliveredText(lines)],
-    ['옵션', things.length > 1 ? optionText(things.map(t => [t.lines[0]?.option, 1])) : unique(lines.map(l => l.option)).join(' · ')],
+    ['옵션', things.length > 1 ? optionText(things.map(t => [t.lines[0]?.option, pieces(t)])) : unique(lines.map(l => l.option)).join(' · ')],
   ];
 }
-// 제품 카드(구분을 고르는 카드)의 정보 칸. 산 기록 그대로 더한다.
-export function productFacts(product) {
+// 제품 카드(구분을 고르는 카드)의 정보 칸. 산 기록 그대로 더하고, 물건이 있으면 개수는 물건으로 센다.
+export function productFacts(product, things = []) {
   const {lines} = product;
-  const quantity = lines.reduce((sum, l) => sum + (l.quantity ?? 1), 0);
+  const quantity = things.length ? things.reduce((sum, t) => sum + pieces(t), 0) : lines.reduce((sum, l) => sum + (l.quantity ?? 1), 0);
   const known = lines.filter(l => l.amount != null), currencies = unique(lines.map(l => l.currency));
   return [
     ['수량', quantity > 1 ? `${quantity}개` : ''],
