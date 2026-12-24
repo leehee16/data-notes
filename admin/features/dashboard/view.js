@@ -1,6 +1,7 @@
 // 대시보드: 다른 기능이 내놓는 카드(dashboardWidgets)를 모아 배치 화면에 올린다.
-// 새 카드는 그 기능 폴더의 index.js에 widgets를 적으면 되고, 이 파일은 고치지 않는다.
+// 새 카드는 그 기능 폴더의 index.js에 widgets를 적으면 된다. 화면이 따로 없는 카드는 아래 dashboardWidgets에 둔다.
 import { mountDashboardLayout } from './dashboard-layout.js';
+import { createLocationCard } from './location-card.js';
 import { page } from '../../design/ui.js';
 
 function tile(section) {
@@ -10,6 +11,14 @@ function tile(section) {
   heading.classList.add('workspace-tile-label');
   wrap.append(section, heading);
   return wrap;
+}
+
+export function dashboardWidgets(ctx) {
+  const location = createLocationCard(ctx);
+  return {
+    widgets:[{key:'location', order:40, name:'집에서 떨어진 거리', element:location.element, tile:true}],
+    dispose:location.dispose,
+  };
 }
 
 export async function mountDashboard(ctx) {

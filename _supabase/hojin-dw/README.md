@@ -12,5 +12,6 @@
 | `functions/purchase-links/index.ts` | 2026-12-22 배포. 구매 연결 화면의 읽기·붙이기·떼기 창구. timeline-events와 같은 확인 방식 |
 | `migrations/20261223053100_connector_dates.sql` | 2026-12-23 적용. 커넥터 탭이 읽는 출처별 마지막 데이터 날짜 함수 |
 | `functions/connector-dates/index.ts` | 2026-12-23 배포. 커넥터 탭의 읽기 창구. monitor-status와 같은 확인 방식 |
+| `functions/location-distance/index.ts` | 2026-12-24 배포. 대시보드 '집에서 떨어진 거리' 카드의 읽기 창구. connector-dates와 같은 확인 방식. 읽는 뷰 `silver.location_home_distance`는 비공개 레포 hojin-dw에 있다 |
 
 적용하면 파일 이름의 버전이 hojin-dw `supabase_migrations.schema_migrations`에 남는다.

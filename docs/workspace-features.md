@@ -20,7 +20,7 @@
 
 ## 고르는 동작
 
-- `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다.
+- `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다. 새 카드의 key는 `dashboard-layout.js`의 `valid`에도 적는다. 따로 화면이 없는 카드(집에서 떨어진 거리)는 대시보드 폴더에 둔다.
 - `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
 - `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다(기록 잔디 ↔ 연동 설정).
