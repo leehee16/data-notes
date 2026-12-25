@@ -20,7 +20,10 @@ export const blockList = [
     art:bar(8, 9, 84, 1, 'dim') + [14, 24, 34, 43].map((y, i) => bar(8, y, [18, 30, 22, 27][i], 3, i ? 'ink' : 'dim') + bar(76 - i * 2, y, 16 + i * 2, 3, i ? 'ink' : 'dim')).join('')},
   {kind:'chart', name:'그래프', when:'크기나 흐름', title:true, text:'| 이름 | 수 |\n| 하나 | 10 |\n| **둘** | 20 |',
     art:'<path class="edge" d="M10 44 26 42 42 38 58 36 74 32 90 31"/><path class="edge strong" d="M10 40 26 30 42 34 58 18 74 22 90 10"/>'},
+  {kind:'chart', name:'선 그래프', when:'숫자에 따른 흐름', title:true, text:'x: number\n| 온도 | 녹은 양 |\n| 0 | 12 |\n| 10 | 18 |\n| 40 | 61 |',
+    art:'<path class="edge" d="M10 10V45H92"/><path class="edge strong" d="M14 40 30 36 48 27 88 13"/>'},
   {kind:'number', name:'숫자', when:'기억할 숫자 하나', text:'1,204권 | 무엇의 숫자인지 | 덧붙일 말', art:'<text x="8" y="32">412</text>' + bar(8, 40, 44, 3, 'dim')},
+  {kind:'math', name:'수식', when:'식 한 줄부터', title:true, text:'평균 = \\frac{x_1 + x_2 + x_3}{3}', art:'<text x="8" y="34">x</text><text x="30" y="34">=</text>' + bar(54, 26, 36, 1.5, 'ink') + bar(60, 15, 24, 5, 'ink') + bar(66, 33, 12, 5, 'ink')},
   {kind:'ask', name:'질문 칸', when:'읽는 자리에서 답 쓰기', wrap:true, text:'어떻게 생각하세요?', art:bar(8, 14, 64, 5, 'ink') + bar(8, 23, 38, 5, 'ink') + bar(8, 43, 84, 1.2, 'dim')},
 ];
 
