@@ -1,5 +1,7 @@
 // 코멘트 자리와 질문 칸의 규칙. 화면 없이 셈만 한다(Node 테스트로 확인).
 // 문단을 나누고 자리를 이어받는 규칙은 DB 트리거(blog_sync_paragraphs)에 있고, 여기는 화면에 그릴 자리만 찾는다.
+import { blockLabel } from './blocks.js';
+
 const CONTEXT = 32;
 
 // ```ask 이름 → {name, question}. 이름이 없는 상자는 보통 코드 상자다.
@@ -64,7 +66,7 @@ export function stamp(value, now = new Date()) {
 export const plain = content => content
   .replace(/\[([^\][]*)\]\([^()\s]*\)/g, '$1').replace(/\*\*|~~|`/g, '').replace(/\*(\S|\S[^*\n]*\S)\*/g, '$1')
   .replace(/^(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '');
-// 표는 칸 글자만 이어서 보인다.
-export const brief = content => /^\s*\|/.test(content)
+// 표는 칸 글자만 이어서, 글 속 요소는 '표 · 제목'으로 보인다.
+export const brief = content => blockLabel(content) ?? (/^\s*\|/.test(content)
   ? plain(content.split('\n').filter(line => !/^[\s|:-]+$/.test(line)).join(' ')).replace(/[\s|]+/g, ' ').trim()
-  : plain(content.replace(/^```.*$/gm, '')).trim();
+  : plain(content.replace(/^```.*$/gm, '')).trim());

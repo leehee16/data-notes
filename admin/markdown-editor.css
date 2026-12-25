@@ -36,3 +36,19 @@ body[data-editor-view="new"] #fresh { display:none; }
 .workspace-draft [role="status"]:empty { display:none; }
 .workspace-draft[data-editor-view="new"] :is(#draft-list-title,#list,#fresh),
 .workspace-draft[data-editor-view="editor"] #fresh { display:none; }
+
+/* 요소 고르기: 작은 그림, 이름, 언제 쓰는지 */
+.block-list { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.5rem; }
+.block-pick { display:grid; align-content:start; gap:.1rem; min-width:0; padding:.5rem .5rem .65rem; border:0; border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; line-height:1.35; text-align:start; cursor:pointer; }
+.block-pick:hover { background:var(--hover); }
+.block-pick > b { font-size:var(--type-small); font-weight:650; }
+.block-pick > small { color:var(--quiet); font-size:var(--type-label); }
+.block-pick > svg { width:100%; margin-bottom:.35rem; border-radius:.35rem; background:var(--bg); fill:none; }
+.block-pick .ink { fill:var(--ink); }
+.block-pick .dim { fill:var(--blk-shade-3); }
+.block-pick .warn:not(.edge) { fill:var(--warn); }
+.block-pick .box { fill:var(--field); stroke:var(--edge); }
+.block-pick .edge { fill:none; stroke:var(--quiet); stroke-width:1.5; }
+.block-pick .edge.strong { stroke:var(--ink); stroke-width:2; }
+.block-pick .edge.warn { stroke:var(--warn); stroke-width:1; }
+.block-pick text { fill:var(--ink); font:700 24px var(--sans); }
