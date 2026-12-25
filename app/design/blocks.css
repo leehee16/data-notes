@@ -39,7 +39,7 @@
 .blk-scroll[data-more] { -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 2.6rem), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 2.6rem), transparent); }
 .blk-scroll .blk-table { display:table; width:100%; border-collapse:separate; border-spacing:0; font-size:.95rem; line-height:1.45; }
 .blk-scroll .blk-table :is(th, td) { padding:.55rem 1.2rem .55rem 0; border-bottom:1px solid var(--line); text-align:start; vertical-align:top; font-variant-numeric:tabular-nums; }
-.blk-scroll .blk-table th { border-top:1px solid var(--quiet); color:var(--quiet); font-size:var(--type-small); font-weight:500; white-space:nowrap; }
+.blk-scroll .blk-table th { border-top:1px solid var(--quiet); color:var(--quiet); font-size:var(--type-small); font-weight:500; word-break:keep-all; }
 .blk-scroll .blk-table th:first-child { min-width:min(var(--blk-first), 34vw); }
 .blk-scroll .blk-table :is(th, td):last-child { padding-inline-end:0; }
 .blk-scroll .blk-table .blk-num { text-align:end; }

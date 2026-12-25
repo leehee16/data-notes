@@ -44,13 +44,14 @@ export function readTable(text) {
 // ---- 표 그리기
 const FEW = 8, MANY = 10; // 열 줄까지는 다 보이고, 넘으면 여덟 줄만
 const count = n => n.toLocaleString('ko-KR') + '줄';
+const wide = text => [...text.replaceAll('**', '')].reduce((sum, letter) => sum + (letter < '\u0100' ? .6 : 1), 0); // 글자 폭 어림(em)
 const tone = (col, k) => col.kind === 'number' && k ? 'num' : col.kind !== 'text' ? 'fix' : col.size > 14 ? 'long' : 'word';
 const more = (what, label) => `<button class="button button-small" type="button" data-open="${what}">${label}</button>`;
 const foot = buttons => buttons ? `<div class="blk-foot">${buttons}</div>` : '';
 
 export function grid(table, rows = table.rows) {
   const at = (col, k) => `class="blk-${tone(col, k)}"` + (col.align ? ` style="text-align:${col.align}"` : '');
-  const first = table.cols[0] ? Math.min(12, Math.max(table.cols[0].size, table.cols[0].name.length) + .5) : 0;
+  const first = table.cols[0] ? Math.min(12, Math.max(...[table.cols[0].name, ...table.rows.map(row => row[0] ?? '')].map(wide)) + .5).toFixed(1) : 0;
   return `<div class="blk-scroll" tabindex="-1"${table.cols.length > 3 ? ' data-wide' : ''}><table class="blk-table" style="--blk-first:${first}em"><thead><tr>` +
     table.cols.map((col, k) => `<th scope="col" ${at(col, k)}>${inline(col.name)}</th>`).join('') + '</tr></thead><tbody>' +
     rows.map(row => `<tr${row.strong ? ' data-strong' : ''}>${row.map((value, k) => `<td ${at(table.cols[k], k)}>${value === null ? NULL : `<span>${inline(value)}</span>`}</td>`).join('')}</tr>`).join('') +
