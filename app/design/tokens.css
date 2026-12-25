@@ -38,6 +38,7 @@
   --pad: clamp(1.15rem, 3vw, 2.3rem);
   --radius-control: .55rem;
   --radius: .9rem;
+  --radius-card: 1.25rem;
   --radius-pill: 2rem;
   --shell-width: 72rem;
   --article-width: 43rem;
@@ -45,11 +46,12 @@
   --auth-width: 57rem;
   --control-height: 44px;
   --touch-height: 48px;
-  /* 선과 눌림, 작은 글자: 작업공간과 공개 글이 같이 쓴다 */
+  /* 선과 눌림, 팝업 뒤, 작은 글자: 작업공간과 공개 글이 같이 쓴다 */
   --line: color-mix(in srgb, var(--quiet) 24%, transparent);
   --edge: color-mix(in srgb, var(--quiet) 36%, transparent);
   --active-surface: color-mix(in srgb, var(--panel), var(--accent) 12%);
   --shadow-pop: 0 .45rem 1.5rem #0005;
+  --scrim: #0009;
   --type-small: .85rem;
   --type-label: .78rem;
 }

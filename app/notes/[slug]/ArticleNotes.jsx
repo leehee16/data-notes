@@ -4,6 +4,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {findQuote,stackCards,stamp} from '../../../admin/features/editor/comment-logic.js';
 import {wrapText} from '../../../admin/features/editor/mark-text.js';
+import {mountBlocks} from '../../../admin/features/editor/blocks-view.js';
+import {popup} from '../../design/popup.js';
 
 function Note({note,quote=false}) {
   return <article className="note-card" data-comment={note.id}>
@@ -19,6 +21,7 @@ export default function ArticleNotes({paragraphs}) {
   const cards=paragraphs.flatMap((p,i)=>p.question===null?p.notes.map(note=>({note,i})):[]);
 
   useEffect(()=>{
+    mountBlocks(root.current,popup);
     const rows=[...root.current.querySelectorAll('.reader-para')];
     for(const {note,i} of cards){
       const text=rows[i].querySelector('.reader-para-text');
