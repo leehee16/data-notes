@@ -33,7 +33,7 @@ export function connect({products = [], lines = [], things = []} = {}) {
     products:[...productById.values()],
     things:things.map(thing => {
       const own = newestFirst(thing.lines.filter(l => lineById.has(l.id)).map(l => ({...lineById.get(l.id), unit:l.unit, of:l.of})));
-      return {...thing, lines:own, product:productById.get(own[0]?.product) ?? null};
+      return {...thing, lines:own, product:productById.get(thing.product) ?? null}; // 직접 등록한 물건은 산 기록이 없다
     }).sort((a, b) => String(a.lines[0]?.id).localeCompare(String(b.lines[0]?.id)) || (a.lines[0]?.unit ?? 0) - (b.lines[0]?.unit ?? 0)), // 한 번에 산 것은 첫째부터
   };
 }
@@ -42,7 +42,7 @@ export function connect({products = [], lines = [], things = []} = {}) {
 export function thingTab(thing) {
   if (thing.product?.kind === CONSUMABLE || thing.product?.kind === NOT_THING) return null;
   if (thing.ownership) return thing.ownership === OWNERSHIP.have ? 'have' : 'gone';
-  return thing.product && thing.product.kind == null ? null : 'pending';
+  return thing.product?.kind == null && thing.product?.lines.length ? null : 'pending';
 }
 // 제품째로 보이는 탭: 구분을 아직 모르면 후보, 물건이 아니면 인식하지 않음.
 export function productTab(product) {
