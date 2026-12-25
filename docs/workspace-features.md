@@ -62,7 +62,7 @@
 | 체크 칸 | `.ui-toggle[aria-pressed]` (기록 잔디 `trackChip`) |
 | 이전·오늘·다음 | `.ui-pager` / `pager()` |
 | 버튼 | `.button`(44px), `.button-small`(36px, 손가락 화면은 44px) / `button(글, {primary, small, submit, onClick})`, `iconButton(이름, 그림)` |
-| 팝업 | `design/popup.js` `popup({title, wide, changed, onSubmit, onClose})`. 제목과 X / `body` / `foot`(지우기는 `ui-popup-start`로 왼쪽 끝, 취소, 저장은 오른쪽 끝). 폭은 고치기 30rem, 자세히 보기(`wide`) 44rem. 휴대폰에서는 아래에서 올라온다. X·Esc·바깥 누르기로 닫히고, 쓰던 내용이 있으면 버튼 줄에서 한 번 묻는다 |
+| 팝업 | `design/popup.js` `popup({title, wide, changed, onSubmit, onClose})`, 모양은 `popup.css`(공개 글도 같이 쓴다). 제목과 X / `body` / `foot`(지우기는 `ui-popup-start`로 왼쪽 끝, 취소, 저장은 오른쪽 끝). 폭은 고치기 30rem, 자세히 보기(`wide`) 44rem. 휴대폰에서는 아래에서 올라온다. X·Esc·바깥 누르기로 닫히고, 쓰던 내용이 있으면 버튼 줄에서 한 번 묻는다 |
 | 되묻기 | 팝업 안에서는 `box.ask(물음, 버튼)`(같은 창의 버튼 줄), 열린 창이 없으면 `ask(물음, 버튼)`. 브라우저 `confirm()`은 쓰지 않는다 |
 | 이름 붙은 입력칸·고르기 | `field(이름, 칸)`, `pick([[값, 글]])`. 칸 여럿과 버튼 한 줄은 `.ui-form-row` |
 | 이름표 | `design/tip.js` `tip(버튼, 글)`. `iconButton`·`addButton`·새로고침에는 저절로 붙는다 |

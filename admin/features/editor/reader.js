@@ -4,6 +4,7 @@ import { button, el } from '../../design/ui.js';
 import { ask, popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { createMarkdown } from './markdown.js';
+import { mountBlocks } from './blocks-view.js';
 import { wrapText } from './mark-text.js';
 import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
 
@@ -73,6 +74,7 @@ export function mountReader(client, owner, {onBack}) {
   // ---- 문단과 밑줄
   function paint(place) {
     place.text.innerHTML = markdown.render(place.content, env);
+    mountBlocks(place.text, popup);
     for (const link of place.text.querySelectorAll('a')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
     const words = place.text.textContent;
     const mark = (anchor, id) => {
@@ -283,9 +285,11 @@ export function mountReader(client, owner, {onBack}) {
     if (place.text.contains(range.endContainer)) inside.setEnd(range.endContainer, range.endOffset);
     const end = inside.toString().length;
     inside.setEnd(range.startContainer, range.startOffset);
+    // 표나 그림(글 속 요소) 안의 글자는 본문에 그대로 있지 않아서 문구 대신 요소 전체에 남긴다.
+    const block = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentNode).closest('.blk');
     const anchor = anchorAt(place.text.textContent, inside.toString().length, end);
     if (!anchor) { hidePicker(); return; }
-    picked = {place, anchor};
+    picked = {place, anchor:block ? null : anchor};
     const rects = range.getClientRects(), last = rects[rects.length - 1], base = element.getBoundingClientRect();
     if (!last) { hidePicker(); return; }
     picker.hidden = false;

@@ -2,8 +2,9 @@ import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
 import { mountReader } from './reader.js';
 import { createMarkdown } from './markdown.js';
+import { mountBlocks } from './blocks-view.js';
 import {createNotice} from '../../design/notice.js';
-import {ask} from '../../design/popup.js';
+import {ask, popup} from '../../design/popup.js';
 import {button} from '../../design/ui.js';
 
 // head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다.
@@ -15,6 +16,10 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   let current, manager, back, reader;
   let dirty = false;
   const markdown = createMarkdown();
+  function preview(body) {
+    element('preview').innerHTML = markdown.render(body);
+    mountBlocks(element('preview'), popup);
+  }
   let markdownControl, markdownLoading;
   async function enhanceMarkdown() {
     if (!owner || !current) return;
@@ -49,7 +54,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     current = row;
     for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
     editor.elements.tags.value = (row.topics ?? []).join(', ');
-    element('preview').innerHTML = markdown.render(row.body);
+    preview(row.body);
     setDirty(false);
     editor.hidden = false;
     if (editor.isConnected) editor.elements.title.focus();
@@ -74,7 +79,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       if (nextDirty) notice.info('저장하지 않은 내용이 있어요.'); else notice.clear('info');
     }
     setDirty(nextDirty);
-    element('preview').innerHTML = markdown.render(inputs.body.value);
+    preview(inputs.body.value);
   };
   element('fresh').onclick = async () => {
     if (await canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category: '', body: '', revision: 0 });

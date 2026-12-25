@@ -1,0 +1,155 @@
+/* 글에 넣는 요소(콜아웃·구조·쿼리·표·그래프·숫자). 편집 미리보기, 글 읽기, 공개 글이 같이 쓴다. theme.css가 불러온다.
+   그리는 규칙은 admin/features/editor/blocks.js. 배경을 깔지 않아 카드 안에서도 바탕 위에서도 같다. */
+:root {
+  --blk-surface:var(--bg); /* 옆으로 미는 표의 붙박이 열과 그래프 점 둘레가 쓰는 바탕 */
+  --blk-shade-1:var(--ink);
+  --blk-shade-2:var(--quiet);
+  --blk-shade-3:color-mix(in srgb, var(--quiet) 66%, var(--bg));
+  --blk-shade-4:color-mix(in srgb, var(--quiet) 42%, var(--bg));
+}
+:is(.ui-card, .ui-popup, .markdown-compose-preview) { --blk-surface:var(--panel); }
+
+.blk { margin:1.8rem 0; font-size:var(--type-body); line-height:1.5; }
+.blk figcaption { margin:0 0 .6rem; font-weight:650; line-height:1.45; text-wrap:pretty; }
+.blk-foot { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.4rem; margin-top:.65rem; }
+.blk-none, .blk .blk-none { margin:0; padding:1.1rem 0; color:var(--quiet); font-size:var(--type-small); }
+.blk-null { color:var(--blk-shade-3); font:var(--type-label) var(--mono); letter-spacing:.02em; }
+.blk code, .blk-call code, .blk-popup code { padding:.1em .35em; border-radius:.3rem; background:var(--field); font:.88em var(--mono); }
+.blk-mono { font-family:var(--mono); }
+/* 글 관리에서만 보이는 알림: 무엇을 잘못 적었는지 */
+.blk-hint { margin:-1rem 0 1.8rem; color:var(--warn); font-size:var(--type-small); line-height:1.5; }
+
+/* 콜아웃: 요점은 위아래 선과 제목 글꼴, 참고는 옅은 바탕, 주의만 색을 쓴다 */
+.blk-call { margin:1.8rem 0; font-size:var(--type-body); line-height:1.75; }
+.blk-call[data-call="key"] { padding:1.15rem 0 1.25rem; border-block:1px solid var(--quiet); font:600 1.32rem/1.55 var(--display); letter-spacing:-.035em; text-wrap:pretty; }
+.blk-call:is([data-call="note"], [data-call="warn"]) { padding:.95rem 1.1rem 1.05rem; border-radius:var(--radius-control); }
+.blk-call[data-call="note"] { background:var(--field); }
+.blk-call[data-call="note"] code { background:var(--hover); }
+.blk-call[data-call="warn"] { border:1px solid color-mix(in srgb, var(--warn) 55%, transparent); }
+.blk-call .blk-call-title { display:flex; align-items:center; gap:.45rem; margin:0 0 .3rem; font-size:var(--type-small); font-weight:650; line-height:1.5; }
+.blk-call-title > svg { flex:none; }
+.blk-call[data-call="warn"] > .blk-call-title { color:var(--warn); }
+.blk-call-text > :first-child { margin-top:0; }
+.blk-call-text > :last-child { margin-bottom:0; }
+.blk-call-text :is(p, ul, ol) { margin:0 0 .7rem; }
+.blk-call-text :is(ul, ol) { padding-inline-start:1.25rem; }
+
+/* 표 */
+.blk-scroll { overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--hover) transparent; }
+.blk-scroll[data-more] { -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 2.6rem), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 2.6rem), transparent); }
+.blk-scroll .blk-table { display:table; width:100%; border-collapse:separate; border-spacing:0; font-size:.95rem; line-height:1.45; }
+.blk-scroll .blk-table :is(th, td) { padding:.55rem 1.2rem .55rem 0; border-bottom:1px solid var(--line); text-align:start; vertical-align:top; font-variant-numeric:tabular-nums; }
+.blk-scroll .blk-table th { border-top:1px solid var(--quiet); color:var(--quiet); font-size:var(--type-small); font-weight:500; white-space:nowrap; }
+.blk-scroll .blk-table th:first-child { min-width:min(var(--blk-first), 34vw); }
+.blk-scroll .blk-table :is(th, td):last-child { padding-inline-end:0; }
+.blk-scroll .blk-table .blk-num { text-align:end; }
+.blk-table td:is(.blk-num, .blk-fix, .blk-word) { white-space:nowrap; }
+.blk-table td.blk-word:first-child { white-space:normal; }
+.blk-table td > span:not(.blk-null) { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
+.blk-table td.blk-long > span { min-width:min(11rem, 44vw); }
+.blk-table tr[data-strong] > td { font-weight:650; }
+.blk-table td b { font-weight:650; }
+.blk-scroll[data-wide] .blk-table :is(th, td):first-child { position:sticky; left:0; z-index:1; max-width:38vw; background:var(--blk-surface); }
+.blk-table tr[tabindex] { cursor:pointer; }
+.blk-scroll .blk-table tr[tabindex]:hover > td { background:var(--active-surface); }
+/* 한 줄짜리 표와 줄 하나 자세히 보기: 이름과 값을 세로로 */
+.blk-record { margin:0; border-top:1px solid var(--quiet); }
+.blk-record > div { display:grid; grid-template-columns:minmax(5.5rem, 30%) minmax(0, 1fr); gap:1rem; padding:.55rem 0; border-bottom:1px solid var(--line); }
+.blk-record dt { color:var(--quiet); font-size:var(--type-small); line-height:1.65; }
+.blk-record dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+
+/* 쿼리 */
+.blk .blk-sql, .blk-popup .blk-sql { margin:0; padding:.9rem 1rem; overflow-x:auto; border-radius:var(--radius-control); background:var(--field); color:color-mix(in srgb, var(--ink) 80%, var(--field)); font:var(--type-small)/1.65 var(--mono); tab-size:2; }
+.blk-sql + :is(.blk-scroll, .blk-record) { margin-top:1rem; }
+.blk-sql b { color:var(--accent); font-weight:650; }
+.blk-sql i { color:var(--quiet); font-style:normal; }
+
+/* 구조: 작업공간 'DB 구조' 화면과 같은 모양. 칸의 줄 높이와 여백은 schema/erd-layout.js의 계산과 같아야 선이 맞는다 */
+.blk .blk-entity { margin:0 0 .6rem; color:var(--quiet); font-size:var(--type-small); }
+.blk-entity > b { margin-inline-end:.4rem; color:var(--ink); font:650 var(--type-body) var(--mono); }
+.blk .blk-columns, .blk-popup .blk-columns { margin:0; padding:0; list-style:none; }
+.blk > .blk-columns { border-top:1px solid var(--quiet); }
+.blk-columns > li { display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem 1rem; padding:.6rem 0; border-bottom:1px solid var(--line); }
+.blk-popup .blk-columns > li:last-child { border:0; }
+.blk-column { flex:1 1 0; display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; min-width:0; overflow-wrap:anywhere; font:600 .9rem/1.4 var(--mono); }
+.blk-tag { padding:.05rem .45rem; border:1px solid var(--edge); border-radius:var(--radius-pill); color:var(--quiet); font:500 var(--type-label)/1.4 var(--sans); }
+.blk-type { color:var(--quiet); font:var(--type-label)/1.4 var(--mono); }
+.blk .blk-columns p, .blk-popup :is(.blk-columns p, .blk-note) { flex:0 0 100%; margin:0; color:var(--quiet); font-size:var(--type-small); line-height:1.55; }
+.blk-erd { overflow-x:auto; padding:4px 1px 6px; scrollbar-width:thin; }
+.blk-board { position:relative; margin-inline:auto; }
+.blk-board > svg { position:absolute; inset:0; overflow:visible; }
+.blk-board path { fill:none; stroke:var(--quiet); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.blk-node { position:absolute; box-sizing:border-box; display:block; padding:7px 12px 0; overflow:hidden; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
+.blk-node:hover, .blk-lonely-table:hover { background:var(--hover); }
+.blk-node > span { display:block; }
+.blk-node-place { height:16px; color:var(--quiet); font-size:var(--type-label); line-height:16px; }
+.blk-node-name { height:18px; font:650 var(--type-small)/18px var(--mono); white-space:nowrap; }
+.blk-node-rows { margin:5px -12px 0; padding:4px 12px 0; border-top:1px solid var(--edge); }
+.blk-node-row { display:flex; justify-content:space-between; gap:.5rem; height:22px; font:var(--type-label)/22px var(--mono); white-space:nowrap; }
+.blk-node-row > :last-child { color:var(--quiet); }
+.blk-node[data-alone] { padding-top:15px; }
+.blk-node[data-alone] > .blk-node-rows { margin-top:13px; }
+[data-compact] > .blk-node { padding:6px 3px 0; text-align:center; }
+[data-compact] > .blk-node[data-alone] { padding-top:13px; }
+[data-compact] .blk-node-place { height:14px; line-height:14px; }
+[data-compact] .blk-node-name { height:16px; font-size:var(--type-label); line-height:16px; }
+.blk-lonely { display:grid; gap:.4rem; }
+.blk-board + .blk-lonely { margin-top:.8rem; }
+.blk-lonely-table { display:grid; gap:.1rem; min-height:44px; align-content:center; padding:.5rem .75rem; border:0; border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
+.blk-lonely-table > b { font:600 var(--type-small)/1.4 var(--mono); overflow-wrap:anywhere; }
+.blk-lonely-table > span { color:var(--quiet); font-size:var(--type-small); }
+
+/* 그래프 */
+.blk-read { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem 1rem; margin-bottom:.5rem; color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
+.blk-read > span { white-space:nowrap; }
+.blk-read b { color:var(--ink); font-weight:650; }
+.blk-read i { display:inline-block; width:.8rem; height:.2rem; margin-inline-end:.35rem; border-radius:1rem; vertical-align:.22em; }
+.blk-plot { display:block; width:100%; height:220px; overflow:visible; touch-action:pan-y; cursor:crosshair; }
+.blk-plot text { fill:var(--quiet); font:12px var(--sans); font-variant-numeric:tabular-nums; }
+.blk-plot path { fill:none; }
+.blk-axis { stroke:var(--line); }
+.blk-axis[data-zero] { stroke:var(--edge); }
+.blk-cursor { stroke:var(--quiet); }
+.blk-line { stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.blk-line[data-strong] { stroke-width:2.75; }
+.blk-dot { stroke:var(--blk-surface); stroke-width:2; }
+.blk-bars { display:grid; gap:.7rem; }
+.blk-bar-row { display:grid; grid-template-columns:minmax(0, var(--blk-label)) minmax(0, 1fr); align-items:center; gap:.8rem; font-size:.95rem; line-height:1.3; }
+.blk-bar-row > span { overflow-wrap:anywhere; }
+.blk-bar-row > div { display:grid; gap:2px; }
+.blk-bar { position:relative; display:flex; align-items:center; height:18px; font-size:var(--type-small); font-variant-numeric:tabular-nums; }
+.blk-bar > i { flex:none; height:14px; border-radius:0 4px 4px 0; background:color-mix(in srgb, var(--ink) 74%, var(--bg)); }
+.blk-bar[data-minus] > i { border-radius:4px 0 0 4px; }
+.blk-bar > s { position:absolute; inset-block:-3px; width:1px; background:var(--edge); }
+.blk-bar > span { padding-inline:.45rem; white-space:nowrap; }
+.blk-bars[data-strong] > .blk-bar-row:not([data-strong]) { color:var(--quiet); }
+.blk-bars[data-strong] > .blk-bar-row:not([data-strong]) i { opacity:.55; }
+.blk-bar-row[data-strong] { font-weight:650; }
+.blk-bar-row[data-strong] .blk-bar:only-child > i { background:var(--accent); }
+
+/* 숫자 */
+.blk-numbers { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap:1.3rem 1.6rem; }
+.blk-numbers > div { display:grid; align-content:start; gap:.15rem; min-width:0; }
+.blk-numbers strong { overflow-wrap:anywhere; font-size:1.95rem; font-weight:700; line-height:1.2; letter-spacing:-.03em; }
+.blk-numbers[data-one] strong { font-size:clamp(2.6rem, 12vw, 3.6rem); line-height:1.1; }
+.blk-numbers span { font-size:.95rem; font-weight:650; line-height:1.45; }
+.blk-numbers small { color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
+
+/* 팝업 속 표: 창이 스크롤하고 제목 줄과 첫 열은 남는다 */
+.ui-popup.blk-popup .ui-popup-body { overflow:auto; }
+.blk-popup .blk-scroll { overflow:visible; }
+.blk-popup .blk-table thead th { position:sticky; top:-.4rem; z-index:2; border-top:0; background:var(--panel); }
+.blk-popup .blk-scroll[data-wide] .blk-table thead th:first-child { z-index:3; }
+.blk-popup .blk-record { border-top:0; }
+.blk-popup .blk-record > div:last-child { border:0; }
+
+/* 글 읽기: 오른쪽 위 코멘트 버튼 자리는 제목 줄에서만 비운다 */
+.reader-para:has(.blk) { padding-inline-end:0; }
+.reader-para:has(.blk) figcaption { padding-inline-end:2.4rem; }
+.reader-para-text > :is(.blk, .blk-call) { margin-block:.6rem 1.8rem; }
+@container reader (max-width:46rem) { .reader-card:not(.reader-public) .reader-para:has(.blk:not(:has(> figcaption))) { padding-top:1.9rem; } }
+
+@media (max-width:40rem) {
+  .blk-erd { margin-inline:-.6rem; }
+  .blk-scroll .blk-table :is(th, td) { padding-inline-end:.9rem; }
+}
