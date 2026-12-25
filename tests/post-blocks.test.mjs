@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import MarkdownIt from 'markdown-it';
 import { applyRules } from '../admin/features/editor/markdown-rules.js';
-import { blockLabel, drawLine, readQuery, readSchema, readTable } from '../admin/features/editor/blocks.js';
+import katex from 'katex';
+import { blockLabel, drawLine, fitErd, hasMath, plainWords, readChart, readQuery, readSchema, readTable, useTex } from '../admin/features/editor/blocks.js';
 import { blockList, insertion, placeFor } from '../admin/features/editor/block-list.js';
 import { brief } from '../admin/features/editor/comment-logic.js';
 
@@ -39,7 +40,7 @@ test('줄이 많으면 여덟 줄만, 한 줄이면 세로로, 0줄이면 제목
 });
 
 test('본문의 HTML과 나쁜 주소는 글자로만 남는다', () => {
-  for (const kind of ['key', 'note', 'warn', 'table', 'chart', 'number', 'query', 'schema']) {
+  for (const kind of ['key', 'note', 'warn', 'table', 'chart', 'number', 'query', 'schema', 'math']) {
     const html = open.render(fence(kind + ' <img src=x onerror=1>', '| <script>a</script> | [x](javascript:alert(1)) |\n| "><b>1</b> | 2 |'));
     assert.doesNotMatch(html, /<img|<script|href="javascript|"><b>1/, kind);
   }
@@ -85,7 +86,7 @@ test('잘못 적은 곳은 글 관리에서만 알린다', () => {
   assert.match(write.render(wrong), /<pre>[\s\S]*모르는 이름이에요: tabel\. table를 쓰려던 건가요\?/);
   assert.doesNotMatch(open.render(wrong), /blk-hint/);
   for (const code of ['sql', 'js', 'python', 'constructor', '']) assert.doesNotMatch(write.render(fence(code, 'x')), /blk/, code);
-  for (const kind of ['key', 'schema', 'query', 'table', 'chart', 'number']) assert.match(write.render('```' + kind + '\n```'), /blk-hint/, kind);
+  for (const kind of ['key', 'schema', 'query', 'table', 'chart', 'number', 'math']) assert.match(write.render('```' + kind + '\n```'), /blk-hint/, kind);
 });
 
 test('골라 넣기: 앞뒤로 한 줄씩 비우고, 넣은 예시가 골라진다', () => {
@@ -113,4 +114,62 @@ test('상자 안에서 고르면 그 상자 다음에 넣는다', () => {
   assert.deepEqual(placeFor(doc, doc.length - 1, doc.length), {from:doc.length - 1, to:doc.length});
   assert.deepEqual(placeFor(doc, 0, doc.length), {from:3, to:3}); // 상자를 걸쳐 골랐으면 글을 지우지 않는다
   assert.deepEqual(placeFor('```key\n안 닫음', 9, 9), {from:11, to:11});
+});
+
+// 표 n개를 이어서 만든 구조. next(i): i번째 표가 가리키는 표의 번호들
+const linked = (n, next) => readSchema(Array.from({length:n}, (_, i) => `t_${i}: 뜻 ${i}\n- id bigint pk` + next(i).map((to, k) => `\n- c${k} bigint > t_${to}.id`).join('')).join('\n'));
+const shapes = {
+  '네 단계':linked(4, i => i ? [i - 1] : []), '열두 단계':linked(12, i => i ? [i - 1] : []), '하나를 아홉이':linked(10, i => i ? [0] : []),
+  '모두 앞의 표를':linked(9, i => Array.from({length:i}, (_, k) => k)), '돌고 돈다':linked(6, i => [(i + 1) % 6]), '자기를':linked(5, i => i ? [i - 1, i] : [0]),
+  '이어짐 없음':linked(3, () => []), '따로 두 무리':linked(8, i => i % 4 ? [i - 1] : []), '넓고 깊게':linked(30, i => i ? [Math.floor((i - 1) / 3)] : []),
+};
+
+test('구조 그림은 어떤 이어짐이든 폭을 넘지 않고, 칸끼리 겹치지 않는다', () => {
+  for (const [name, {tables, links}] of Object.entries(shapes)) for (const width of [300, 341, 520, 680, 1000]) {
+    const plan = fitErd(tables, links, width);
+    assert.ok(plan.width <= width, `${name} ${width}: ${plan.width}`);
+    for (const node of plan.nodes) assert.ok(node.x >= 0 && node.x + node.w <= plan.width + .5 && node.y + node.h <= plan.height + .5, `${name} ${width} ${node.id}`);
+    for (const [i, a] of plan.nodes.entries()) for (const b of plan.nodes.slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${name} ${width} ${a.id} ${b.id}`);
+    if (plan.rows) for (const {d} of plan.edges) assert.doesNotMatch(d, /-\d|NaN/, `${name} ${width}`);
+    assert.equal(plan.nodes.length, name === '이어짐 없음' ? 0 : tables.length);
+  }
+  assert.ok(!fitErd(...Object.values(linked(2, i => i ? [0] : [])).slice(0, 2), 341).rows, '들어가면 옆으로 펼친 그림 그대로');
+});
+
+test('그래프: x: number는 실제 거리, x: log는 같은 배수가 같은 거리', () => {
+  const at = (x, rows) => { const {table, axis} = readChart(`x: ${x}\n| 양 | 값 |\n` + rows.map((v, i) => `| ${v} | ${i} |`).join('\n')); return drawLine(table, 400, null, axis).xs; };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} ${b}`);
+  const even = at('number', ['0', '10', '40']);
+  near((even[2] - even[1]) / (even[1] - even[0]), 3);
+  const log = at('log', ['0.01%', '0.1%', '10%']);
+  near((log[2] - log[1]) / (log[1] - log[0]), 2);
+  assert.deepEqual(at('number', ['40', '0', '10']), even, '적은 차례와 상관없이 작은 것부터');
+  const html = open.render(fence('chart', 'x: log\n| 비율 | 값 |\n| 0.01% | 1 |\n| 1% | 5 |\n| 30% | 9 |'));
+  assert.match(html, />0\.01%<[\s\S]*>0\.1%<[\s\S]*>1%<[\s\S]*>10%<[\s\S]*가로축: 비율 · 로그 눈금/);
+  assert.doesNotMatch(html, /NaN|Infinity|undefined/);
+  assert.doesNotMatch(open.render(fence('chart', 'x: number\n| 비율 | 값 |\n| 1 | 1 |\n| 2 | 5 |')), /로그/);
+});
+
+test('그래프: x:를 안 쓰면 전과 같고, 못 쓰는 x:는 알려 준다', () => {
+  assert.match(open.render(fence('chart', '| 층 | 수 |\n| 1 | 3 |\n| 2 | 5 |')), /blk-bars/);
+  assert.match(write.render(fence('chart', 'x: 로그\n| 층 | 수 |\n| 1 | 3 |\n| 2 | 5 |')), /blk-bars[\s\S]*number나 log를/);
+  assert.match(write.render(fence('chart', 'x: number\n| 층 | 수 |\n| 지하 | 3 |\n| 2 | 5 |')), /blk-bars[\s\S]*숫자가 아닌 칸/);
+  assert.match(write.render(fence('chart', 'x: log\n| 층 | 수 |\n| 0 | 3 |\n| 2 | 5 |')), /blk-plot[\s\S]*0보다 큰 숫자/);
+});
+
+test('수식: 그리는 코드가 오기 전에는 글자 그대로, 온 뒤에는 식으로, 틀리면 다시 글자로', () => {
+  useTex(null);
+  assert.match(write.render(fence('math 제목', 'a < b')), /<figure data-wait="edit" class="blk" data-blk="math"[\s\S]*<pre class="blk-tex-raw">a &lt; b<\/pre>/);
+  useTex(katex);
+  const html = open.render(fence('math', '확률 = 1 - (1 - p)^n + 5%\n\nx_가 = \\text{이미 감싼 글}'));
+  assert.equal(count(html, 'class="blk-tex"'), 2);
+  assert.doesNotMatch(html, /data-wait|blk-tex-raw/);
+  assert.ok(count(html, 'katex-base') > 4, '= 와 + 뒤에서 줄을 바꿀 수 있게 나뉜다');
+  const wrong = fence('math', 'x = 1\n\n\\frac{1');
+  assert.match(open.render(wrong), /class="blk-tex"[\s\S]*<pre class="blk-tex-raw">\\frac\{1<\/pre>/);
+  assert.doesNotMatch(open.render(wrong), /blk-hint/);
+  assert.match(write.render(wrong), /2째 식을 읽지 못해/);
+  assert.equal(plainWords('a% + 읽은 쪽 = \\text{쓴 쪽} \\%'), 'a\\% + \\text{읽은 쪽} = \\text{쓴 쪽} \\%');
+  assert.doesNotMatch(open.render(fence('math', '\\href{javascript:alert(1)}{x} \\includegraphics{https://e.test/a.png}')), /<a |<img/);
+  assert.ok(hasMath('```math 제목\nx\n```') && !hasMath('```mathematica\nx\n```') && !hasMath('math'));
 });

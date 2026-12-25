@@ -22,6 +22,7 @@ export default async function Article({params}){
     .filter(([post]) => post);
   return (
     <Shell>
+      {body.math && <link rel="stylesheet" href="/admin-assets/vendor/katex/katex.css" precedence="default"/>}
       <article className={body.withNotes ? 'reading reading-wide' : 'reading'}>
         <p className={styles.meta}>
           <small>{p.category && p.category + ' · '}<time dateTime={p.date}>{p.date}</time>{body.writer && ' · ' + body.writer}</small>

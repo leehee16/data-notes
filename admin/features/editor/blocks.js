@@ -1,10 +1,11 @@
 // 글에 넣는 요소: 본문 글자 → HTML. DOM을 쓰지 않아 편집 미리보기·글 읽기(브라우저)와 공개 글(서버)이 같이 쓴다.
 // 어떤 데이터인지는 모르고 열·줄·종류만 본다. 모양은 app/design/blocks.css, 누르는 동작은 blocks-view.js.
-//   ```종류 제목          종류: key·note·warn(콜아웃), schema·query(DB), table·chart·number(데이터)
+//   ```종류 제목          종류: key·note·warn(콜아웃), schema·query(DB), table·chart·number(데이터), math(수식)
 //   내용
 //   ```
 // 이미 공개한 글도 글자로 저장돼 있다. 문법은 더하기만 하고 뜻을 바꾸지 않는다.
-import { layoutErd } from '../schema/erd-layout.js';
+import { COMPACT_BELOW, layoutErd } from '../schema/erd-layout.js';
+import { layoutRows } from './erd-rows.js';
 
 export const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
 // 칸과 제목에 쓰는 짧은 글: 코드, 굵게, 링크만
@@ -129,15 +130,40 @@ export const columnList = (columns, links = false) => `<ul class="blk-columns">$
     `<span class="blk-type">${esc(column.type)}${column.empty ? ' · 비어도 됨' : ''}</span>${note ? `<p>${note}</p>` : ''}</li>`;
 }).join('')}</ul>`;
 
+// 가리킴이 가장 길게 몇 표를 지나는지. 돌고 도는 곳에서는 멈춘다.
+function chain(links) {
+  const next = new Map(), seen = new Map();
+  for (const {from, to} of links) if (from !== to) next.set(from, [...(next.get(from) ?? []), to]);
+  const walk = id => {
+    if (seen.has(id)) return seen.get(id);
+    seen.set(id, 0);
+    const value = 1 + Math.max(0, ...(next.get(id) ?? []).map(walk));
+    seen.set(id, value);
+    return value;
+  };
+  return Math.max(0, ...links.map(link => walk(link.from)));
+}
+// 폭에 들어가는 그림을 고른다: 옆으로 펼친 그림, 칸을 줄인 그림, 그래도 넘치면 한 줄에 하나씩. 옆으로 밀 일이 없다.
+// 자리 계산이 무거워서, 넘칠 것이 뻔하거나 너무 얽힌 구조는 펼쳐 보지 않는다.
+export function fitErd(tables, links, width) {
+  const steps = chain(links), busy = links.length > 60;
+  for (const [at, box, gap] of [[width, width < COMPACT_BELOW ? 92 : 168, width < COMPACT_BELOW ? 16 : 56], [COMPACT_BELOW - 1, 92, 16]]) {
+    if (busy || at > width || steps * box + (steps - 1) * gap > width) continue;
+    const plan = layoutErd(tables, links, at);
+    if (plan.width <= width) return plan;
+  }
+  return layoutRows(tables, links, Math.min(width, 520));
+}
 // 폭에 맞춘 ERD. 서버는 휴대폰 폭으로 그려 두고, 화면에서 실제 폭으로 다시 그린다.
 export function drawErd({tables, links}, width) {
-  const plan = layoutErd(tables, links, width), shown = new Set(plan.nodes.map(node => node.id));
+  const plan = fitErd(tables, links, width), shown = new Set(plan.nodes.map(node => node.id));
   const button = (id, attributes, html) => `<button type="button" data-entity="${esc(id)}" ${attributes}>${html}</button>`;
-  const nodes = plan.nodes.map(({id, table, x, y, w, h, lines, rows}) => button(id, `class="blk-node"${table.schema ? '' : ' data-alone'} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"`,
+  const nodes = plan.nodes.map(({id, table, x, y, w, h, lines, rows = [], note}) => button(id, `class="blk-node"${table.schema ? '' : ' data-alone'} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"`,
     (table.schema ? `<span class="blk-node-place">${esc(table.schema)}</span>` : '') + lines.map(line => `<span class="blk-node-name">${esc(line)}</span>`).join('') +
+    (note ? `<span class="blk-node-note" style="-webkit-line-clamp:${note}">${inline(table.note)}</span>` : '') +
     (rows.length ? `<span class="blk-node-rows">${rows.map(row => `<span class="blk-node-row"><span>${esc(row.name)}</span><span>${row.pk ? 'PK' : 'FK'}</span></span>`).join('')}</span>` : '')));
   const lonely = tables.filter(table => !shown.has(table.id));
-  return (nodes.length ? `<div class="blk-board"${plan.compact ? ' data-compact' : ''} style="width:${plan.width}px;height:${plan.height}px"><svg width="${plan.width}" height="${plan.height}" aria-hidden="true">` +
+  return (nodes.length ? `<div class="blk-board"${plan.compact ? ' data-compact' : ''}${plan.rows ? ' data-rows' : ''} style="width:${plan.width}px;height:${plan.height}px"><svg width="${plan.width}" height="${plan.height}" aria-hidden="true">` +
     plan.edges.map(edge => `<path d="${edge.d}"/>` + (edge.ends ? `<path d="${edge.ends}"/>` : '')).join('') + `</svg>${nodes.join('')}</div>` : '') +
     (lonely.length ? `<div class="blk-lonely">${lonely.map(table => button(table.id, 'class="blk-lonely-table"', `<b>${esc(table.id)}</b>${table.note ? `<span>${inline(table.note)}</span>` : ''}`)).join('')}</div>` : '');
 }
@@ -150,6 +176,18 @@ function schema(title, text) {
 }
 
 // ---- 그래프: 표와 똑같이 적는다. 첫 열이 날짜나 시각이면 선, 아니면 막대. 굵은 열이나 줄이 강조된다.
+// 표 위에 한 줄로 가로축을 정할 수 있다. x: number 첫 열의 숫자를 실제 거리대로 놓은 선 / x: log 같은 배수를 같은 거리로 놓은 선
+export function readChart(text) {
+  const lines = text.split('\n'), first = lines.findIndex(line => line.trim()), wanted = /^\s*x\s*:\s*([^|]*?)\s*$/i.exec(lines[first] ?? '')?.[1].toLowerCase();
+  if (wanted === undefined) return {table:readTable(text), axis:null, bad:[]};
+  const table = readTable(lines.slice(first + 1).join('\n')), values = table.rows.map(row => numberOf(strong(row[0]) ?? row[0])), bad = [];
+  let axis = ['number', 'log'].includes(wanted) ? wanted : null;
+  if (!axis) bad.push('x: 뒤에는 number나 log를 적어요.');
+  else if (values.includes(null)) { axis = null; bad.push('가로축이 될 첫 열에 숫자가 아닌 칸이 있어요.'); }
+  else if (axis === 'log' && values.some(value => value <= 0)) { axis = 'number'; bad.push('log에는 0보다 큰 숫자만 쓸 수 있어서 실제 거리대로 그렸어요.'); }
+  if (axis && new Set(values).size < 2) axis = null;
+  return {table, axis, bad};
+}
 export const seriesOf = table => table.cols.map((col, k) => ({...col, k})).filter(col => col.k && col.kind === 'number');
 const shade = (series, i) => {
   const strongest = series.some(item => item.strong);
@@ -160,13 +198,35 @@ const shade = (series, i) => {
 const key = (series, i) => `<i style="background:${shade(series, i)}"></i>`;
 
 const nice = x => { const p = 10 ** Math.floor(Math.log10(x)), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
-const short = v => { const a = Math.abs(v); return a >= 1e8 ? +(v / 1e8).toFixed(1) + '억' : a >= 1e4 ? +(v / 1e4).toFixed(1) + '만' : (+v.toFixed(6)).toLocaleString('en-US'); };
+const short = v => { const a = Math.abs(v); return a && a < 1e-5 ? v.toExponential(0) : a >= 1e8 ? +(v / 1e8).toFixed(1) + '억' : a >= 1e4 ? +(v / 1e4).toFixed(1) + '만' : (+v.toFixed(6)).toLocaleString('en-US'); };
 const day = value => { const [y, m = 1, d = 1] = value.split(/[-./]/).map(Number); return Date.UTC(y, m - 1, d); };
 const LINE_HEIGHT = 220;
 
+// 숫자 가로축: 값의 자리와 눈금. log는 열 배마다, 폭이 좁은 범위면 1·2·5에도 눈금을 둔다.
+function numberAxis(values, texts, log, left, right) {
+  const to = log ? Math.log10 : value => value, high = Math.max(...values), least = Math.min(...values), low = !log && least > 0 && least < high * .2 ? 0 : least;
+  const x = value => left + (right - left) * (to(value) - to(low)) / (to(high) - to(low)), most = Math.max(2, Math.floor((right - left) / 64));
+  let ticks = [];
+  if (log) {
+    const from = Math.floor(Math.log10(low)), until = Math.ceil(Math.log10(high)), tens = Array.from({length:until - from + 1}, (_, i) => from + i);
+    const inside = list => list.filter(value => value >= low * .999 && value <= high * 1.001);
+    ticks = inside(tens.map(power => Number('1e' + power)));
+    if (ticks.length < 3) ticks = inside(tens.flatMap(power => [1, 2, 5].map(part => Number(part + 'e' + power))));
+    if (ticks.length > most) ticks = ticks.filter((_, i) => i % Math.ceil(ticks.length / most) === 0);
+    if (ticks.length < 2) ticks = [low, high];
+  } else {
+    const step = nice((high - low) / most);
+    for (let i = Math.ceil(low / step - 1e-9); i * step <= high + step * 1e-9; i++) ticks.push(i * step);
+  }
+  const same = read => { const all = new Set(texts.map(text => read.exec(text)?.[0].trim() ?? '')); return all.size === 1 ? [...all][0] : ''; };
+  const before = same(/^[₩$€]/), after = same(/[^\d.,\s]+$/);
+  return {x, ticks:ticks.map(value => ({at:x(value), text:before + short(value) + after}))};
+}
+
 // pick: 짚은 줄. 없으면 마지막 줄의 값을 위에 적는다. xs: 줄마다의 가로 자리(누른 곳에서 가장 가까운 줄을 찾는 데 쓴다)
-export function drawLine(table, width, pick = null) {
-  const series = seriesOf(table), rows = table.rows, last = rows.length - 1, top = 10, bottom = LINE_HEIGHT - 26;
+export function drawLine(table, width, pick = null, axis = null) {
+  const first = row => strong(row[0]) ?? row[0];
+  const series = seriesOf(table), rows = axis ? [...table.rows].sort((a, b) => numberOf(first(a)) - numberOf(first(b))) : table.rows, last = rows.length - 1, top = 10, bottom = LINE_HEIGHT - 26;
   const name = i => strong(rows[i][0]) ?? rows[i][0] ?? 'null';
   const values = rows.map(row => series.map(({k}) => numberOf(strong(row[k]) ?? row[k])));
   const all = values.flat().filter(value => value !== null);
@@ -180,7 +240,8 @@ export function drawLine(table, width, pick = null) {
   const left = Math.max(...ticks.map(tick => short(tick).length)) * 7.2 + 10, right = width - 8;
   const timed = rows.every(row => /^\d{4}[-./]\d/.test(strong(row[0]) ?? row[0] ?? '')), days = timed ? rows.map((_, i) => day(name(i))) : null;
   const spread = timed && days.every((value, i) => !i || value > days[i - 1]);
-  const x = i => left + (right - left) * (spread ? (days[i] - days[0]) / (days[last] - days[0]) : i / last);
+  const scale = axis ? numberAxis(rows.map(row => numberOf(first(row))), rows.map(first), axis === 'log', left, right) : null;
+  const x = i => scale ? scale.x(numberOf(first(rows[i]))) : left + (right - left) * (spread ? (days[i] - days[0]) / (days[last] - days[0]) : i / last);
   const y = value => top + (bottom - top) * (1 - (value - low) / (high - low));
   const n = value => Math.round(value * 10) / 10;
   const path = s => { let pen = false; return values.map((row, i) => { if (row[s] === null) { pen = false; return ''; } const move = pen ? 'L' : 'M'; pen = true; return `${move}${n(x(i))},${n(y(row[s]))}`; }).join(''); };
@@ -189,14 +250,23 @@ export function drawLine(table, width, pick = null) {
   const fits = middle > 0 && middle < last && x(middle) - half(middle) > left + 2 * half(0) + 10 && x(middle) + half(middle) < right - 2 * half(last) - 10;
   const at = pick ?? last, alone = (i, s) => (i === 0 || values[i - 1][s] === null) && (i === last || values[i + 1][s] === null);
   const label = (i, px, anchor) => `<text x="${n(px)}" y="${LINE_HEIGHT - 6}" text-anchor="${anchor}">${esc(name(i))}</text>`;
+  // 눈금 글자는 양 끝을 넘지 않게 당기고, 앞 글자와 겹치면 뺀다.
+  const numbers = () => {
+    let end = -Infinity;
+    return scale.ticks.map(({at, text}) => {
+      const half = [...text].reduce((sum, letter) => sum + (letter < 'Ā' ? 3.8 : 6), 0), center = Math.min(right + 8 - half, Math.max(half, at)), shown = center - half > end + 8;
+      if (shown) end = center + half;
+      return `<path class="blk-axis" data-zero d="M${n(at)},${bottom}v5"/>` + (shown ? `<text x="${n(center)}" y="${LINE_HEIGHT - 6}" text-anchor="middle">${esc(text)}</text>` : '');
+    }).join('');
+  };
   const order = series.map((_, s) => s).sort((a, b) => series[a].strong - series[b].strong || b - a);
   return {at, xs:rows.map((_, i) => x(i)),
     svg:ticks.map(tick => `<path class="blk-axis"${Math.abs(tick) < step / 1000 ? ' data-zero' : ''} d="M${n(left)},${n(y(tick))}H${n(right)}"/><text x="${n(left - 8)}" y="${n(y(tick) + 4)}" text-anchor="end">${short(tick)}</text>`).join('') +
-      label(0, left, 'start') + (fits ? label(middle, x(middle), 'middle') : '') + label(last, right, 'end') +
+      (scale ? numbers() : label(0, left, 'start') + (fits ? label(middle, x(middle), 'middle') : '') + label(last, right, 'end')) +
       (pick === null ? '' : `<path class="blk-cursor" d="M${n(x(at))},${top}V${bottom}"/>`) +
       order.map(s => `<path class="blk-line"${series[s].strong ? ' data-strong' : ''} style="stroke:${shade(series, s)}" d="${path(s)}"/>` +
-        values.map((row, i) => row[s] !== null && (i === at || alone(i, s)) ? `<circle class="blk-dot" style="fill:${shade(series, s)}" cx="${n(x(i))}" cy="${n(y(row[s]))}" r="4.5"/>` : '').join('')).join(''),
-    read:`<span>${esc(name(at))}</span>` + series.map((item, s) => `<span>${key(series, s)}${inline(item.name)} <b>${rows[at][item.k] === null ? 'null' : inline(strong(rows[at][item.k]) ?? rows[at][item.k])}</b></span>`).join('')};
+        values.map((row, i) => row[s] !== null && (i === at || alone(i, s) || (scale && rows.length <= 24)) ? `<circle class="blk-dot" style="fill:${shade(series, s)}" cx="${n(x(i))}" cy="${n(y(row[s]))}" r="${i === at || alone(i, s) ? 4.5 : 3.5}"/>` : '').join('')).join(''),
+    read:`<span>${scale ? inline(table.cols[0].name) + ' ' : ''}${esc(name(at))}</span>` + series.map((item, s) => `<span>${key(series, s)}${inline(item.name)} <b>${rows[at][item.k] === null ? 'null' : inline(strong(rows[at][item.k]) ?? rows[at][item.k])}</b></span>`).join('')};
 }
 
 function bars(table, series) {
@@ -214,11 +284,13 @@ function bars(table, series) {
     foot(rows.length < table.rows.length ? more('table', count(table.rows.length) + ' 모두 보기') : '');
 }
 function chart(title, text) {
-  const table = readTable(text), series = seriesOf(table);
+  const {table, axis, bad} = readChart(text), series = seriesOf(table);
+  table.bad.push(...bad);
   if (!series.length || !table.rows.length) return {html:figure('table', title, text, tableBody(table)), bad:[...table.bad, ...(table.rows.length ? ['숫자 열이 없어서 표로 그렸어요.'] : [])]};
-  if (table.cols[0].kind !== 'date' || table.rows.length < 2) return {html:figure('chart', title, text, bars(table, series)), bad:table.bad};
-  const {svg, read} = drawLine(table, 640);
-  return {bad:table.bad, html:figure('chart', title, text, `<div class="blk-read">${read}</div><svg class="blk-plot" viewBox="0 0 640 ${LINE_HEIGHT}" tabindex="0" role="img" aria-label="${esc(title || series.map(item => item.name).join(', '))}">${svg}</svg>` + foot(more('table', '표로 보기')))};
+  if (!axis && (table.cols[0].kind !== 'date' || table.rows.length < 2)) return {html:figure('chart', title, text, bars(table, series)), bad:table.bad};
+  const {svg, read} = drawLine(table, 640, null, axis);
+  return {bad:table.bad, html:figure('chart', title, text, `<div class="blk-read">${read}</div><svg class="blk-plot" viewBox="0 0 640 ${LINE_HEIGHT}" tabindex="0" role="img" aria-label="${esc(title || series.map(item => item.name).join(', '))}">${svg}</svg>` +
+    (axis ? `<p class="blk-scale">가로축: ${inline(table.cols[0].name)}${axis === 'log' ? ' · 로그 눈금이라 같은 거리가 같은 배수예요' : ''}</p>` : '') + foot(more('table', '표로 보기')))};
 }
 
 // ---- 숫자: 한 줄에 값 | 이름 | 덧붙일 말
@@ -228,9 +300,33 @@ function number(title, text) {
     rows.map(([value, name, extra]) => `<div><strong>${inline(value)}</strong>${name ? `<span>${inline(name)}</span>` : ''}${extra ? `<small>${inline(extra)}</small>` : ''}</div>`).join('') + '</div>')};
 }
 
+// ---- 수식: LaTeX로 적는다. 빈 줄로 나누면 식 여러 개. 한글과 %는 그대로 써도 된다.
+// 그리는 코드(KaTeX)는 무거워서 수식이 있는 글에서만 부르는 쪽이 불러와 useTex로 넘긴다. 그 전이나 잘못 적은 식은 적은 글자 그대로 보인다.
+let tex = null;
+export const useTex = renderer => { tex = renderer; };
+export const hasMath = text => /^ {0,3}```math(\s|$)/m.test(text);
+const HANGUL = /[ㄱ-ㅎㅏ-ㅣ가-힣]+(?: +[ㄱ-ㅎㅏ-ㅣ가-힣]+)*/g;
+export const plainWords = text => text.split(/(\\(?:text[a-z]*|mathrm|mbox|operatorname\*?|tag\*?)\s*\{[^{}]*\})/)
+  .map((part, i) => i % 2 ? part : part.replace(HANGUL, words => `\\text{${words}}`)).join('').replace(/(?<!\\)%/g, '\\%');
+function math(title, text, md, edit) {
+  const bad = [], list = text.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean);
+  const html = list.map((part, i) => {
+    const raw = `<pre class="blk-tex-raw">${esc(part)}</pre>`, source = plainWords(part);
+    if (!tex) return raw;
+    try { return `<div class="blk-tex" tabindex="-1">${tex.renderToString(source, {displayMode:true, strict:false, trust:false, maxSize:20, maxExpand:200})}</div>`; }
+    catch (error) {
+      const near = Number.isInteger(error?.position) ? source.slice(Math.max(0, error.position - 10), error.position + 10) : '';
+      bad.push(`${list.length > 1 ? i + 1 + '째 식' : '식'}을 읽지 못해 글자 그대로 보여요.${near ? ` '${near}' 근처를 봐 주세요.` : ''}`);
+      return raw;
+    }
+  }).join('');
+  const box = figure('math', title, text, html);
+  return {bad:list.length ? bad : ['내용이 비어 있어요.'], html:tex || !list.length ? box : box.replace('<figure ', `<figure data-wait="${edit ? 'edit' : ''}" `)};
+}
+
 const table = (title, text) => { const read = readTable(text); return {html:figure('table', title, text, tableBody(read)), bad:read.bad}; };
-const kinds = {key:callout('key'), note:callout('note', '참고'), warn:callout('warn', '주의'), schema, query, table, chart, number};
-const words = {key:'요점', note:'참고', warn:'주의', schema:'구조', query:'쿼리', table:'표', chart:'그래프', number:'숫자'};
+const kinds = {key:callout('key'), note:callout('note', '참고'), warn:callout('warn', '주의'), schema, query, table, chart, number, math};
+const words = {key:'요점', note:'참고', warn:'주의', schema:'구조', query:'쿼리', table:'표', chart:'그래프', number:'숫자', math:'수식'};
 
 // 한 글자 다르거나 이웃한 두 글자가 바뀐 이름
 function almost(a, b) {
@@ -251,7 +347,7 @@ export function renderBlock(info, text, {edit = false, md = inline} = {}) {
     const known = edit && name.length > 2 && Object.keys(kinds).find(kind => almost(name, kind));
     return known ? {code:true, hint:hint([`모르는 이름이에요: ${name}. ${known}를 쓰려던 건가요?`])} : null;
   }
-  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md);
+  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit);
   return {html:html + (edit ? hint(bad) : '')};
 }
 // 남긴 것 목록처럼 한 줄로 부를 때: '표 · 제목'

@@ -1,8 +1,19 @@
 // 글에 넣는 요소의 누르는 동작과, 화면 폭에 맞춰 다시 그리는 일. 글을 그린 뒤 mountBlocks(그린 곳, popup)을 부른다.
 // popup은 부르는 쪽이 넘긴다: 작업공간과 공개 글이 design/popup.js를 서로 다른 자리에서 불러오기 때문이다.
-import { columnList, drawErd, drawLine, grid, inline, paintSql, readQuery, readSchema, readTable, record } from './blocks.js';
+import { columnList, drawErd, drawLine, grid, inline, paintSql, readChart, readQuery, readSchema, readTable, record, renderBlock, useTex } from './blocks.js';
 
 const mounted = new WeakSet();
+
+// 수식을 그리는 코드와 모양은 이 사이트가 내주는 파일이고, 수식이 있는 글에서만 불러온다. 공개 글은 서버가 이미 그려서 코드가 필요 없다.
+const TEX = '/admin-assets/vendor/katex/';
+let loading = null;
+const loadTex = () => loading ??= import(/* webpackIgnore: true */ TEX + 'katex.js').then(module => {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = TEX + 'katex.css';
+  document.head.append(link);
+  useTex(module.default);
+}).catch(error => { loading = null; throw error; });
 
 export function mountBlocks(root, popup) {
   const show = (title, html, {wide = false, copy = ''} = {}) => {
@@ -51,13 +62,27 @@ export function mountBlocks(root, popup) {
     scroll.addEventListener('keydown', open);
   }
 
-  function line(block, svg, table) {
+  // 긴 식은 = 나 + 뒤에서 줄이 바뀐다. 못 나누는 식(분수, 행렬)은 글자를 줄이고, 그래도 넘치면 그 식만 옆으로 민다.
+  function fitMath(line) {
+    const shrink = () => {
+      line.style.fontSize = '';
+      const over = line.scrollWidth / line.clientWidth;
+      if (over > 1.01) line.style.fontSize = Math.max(.72, .98 / over) + 'em';
+      fade();
+    };
+    const fade = () => line.toggleAttribute('data-more', line.scrollLeft + line.clientWidth < line.scrollWidth - 4);
+    whenWide(line, shrink);
+    document.fonts?.ready.then(shrink);
+    line.addEventListener('scroll', fade, {passive:true});
+  }
+
+  function line(block, svg, table, axis) {
     const read = block.querySelector('.blk-read');
     let picked = null, plan;
     const draw = () => {
       const width = svg.clientWidth;
       if (!width) return;
-      plan = drawLine(table, width, picked);
+      plan = drawLine(table, width, picked, axis);
       svg.setAttribute('viewBox', `0 0 ${width} 220`);
       svg.innerHTML = plan.svg;
       read.innerHTML = plan.read;
@@ -80,7 +105,17 @@ export function mountBlocks(root, popup) {
     });
   }
 
-  for (const block of root.querySelectorAll('.blk')) {
+  const waiting = [...root.querySelectorAll('.blk[data-wait]')];
+  if (waiting.length) loadTex().then(() => {
+    for (const block of waiting) {
+      if (!block.isConnected) continue;
+      const {title, text, wait} = block.dataset;
+      block.outerHTML = renderBlock('math ' + title, text, {edit:wait === 'edit'}).html;
+    }
+    mountBlocks(root, popup);
+  }, () => {}); // 못 불러오면 적은 글자 그대로 남는다
+
+  for (const block of root.querySelectorAll('.blk:not([data-wait])')) {
     if (mounted.has(block)) continue;
     mounted.add(block);
     const {blk:kind, title, text} = block.dataset, plain = title.replace(/\*\*|`/g, '');
@@ -97,10 +132,12 @@ export function mountBlocks(root, popup) {
       });
       continue;
     }
-    const query = kind === 'query' ? readQuery(text) : null, table = query ? query.table : kind === 'number' ? null : readTable(text);
+    if (kind === 'math') { block.querySelectorAll('.blk-tex').forEach(fitMath); continue; }
+    const chart = kind === 'chart' ? readChart(text) : null;
+    const query = kind === 'query' ? readQuery(text) : null, table = query ? query.table : chart ? chart.table : kind === 'number' ? null : readTable(text);
     const scroll = block.querySelector('.blk-scroll'), svg = block.querySelector('.blk-plot');
     if (scroll) rows(scroll, table);
-    if (svg) line(block, svg, table);
+    if (svg) line(block, svg, table, chart.axis);
     block.addEventListener('click', event => {
       const what = event.target.closest('[data-open]')?.dataset.open;
       if (what === 'sql') show(plain || 'SQL', paintSql(query.sql), {wide:true, copy:query.sql});
