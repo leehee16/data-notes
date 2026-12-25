@@ -1,8 +1,9 @@
 import {CONSUMABLE, KINDS, LASTING, NOT_THING, OWNERSHIP, SORTS, connect, groupByProduct, kstDay, lineFacts, lineLabel, linesOf, matches, platformChoices, productFacts, productTab, sortByTime, thingFacts, thingTab} from './items-logic.js';
 import {page, pageHead, card as uiCard, chips, controls, filter, searchBox, sorter, status as uiStatus} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
+import {createApi} from '../fill/fill-api.js';
 
-// 물건 화면: 산 기록에서 나온 물건을 보고, 소유와 구분을 정한다. 자료는 기록 DB의 창구 하나로 읽고 쓴다.
+// 물건 화면: 물건을 보고, 소유와 구분을 정한다. 읽기는 기록 DB의 창구 things, 적기는 데이터 채우기 화면과 같은 창구를 쓴다.
 const DW_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/things';
 const SHOW = 40;
 const UNDO_MS = 5000;
@@ -76,18 +77,10 @@ export function mountItems(client) {
   body.append(tools, tabs.element, status, list, more);
   root.append(head.element, body);
 
-  async function request(payload) {
-    const {data} = await client.auth.getSession();
-    const token = data?.session?.access_token;
-    if (!token) throw new Error('no session');
-    const response = await fetch(DW_URL, {method:'POST', signal, cache:'no-store',
-      headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token}, body:JSON.stringify(payload)});
-    if (!response.ok) throw new Error('things ' + response.status);
-    return response.json();
-  }
+  const readList = createApi(client, signal, DW_URL), save = createApi(client, signal);
 
   async function read() {
-    const data = connect(await request({op:'list'}));
+    const data = connect(await readList('list'));
     if (signal.aborted) return;
     // 읽는 사이에 누른 것이 있으면 저장이 끝난 뒤 다시 읽는다.
     if (waiting) { stale = true; return; }
@@ -145,34 +138,30 @@ export function mountItems(client) {
     notice.ok(`${name}: ${pick === 'have' ? '소유로' : '소유하지 않음으로'} 옮겼어요.`);
     enqueue({
       revert() { for (const [t, was, at] of before) { t.ownership = was; t.marked_at = at; } },
-      send:() => request({op:'ownership', things:group.map(t => t.id), ownership}),
+      send:() => save('ownership', {marks:group.map(t => [t.id, ownership])}),
       failText:`${name}: 저장하지 못해 되돌렸어요. 다시 눌러 주세요.`,
     });
   }
-  // 구분은 제품에 정한다. 남는 물건이 아니게 되면 그 제품의 물건이 모두 목록에서 빠지므로 되돌리기를 띄운다. 소유는 물건 아님일 때만 지워져서 그때만 되살린다.
+  // 구분은 제품에 정한다. 남는 물건이 아니게 되면 그 제품의 물건이 모두 목록에서 빠지므로 되돌리기를 띄운다. 적은 소유는 남아 있어서 되돌리면 같이 돌아온다.
   const KIND_DONE = {[LASTING]:'남는 물건으로 정했어요.', [CONSUMABLE]:'소모품으로 정해 목록에서 뺐어요.', [NOT_THING]:'인식하지 않음으로 옮겼어요.'};
-  function saveKind(product, kind, owned = []) {
+  function saveKind(product, kind, send) {
     const before = product.kind;
     product.kind = kind;
     enqueue({
       revert() { product.kind = before; },
-      async send() {
-        await request({op:'kind', product:product.id, kind});
-        for (const [ownership, ids] of owned) await request({op:'ownership', things:ids, ownership});
-      },
+      send,
       failText:`${product.name}: 저장하지 못해 되돌렸어요. 다시 눌러 주세요.`,
       reload:true,
     });
   }
   function setKind(product, kind) {
     const before = product.kind;
-    const own = things.filter(t => t.product === product && t.ownership);
-    const owned = Object.values(OWNERSHIP).map(v => [v, own.filter(t => t.ownership === v).map(t => t.id)]).filter(([, ids]) => ids.length);
-    saveKind(product, kind);
+    let change;
+    saveKind(product, kind, async () => { ({change} = await save('product', {product:product.id, kind})); });
     const text = `${product.name}: ${KIND_DONE[kind]}`;
     if (kind === LASTING) { endUndo(); notice.ok(text); }
-    // 되돌리는 사이에 목록을 다시 읽었을 수 있어서 지금 있는 제품을 찾고, 목록에서 빠졌으면 처음 것으로 저장한다.
-    else offerUndo(text, () => saveKind(products.find(p => p.id === product.id) ?? product, before, kind === NOT_THING && before !== NOT_THING ? owned : []));
+    // 되돌리는 사이에 목록을 다시 읽었을 수 있어서 지금 있는 제품을 찾는다. 저장은 차례대로라 change는 그때 이미 와 있다.
+    else offerUndo(text, () => saveKind(products.find(p => p.id === product.id) ?? product, before, () => save('undo', {change})));
   }
 
   function renderTabs() {
