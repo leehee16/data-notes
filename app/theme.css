@@ -3,6 +3,8 @@
 @import './design/motion.css';
 @import './design/controls.css';
 @import './design/reader.css';
+@import './design/popup.css';
+@import './design/blocks.css';
 
 * { box-sizing: border-box; }
 /* 스크롤: 내용이 짧아도 스크롤 칸을 늘 두어, 스크롤이 생기고 없어질 때 화면이 좌우로 밀리지 않게. 막대는 얇은 무채색. */

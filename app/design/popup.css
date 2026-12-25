@@ -1,0 +1,37 @@
+/* 공통 팝업과 이름표의 모양. 작업공간과 공개 글(글 속 요소)이 같이 쓴다. theme.css가 불러온다. */
+/* 팝업(design/popup.js): 제목과 X / 내용 / 버튼 줄. PC는 가운데, 휴대폰은 아래에서.
+   폭은 고치기 30rem, 자세히 보기 44rem 둘뿐. 위쪽은 안내 말풍선 자리로 비워 둔다. */
+.ui-popup {
+  box-sizing:border-box; width:min(30rem, calc(100vw - 2rem)); max-width:none; max-height:calc(100dvh - 8rem); padding:0; overflow:hidden;
+  border:1px solid var(--edge); border-radius:var(--radius-card); background:var(--panel); color:var(--ink); text-align:start;
+}
+.ui-popup-wide { width:min(44rem, calc(100vw - 2rem)); }
+.ui-popup:focus { outline:0; }
+.ui-popup::backdrop { background:var(--scrim); }
+.ui-popup[open], .ui-popup-form { display:flex; flex-direction:column; }
+.ui-popup-form { flex:1 1 auto; min-height:0; margin:0; }
+.ui-popup-head, .ui-popup-foot { flex:none; }
+.ui-popup-head { display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; padding:.6rem .6rem 0 1.1rem; }
+.ui-popup-title { min-width:0; margin:0; padding-block:.65rem .2rem; font-size:var(--type-body); font-weight:650; line-height:1.45; overflow-wrap:anywhere; }
+.ui-popup-close { flex:none; background:transparent; color:var(--quiet); }
+.ui-popup-close:hover { color:var(--ink); }
+.ui-popup-body { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; min-height:0; padding:.4rem 1.1rem 1.1rem; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--hover) transparent; }
+.ui-popup-body > * { margin:0; }
+.ui-popup-body:empty { display:none; }
+.ui-popup-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.5rem; padding:.7rem 1.1rem 1.1rem; }
+.ui-popup-foot:empty { display:none; }
+.ui-popup-foot > .ui-popup-start { margin-inline-end:auto; }
+.ui-popup-question { flex:1 1 12rem; margin:0; font-size:var(--type-small); line-height:1.45; }
+.ui-popup.ui-popup :is(input, select, textarea).control { width:100%; max-width:none; }
+.ui-popup textarea.control { padding-block:.6rem; line-height:1.5; resize:vertical; }
+@media (max-width:40rem) {
+  .ui-popup, .ui-popup-wide { width:100%; max-height:calc(100dvh - 4.5rem); margin:auto 0 0; border-inline:0; border-bottom:0; border-radius:var(--radius-card) var(--radius-card) 0 0; }
+  .ui-popup-foot { gap:.35rem; padding-bottom:max(1.1rem, env(safe-area-inset-bottom)); }
+  .ui-popup-foot > .button { padding-inline:.7rem; }
+}
+
+/* 이름표(design/tip.js): 아이콘 버튼에 마우스를 올리면 뜨는 작은 글 */
+.ui-tip {
+  position:fixed; inset:auto; margin:.35rem 0; padding:.3rem .55rem; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink);
+  font-size:var(--type-label); font-weight:500; line-height:1.3; white-space:nowrap; pointer-events:none; position-area:block-start; position-try-fallbacks:flip-block;
+}
