@@ -2,20 +2,13 @@ import {dot as colorDot,el,empty} from '../../design/ui.js';
 
 // 기록 잔디 화면과 대시보드 카드가 같이 쓰는 트래커 색·한 칸, 그리고 대시보드의 '오늘 체크'.
 export const colorKeys=['green','blue','violet','orange','pink','teal','red','slate'];
-// 색 값은 공통 부품(design/parts.css)의 --series-* 토큰에서 읽는다. 저장되는 값은 그대로 hex.
-export function trackerPalette(){
- const style=getComputedStyle(document.documentElement);
- return ['#9ce38b','#67bbff','#d1a6ff','#ffb37d','#ff9aca','#64dbca','#f28e8e','#a5b4c6'].map((fallback,i)=>{const v=style.getPropertyValue('--series-'+colorKeys[i]).trim();return /^#[0-9a-f]{6}$/i.test(v)?v:fallback});
-}
+// 색 값은 공통 부품(design/parts.css)의 --series-* 토큰이다. 이름으로 넘겨서 밝은 화면과 어두운 화면이 각자 값을 쓴다. 저장되는 값은 색 이름.
+export function trackerPalette(){return colorKeys.map(key=>'var(--series-'+key+')')}
 export function pickColor(palette,key,index=0){const i=colorKeys.indexOf(key);return palette[i>-1?i:index%palette.length]}
-// 같은 카테고리의 트래커는 같은 색을 밝기만 달리한다.
+// 같은 카테고리의 트래커는 같은 색을 밝기만 달리한다. 밝은 화면에서는 섞는 두 색이 서로 바뀐다.
 export function shade(color,index){
- const amount=[0,.27,-.18,.42,-.27,.13][index%6];
- const target=amount>=0?255:0;
- return '#'+[1,3,5].map(n=>{
-  const v=parseInt(color.slice(n,n+2),16);
-  return Math.round(v+(target-v)*Math.abs(amount)).toString(16).padStart(2,'0');
- }).join('');
+ const amount=[0,27,-18,42,-27,13][index%6];
+ return amount?'color-mix(in srgb, '+color+', var('+(amount>0?'--series-lift':'--series-sink')+') '+Math.abs(amount)+'%)':color;
 }
 
 const make=el;
