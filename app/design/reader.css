@@ -42,7 +42,8 @@
 
 /* 코멘트 카드 */
 .note-card { box-sizing:border-box; padding:.65rem .85rem .75rem; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--panel); overflow-wrap:anywhere; }
-.note-card time, .ask-answer time { display:block; color:var(--quiet); font-size:var(--type-label); line-height:1.5; font-variant-numeric:tabular-nums; }
+.note-by { display:flex; flex-wrap:wrap; gap:0 .45rem; margin:0; color:var(--quiet); font-size:var(--type-label); line-height:1.5; font-variant-numeric:tabular-nums; }
+.note-by > span { color:var(--ink); font-weight:600; }
 .note-text { margin:.15rem 0 0; font-size:.95rem; line-height:1.6; white-space:pre-wrap; }
 .note-quote { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin:.15rem 0; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
 .reader-side > .note-card { margin-bottom:.6rem; transition:border-color .15s ease; }
@@ -59,7 +60,7 @@
 .ask-question { margin:0; font-family:var(--display); font-size:var(--type-section); font-weight:600; line-height:1.45; letter-spacing:-.04em; white-space:pre-line; text-wrap:pretty; }
 .ask-answer { margin-top:1rem; padding-inline-start:1rem; border-inline-start:2px solid var(--quiet); overflow-wrap:anywhere; transition:border-color .15s ease; }
 .ask-answer[data-lit] { border-color:var(--ink); }
-.ask-answer > p { margin:.1rem 0 0; font-size:1.02rem; line-height:1.7; white-space:pre-wrap; }
+.ask-answer > p:last-child { margin:.1rem 0 0; font-size:1.02rem; line-height:1.7; white-space:pre-wrap; }
 .ask-line { display:flex; align-items:flex-end; gap:.75rem; min-height:3.2rem; margin-top:.8rem; border-bottom:1.5px solid var(--edge); transition:border-color .15s ease; }
 .ask-line:has(> .ask-pen) { cursor:text; }
 .ask-line:hover { border-color:var(--quiet); }
