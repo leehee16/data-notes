@@ -1,0 +1,311 @@
+// 구매: 산 상품 한 줄에서 인식, 구분, 소유를 답한다. 규칙이 구분을 모르는 것만 위에 모으고 나머지는 틀렸을 때만 고친다.
+// 답은 누르는 대로 창구가 기록 DB의 schema input에 적고, 화면은 다시 계산한 결과를 받는다.
+import {button, card, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
+import {createListPager, revealPageTop} from '../../design/list-pager.js';
+import {createNotice} from '../../design/notice.js';
+import {popup} from '../../design/popup.js';
+import {createApi, reason} from './purchases-api.js';
+import {DURABLE, KINDS, PLATFORM_LABEL, SAME, byOrder, canSplit, connect, kindText, otherProducts, ownedCount, pages, pieces, place, sections, setKind} from './purchases-model.js';
+
+const PAGE = 20;  // 정해진 것 한 쪽의 줄 수
+const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
+const year = new Intl.DateTimeFormat('en', {timeZone:'Asia/Seoul', year:'numeric'});
+const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'long', day:'numeric'});
+const fullDay = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'long', day:'numeric'});
+function whenWhere(line) {
+  const at = line.at && new Date(line.at);
+  return [at && (year.format(at) === year.format(new Date()) ? day : fullDay).format(at), PLATFORM_LABEL.get(line.platform) ?? line.platform].filter(Boolean).join(' · ');
+}
+const nameOf = line => [line.name, line.option].filter(Boolean).join(' / ');
+
+export function mountPurchases({client, label}) {
+  const element = page({className:'buy-page'});
+  const notice = createNotice(element);
+  const stop = new AbortController();
+  const call = createApi(client, stop.signal);
+  const head = pageHead(label, {onRefresh:() => void load()});
+  const box = card(null, {className:'buy-card'});
+  element.append(head.element, box);
+
+  const top = el('div', null, 'buy-head'), outSlot = el('span', null, 'buy-out');
+  top.append(outSlot, el('span', '인식', 'buy-col'), el('span', '소유', 'buy-col buy-own'), head.actions);
+  const body = el('div', null, 'buy-body'), todoBox = el('div'), restBox = el('div', null, 'buy-rest');
+  let at = 0;
+  const pager = createListPager(restBox, '정해진 것 페이지', step => { at += step; draw(); revealPageTop(restBox, true); });
+  body.append(todoBox, restBox, pager.element);
+
+  let data = null, kept = null;
+
+  // ── 읽기 ──
+  async function load() {
+    head.setBusy(true);
+    notice.busy('불러오는 중…');
+    try {
+      await saving;
+      const state = await call('read');
+      kept = null;
+      take(state);
+      notice.clear('busy');
+    } catch (error) {
+      if (!stop.signal.aborted) notice.bad(reason(error, '구매를 불러오지 못했어요. 새로고침을 눌러 주세요.'));
+    } finally { head.setBusy(false); }
+  }
+  function take(state) {
+    if (stop.signal.aborted) return;
+    data = connect(state);
+    kept = place(data, kept);
+    if (!top.isConnected) box.replaceChildren(top, body);
+    redraw();
+  }
+
+  // ── 적기: 차례대로 하나씩 보내고, 화면에는 먼저 보인다 ──
+  let saving = Promise.resolve(), waiting = 0;
+  const past = []; // 되돌릴 것. {text, changes: 적은 앞뒤의 줄들(Promise)}
+  function send(work) {
+    waiting++;
+    const done = saving.then(work);
+    saving = done.then(state => {
+      waiting--;
+      if (!waiting) take(state); // 뒤에 더 누른 것이 있으면 마지막 결과만 옮긴다
+    }, async error => {
+      waiting--;
+      if (stop.signal.aborted) return;
+      past.length = 0;
+      notice.endUndo();
+      try { take(await call('read')); } catch { /* 아래 안내가 다시 누르라고 알린다 */ }
+      notice.bad(reason(error, '저장하지 못했어요. 다시 눌러 주세요.'));
+    });
+    return done;
+  }
+  function record(text, steps) {
+    const changes = [];
+    const done = send(async () => {
+      let state;
+      for (const step of steps) {
+        const result = await call(...step(state));
+        changes.unshift(result.change);
+        state = result.state;
+      }
+      return state;
+    }).then(() => changes);
+    done.catch(() => {});
+    past.push({text, changes:done});
+    if (past.length > 50) past.shift();
+    offerUndo();
+    return done;
+  }
+  const save = (text, answers) => record(text, [() => ['save', {answers}]]);
+  function offerUndo() {
+    const last = past.at(-1);
+    if (!last) { notice.endUndo(); return; }
+    notice.undo(last.text, async () => {
+      if (past.at(-1) !== last) return;
+      past.pop();
+      offerUndo();
+      let changes;
+      try { changes = await last.changes; } catch { return; } // 저장이 안 된 것은 이미 알렸다
+      send(async () => {
+        let state;
+        for (const change of changes) ({state} = await call('undo', {change}));
+        return state;
+      }).catch(() => {});
+    });
+  }
+
+  const key = line => ({order_id:line.order_id, line_no:line.line_no});
+  function setRecognized(line, on) {
+    line.recognized = on;
+    if (on) kept.out.delete(line.id);
+    save(on ? '다시 인식했어요' : '뺐어요', [{...key(line), recognized:on ? null : false}]);
+    redraw();
+  }
+  // 주문 통째로. DB에는 상품마다 적고 되돌리기는 한 번이다
+  function setOrder(lines, on) {
+    const changed = lines.filter(line => line.recognized !== on);
+    for (const line of changed) { line.recognized = on; if (on) kept.out.delete(line.id); }
+    save(on ? '주문을 다시 인식했어요' : '주문을 뺐어요', changed.map(line => ({...key(line), recognized:on ? null : false})));
+    redraw();
+  }
+  function chooseKind(product, kind) {
+    if (product.kind === kind) return;
+    setKind(product, kind);
+    save(`${kindText(kind)}로 정했어요`, [{product:product.id, kind}]);
+    redraw();
+  }
+  function setOwned(thing, owned) {
+    Object.assign(thing, {owned, owned_by:'input'});
+    save(owned ? '소유를 켰어요' : '소유를 껐어요', [{thing:thing.id, owned}]);
+    redraw();
+  }
+  function setCount(line, count) {
+    line.item_count = count;
+    save(`물건 ${pieces(line).toLocaleString('ko-KR')}개로 고쳤어요`, [{...key(line), item_count:count}]);
+    redraw();
+  }
+  // 다시 계산해야 보이는 것. 끝날 때까지 다른 것을 누르지 못하게 한다
+  async function slow(text, steps) {
+    notice.busy('저장 중…');
+    box.inert = sheet.body.inert = true;
+    sheet.setBusy(true);
+    try { await record(text, steps); await saving; } catch { await saving; } // 실패는 send가 알렸다
+    box.inert = sheet.body.inert = false;
+    sheet.setBusy(false);
+    notice.clear('busy');
+    sheet.close();
+  }
+  const splitStep = line => () => ['split', key(line)];
+  const split = line => slow('나눴어요', [splitStep(line)]);
+  function changeProduct(line, to) {
+    const own = state => (state?.lines.find(x => x.order_id === line.order_id && x.line_no === line.line_no)?.product) ?? line.product.id;
+    return slow('프로덕트를 바꿨어요', [...canSplit(line) ? [splitStep(line)] : [], state => ['same', {a:own(state), b:to.id, answer:SAME}]]);
+  }
+
+  // ── 조각 ──
+  // mark: 다시 그린 뒤 초점을 되찾을 이름
+  function press(text, className, mark, onClick) {
+    const node = el('button', text, className);
+    node.type = 'button';
+    node.dataset.mark = mark;
+    node.addEventListener('click', onClick);
+    return node;
+  }
+  function toggle(on, name, mark, onChange) {
+    const node = press(null, 'buy-switch', mark, () => onChange(!on));
+    node.setAttribute('role', 'switch');
+    node.setAttribute('aria-checked', String(on));
+    node.setAttribute('aria-label', name);
+    return node;
+  }
+  function kinds(product, mark, name) {
+    const node = el('div', null, 'buy-kinds');
+    node.setAttribute('role', 'group');
+    node.setAttribute('aria-label', name + ' 구분');
+    node.append(...KINDS.map(([kind, text]) => {
+      const one = press(text, 'button buy-kind', `${mark} ${kind}`, () => chooseKind(product, kind));
+      one.setAttribute('aria-pressed', String(product.kind === kind));
+      return one;
+    }));
+    return node;
+  }
+  function row(line) {
+    const node = el('div', null, 'buy-row'), name = nameOf(line), {product} = line;
+    const main = el('div', null, 'buy-main');
+    main.append(el('span', name, 'buy-name'));
+    node.append(main, toggle(line.recognized, name + ' 인식', 'rec ' + line.id, on => setRecognized(line, on)));
+    if (!line.recognized) { node.dataset.off = ''; return node; }
+    if (!product) return node;
+    const links = el('div', null, 'buy-links'), durable = product.kind === DURABLE, todo = kept.todo.has(line.id);
+    const productLink = press(product.name, 'buy-link buy-product', 'product ' + line.id, () => open({view:'product', line:line.id}));
+    links.append(productLink);
+    if (durable) links.append(press(`물건 ${pieces(line).toLocaleString('ko-KR')}개`, 'buy-link', 'count ' + line.id, () => open({view:'things', line:line.id})));
+    if (!todo) links.append(press(kindText(product.kind), 'buy-link', 'kind ' + line.id, () => open({view:'product', line:line.id})));
+    main.append(links);
+    if (durable && line.things.length === 1) node.append(ownSwitch(line, line.things[0], name + ' 소유'));
+    else if (durable && line.things.length) {
+      const some = press(`${ownedCount(line)}/${line.things.length}`, 'buy-link buy-some', 'some ' + line.id, () => open({view:'things', line:line.id}));
+      some.setAttribute('aria-label', `${name} 소유 ${line.things.length}개 중 ${ownedCount(line)}개`);
+      node.append(some);
+    }
+    if (todo) node.append(kinds(product, 'pick ' + line.id, name));
+    return node;
+  }
+  function ownSwitch(line, thing, name) {
+    const node = toggle(Boolean(thing.owned), name, 'own ' + thing.id, on => setOwned(thing, on));
+    node.classList.add('buy-own');
+    return node;
+  }
+  // 주문 줄: 상품이 둘 이상이면 주문 통째로 인식을 켜고 끈다
+  function order(lines) {
+    const node = el('div', null, 'buy-row buy-day'), on = lines.some(line => line.recognized), name = whenWhere(lines[0]);
+    node.append(el('span', name, 'buy-main'));
+    if (lines.length > 1) node.append(toggle(on, name + ' 주문 인식', 'order ' + lines[0].order_id, value => setOrder(lines, value)));
+    return node;
+  }
+  const list = groups => groups.flatMap(lines => [order(lines), ...lines.map(row)]);
+
+  // ── 카드 ──
+  function draw() {
+    const {todo, rest, count, out} = sections(data, kept), split = pages(rest, PAGE);
+    at = Math.min(at, Math.max(split.length - 1, 0));
+    outSlot.replaceChildren(...out.length ? [press(`뺀 것 ${out.length.toLocaleString('ko-KR')}개`, 'buy-link', 'out', () => open({view:'out'}))] : []);
+    todoBox.replaceChildren(...todo.length ? [el('h2', `고를 것${count ? ' ' + count.toLocaleString('ko-KR') : ''}`, 'buy-title'), ...list(todo)] : []);
+    restBox.replaceChildren(...todo.length && rest.length ? [el('h2', '정해진 것', 'buy-title')] : [], ...list(split[at] ?? []));
+    if (!todo.length && !rest.length) restBox.append(empty('구매가 없어요.'));
+    pager.update(at, at < split.length - 1, split.length);
+  }
+  // 누른 버튼이 다시 그려져도 초점이 남게 한다
+  function redraw() {
+    const active = element.ownerDocument.activeElement, mark = active?.dataset?.mark;
+    const root = sheet.isOpen ? sheet.body : box, inside = mark && root.contains(active);
+    draw();
+    if (sheet.isOpen) paint();
+    if (inside) [...root.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
+  }
+
+  // ── 팝업 ──
+  let shown = null;
+  const sheet = popup({onClose() { shown = null; }});
+  function open(view) {
+    shown = view;
+    paint();
+    sheet.open(sheet.body.querySelector('input[type=search]'));
+  }
+  function paint() {
+    const line = shown.line && data.lineById.get(shown.line), view = shown.line && !line?.product ? {title:'', nodes:[empty('그사이 기록이 바뀌었어요. 닫고 다시 골라 주세요.')]} : VIEWS[shown.view](line);
+    const {scrollTop} = sheet.body;
+    sheet.heading.textContent = view.title;
+    sheet.body.replaceChildren(...view.nodes);
+    sheet.body.scrollTop = scrollTop;
+  }
+  // 이름과 작은 글, 오른쪽 글자 링크
+  function entry(name, small, link) {
+    const node = el('div', null, 'buy-entry'), words = el('div');
+    words.append(el('span', name), ...small ? [el('small', small)] : []);
+    node.append(words, ...link ? [link] : []);
+    return node;
+  }
+  const VIEWS = {
+    out() {
+      const {out} = sections(data, kept);
+      return {title:'뺀 것', nodes:out.length ? byOrder(out).flatMap(lines => [
+        ...lines.length > 1 ? [entry(whenWhere(lines[0]), '', press('모두 되돌리기', 'buy-link', 'all ' + lines[0].order_id, () => setOrder(lines, true)))] : [],
+        ...lines.map(line => entry(nameOf(line), lines.length > 1 ? '' : whenWhere(line), press('되돌리기', 'buy-link', 'back ' + line.id, () => setRecognized(line, true)))),
+      ]) : [empty('뺀 것이 없어요.')]};
+    },
+    product(line) {
+      const {product} = line, members = product.lines.filter(x => x.recognized);
+      return {title:product.name, nodes:[
+        kinds(product, 'pick', product.name),
+        ...members.map(x => entry(nameOf(x), whenWhere(x), members.length > 1 && canSplit(x) && press('나누기', 'buy-link', 'split ' + x.id, () => void split(x)))),
+        press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
+      ]};
+    },
+    other(line) {
+      const input = searchBox('프로덕트'), names = el('div');
+      const fill = () => {
+        const found = otherProducts(data, line.product, shown.typed);
+        names.replaceChildren(...found.slice(0, NAMES).map(p => press(p.name, 'buy-pick', 'to ' + p.id, () => void changeProduct(line, p))), ...found.length ? [] : [empty('찾는 이름이 없어요.')]);
+      };
+      input.value = shown.typed;
+      input.addEventListener('input', () => { shown.typed = input.value; fill(); });
+      input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+      fill();
+      return {title:'다른 프로덕트로 바꾸기', nodes:[input, names]};
+    },
+    things(line) {
+      const count = line.item_count ?? 1, many = (line.quantity ?? 1) > 1, step = el('div', null, 'buy-step');
+      const fact = (name, value) => { const node = el('div', null, 'buy-fact'); node.append(el('span', name), value); return node; };
+      const less = button('−', {onClick:() => { if (count > 1) setCount(line, count - 1); }}), more = button('+', {onClick:() => setCount(line, count + 1)});
+      less.setAttribute('aria-label', '하나 줄이기'); less.dataset.mark = 'less';
+      more.setAttribute('aria-label', '하나 늘리기'); more.dataset.mark = 'more';
+      step.append(less, el('b', count.toLocaleString('ko-KR')), more);
+      return {title:nameOf(line), nodes:[
+        ...many ? [fact('산 개수', el('b', line.quantity.toLocaleString('ko-KR') + '개'))] : [], fact(many ? '한 개에 든 물건' : '물건', step),
+        ...line.things.length > 1 ? line.things.map((thing, i) => fact(`${i + 1}번 소유`, ownSwitch(line, thing, `${i + 1}번 소유`))) : [],
+      ]};
+    },
+  };
+
+  void load();
+  return {element, dispose() { stop.abort(); notice.endUndo(); sheet.close(); sheet.element.remove(); }};
+}

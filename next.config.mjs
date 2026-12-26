@@ -6,7 +6,7 @@ export default {
       { source: '/data-notes', destination: '/', permanent: true },
       { source: '/data-notes/:path*', destination: '/:path*', permanent: true },
       // 내린 화면의 옛 주소는 대시보드로 보낸다. 같은 주소를 다시 쓸 수 있게 임시 이동으로 둔다.
-      ...['items', 'parcels', 'purchases', 'collection'].map(name => ({ source: '/' + name, destination: '/workspace/', permanent: false })),
+      ...['items', 'parcels', 'collection'].map(name => ({ source: '/' + name, destination: '/workspace/', permanent: false })),
     ];
   },
   outputFileTracingIncludes: { '/*': ['./_posts/*.md', './_config.yml', './admin/index.html'] }
