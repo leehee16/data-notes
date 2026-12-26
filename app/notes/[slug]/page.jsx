@@ -20,10 +20,12 @@ export default async function Article({params}){
   if(!body)notFound();
   const adjacent = [[posts[index+1], '이전 글'], [posts[index-1], '다음 글']]
     .filter(([post]) => post);
+  // 코멘트가 옆에 있는 글은 왼쪽에 길이 설 자리를 비운다. 제목 없는 길은 좁아서 비우지 않아도 된다.
+  const shape = ['reading', body.withNotes && 'reading-wide', body.withNotes && body.road.kind === 'names' && 'reading-road'].filter(Boolean).join(' ');
   return (
     <Shell>
       {body.math && <link rel="stylesheet" href="/admin-assets/vendor/katex/katex.css" precedence="default"/>}
-      <article className={body.withNotes ? 'reading reading-wide' : 'reading'}>
+      <article className={shape}>
         <p className={styles.meta}>
           <small>{p.category && p.category + ' · '}<time dateTime={p.date}>{p.date}</time>{body.writer && ' · ' + body.writer}</small>
           <CopyArticleLink url={articlePublicUrl(p.slug)}/>
@@ -31,10 +33,8 @@ export default async function Article({params}){
         <h1>{p.title}</h1>
         {body.html !== undefined && <p>{p.description}</p>}
         {body.withNotes
-          ? <ArticleNotes paragraphs={body.paragraphs}/>
-          : body.html !== undefined
-            ? <div dangerouslySetInnerHTML={{__html:body.html}}/>
-            : <ArticleBlocks parts={body.paragraphs.map(part => part.html)}/>}
+          ? <ArticleNotes paragraphs={body.paragraphs} road={body.road}/>
+          : <ArticleBlocks html={body.html} parts={body.paragraphs?.map(part => part.html)} road={body.road}/>}
         {adjacent.length > 0 && (
           <nav aria-label="다른 글">
             {adjacent.map(([post, label]) => (

@@ -1,10 +1,11 @@
 'use client';
-// 코멘트까지 공개한 글: 왼쪽 글, 오른쪽 같은 높이의 코멘트. 좁은 화면은 문단 옆 숫자를 눌러 연다. 방문자는 읽기만 한다.
+// 코멘트까지 공개한 글: 왼쪽 글, 오른쪽 같은 높이의 코멘트, 글 왼쪽에 길(post-road.js). 좁은 화면은 문단 옆 숫자를 눌러 연다. 방문자는 읽기만 한다.
 // 모양은 app/design/reader.css, 자리 찾는 셈은 작업공간의 글 읽기와 같은 것을 쓴다.
 import {useEffect,useRef,useState} from 'react';
 import {findQuote,stackCards,stamp} from '../../../admin/features/editor/comment-logic.js';
 import {wrapText} from '../../../admin/features/editor/mark-text.js';
 import {mountBlocks} from '../../../admin/features/editor/blocks-view.js';
+import {mountRoad} from '../../../admin/features/editor/post-road.js';
 import {popup} from '../../design/popup.js';
 
 function Note({note,quote=false}) {
@@ -15,7 +16,7 @@ function Note({note,quote=false}) {
   </article>;
 }
 
-export default function ArticleNotes({paragraphs}) {
+export default function ArticleNotes({paragraphs,road}) {
   const root=useRef(null), side=useRef(null), sheet=useRef(null);
   const [opened,setOpened]=useState(null);
   const cards=paragraphs.flatMap((p,i)=>p.question===null?p.notes.map(note=>({note,i})):[]);
@@ -52,8 +53,10 @@ export default function ArticleNotes({paragraphs}) {
     const observer=new ResizeObserver(layout);
     observer.observe(root.current);
     document.fonts?.ready.then(layout);
-    return ()=>observer.disconnect();
-  },[paragraphs]);
+    const way=mountRoad(root.current,{popup,read:()=>({...road,text:rows[0].parentNode,
+      places:rows.map((node,i)=>({node,notes:paragraphs[i].question===null?paragraphs[i].notes.length:0}))})});
+    return ()=>{ observer.disconnect(); way.dispose(); };
+  },[paragraphs,road]);
 
   // 코멘트와 글 속 밑줄은 같이 밝아진다.
   function light(id){
