@@ -43,6 +43,18 @@ export function roadParts(places, height, kind) {
   return parts;
 }
 
+// 구간 하나를 화면 높이 high에 8px쯤마다 눈금으로. 눈금이 맡은 글 자리에 코멘트가 있으면 그 색(level)이 든다.
+export function roadTicks(part, high) {
+  const count = Math.max(1, Math.round(high / 8)), long = (part.bottom - part.top) / count;
+  return Array.from({length:count}, (_, i) => {
+    const top = part.top + i * long;
+    const jams = part.jams.filter(jam => jam.top < top + long && jam.bottom > top);
+    return {y:(i + .5) * high / count, level:Math.max(0, ...jams.map(jam => jam.level))};
+  });
+}
+// 지금 자리에서 멀어질수록 1에서 0으로 준다. 눈금 길이와 밝기에 쓴다.
+export const nearness = distance => Math.exp(-((distance / 13) ** 2));
+
 // 지금 읽는 줄이 글 위에서 몇 px인지. 보통은 화면 위쪽(from)이고, 마지막 한 화면에서는 글 끝까지 따라 내려간다.
 export function readingLine({top, height, view, from}) {
   const below = Math.max(0, top + height - view);

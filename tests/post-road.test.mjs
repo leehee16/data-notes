@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { jamLevels, lettersIn, minutesLeft, readingLine, roadFor, roadParts } from '../admin/features/editor/road-logic.js';
+import { jamLevels, lettersIn, minutesLeft, nearness, readingLine, roadFor, roadParts, roadTicks } from '../admin/features/editor/road-logic.js';
 
 const long = '가나다 '.repeat(300);
 
@@ -33,6 +33,16 @@ test('제목마다 구간을 나누고, 코멘트 자리는 다음 문단까지 
     [['처음', 0, 120, false, 0, -1], ['하나', 120, 420, false, 1, 1], ['둘', 420, 460, false, 0, 4], ['둘의 안', 460, 1000, true, 2, 5]]);
   assert.deepEqual(parts[1].jams, [{top:160, bottom:320, level:1, place:2}]);
   assert.deepEqual(parts[3].jams, [{top:500, bottom:900, level:2, place:6}]);
+});
+
+test('구간은 8px쯤마다 눈금이 되고, 코멘트 자리에 걸친 눈금만 색이 든다', () => {
+  const part = {top:100, bottom:500, jams:[{top:150, bottom:210, level:1}, {top:200, bottom:260, level:3}]};
+  const ticks = roadTicks(part, 64);
+  assert.deepEqual(ticks.map(tick => tick.y), [4, 12, 20, 28, 36, 44, 52, 60]);
+  assert.deepEqual(ticks.map(tick => tick.level), [0, 1, 3, 3, 0, 0, 0, 0]);
+  assert.deepEqual(roadTicks({top:0, bottom:20, jams:[{top:0, bottom:20, level:2}]}, 3), [{y:1.5, level:2}]);
+  assert.equal(nearness(0), 1);
+  assert.ok(nearness(8) > nearness(16) && nearness(40) < .01);
 });
 
 test('제목으로 시작하면 처음 구간이 없고, 아주 작은 제목은 구간이 되지 않는다', () => {

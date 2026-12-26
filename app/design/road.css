@@ -2,30 +2,26 @@
    길이는 svh로 잡는다. dvh는 휴대폰 주소창이 접힐 때 바뀌어서, 스크롤하는 동안 길이 늘어나고 지금 자리가 튄다.
    길 색은 코멘트가 몰린 정도: 없으면 무채색, 한 개 초록, 두셋 노랑, 넷부터 빨강(road-logic.js). */
 .road {
-  --road-width:5px; --road-gap:6px; --road-under:var(--bg);
   position:absolute; z-index:2; inset-block:0; inset-inline-end:calc(-1 * var(--space-md)); width:1.5rem; pointer-events:none;
 }
 .road-host { position:relative; }
-.reader .road { --road-gap:5px; --road-under:var(--panel); inset-block:1.2rem; inset-inline-end:0; }
+.reader .road { inset-block:1.2rem; inset-inline-end:0; }
 .road-stick {
   position:sticky; top:calc(var(--header-offset, 5rem) + 1rem); box-sizing:border-box; height:min(100svh - var(--header-offset, 5rem) - 2.5rem, 100%);
   display:flex; flex-direction:column; pointer-events:auto;
 }
 .road-list { position:relative; flex:1 1 0; min-height:0; display:flex; flex-direction:column; gap:3px; }
-.road-row { position:relative; box-sizing:border-box; flex:var(--len) 1 0px; min-height:.4rem; display:flex; justify-content:flex-end; padding-inline-end:var(--road-gap); cursor:pointer; -webkit-tap-highlight-color:transparent; }
-.road-line { position:relative; flex:none; width:var(--road-width); overflow:hidden; border-radius:var(--radius-pill); background:var(--hover); }
-.road-jam { position:absolute; inset-inline:0; min-height:6px; background:var(--ok); }
-.road-jam[data-level="2"] { z-index:1; background:var(--warn); }
-.road-jam[data-level="3"] { z-index:2; background:var(--bad); }
-/* 지나온 길은 흐려진다 */
-.road-line::after { content:''; position:absolute; z-index:3; inset:0 0 auto; height:var(--passed, 0); background:color-mix(in srgb, var(--road-under) 62%, transparent); }
-.road-dot {
-  position:absolute; z-index:4; inset-inline-end:calc(var(--road-gap) + var(--road-width) / 2 - 6px); width:12px; height:12px; margin-top:-6px;
-  border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px var(--road-under); pointer-events:none;
-}
+.road-row { position:relative; box-sizing:border-box; flex:var(--len) 1 0px; min-height:.4rem; display:flex; justify-content:flex-end; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.road-ticks { position:absolute; inset:0; pointer-events:none; }
+/* 눈금. 구간의 첫 눈금은 조금 길고, 지금 자리에 가까울수록(--near, 0~1) 길고 밝다 */
+.road-ticks i { position:absolute; inset-inline-end:3px; width:calc(6px + var(--near, 0) * 13px); height:2px; border-radius:2px; background:color-mix(in srgb, var(--ink) calc(var(--near, 0) * 100%), var(--edge)); }
+.road-ticks i:first-child { width:calc(11px + var(--near, 0) * 8px); }
+.road-ticks i[data-level="1"] { background:var(--ok); }
+.road-ticks i[data-level="2"] { background:var(--warn); }
+.road-ticks i[data-level="3"] { background:var(--bad); }
 .road-name { min-width:0; padding:0; border:0; background:none; color:var(--quiet); font:inherit; font-size:.82rem; line-height:1.4; text-align:start; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .road-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; }
-.road-name small { flex:none; color:var(--quiet); font-size:var(--type-label); font-weight:500; font-variant-numeric:tabular-nums; }
+.road-name small { flex:none; color:var(--quiet); font-size:var(--type-label); font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .road-name:is(:hover, [aria-current]) { color:var(--ink); }
 .road-name[aria-current] { font-weight:650; }
 .road-left { flex:none; min-height:1.4em; margin:0; color:var(--quiet); font-size:var(--type-label); line-height:1.4; font-variant-numeric:tabular-nums; }
@@ -48,7 +44,7 @@
 .road-host:has(> .road:not([hidden])) .reader-add { inset-inline-end:-.3rem; }
 
 /* 휴대폰: 길이 화면 오른쪽 가장자리에 있어 브라우저 스크롤바와 같은 자리에서 같이 움직인다. 길이 스크롤바 일을 맡고 브라우저 것은 숨긴다.
-   길은 글 제목부터 화면 끝까지 한자리에 서 있고 점만 움직인다(--road-up, --road-down은 post-road.js가 잰다). */
+   길은 글 제목부터 화면 끝까지 한자리에 서 있고 지금 자리의 눈금만 바뀐다(--road-up, --road-down은 post-road.js가 잰다). */
 @media (max-width:45rem) {
   html:has(:is(.reading[data-road], .road:not([hidden]))) { scrollbar-width:none; }
   .reading .road { inset-block:calc(-1 * var(--road-up, 0px)) calc(-1 * var(--road-down, 0px)); }
@@ -59,28 +55,27 @@
 }
 
 /* 목차 팝업(휴대폰): 줄마다 손가락 높이를 두고, 남는 높이를 글 길이대로 나눈다 */
-.road-popup .road-list { --road-width:8px; --road-gap:0px; --road-under:var(--panel); flex:none; min-height:min(66dvh, 34rem); margin-top:.6rem; padding-inline-start:4px; }
-.road-popup .road-row { flex:var(--len) 0 44px; justify-content:flex-start; padding:0; }
-.road-popup .road-jam { min-height:8px; }
-.road-popup .road-dot { inset-inline:2px auto; }
-.road-popup .road-name { flex:1; display:flex; justify-content:space-between; gap:.75rem; align-self:flex-start; min-height:44px; margin-top:-.3rem; padding:.3rem 0 .3rem 1.1rem; color:var(--ink); font-size:var(--type-body); line-height:1.45; }
+.road-popup .road-list { flex:none; min-height:min(66dvh, 34rem); margin-top:.6rem; padding-inline-start:4px; }
+.road-popup .road-row { flex:var(--len) 0 44px; justify-content:flex-start; }
+.road-popup .road-ticks i { inset-inline:0 auto; }
+.road-popup .road-name { flex:1; display:flex; justify-content:space-between; gap:.75rem; align-self:flex-start; min-height:44px; margin-top:-.3rem; padding:.3rem 0 .3rem 2rem; color:var(--ink); font-size:var(--type-body); line-height:1.45; }
 .road-popup .road-name small { font-size:var(--type-small); line-height:1.45rem; }
 .road-popup .road-text { -webkit-line-clamp:2; }
-.road-popup .road-row[data-sub] > .road-name { padding-inline-start:2rem; color:var(--quiet); font-size:.95rem; }
+.road-popup .road-row[data-sub] > .road-name { padding-inline-start:2.9rem; color:var(--quiet); font-size:.95rem; }
 
 /* 넓은 공개 글: 글 왼쪽에 길과 제목을 같이 둔다 */
 @media (min-width:79rem) {
-  .reading .road { --road-width:8px; --road-gap:0px; inset-inline:auto calc(100% + 2.25rem); width:12.25rem; }
+  .reading .road { inset-inline:auto calc(100% + 2.25rem); width:12.25rem; }
   .reading .road-stick { height:min(max(100svh - 17rem, 20rem), 100%, 42rem); gap:.7rem; }
   .reading .road-stick > .road-left { display:block; }
   .reading .road-open { display:none; }
-  .reading .road-row { justify-content:flex-start; padding:0 0 0 2px; }
-  .reading .road-dot { inset-inline:0 auto; }
+  .reading .road-row { justify-content:flex-start; }
+  .reading .road-ticks i { inset-inline:0 auto; }
   .reading .road[data-kind=names] .road-row { container:road-row / size; min-height:1.55rem; }
-  .reading .road-stick .road-row > .road-name { position:static; opacity:1; pointer-events:auto; translate:none; flex:1; display:flex; justify-content:space-between; gap:.5rem; align-self:flex-start; width:auto; max-width:none; margin-top:-.2rem; padding:0 0 .35rem .9rem; border:0; background:none; color:var(--quiet); }
+  .reading .road-stick .road-row > .road-name { position:static; opacity:1; pointer-events:auto; translate:none; flex:1; display:flex; justify-content:space-between; gap:.5rem; align-self:flex-start; width:auto; max-width:none; margin-top:-.2rem; padding:0 0 .35rem 1.7rem; border:0; background:none; color:var(--quiet); }
   .reading .road-stick .road-row > .road-name:is(:hover, [aria-current]) { color:var(--ink); }
   .reading .road-stick .road-row > .road-name[aria-current] { font-weight:650; }
-  .reading .road-row[data-sub] > .road-name { padding-inline-start:1.6rem; }
+  .reading .road-row[data-sub] > .road-name { padding-inline-start:2.4rem; }
   .reading .road-list[data-tight] .road-row[data-sub] { min-height:.4rem; }
   .reading .road-list[data-tight] .road-row[data-sub] > .road-name { display:none; }
   .reading .road-list[data-scroll] { overflow-y:auto; scrollbar-width:none; }

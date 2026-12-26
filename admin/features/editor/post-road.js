@@ -1,7 +1,7 @@
-// 글 옆 길: 목차와 코멘트 자리를 내비게이션 경로처럼 세로 줄 하나로 보여 준다. 셈은 road-logic.js, 모양은 app/design/road.css.
+// 글 옆 길: 목차와 코멘트 자리를 내비게이션 경로처럼 세로 눈금 한 줄로 보여 준다. 지금 읽는 자리의 눈금이 길고 밝다. 셈은 road-logic.js, 모양은 app/design/road.css.
 // 공개 글과 글 관리의 글 읽기가 같이 쓴다. popup은 부르는 쪽이 넘긴다(blocks-view.js와 같은 까닭).
 //   넓은 화면: 글 왼쪽에 길과 제목. 좁은 화면: 오른쪽 가장자리에 길만 있고, 손가락으로 누르면 목차 팝업이 열린다.
-import { minutesLeft, readingLine, roadParts } from './road-logic.js';
+import { minutesLeft, nearness, readingLine, roadParts, roadTicks } from './road-logic.js';
 
 const node = (tag, className, text) => {
   const made = document.createElement(tag);
@@ -34,26 +34,18 @@ export function mountRoad(host, {popup, read}) {
 
   // ---- 그리기
   function road() {
-    const list = node('div', 'road-list'), dot = node('i', 'road-dot');
+    const list = node('div', 'road-list');
     const rows = parts.map((part, i) => {
-      const row = node('div', 'road-row'), line = node('span', 'road-line');
-      const long = Math.max(1, part.bottom - part.top);
-      row.style.setProperty('--len', String(Math.round(long)));
+      const row = node('div', 'road-row');
+      row.style.setProperty('--len', String(Math.round(Math.max(1, part.bottom - part.top))));
       row.toggleAttribute('data-sub', part.sub);
-      for (const jam of part.jams) {
-        const mark = node('i', 'road-jam');
-        mark.dataset.level = jam.level;
-        mark.style.top = (jam.top - part.top) / long * 100 + '%';
-        mark.style.height = (jam.bottom - jam.top) / long * 100 + '%';
-        line.append(mark);
-      }
-      row.append(line);
+      row.append(node('span', 'road-ticks'));
       if (now.kind === 'names') {
         const name = node('button', 'road-name');
         name.type = 'button';
         name.append(node('span', 'road-text', part.name));
         if (part.notes) {
-          name.append(node('small', '', String(part.notes)));
+          name.append(node('small', '', `코멘트 ${part.notes}`));
           name.setAttribute('aria-label', `${part.name}, 코멘트 ${part.notes}개`);
         }
         name.addEventListener('click', event => { event.stopPropagation(); go(i, part.place); });
@@ -62,8 +54,21 @@ export function mountRoad(host, {popup, read}) {
       row.addEventListener('click', event => press(event, row, i));
       return row;
     });
-    list.append(...rows, dot);
-    return {list, rows, dot};
+    list.append(...rows);
+    return {list, rows, ticks:[]};
+  }
+  // 눈금은 화면에 놓인 높이대로 그려서, 붙인 뒤와 높이가 바뀔 때 부른다.
+  function tick(view) {
+    view.ticks = view.rows.flatMap((row, i) => {
+      const ticks = roadTicks(parts[i], row.offsetHeight).map(({y, level}) => {
+        const mark = node('i', '');
+        mark.style.top = y - 1 + 'px';
+        if (level) mark.dataset.level = level;
+        return {mark, y:row.offsetTop + y};
+      });
+      row.querySelector('.road-ticks').replaceChildren(...ticks.map(one => one.mark));
+      return ticks;
+    });
   }
   // 길을 누르면 색이 든 자리는 그 문단으로, 나머지는 그 구간의 처음으로 간다. 제목 없는 길은 누른 만큼 간다.
   function press(event, row, i) {
@@ -93,6 +98,7 @@ export function mountRoad(host, {popup, read}) {
     box.body.append(sheet.list);
     box.foot.append(sheet.left);
     box.open();
+    tick(sheet);
     follow();
     sheet.rows[current()].scrollIntoView({block:'nearest'});
   }
@@ -113,13 +119,12 @@ export function mountRoad(host, {popup, read}) {
     for (const view of [side, sheet]) {
       if (!view) continue;
       view.rows.forEach((row, i) => {
-        row.style.setProperty('--passed', (i < at ? 100 : i > at ? 0 : inside * 100) + '%');
         row.toggleAttribute('data-now', i === at);
         const name = row.querySelector('.road-name');
         if (i === at) name?.setAttribute('aria-current', 'location'); else name?.removeAttribute('aria-current');
       });
-      const row = view.rows[at];
-      view.dot.style.top = row.offsetTop + row.offsetHeight * inside + 'px';
+      const row = view.rows[at], here = row.offsetTop + row.offsetHeight * inside;
+      for (const {mark, y} of view.ticks) mark.style.setProperty('--near', nearness(y - here).toFixed(2));
       view.left.textContent = minutes ? `약 ${minutes}분 남음` : '';
     }
     // 제목이 너무 많아 줄이 넘치면 지금 구간이 보이게 따라간다.
@@ -163,6 +168,8 @@ export function mountRoad(host, {popup, read}) {
     element.style.setProperty('--road-up', Math.max(0, box.top + scrollY - header() - 16) + 'px');
     element.style.setProperty('--road-down', Math.max(0, document.body.getBoundingClientRect().bottom - box.bottom) + 'px');
     fit();
+    tick(side);
+    if (sheet) tick(sheet);
     follow();
   }
 
