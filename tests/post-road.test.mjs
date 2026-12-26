@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { jamLevels, lettersIn, minutesLeft, readingLine, roadFor, roadParts } from '../admin/features/editor/road-logic.js';
 
 const long = '가나다 '.repeat(300);
@@ -53,4 +54,10 @@ test('읽는 줄은 뒤로 가지 않고, 다 내리면 글 끝에 닿는다', (
   assert.equal(lines[0], 100);
   assert.equal(lines.at(-1), height);
   assert.equal(readingLine({top:400, height, view, from}), 0);
+});
+
+test('휴대폰: 길 높이는 주소창이 접혀도 그대로이고, 길이 있는 글에서는 브라우저 스크롤바를 숨긴다', async () => {
+  const css = await readFile(new URL('../app/design/road.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /dvh - (var|17rem)/);
+  assert.match(css, /html:has\(:is\(\.reading\[data-road\], \.road:not\(\[hidden\]\)\)\) \{ scrollbar-width:none; \}/);
 });

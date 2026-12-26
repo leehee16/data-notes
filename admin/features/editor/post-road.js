@@ -158,6 +158,10 @@ export function mountRoad(host, {popup, read}) {
       stick.replaceChildren(side.list, left, ...(now.kind === 'names' ? [opener] : []));
       element.replaceChildren(stick);
     }
+    // 휴대폰에서 길이 화면 맨 위(머리말 아래 1rem)부터 맨 끝까지 서 있게, 글 위아래로 얼마나 더 뻗을지
+    const box = host.getBoundingClientRect();
+    element.style.setProperty('--road-up', Math.max(0, box.top + scrollY - header() - 16) + 'px');
+    element.style.setProperty('--road-down', Math.max(0, document.body.getBoundingClientRect().bottom - box.bottom) + 'px');
     fit();
     follow();
   }

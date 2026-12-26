@@ -1,4 +1,5 @@
 /* 글 옆 길(목차 + 코멘트 자리). 그리는 코드는 admin/features/editor/post-road.js. theme.css가 불러온다.
+   길이는 svh로 잡는다. dvh는 휴대폰 주소창이 접힐 때 바뀌어서, 스크롤하는 동안 길이 늘어나고 지금 자리가 튄다.
    길 색은 코멘트가 몰린 정도: 없으면 무채색, 한 개 초록, 두셋 노랑, 넷부터 빨강(road-logic.js). */
 .road {
   --road-width:5px; --road-gap:6px; --road-under:var(--bg);
@@ -7,7 +8,7 @@
 .road-host { position:relative; }
 .reader .road { --road-gap:5px; --road-under:var(--panel); inset-block:1.2rem; inset-inline-end:0; }
 .road-stick {
-  position:sticky; top:calc(var(--header-offset, 5rem) + 1rem); box-sizing:border-box; height:min(100dvh - var(--header-offset, 5rem) - 2.5rem, 100%);
+  position:sticky; top:calc(var(--header-offset, 5rem) + 1rem); box-sizing:border-box; height:min(100svh - var(--header-offset, 5rem) - 2.5rem, 100%);
   display:flex; flex-direction:column; pointer-events:auto;
 }
 .road-list { position:relative; flex:1 1 0; min-height:0; display:flex; flex-direction:column; gap:3px; }
@@ -46,6 +47,17 @@
 /* 문단 옆 코멘트 개수가 길에 닿지 않게 */
 .road-host:has(> .road:not([hidden])) .reader-add { inset-inline-end:-.3rem; }
 
+/* 휴대폰: 길이 화면 오른쪽 가장자리에 있어 브라우저 스크롤바와 같은 자리에서 같이 움직인다. 길이 스크롤바 일을 맡고 브라우저 것은 숨긴다.
+   길은 글 제목부터 화면 끝까지 한자리에 서 있고 점만 움직인다(--road-up, --road-down은 post-road.js가 잰다). */
+@media (max-width:45rem) {
+  html:has(:is(.reading[data-road], .road:not([hidden]))) { scrollbar-width:none; }
+  .reading .road { inset-block:calc(-1 * var(--road-up, 0px)) calc(-1 * var(--road-down, 0px)); }
+  /* 아이폰은 none으로 한 번 숨기면 같은 탭의 다른 화면에서도 돌아오지 않아(WebKit), 색으로 숨긴다 */
+  @supports (-webkit-touch-callout:none) and (scrollbar-color:transparent transparent) {
+    html:has(:is(.reading[data-road], .road:not([hidden]))) { scrollbar-width:auto; scrollbar-color:transparent transparent; }
+  }
+}
+
 /* 목차 팝업(휴대폰): 줄마다 손가락 높이를 두고, 남는 높이를 글 길이대로 나눈다 */
 .road-popup .road-list { --road-width:8px; --road-gap:0px; --road-under:var(--panel); flex:none; min-height:min(66dvh, 34rem); margin-top:.6rem; padding-inline-start:4px; }
 .road-popup .road-row { flex:var(--len) 0 44px; justify-content:flex-start; padding:0; }
@@ -59,7 +71,7 @@
 /* 넓은 공개 글: 글 왼쪽에 길과 제목을 같이 둔다 */
 @media (min-width:79rem) {
   .reading .road { --road-width:8px; --road-gap:0px; inset-inline:auto calc(100% + 2.25rem); width:12.25rem; }
-  .reading .road-stick { height:min(max(100dvh - 17rem, 20rem), 100%, 42rem); gap:.7rem; }
+  .reading .road-stick { height:min(max(100svh - 17rem, 20rem), 100%, 42rem); gap:.7rem; }
   .reading .road-stick > .road-left { display:block; }
   .reading .road-open { display:none; }
   .reading .road-row { justify-content:flex-start; padding:0 0 0 2px; }
