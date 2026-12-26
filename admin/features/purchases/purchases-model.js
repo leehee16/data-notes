@@ -75,9 +75,9 @@ export function setKind(product, kind) {
   product.lines.forEach(settle);
 }
 
-// 이름과 옵션이 같은 줄끼리는 늘 한 프로덕트라서, 다른 것이 섞여 있을 때만 나눌 수 있다
+// 이름과 옵션이 같은 줄끼리는 늘 한 프로덕트라서, 다른 것이 섞여 있을 때만 나눌 수 있다. 뺀 줄은 프로덕트에 들지 않는다
 const words = line => JSON.stringify([line.platform, line.name, line.option || null]);
-export const canSplit = line => line.product.lines.some(other => words(other) !== words(line));
+export const canSplit = line => line.product.lines.some(other => other.recognized && words(other) !== words(line));
 
 // 바꿀 프로덕트 찾기: 인식한 줄이 있는 것만, 이름순
 export function otherProducts(data, product, typed) {

@@ -40,8 +40,10 @@ test('화면에서 뺀 줄은 제자리에 남고, 되돌린 줄은 목록에 �
   assert.deepEqual([ids(shown.rest), ids([shown.out])], [['1-1', '3-1'], ['1-1']]);
 });
 
-test('이름과 옵션이 다른 줄이 섞였을 때만 나눌 수 있고, 바꿀 프로덕트는 인식한 것에서 찾는다', () => {
+test('인식한 줄에 이름과 옵션이 다른 것이 섞였을 때만 나눌 수 있고, 바꿀 프로덕트는 인식한 것에서 찾는다', () => {
   const data = connect(state());
+  assert.equal(canSplit(data.lineById.get('2-2')), false); // 다른 이름은 뺀 줄뿐
+  data.lineById.get('3-1').recognized = true;
   assert.equal(canSplit(data.lineById.get('2-2')), true);
   assert.equal(canSplit(data.lineById.get('1-1')), false);
   assert.deepEqual(otherProducts(data, data.productById.get('a'), '컵').map(p => p.id), ['c']);
