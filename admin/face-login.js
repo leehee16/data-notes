@@ -1,5 +1,5 @@
 import { createClient } from './vendor/editor-deps.js';
-import { authOptions, discardLocalAuth, googleStartedKey, isOneTime, setOneTime } from './auth-session.js';
+import { authOptions, discardLocalAuth, googleStartedKey, isOneTime, setOneTime, workspaceOf } from './auth-session.js';
 
 const {url,key,callback,oneTime} = document.body.dataset;
 const note = document.querySelector('#login-note');
@@ -99,7 +99,7 @@ if (hash.get('type') === 'recovery') {
     (async () => {
       if (!((isOneTime() ? sessionStorage : localStorage).getItem(authOptions().storageKey))) return;
       const {data,error} = await client().auth.getUser();
-      if (!busy && !navigating && !error && data.user?.app_metadata?.blog_admin === true) enter();
+      if (!busy && !navigating && !error && workspaceOf(data.user)) enter();
     })().catch(() => {});
   }
 }

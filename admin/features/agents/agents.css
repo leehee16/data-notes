@@ -1,0 +1,5 @@
+.agents-list { margin:0; padding:0; list-style:none; }
+.agents-list li { display:flex; justify-content:space-between; align-items:center; gap:.75rem; min-height:52px; border-top:1px solid var(--line); }
+.agents-list > li:first-child { border-top:0; }
+.agents-list .button { flex:none; }
+.agents-code { font-family:var(--mono); }

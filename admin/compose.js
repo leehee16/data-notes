@@ -1,4 +1,4 @@
-import { authOptions } from './auth-session.js';
+import { accessTo, authOptions, workspaceOf } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
 import { mountDraftEditor } from './features/editor/draft-editor.js';
 
@@ -8,7 +8,7 @@ const { url, key } = document.body.dataset;
 const login = '/admin/';
 const list = '/admin/?view=editor';
 const returnKey = 'data-notes-return-to-workspace-view';
-let editor, owner, closed = false;
+let editor, owner, account, closed = false;
 
 function clear() {
   closed = true;
@@ -66,7 +66,7 @@ async function start() {
   });
   client.auth.onAuthStateChange((event,session) => {
     if (event === 'SIGNED_OUT' ||
-        (owner && (session?.user?.id !== owner || session.user.app_metadata?.blog_admin !== true))) requireLogin(false);
+        (owner && (session?.user?.id !== account || workspaceOf(session.user) !== owner))) requireLogin(false);
   });
   const {data,error} = await client.auth.getUser();
   if (closed) return;
@@ -75,11 +75,12 @@ async function start() {
     return;
   }
   if (!data?.user) { requireLogin(true); return; }
-  if (data.user.app_metadata?.blog_admin !== true) {
+  if (!workspaceOf(data.user) || accessTo(data.user, 'editor') !== 'write') {
     errorMessage('글을 쓸 권한이 없는 계정이에요.');
     return;
   }
-  owner = data.user.id;
+  owner = workspaceOf(data.user);
+  account = data.user.id;
   showEditor(client);
 }
 window.addEventListener('pagehide',clear);

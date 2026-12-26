@@ -1,9 +1,9 @@
 // 작업공간의 틀: 로그인 확인, 메뉴, 화면 바꾸기만 맡는다.
 // 화면은 admin/features/<기능>/index.js가 각자 등록하고, 빌드가 features/registry.js로 모은다.
 // 새 기능을 붙일 때 이 파일은 고치지 않는다.
-import { authOptions, isOneTime } from './auth-session.js';
+import { accessTo, authOptions, isOneTime, workspaceOf } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
-import features from './features/registry.js';
+import allFeatures from './features/registry.js';
 import {createNotice, clearNotice} from './design/notice.js';
 
 const root = document.querySelector('#private-workspace');
@@ -11,7 +11,9 @@ const access = document.querySelector('#access-status');
 const { url, key } = document.body.dataset;
 const signIn = '/admin/';
 const groups = ['관리'];
-const byKey = new Map(features.map(feature => [feature.key, feature]));
+// 로그인한 계정이 볼 수 있는 메뉴. 로그인을 확인하면 정해진다.
+let features = allFeatures;
+const byKey = new Map(allFeatures.map(feature => [feature.key, feature]));
 const hrefOf = name => byKey.get(name)?.href;
 const returnKey = 'data-notes-return-to-workspace-view';
 
@@ -27,7 +29,8 @@ function locationView(target = new URL(location.href)) {
   return null;
 }
 
-let client, owner, activeView, activeLocation = null, closed = false;
+// owner: 보고 있는 작업공간의 주인. account: 지금 로그인한 계정(에이전트면 owner와 다르다).
+let client, owner, account, activeView, activeLocation = null, closed = false;
 let viewRoot, menu, drawer, navHandler, historyHandler, navigation = 0;
 // current: 지금 보이는 화면. persistentViews: 한 번 연 persistent 화면(글 관리).
 // behind: persistent 화면을 보는 동안 세워 둔 keepBehindPersistent 화면 하나(대시보드·클립보드).
@@ -180,7 +183,8 @@ async function showWorkspace() {
     return;
   }
   if (!auth?.user) { requireLogin(); return; }
-  if (auth.user.app_metadata?.blog_admin !== true) {
+  features = allFeatures.filter(feature => accessTo(auth.user, feature.key));
+  if (!workspaceOf(auth.user) || !features.length) {
     clear();
     access.replaceChildren('이 계정은 작업공간을 쓸 수 없어요.');
     const other = button('다른 계정으로 로그인');
@@ -191,18 +195,20 @@ async function showWorkspace() {
     access.append(' ',other);
     return;
   }
-  owner = auth.user.id;
-  let initial = locationView() || 'dashboard';
+  owner = workspaceOf(auth.user);
+  account = auth.user.id;
+  const home = features[0].key;
+  let initial = locationView() || home;
   try {
     const returnTo = sessionStorage.getItem(returnKey);
     const oldClipboard = sessionStorage.getItem('data-notes-return-to-clipboard') === '1';
     sessionStorage.removeItem(returnKey);
     sessionStorage.removeItem('data-notes-return-to-clipboard');
-    if (initial === 'dashboard' && returnTo === 'new') {
+    if (initial === home && returnTo === 'new') {
       location.replace('/admin/?view=new');
       return;
     }
-    if (initial === 'dashboard' && byKey.has(returnTo || (oldClipboard ? 'clipboard' : ''))) {
+    if (initial === home && features.some(feature => feature.key === (returnTo || (oldClipboard ? 'clipboard' : '')))) {
       initial = returnTo || 'clipboard';
       history.replaceState(history.state, '', hrefOf(initial));
     }
@@ -212,12 +218,12 @@ async function showWorkspace() {
   side.id = 'workspace-side';
   const out = button('로그아웃');
   const nav = buildNav();
-  const passkey = location.origin === 'https://hojinlee.com' && window.PublicKeyCredential && !isOneTime() ? button('패스키 등록') : null;
+  const passkey = owner === account && location.origin === 'https://hojinlee.com' && window.PublicKeyCredential && !isOneTime() ? button('패스키 등록') : null;
   // 계정 동작은 메뉴 맨 아래
-  const account = el('div', null, 'workspace-account');
-  if (passkey) account.append(passkey);
-  account.append(out);
-  side.append(nav, account);
+  const actions = el('div', null, 'workspace-account');
+  if (passkey) actions.append(passkey);
+  actions.append(out);
+  side.append(nav, actions);
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   if (isOneTime()) note.textContent = '일회용 로그인 · 이 탭에서만 유지';
@@ -349,7 +355,7 @@ if (!url || !key?.startsWith('sb_publishable_')) {
   });
   client.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') requireLogin(false);
-    else if (owner && (session?.user?.id !== owner || session.user.app_metadata?.blog_admin !== true)) {
+    else if (owner && (session?.user?.id !== account || workspaceOf(session.user) !== owner)) {
       closed = true;
       clear();
       location.reload();

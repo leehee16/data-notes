@@ -12,7 +12,7 @@
 
 `index.js`는 다른 파일을 바로 불러오지 않는다(`module`이 함수). 그래서 빌드와 테스트가 Node에서 등록 정보만 읽을 수 있다.
 
-`ctx`에는 `client`, `owner`, `params`(지금 주소의 쿼리), `hrefOf(key)`(다른 화면 주소), `features`(등록된 기능 목록), `label`이 들어 있다.
+`ctx`에는 `client`, `owner`(보고 있는 작업공간의 주인. 에이전트로 들어와도 주인의 id), `params`(지금 주소의 쿼리), `hrefOf(key)`(다른 화면 주소), `features`(이 계정이 볼 수 있는 기능 목록), `label`이 들어 있다.
 
 ## 메뉴
 
@@ -32,6 +32,7 @@
 1. `admin/features/<기능>/index.js`와 화면 코드, CSS를 만든다.
 2. 주소가 새로 생기면 `app/<주소>/route.js`를 만든다(다른 화면 라우트처럼 `renderWorkspace('<이름>')`).
 3. `npm test`가 key·주소·순서 겹침과 라우트를 확인한다.
+4. 에이전트도 볼 화면이면 `agent_permissions.area`의 목록에 key를 더하고, 읽는 표마다 주인 정책 옆에 `readable_workspace('<key>')`로 `workspace_reader` 정책을 둔다.
 
 `admin/workspace.js`, `admin/workspace.css`, `scripts/admin-assets.mjs`는 고치지 않는다. 이 세 파일을 고쳐야 한다면 틀을 바꾸는 일이라 따로 한 작업으로 한다.
 

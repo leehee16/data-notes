@@ -127,3 +127,14 @@ order by c.created_at desc;
 `p.content`가 ` ```ask `로 시작하면 그 질문의 답이고, 아니면 코멘트다. 표나 그림에 남긴 코멘트는 문구 없이 요소 전체에 붙는다. `p.position`이 비어 있으면 지금 글에 없는 문단이다.
 
 글이 바뀌면 트리거 `blog_sync_paragraphs`가 코멘트 자리를 다시 맞춘다. `blog_draft_paragraphs`는 직접 고치지 않는다.
+
+## 화면에 로그인하기
+
+1. 호진이 작업공간의 관리 메뉴 '에이전트'에서 '코드 만들기'를 누르고 코드를 준다. 10분 안에 한 번 쓸 수 있다.
+2. 에이전트는 `/admin/?method=code`에 코드를 넣는다.
+3. 그 탭에서만 로그인이 유지된다. 끝나면 로그아웃한다.
+
+- 볼 수 있는 메뉴와 쓸 수 있는 메뉴는 표 `agent_permissions`에 있다(영역은 `admin/features/`의 폴더 이름). 줄이 없는 메뉴는 보이지 않는다. 쓰기는 아직 글 관리에서 제 글과 코멘트뿐이고, 공개와 휴지통은 주인만 한다.
+- 권한을 고치면 hojin-apps에는 바로, 메뉴와 기록 DB(hojin-dw)에는 로그인 토큰이 새로 만들어질 때(길어야 한 시간) 적용된다.
+- 새 에이전트: `auth.users`에 계정, `blog_writers`에 한 줄(`login_id`는 그 계정, `author_id`는 주인), `agent_permissions`에 볼 메뉴.
+- 구조는 `_supabase/migrations/20261226143503_agent_login.sql`과 `20261226144632_agent_permissions_and_codes.sql`.
