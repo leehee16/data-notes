@@ -13,12 +13,15 @@
 .road-list { position:relative; flex:1 1 0; min-height:0; display:flex; flex-direction:column; gap:3px; }
 .road-row { position:relative; box-sizing:border-box; flex:var(--len) 1 0px; min-height:.4rem; display:flex; justify-content:flex-end; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .road-ticks { position:absolute; inset:0; pointer-events:none; }
-/* 눈금. 구간의 첫 눈금은 조금 길고, 지금 자리에 가까울수록(--near, 0~1) 길고 밝다 */
-.road-ticks i { position:absolute; inset-inline-end:3px; width:calc(6px + var(--near, 0) * 13px); height:2px; border-radius:2px; background:color-mix(in srgb, var(--ink) calc(var(--near, 0) * 100%), var(--edge)); }
-.road-ticks i:first-child { width:calc(11px + var(--near, 0) * 8px); }
-.road-ticks i[data-level="1"] { background:var(--ok); }
-.road-ticks i[data-level="2"] { background:var(--warn); }
-.road-ticks i[data-level="3"] { background:var(--bad); }
+/* 눈금. 구간의 첫 눈금은 조금 길고, 지금 자리에 가까울수록(--near, 0~1) 길고 밝다. 휴대폰에서는 글 오른쪽 여백(16px) 안에 들어가는 길이 */
+.road-ticks i {
+  --short:var(--tick-short, 5px); position:absolute; inset-inline-end:2px; width:calc(var(--short) + var(--near, 0) * (var(--tick-now, 14px) - var(--short))); height:2px; border-radius:2px;
+  background:color-mix(in srgb, var(--ink) calc(var(--near, 0) * var(--near, 0) * 100%), var(--tick, var(--edge)));
+}
+.road-ticks i:first-child { --short:var(--tick-first, 8px); }
+.road-ticks i[data-level="1"] { --tick:var(--ok); }
+.road-ticks i[data-level="2"] { --tick:var(--warn); }
+.road-ticks i[data-level="3"] { --tick:var(--bad); }
 .road-name { min-width:0; padding:0; border:0; background:none; color:var(--quiet); font:inherit; font-size:.82rem; line-height:1.4; text-align:start; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .road-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; }
 .road-name small { flex:none; color:var(--quiet); font-size:var(--type-label); font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -55,7 +58,7 @@
 }
 
 /* 목차 팝업(휴대폰): 줄마다 손가락 높이를 두고, 남는 높이를 글 길이대로 나눈다 */
-.road-popup .road-list { flex:none; min-height:min(66dvh, 34rem); margin-top:.6rem; padding-inline-start:4px; }
+.road-popup .road-list { --tick-short:6px; --tick-first:11px; --tick-now:19px; flex:none; min-height:min(66dvh, 34rem); margin-top:.6rem; padding-inline-start:4px; }
 .road-popup .road-row { flex:var(--len) 0 44px; justify-content:flex-start; }
 .road-popup .road-ticks i { inset-inline:0 auto; }
 .road-popup .road-name { flex:1; display:flex; justify-content:space-between; gap:.75rem; align-self:flex-start; min-height:44px; margin-top:-.3rem; padding:.3rem 0 .3rem 2rem; color:var(--ink); font-size:var(--type-body); line-height:1.45; }
@@ -65,7 +68,7 @@
 
 /* 넓은 공개 글: 글 왼쪽에 길과 제목을 같이 둔다 */
 @media (min-width:79rem) {
-  .reading .road { inset-inline:auto calc(100% + 2.25rem); width:12.25rem; }
+  .reading .road { --tick-short:6px; --tick-first:11px; --tick-now:19px; inset-inline:auto calc(100% + 2.25rem); width:12.25rem; }
   .reading .road-stick { height:min(max(100svh - 17rem, 20rem), 100%, 42rem); gap:.7rem; }
   .reading .road-stick > .road-left { display:block; }
   .reading .road-open { display:none; }
