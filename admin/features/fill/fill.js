@@ -52,7 +52,7 @@ export function mountFill({client, label}) {
   // ── 적기 ──
   // 차례대로 하나씩 보낸다. 소유와 남은 개수는 화면에 먼저 보이고, 나머지는 다시 계산한 결과가 와야 보인다
   let saving = Promise.resolve(), behind = false;
-  const past = []; // 되돌릴 것. {text, change: 적은 앞뒤의 줄(Promise)}
+  const past = []; // 되돌릴 것. {text, change: 적은 앞뒤의 줄(Promise), back: 되돌린 뒤에 같이 할 일}
   function send(op, sent, quick) {
     const done = saving.then(() => call(op, sent));
     saving = done.then(result => {
@@ -83,13 +83,14 @@ export function mountFill({client, label}) {
       past.pop();
       let change;
       try { change = await last.change; } catch { return; } // 저장이 안 된 것은 이미 알렸다
-      await slow('undo', {change}, null);
+      if (await slow('undo', {change}, null)) await last.back?.();
     });
   }
   // 다시 계산해야 하는 것. 끝날 때까지 다른 것을 누르지 못하게 한다
   let waiting = false;
+  // 됐으면 true
   async function slow(op, sent, text) {
-    if (waiting) return;
+    if (waiting) return false;
     waiting = true;
     notice.endUndo();
     notice.busy('저장 중…');
@@ -102,7 +103,8 @@ export function mountFill({client, label}) {
       notice.clear('busy');
       if (text) past.push({text, change});
       sheet.close();
-    } catch { sheet.close(); /* send가 알렸다 */ } finally { waiting = box.inert = sheet.body.inert = false; sheet.setBusy(false); offerUndo(); }
+      return true;
+    } catch { sheet.close(); /* send가 알렸다 */ return false; } finally { waiting = box.inert = sheet.body.inert = false; sheet.setBusy(false); offerUndo(); }
   }
   function setOwnership(product, marks) {
     for (const [thing, value] of marks) mark(thing, value);
@@ -257,7 +259,21 @@ export function mountFill({client, label}) {
   const thingOf = id => data.products.flatMap(p => p.things).find(t => t.id === id);
   const lineOf = id => data.products.flatMap(p => p.lines).find(l => l.id === id);
   const registeredThings = () => data.products.flatMap(p => p.things.filter(t => !t.line));
-  const link = (thing, line) => { const bought = freeThing(line); tab = HAVE; return slow('link', {thing:thing.id, bought:bought.id}, `${line.things[0].product.name}: 산 기록과 이음`); };
+  async function link(thing, line) {
+    const from = thing.id, to = freeThing(line).id;
+    tab = HAVE;
+    if (!await slow('link', {thing:from, bought:to}, `${line.things[0].product.name}: 산 기록과 이음`)) return;
+    const done = past.at(-1), moved = movePhotos(from, to);
+    done.back = async () => movePhotos(to, from, await moved);
+  }
+  // 산 기록과 이으면 물건의 번호가 바뀐다. 사진은 번호로 붙어 있어서 같이 옮긴다. 옮긴 이미지 번호들을 돌려준다
+  async function movePhotos(from, to, only) {
+    if (only && !only.length) return [];
+    const change = client.from('thing_images').update({thing_id:to}).eq('thing_id', from);
+    const {data, error} = await (only ? change.in('image_id', only) : change).select('image_id');
+    if (error && !stop.signal.aborted) notice.bad('이 물건의 사진은 옮기지 못했어요.');
+    return (data ?? []).map(row => row.image_id);
+  }
 
   // 이름으로 찾아 고르기. rows(적은 글) → 줄들
   function finder(subject, at, rows) {

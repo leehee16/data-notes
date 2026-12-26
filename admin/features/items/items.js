@@ -2,6 +2,8 @@ import {CONSUMABLE, KINDS, LASTING, NOT_THING, OWNERSHIP, SORTS, connect, groupB
 import {page, pageHead, card as uiCard, chips, controls, filter, searchBox, sorter, status as uiStatus} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {createApi} from '../fill/fill-api.js';
+import {popup} from '../../design/popup.js';
+import {createImages, filePick, imageProblem, imagesIn} from '../../images.js';
 
 // 물건 화면: 물건을 보고, 소유와 구분을 정한다. 읽기는 기록 DB의 창구 things, 적기는 데이터 채우기 화면과 같은 창구를 쓴다.
 const DW_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/things';
@@ -46,7 +48,7 @@ function decideGroup(choices, {label, current = null, primary = null, onPick}) {
   return group;
 }
 
-export function mountItems(client) {
+export function mountItems(client, owner) {
   const controller = new AbortController();
   const signal = controller.signal;
   let tab = 'pending', query = '', platform = 'all', sort = 'newest', shown = SHOW;
@@ -88,11 +90,32 @@ export function mountItems(client) {
     stale = false;
     render();
   }
+  // 사진: 물건 번호 → 이미지들(먼저 붙인 것부터). 파일과 표는 글과 같이 쓴다(admin/images.js).
+  const images = createImages(client, owner), photos = new Map(), PHOTO_PAGE = 1000;
+  const photosOf = thing => photos.get(thing.id) ?? [];
+  async function readPhotos() {
+    const all = [];
+    for (;;) {
+      const {data, error} = await client.from('thing_images').select('thing_id,added_at,images(id,file_path,small_path,file_type,width,height)')
+        .order('added_at').order('image_id').range(all.length, all.length + PHOTO_PAGE - 1).abortSignal(signal);
+      if (error) throw error;
+      all.push(...data);
+      if (data.length < PHOTO_PAGE) break;
+    }
+    photos.clear();
+    images.remember(all.map(row => row.images));
+    for (const {thing_id:id, added_at, images:image} of all) photos.set(id, [...photos.get(id) ?? [], {...image, added_at}]);
+  }
+  const photoNode = image => { const node = el('img'); node.dataset.image = image.id; node.alt = ''; return node; };
+
   async function load() {
     loadNotice.busy('불러오는 중…');
     try {
+      const shots = readPhotos().then(() => true, () => false);
       await read();
-      if (!signal.aborted) loadNotice.clear();
+      if (signal.aborted) return;
+      loadNotice.clear();
+      if (await shots) render(); else if (!signal.aborted) loadNotice.bad('사진을 불러오지 못했어요. 새로고침해 주세요.');
     } catch {
       if (!signal.aborted) loadNotice.bad('물건 목록을 불러오지 못했어요. 새로고침해 주세요.');
     }
@@ -237,14 +260,75 @@ export function mountItems(client) {
   }
   const dialogOpen = () => root.querySelector('.items-dialog[open]');
 
-  // 상세: 정보 칸과 산 기록 전부. 고치기는 여기서도 연다.
+  // 사진 칸: 붙인 사진과 새로 넣는 칸. 사진을 누르면 크게 보인다. 넣고 빼면 바로 저장된다.
+  function photoSection(thing) {
+    const section = el('section', null, 'items-photos'), list = el('div', null, 'image-list');
+    section.append(el('h3', '사진'), list);
+    const adder = filePick('사진 넣기', put);
+    const name = nameOf(thing);
+    let busy = false;
+    async function put(files) {
+      if (busy) return;
+      busy = list.inert = true;
+      endUndo();
+      // 한 장씩 저장하고 보인다. 하나가 안 되면 앞의 것은 남는다.
+      try {
+        for (const [i, file] of files.entries()) {
+          adder.lastChild.textContent = files.length > 1 ? `올리는 중 ${i + 1}/${files.length}` : '올리는 중…';
+          await save(await images.add(file), true);
+        }
+        notice.ok('사진을 넣었어요.');
+      } catch (error) { if (!signal.aborted) notice.bad(imageProblem(error)); }
+      adder.lastChild.textContent = '사진 넣기';
+      busy = list.inert = false;
+    }
+    // 되돌릴 때는 전에 붙인 때를 그대로 적어 차례가 안 바뀐다.
+    async function save(image, on) {
+      const table = client.from('thing_images'), at = image.added_at ?? new Date().toISOString();
+      const {error} = await (on ? table.insert({thing_id:thing.id, image_id:image.id, added_at:at}) : table.delete().eq('thing_id', thing.id).eq('image_id', image.id));
+      if (error) throw error;
+      const rest = photosOf(thing).filter(other => other.id !== image.id);
+      photos.set(thing.id, on ? [...rest, {...image, added_at:at}].sort((a, b) => Date.parse(a.added_at) - Date.parse(b.added_at)) : rest);
+      if (signal.aborted) return;
+      draw();
+      render();
+    }
+    function enlarge(image) {
+      const box = popup({title:name, wide:true, className:'items-photo-popup', onClose:() => box.element.remove()});
+      box.body.append(photoNode(image));
+      box.foot.append(button('사진 빼기', 'button ui-popup-start'));
+      box.foot.firstChild.onclick = async () => {
+        box.setBusy(true);
+        try { await save(image, false); } catch { box.setBusy(false); notice.bad('사진을 빼지 못했어요. 다시 눌러 주세요.'); return; }
+        box.close();
+        offerUndo(`${name}: 사진을 뺐어요.`, () => save(image, true).catch(() => notice.bad('사진을 되돌리지 못했어요. 다시 넣어 주세요.')));
+      };
+      box.open();
+      void images.show(box.body);
+    }
+    function draw() {
+      list.replaceChildren(...photosOf(thing).map((image, i) => {
+        const node = button(null, 'image-pick');
+        node.setAttribute('aria-label', `사진 ${i + 1} 크게 보기`);
+        node.append(photoNode(image));
+        node.onclick = () => enlarge(image);
+        return node;
+      }), adder);
+      void images.show(list, {small:true});
+    }
+    draw();
+    return {section, put};
+  }
+
+  // 상세: 사진과 정보 칸, 산 기록 전부. 고치기는 여기서도 연다.
   function openDetail(thing) {
     if (dialogOpen()) return;
     const name = nameOf(thing);
     const top = el('div', null, 'items-dialog-head');
     top.append(...cardHead(name, thing.lines[0]?.name));
     const inner = el('div', null, 'items-detail-body');
-    inner.append(...facts([...thingFacts([thing]), ['소유 표시한 날', kstDay(thing.marked_at)]]));
+    const shots = photoSection(thing);
+    inner.append(shots.section, ...facts([...thingFacts([thing]), ['소유 표시한 날', kstDay(thing.marked_at)]]));
     if (thing.lines.length) {
       const section = el('section', null, 'items-detail-section');
       section.append(el('h3', `출처 ${thing.lines.length}`), ...thing.lines.map(line => {
@@ -265,6 +349,11 @@ export function mountItems(client) {
     done.onclick = () => close();
     foot.append(done);
     const close = openDialog('상세', 'items-detail', top, inner, foot);
+    dialogOpen().dataset.notice = ''; // 되돌리기 같은 안내가 이 창 위에 뜨게
+    dialogOpen().addEventListener('paste', event => {
+      const files = imagesIn(event.clipboardData);
+      if (files.length) { event.preventDefault(); void shots.put(files); }
+    });
   }
 
   // 고치기: 이 제품의 종류.
@@ -309,6 +398,14 @@ export function mountItems(client) {
       const title = button(top[0].textContent, 'items-card-title');
       title.onclick = () => openDetail(thing);
       top[0].replaceChildren(title);
+    }
+    const [shot] = group.length === 1 ? photosOf(thing) : [];
+    if (shot) {
+      const open = button(null, 'image-pick items-shot');
+      open.setAttribute('aria-label', `${nameOf(thing)} 사진`);
+      open.append(photoNode(shot));
+      open.onclick = () => openDetail(thing);
+      info.append(open);
     }
     info.append(...top, ...facts(thingFacts(group)), ...sourceBlock(lines));
     const now = thingTab(thing);
@@ -355,6 +452,7 @@ export function mountItems(client) {
     more.hidden = hits.length <= shown;
     list.replaceChildren(...(hits.length ? hits.slice(0, shown).map(e => e.draw())
       : [el('p', query || platform !== 'all' ? '찾는 물건이 없어요.' : EMPTY[tab], 'workspace-empty')]));
+    void images.show(list, {small:true});
   }
 
   let timer;

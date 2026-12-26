@@ -3,7 +3,7 @@
 // 성공·알림은 잠깐 떴다 사라지고, 실패는 다음 안내나 화면을 옮길 때까지 남는다.
 // 되돌리기가 떠 있는 동안 온 다른 안내는 되돌리기가 끝난 뒤에 보인다.
 // 공통 팝업(popup.js)이 열려 있으면 헤더가 가려지므로 안내를 모두 그 창에 띄우고, 창이 닫히면 로고 옆으로 돌아온다.
-// 아직 공통 팝업으로 옮기지 않은 창(물건·구매 연결)에서는 실패만 창에 띄운다.
+// 아직 공통 팝업으로 옮기지 않은 창(물건·구매 연결)에서는 실패만 창에 띄운다. data-notice가 있으면 모두 띄운다.
 const SHOW_MS = 3000;
 const NS = 'http://www.w3.org/2000/svg';
 let region, bubble, shape, outline, check, label, button, timer;
@@ -50,7 +50,7 @@ const openDialog = () => [...document.querySelectorAll('dialog[open]')].filter(d
 // 헤더가 있으면 로고 옆, 없으면(작성기 창) 화면 아래.
 function place(tone) {
   const open = openDialog();
-  const dialog = open && (tone === 'bad' || open.classList.contains('ui-popup')) ? open : null;
+  const dialog = open && (tone === 'bad' || 'notice' in open.dataset || open.classList.contains('ui-popup')) ? open : null;
   const header = document.querySelector('.masthead .brand-hello');
   const host = dialog ?? header ?? document.body;
   region.className = dialog ? 'notice notice-dialog' : header ? 'notice' : 'notice notice-loose';
