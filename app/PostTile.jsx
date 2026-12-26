@@ -19,11 +19,11 @@ function Picture({picture}) {
         </div>)}
       </div>;
     case 'schema':
-      return <svg className="post-tile-schema" viewBox={`-2 -2 ${picture.width + 4} ${picture.height + 4}`} style={{maxWidth:picture.width + 4}}>
+      return <svg className="post-tile-schema" viewBox={`-2 -2 ${picture.width + 4} ${picture.height + 4}`} style={{maxWidth:picture.width * 1.5}}>
         {picture.paths.map((d, i) => <path key={i} d={d}/>)}
         {picture.nodes.map(({x, y, w, h, lines}, i) => <g key={i}>
           <rect x={x} y={y} width={w} height={h} rx="9"/>
-          <text x={x + w / 2} y={y + h / 2 - (lines.length - 1) * 8}>{lines.map((line, n) => <tspan key={n} x={x + w / 2} dy={n ? 16 : 0}>{line}</tspan>)}</text>
+          {lines.length > 0 && <text x={x + w / 2} y={y + h / 2 - (lines.length - 1) * 8}>{lines.map((line, n) => <tspan key={n} x={x + w / 2} dy={n ? 16 : 0}>{line}</tspan>)}</text>}
         </g>)}
       </svg>;
     default:
