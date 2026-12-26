@@ -1,6 +1,6 @@
 // 글에 넣는 요소: 본문 글자 → HTML. DOM을 쓰지 않아 편집 미리보기·글 읽기(브라우저)와 공개 글(서버)이 같이 쓴다.
 // 어떤 데이터인지는 모르고 열·줄·종류만 본다. 모양은 app/design/blocks.css, 누르는 동작은 blocks-view.js.
-//   ```종류 제목          종류: key·note·warn(콜아웃), schema·query(DB), table·chart·number(데이터), math(수식)
+//   ```종류 제목          종류: key·note·warn(콜아웃), schema·query(DB), table·chart·number(데이터), math(수식), image(이미지)
 //   내용
 //   ```
 // 이미 공개한 글도 글자로 저장돼 있다. 문법은 더하기만 하고 뜻을 바꾸지 않는다.
@@ -324,9 +324,19 @@ function math(title, text, md, edit) {
   return {bad:list.length ? bad : ['내용이 비어 있어요.'], html:tex || !list.length ? box : box.replace('<figure ', `<figure data-wait="${edit ? 'edit' : ''}" `)};
 }
 
+// ---- 이미지: 이미지 번호 한 줄. 공개 글은 부르는 쪽이 images(번호 → {src, width, height})를 넘기고, 작업공간은 비워 두면 blocks-view가 주소를 넣는다.
+const IMAGE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+function image(title, text, md, edit, images) {
+  const id = text.trim().toLowerCase(), found = images?.get(id);
+  if (!IMAGE.test(id)) return {html:'', bad:[id ? '이미지 번호 하나만 적어요. 위의 이미지 버튼으로 넣으면 저절로 적혀요.' : '내용이 비어 있어요.']};
+  if (images && !found) return {html:'', bad:[]};
+  const size = found?.width ? ` width="${found.width}" height="${found.height}"` : '';
+  return {bad:[], html:figure('image', title, id, `<img class="blk-image" data-image="${id}" alt="${esc(title.replace(/\*\*|`/g, ''))}"${size} decoding="async"${found ? ` loading="lazy" src="${esc(found.src)}"` : ''}>`)};
+}
+
 const table = (title, text) => { const read = readTable(text); return {html:figure('table', title, text, tableBody(read)), bad:read.bad}; };
-const kinds = {key:callout('key'), note:callout('note', '참고'), warn:callout('warn', '주의'), schema, query, table, chart, number, math};
-const words = {key:'요점', note:'참고', warn:'주의', schema:'구조', query:'쿼리', table:'표', chart:'그래프', number:'숫자', math:'수식'};
+const kinds = {key:callout('key'), note:callout('note', '참고'), warn:callout('warn', '주의'), schema, query, table, chart, number, math, image};
+const words = {key:'요점', note:'참고', warn:'주의', schema:'구조', query:'쿼리', table:'표', chart:'그래프', number:'숫자', math:'수식', image:'이미지'};
 
 // 한 글자 다르거나 이웃한 두 글자가 바뀐 이름
 function almost(a, b) {
@@ -341,13 +351,13 @@ const hint = bad => bad.length ? `<p class="blk-hint">${esc(bad.slice(0, 3).join
 
 export const plainTable = (text, {edit = false} = {}) => { const {html, bad} = table('', text); return html + (edit ? hint(bad) : ''); };
 // 요소가 아니면 null. edit이면 무엇이 틀렸는지 아래에 적는다(글 관리에서만). md: 콜아웃 안의 글을 그리는 함수
-export function renderBlock(info, text, {edit = false, md = inline} = {}) {
+export function renderBlock(info, text, {edit = false, md = inline, images} = {}) {
   const [, name, title] = /^(\S*)\s*(.*)$/.exec(info.trim());
   if (!Object.hasOwn(kinds, name)) {
     const known = edit && name.length > 2 && Object.keys(kinds).find(kind => almost(name, kind));
     return known ? {code:true, hint:hint([`모르는 이름이에요: ${name}. ${known}를 쓰려던 건가요?`])} : null;
   }
-  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit);
+  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit, images);
   return {html:html + (edit ? hint(bad) : '')};
 }
 // 남긴 것 목록처럼 한 줄로 부를 때: '표 · 제목'

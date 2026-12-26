@@ -15,7 +15,18 @@ const loadTex = () => loading ??= import(/* webpackIgnore: true */ TEX + 'katex.
   useTex(module.default);
 }).catch(error => { loading = null; throw error; });
 
+// 작업공간에서 이미지 주소를 넣는 함수(admin/images.js의 show). 공개 글은 서버가 이미 넣었다.
+let showImages = null;
+export const useImages = show => { showImages = show; };
+const missing = node => {
+  const hint = document.createElement('p');
+  hint.className = 'blk-hint blk-image-missing';
+  hint.textContent = '이미지를 불러오지 못했어요.';
+  node.replaceWith(hint);
+};
+
 export function mountBlocks(root, popup) {
+  void showImages?.(root, {onMissing:missing});
   const show = (title, html, {wide = false, copy = ''} = {}) => {
     const box = popup({title, wide, className:'blk-popup', onClose:() => box.element.remove()});
     box.body.innerHTML = html;
@@ -132,6 +143,7 @@ export function mountBlocks(root, popup) {
       });
       continue;
     }
+    if (kind === 'image') continue;
     if (kind === 'math') { block.querySelectorAll('.blk-tex').forEach(fitMath); continue; }
     const chart = kind === 'chart' ? readChart(text) : null;
     const query = kind === 'query' ? readQuery(text) : null, table = query ? query.table : chart ? chart.table : kind === 'number' ? null : readTable(text);

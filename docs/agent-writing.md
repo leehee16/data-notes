@@ -44,6 +44,7 @@ select * from blog_write_draft(
 | `chart` 제목 | 크기나 흐름 | 표와 똑같이. 첫 열이 날짜나 시각이면 선, 아니면 막대 |
 | `number` 제목 | 기억할 숫자 | 한 줄에 `값 \| 이름 \| 덧붙일 말` |
 | `math` 제목 | 수식 | LaTeX. 빈 줄로 나누면 식 여러 개 |
+| `image` 제목 | 사진이나 그림 | 이미지 번호 한 줄. 아래 '이미지 넣기' |
 
     ```schema 책방
     book: 책 한 권
@@ -83,6 +84,24 @@ select * from blog_write_draft(
 - 잘못 적은 곳은 글 관리에서만 노란 글로 알려 준다. 모르는 종류는 보통 코드 상자가 된다.
 
 그리는 규칙은 `admin/features/editor/blocks.js`, 모양은 `app/design/blocks.css` 한 곳이다. 공개한 글도 글자로 저장돼 열 때마다 그리므로, 모양을 고치면 이미 공개한 글도 바뀐다. 그래서 문법은 더하기만 하고 뜻을 바꾸지 않는다.
+
+## 이미지 넣기
+
+이미지는 표 `images`에 한 줄씩 있고, 글에는 그 번호만 적는다. 물건 사진도 같은 표라서 번호를 그대로 글에 쓸 수 있다.
+
+```sql
+select blog_add_image('claude', 'https://…/map.png');           -- 주소에 있는 그림
+select blog_add_image('claude', 'data:image/svg+xml,<svg …>');  -- 글자로 그린 그림. 글 속의 #은 %23으로
+select file_path, width, height from images where id = '…';     -- file_path가 차면 다 받은 것
+```
+
+    ```image 책방 지도
+    3f0c1a52-7b1e-4c55-9d0a-6f2f5c1d2e90
+    ```
+
+- `blog_add_image`는 번호를 바로 돌려주고 파일은 몇 초 뒤에 들어온다. JPG, PNG, GIF, WebP, SVG이고 20MB까지다. 계속 비어 있으면 `net._http_response`에 까닭이 남는다.
+- 숫자나 구조는 그림 대신 `chart`와 `schema`로 쓴다.
+- 이미지는 비공개로 보관하고, 공개된 글에 쓴 것만 방문자에게 보인다. 공개를 거두면 이미지도 닫힌다.
 
 ## 코멘트 남기기
 
