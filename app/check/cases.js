@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {publishedBody,prepareMath} from '../../lib/published.js';
 const real=readFileSync(path.join(process.cwd(),'app/check/public-post.txt'),'utf8');
-const lorem='비 오는 날 창가에 앉아 지난주에 적어 둔 메모를 다시 읽었다. 같은 문장인데 오늘은 다르게 들린다. 어제는 결론이라고 생각했던 말이 오늘은 질문처럼 보이고, 질문이라고 적은 것은 이미 답이 나와 있다. 메모를 쓴 사람과 읽는 사람이 다른 날에 있기 때문이다. 그래서 날짜를 함께 적는다.';
+const lorem='비 오는 날 창가에 앉아 지난주에 적어 둔 메모를 다시 읽었다. 같은 문장인데 오늘은 다르게 들린다. '.repeat(5);
 export function split(body){const out=[];let buf='',fence=false,blank=false;for(const line of body.split('\n')){if(!fence&&!line.trim()){blank=true;continue;}
  if(buf&&!fence&&((blank&&!/^(\s{2,}|\t)/.test(line))||/^#{1,6}\s/.test(line)||/^#{1,6}\s[^\n]*$/.test(buf))){out.push(buf);buf='';}
  buf=buf?buf+(blank&&!fence?'\n\n':'\n')+line:line;blank=false;if(/^```/.test(line))fence=!fence;}if(buf)out.push(buf);return out;}
