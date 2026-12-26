@@ -60,7 +60,7 @@ body[data-editor-view="new"] #fresh { display:none; }
 .image-add:hover { background:var(--hover); }
 .image-add:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:2px; }
 .image-add > input { position:absolute; width:1px; height:1px; opacity:0; }
-.image-pick { aspect-ratio:1; min-width:0; padding:0; overflow:hidden; border:0; border-radius:var(--radius-control); background:var(--field); cursor:pointer; }
-.image-pick > img { display:block; width:100%; height:100%; object-fit:cover; }
+.image-pick { position:relative; aspect-ratio:1; min-width:0; padding:0; overflow:hidden; border:0; border-radius:var(--radius-control); background:var(--field); cursor:pointer; }
+.image-pick > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .image-pick:hover { opacity:.85; }
 .image-pick:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
