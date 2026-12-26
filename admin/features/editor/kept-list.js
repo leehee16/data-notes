@@ -1,4 +1,4 @@
-// 남긴 것: 모든 글에 남긴 코멘트와 답을 새것부터. 누르면 그 글의 그 자리로 간다.
+// 코멘트 탭: 모든 글에 남긴 코멘트와 답을 새것부터. 누르면 그 글의 그 자리로 간다.
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
 import { el, empty as emptyText } from '../../design/ui.js';
 import { askBlock, brief, stamp } from './comment-logic.js';
@@ -11,7 +11,7 @@ export function mountKeptList(client, {onOpen, onChange, onFail}) {
   const empty = emptyText('아직 남긴 코멘트나 답이 없어요.');
   empty.hidden = true;
   let page = 0, total = null, disposed = false, request = 0;
-  const pager = createListPager(rows, '남긴 것 페이지', async direction => {
+  const pager = createListPager(rows, '코멘트 페이지', async direction => {
     const fromButton = pager.element.contains(document.activeElement);
     page += direction;
     if (await refresh()) revealPageTop(rows, fromButton);
