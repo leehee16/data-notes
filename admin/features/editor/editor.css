@@ -29,11 +29,17 @@ button.draft-row-title:hover { text-decoration:underline; }
 /* 작업공간 글 관리: 쓰는 칸은 ui-card라 위 여백·미리보기 제목만 맞춘다 */
 .ui-page.workspace-draft #editor.ui-card { margin-top:0; }
 .ui-page.workspace-draft #editor h2 { font-size:var(--type-body); margin:1.25rem 0 .5rem; }
+/* 휴대폰: 한 줄(글 하나)을 낮게. 보이는 크기는 줄이고, 누르는 자리는 위아래로 조금 더 넓게 둔다. */
 @media (max-width:42rem) {
-  .draft-row { grid-template-columns:minmax(0,1fr); gap:.5rem; }
-  .draft-row-side { justify-content:space-between; } }
+  .draft-row { grid-template-columns:minmax(0,1fr); gap:.3rem; padding:.65rem 0; }
+  .draft-row-title { line-height:1.4; }
+  .draft-row-labels { gap:.3rem; margin-top:.2rem; }
+  .draft-row-side { justify-content:space-between; gap:.35rem .9rem; } }
 @media (pointer:coarse) {
-  .draft-chip,.draft-row-title:is(button) { min-height:44px; } }
+  .draft-chip { min-height:1.5rem; padding:0 .5rem; }
+  .draft-row-actions .button { min-height:2rem; padding:0 .65rem; font-size:var(--type-label); }
+  .draft-chip,.draft-row-actions .button,button.draft-row-title,a.draft-row-public { position:relative; }
+  .draft-chip::after,.draft-row-actions .button::after,button.draft-row-title::after,a.draft-row-public::after { content:""; position:absolute; inset:-.3rem 0; } }
 
 .draft-taxonomy-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:.75rem; }
 .draft-taxonomy-fields .field { min-width:0; margin-bottom:0; }
@@ -83,4 +89,3 @@ a.draft-row-public:hover { text-decoration:underline; text-underline-offset:3px;
 .public-choice:has(input:focus-visible) { outline:2px solid var(--focus); outline-offset:3px; }
 .public-note { color:var(--quiet); font-size:var(--type-small); }
 .public-note[hidden] { display:none; }
-@media (pointer:coarse) { a.draft-row-public { display:inline-flex; align-items:center; min-height:44px; } }
