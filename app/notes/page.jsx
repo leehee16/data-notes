@@ -6,5 +6,5 @@ export const metadata={title:'전체 글',description:'제목과 설명으로 �
 export default async function Page({searchParams}) {
   const posts=await getPosts();
   const query=await searchParams;
-  return <Shell active="전체 글"><h1>전체 글</h1><Archive posts={posts.map(({html,...info})=>info)} topics={topicsOf(posts)} initial={query}/></Shell>;
+  return <Shell active="전체 글"><h1>전체 글</h1><Archive posts={posts.map(({html,picture,...info})=>info)} topics={topicsOf(posts)} initial={query}/></Shell>;
 }
