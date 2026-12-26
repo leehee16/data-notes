@@ -51,7 +51,7 @@ button.draft-row-title::after { content:""; position:absolute; inset:0; }
 a.draft-row-public { position:relative; z-index:1; color:var(--ok); text-decoration:none; }
 a.draft-row-public:hover { text-decoration:underline; text-underline-offset:3px; }
 
-/* 남긴 것: 한 줄 = 코멘트나 답 하나. 때·종류·글 제목 / 고른 문구나 질문 / 남긴 글 */
+/* 코멘트: 한 줄 = 코멘트나 답 하나. 때·종류·글 제목 / 고른 문구나 질문 / 남긴 글 */
 .kept-row { border-top:1px solid var(--line); }
 .kept-row:first-child { border-top:0; }
 .kept-open {

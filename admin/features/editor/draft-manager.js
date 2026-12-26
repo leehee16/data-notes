@@ -29,7 +29,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
-  const views = chips([{value:'active', label:'글'}, {value:'kept', label:'남긴 것'}, {value:'trash', label:'휴지통'}],
+  const views = chips([{value:'active', label:'글'}, {value:'kept', label:'코멘트'}, {value:'trash', label:'휴지통'}],
     {label:'글 상태', tabs:true, onChange:switchTo});
   const tabs = views.element;
   const activeTab = tabs.querySelector('[data-value="active"]');
@@ -43,7 +43,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   let category = '', topic = '';
   const picks = filter({onReset:() => { category = topic = ''; reset(); }});
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
-  const keptCount = keptSummary(); // 남긴 것에는 검색이 없어 그 자리에 건수를 둔다
+  const keptCount = keptSummary(); // 코멘트에는 검색이 없어 그 자리에 건수를 둔다
   const filters = controls(search, keptCount, picks.element, sort.element);
   // 카드 첫 줄: 검색·필터·정렬·새 글·새로고침. 보기 탭은 그 아래.
   filters.classList.add('ui-card-top');
@@ -64,7 +64,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   const list = el('div');
   list.append(summary, empty, rows, pager.element);
   const kept = mountKeptList(client, {onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
-    keptTab.textContent = '남긴 것 ' + total;
+    keptTab.textContent = '코멘트 ' + total;
     keptCount.textContent = total + '개';
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
 
@@ -319,7 +319,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
       loaded = true;
       loadNotice.clear();
       render();
-      if (!await keptRead && !disposed && token === request) loadNotice.bad('남긴 것을 불러오지 못했어요. 새로고침을 눌러 주세요.');
+      if (!await keptRead && !disposed && token === request) loadNotice.bad('코멘트를 불러오지 못했어요. 새로고침을 눌러 주세요.');
       return true;
     } catch {
       if (!disposed && token === request) { loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.'); }

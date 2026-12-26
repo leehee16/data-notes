@@ -360,7 +360,7 @@ export function renderBlock(info, text, {edit = false, md = inline, images} = {}
   const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit, images);
   return {html:html + (edit ? hint(bad) : '')};
 }
-// 남긴 것 목록처럼 한 줄로 부를 때: '표 · 제목'
+// 코멘트 목록처럼 한 줄로 부를 때: '표 · 제목'
 export function blockLabel(content) {
   const [, name, title] = /^```(\S+)[^\S\n]*(.*)/.exec(content) ?? [];
   return name && Object.hasOwn(words, name) && !['key', 'note', 'warn'].includes(name) ? [words[name], title.trim()].filter(Boolean).join(' · ') : null;
