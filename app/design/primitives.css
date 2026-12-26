@@ -10,7 +10,7 @@
 .button { cursor: pointer; font-weight: 650; }
 .button:hover, .chip:hover, .nav-link:hover { background: var(--hover); }
 .button-primary, .chip[aria-current="true"] { background: var(--ink); color: var(--bg); font-weight: 720; }
-.button-primary:hover { background: var(--focus); }
+.button-primary:hover { background: var(--ink-hover); }
 .button:is(:disabled,[aria-disabled="true"]) { opacity: .45; cursor: not-allowed; }
 .button[aria-busy="true"] { cursor: progress; }
 .control { width: 100%; min-width: 0; }

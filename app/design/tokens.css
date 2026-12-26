@@ -17,6 +17,8 @@
   --bad: #f07a6a;
   --info: #7cc8f8;
   --focus: #ffffff;
+  /* --ink으로 채운 버튼(주 동작)에 마우스를 올렸을 때 */
+  --ink-hover: #ffffff;
   --featured-surface: #1c1c1c;
   --featured-meta: #c8c8c8;
   --featured-summary: #d4d4d4;
@@ -54,4 +56,24 @@
   --scrim: #0009;
   --type-small: .85rem;
   --type-label: .78rem;
+}
+
+/* 밝은 화면. 무엇을 쓸지는 public/theme.js가 <html data-theme>에 적는다. 이름은 위와 같고 색만 바뀐다. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f7f7;
+  --panel: #ffffff;
+  --field: #ececec;
+  --hover: #dddddd;
+  --ink: #1c1c1c;
+  --quiet: #5c5c5c;
+  --accent: #0a0a0a;
+  --ok: #137240;
+  --warn: #875200;
+  --bad: #b8321f;
+  --info: #0a63a5;
+  --focus: #0a0a0a;
+  --ink-hover: #3d3d3d;
+  --shadow-pop: 0 .45rem 1.5rem #0002;
+  --scrim: #0006;
 }
