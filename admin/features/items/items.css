@@ -83,7 +83,7 @@
 
 /* 사진: 카드에는 대표 사진 하나를 왼쪽에, 상세에는 모두. 칸의 모양은 image-list(글의 이미지 고르기와 같다) */
 .items-card-info:has(> .items-shot) { position:relative; min-height:4.5rem; padding-inline-start:5.4rem; }
-.items-shot { position:absolute; inset-block-start:.15rem; inset-inline-start:0; width:4.5rem; }
+.items-card-info > .items-shot { position:absolute; inset-block-start:.15rem; inset-inline-start:0; width:4.5rem; }
 .items-photos { margin-bottom:1rem; }
 .items-photos h3 { margin:0 0 .4rem; color:var(--quiet); font-size:var(--type-label); font-weight:600; }
 .items-photo-popup .ui-popup-body > img { display:block; justify-self:center; width:auto; max-width:100%; height:auto; max-height:65dvh; border-radius:var(--radius-control); }
