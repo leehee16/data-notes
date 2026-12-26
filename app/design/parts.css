@@ -10,6 +10,9 @@
   --series-teal: #64dbca;
   --series-red: #f28e8e;
   --series-slate: #a5b4c6;
+  /* 같은 분류색을 밝기만 달리할 때 섞는 두 색(tracker/today-checks.js의 shade) */
+  --series-lift: #ffffff;
+  --series-sink: #000000;
   /* 선과 눌림(--line·--edge·--active-surface)·작은 글자(--type-small·--type-label)는 공개 글도 써서 tokens.css에 있다 */
   /* 글자 4단계: 화면 제목 / 본문 / 작게 / 꼬리표 */
   --type-page: clamp(1.2rem, 2.5vw, 1.55rem);
@@ -20,6 +23,20 @@
   /* 입력칸 폭: 한 줄 입력·고르기 / 긴 값(제목·붙여넣기) */
   --width-field: 22rem;
   --width-field-long: 36rem;
+}
+
+/* 밝은 화면의 분류색: 같은 여덟 색을 흰 바탕에서 보이게 진하게 */
+:root[data-theme="light"] {
+  --series-green: #3f8f2e;
+  --series-blue: #1c7fd6;
+  --series-violet: #8c55e0;
+  --series-orange: #c8641b;
+  --series-pink: #d0408c;
+  --series-teal: #0f8a7c;
+  --series-red: #c93f3f;
+  --series-slate: #5f7288;
+  --series-lift: #000000;
+  --series-sink: #ffffff;
 }
 
 /* 화면: 모든 작업공간 화면이 메뉴 줄과 같은 폭을 쓴다(좌우 끝이 메뉴와 맞음) */

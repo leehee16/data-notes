@@ -26,7 +26,7 @@ export async function GET(request) {
     }
   }, {once:true});
 })();
-</script><link rel="stylesheet" href="/admin-assets/editor.css"></head>
+</script><script src="/theme.js"></script><link rel="stylesheet" href="/admin-assets/editor.css"></head>
 <body><main class="wrap"><h1>Google 로그인</h1><p class="status" data-state="loading" role="status">로그인을 확인하고 있습니다.</p><a class="button" href="/admin/">다시 로그인하기</a></main></body></html>`;
   return new Response(html, {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}});
 }
