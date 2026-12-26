@@ -23,6 +23,6 @@ export { default as MarkdownIt } from 'markdown-it';
 
 '공개'에서 고른 순간의 글은 `blog_publications`에, 함께 공개한 코멘트와 답은 `blog_publication_comments`에 담깁니다(`20261224073532_post_publications.sql`). 그 뒤에 고친 글은 '공개'에서 다시 저장해야 나갑니다. 휴지통에 있는 동안에는 공개한 글도 보이지 않고, 되살리면 다시 보입니다.
 
-글과 물건의 이미지는 비공개 버킷 `images`와 표 `images`에 있습니다(`20261226090000_images.sql`). 물건에 붙인 것은 `thing_images`, 공개된 글이 쓰는 것은 `blog_publication_images`이고, 방문자는 뒤의 것만 `/images/<번호>/`로 봅니다. `functions/images`는 에이전트가 주소로 넣은 이미지를 받아 둡니다.
+글과 물건의 이미지는 비공개 버킷 `images`와 표 `images`에 있습니다(`20261226084748_images.sql`). 물건에 붙인 것은 `thing_images`, 공개된 글이 쓰는 것은 `blog_publication_images`이고, 방문자는 뒤의 것만 `/images/<번호>/`로 봅니다. `functions/images`는 에이전트가 주소로 넣은 이미지를 받아 둡니다.
 
 작업공간에서 단일 **주제**는 기존 `category`, 복수 **태그**는 기존 `topics` 열을 사용합니다. `20261215102846_blog_draft_insert_tags.sql` 적용 후 새 글을 처음 임시저장할 때도 태그를 함께 저장합니다. 두 필드 모두 선택 사항입니다.
