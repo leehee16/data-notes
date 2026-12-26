@@ -53,6 +53,10 @@ body[data-editor-view="new"] #fresh { display:none; }
 .block-pick .edge.warn { stroke:var(--warn); stroke-width:1; }
 .block-pick text { fill:var(--ink); font:700 24px var(--sans); }
 
+/* 밝은 화면: 편집기 기본 색의 하늘빛 줄과 고른 글 바탕을 무채색으로 */
+[data-theme="light"] .markdown-compose-editor :is(.cm-activeLine, .cm-activeLineGutter) { background:color-mix(in srgb, var(--ink) 5%, transparent); }
+[data-theme="light"] .markdown-compose-editor .cm-editor .cm-scroller > .cm-selectionLayer .cm-selectionBackground { background:var(--hover); }
+
 /* 이미지 고르기: 첫 칸은 새로 올리기, 나머지는 있는 것. 글과 물건 사진이 같이 쓴다 */
 .image-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(6.5rem, 1fr)); gap:.5rem; }
 .image-add { position:relative; display:grid; place-content:center; justify-items:center; gap:.2rem; aspect-ratio:1; min-width:0; border-radius:var(--radius-control); background:var(--field); color:var(--ink); font-size:var(--type-small); cursor:pointer; }

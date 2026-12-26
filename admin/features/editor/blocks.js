@@ -18,7 +18,7 @@ const cut = line => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').spl
 const NUMBER = /^[-+−]?[₩$€]?\d[\d,]*(\.\d+)?\s?([^\d\s.:~/-][^\d\s]{0,3})?$/;
 const DATE = /^(\d{4}([-./]\d{1,2}){0,2}|\d{1,2}(월|시|주|일|년)|\d{1,2}:\d{2})$/;
 const RULE = /^[\s|:-]*-[\s|:-]*$/;
-const strong = cell => /^\*\*([^*]+)\*\*$/.exec(cell ?? '')?.[1];
+export const strong = cell => /^\*\*([^*]+)\*\*$/.exec(cell ?? '')?.[1];
 export const numberOf = value => value === null || !NUMBER.test(value) ? null : Number(value.replace('−', '-').replace(/[^\d.-]/g, ''));
 
 export function readTable(text) {
@@ -189,7 +189,7 @@ export function readChart(text) {
   return {table, axis, bad};
 }
 export const seriesOf = table => table.cols.map((col, k) => ({...col, k})).filter(col => col.k && col.kind === 'number');
-const shade = (series, i) => {
+export const shade = (series, i) => {
   const strongest = series.some(item => item.strong);
   if (strongest && series[i].strong) return 'var(--accent)';
   const place = strongest ? 1 + series.slice(0, i).filter(item => !item.strong).length : i;
@@ -199,7 +199,7 @@ const key = (series, i) => `<i style="background:${shade(series, i)}"></i>`;
 
 const nice = x => { const p = 10 ** Math.floor(Math.log10(x)), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
 const short = v => { const a = Math.abs(v); return a && a < 1e-5 ? v.toExponential(0) : a >= 1e8 ? +(v / 1e8).toFixed(1) + '억' : a >= 1e4 ? +(v / 1e4).toFixed(1) + '만' : (+v.toFixed(6)).toLocaleString('en-US'); };
-const day = value => { const [y, m = 1, d = 1] = value.split(/[-./]/).map(Number); return Date.UTC(y, m - 1, d); };
+export const day = value => { const [y, m = 1, d = 1] = value.split(/[-./]/).map(Number); return Date.UTC(y, m - 1, d); };
 const LINE_HEIGHT = 220;
 
 // 숫자 가로축: 값의 자리와 눈금. log는 열 배마다, 폭이 좁은 범위면 1·2·5에도 눈금을 둔다.

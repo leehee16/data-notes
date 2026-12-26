@@ -1,5 +1,5 @@
 .brand-symbol-slot { display: inline-flex; vertical-align: middle; }
-.brand-symbol { display: block; flex: none; }
+.brand-symbol { display: block; flex: none; fill: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
   .brand-symbol:is([data-motion="blink"], [data-motion="repeat"]) [data-part="eye"] {
     transform-box: fill-box;
