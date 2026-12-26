@@ -1,0 +1,56 @@
+/* 구매: 산 상품 한 줄에 이름과 글자 링크, 오른쪽 두 칸에 인식과 소유 스위치. */
+.buy-card { --col:50px; padding:0; }
+.buy-head, .buy-row { display:grid; grid-template-columns:minmax(0,1fr) var(--col) var(--col); column-gap:.5rem; }
+.buy-head { position:relative; align-items:center; min-height:48px; padding:0 1.1rem; border-bottom:1px solid var(--line); color:var(--quiet); font-size:var(--type-body); }
+.buy-head > .ui-page-head-actions { grid-column:1; grid-row:1; justify-self:end; }
+.buy-out { grid-column:1; grid-row:1; }
+.buy-col { grid-row:1; text-align:center; }
+.buy-body { padding:1rem 1.1rem 1.1rem; font-size:1.05rem; }
+.buy-title { margin:1.6rem 0 0; font-size:1.25rem; font-weight:700; letter-spacing:0; }
+.buy-body > :first-child > .buy-title:first-child { margin-top:0; }
+.buy-rest { scroll-margin-top:var(--header-offset, 5rem); }
+.buy-day { margin:0; padding:1rem 0 .5rem; border-bottom:1px solid var(--line); color:var(--quiet); font-size:var(--type-body); }
+.buy-row { align-items:start; padding:.45rem 0; border-bottom:1px solid var(--line); }
+.buy-main { grid-column:1; grid-row:1; min-width:0; }
+.buy-name { display:block; padding-top:.55rem; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
+.buy-row[data-off] .buy-name { padding-bottom:.55rem; color:var(--quiet); }
+.buy-row > .buy-switch { grid-column:2; grid-row:1; }
+.buy-row > .buy-own, .buy-row > .buy-some { grid-column:3; grid-row:1; }
+
+.buy-links { display:flex; flex-wrap:wrap; column-gap:1rem; }
+.buy-link { min-height:44px; max-width:100%; padding:0; border:0; background:transparent; color:var(--quiet); font:inherit; font-size:var(--type-body); text-align:start; text-decoration:underline; text-decoration-color:var(--edge); text-underline-offset:4px; cursor:pointer; }
+.buy-link:hover { color:var(--ink); }
+.buy-product { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.buy-some { width:var(--col); text-align:center; white-space:nowrap; }
+
+.buy-switch { position:relative; width:50px; height:44px; padding:0; border:0; background:transparent; cursor:pointer; }
+.buy-switch::before { content:""; position:absolute; inset:9px 2px; box-sizing:border-box; border:2px solid var(--quiet); border-radius:var(--radius-pill); }
+.buy-switch::after { content:""; position:absolute; top:15px; left:8px; width:14px; height:14px; border-radius:50%; background:var(--quiet); transition:translate .15s ease; }
+.buy-switch[aria-checked="true"]::before { border-color:var(--ink); background:var(--ink); }
+.buy-switch[aria-checked="true"]::after { translate:20px 0; background:var(--panel); }
+@media (prefers-reduced-motion:reduce) { .buy-switch::after { transition:none; } }
+
+.buy-kinds { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.4rem; }
+.buy-row > .buy-kinds { grid-column:1 / 4; grid-row:2; padding:.25rem 0 .5rem; }
+.buy-kind { width:100%; min-width:0; padding-inline:.25rem; border:1px solid var(--edge); background:transparent; color:var(--ink); }
+.buy-kind[aria-pressed="true"] { border-color:var(--ink); background:var(--ink); color:var(--panel); font-weight:650; }
+
+.buy-entry, .buy-fact { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.75rem; min-height:56px; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.buy-entry small { display:block; color:var(--quiet); font-size:var(--type-small); }
+.buy-other { justify-self:start; }
+.buy-step { display:grid; grid-template-columns:44px 3.5rem 44px; align-items:center; text-align:center; }
+.buy-step > .button { padding:0; }
+.buy-pick { display:block; width:100%; min-height:48px; padding:.4rem 0; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
+.buy-pick:hover { background:var(--hover); }
+
+@media (min-width:52rem) {
+  .buy-card { --col:60px; }
+  .buy-head, .buy-row { grid-template-columns:minmax(0,1fr) 17rem var(--col) var(--col); }
+  .buy-head > .ui-page-head-actions { grid-column:2; }
+  .buy-head > .buy-col { grid-column:3; }
+  .buy-head > .buy-own { grid-column:4; }
+  .buy-row > .buy-switch { grid-column:3; }
+  .buy-row > .buy-own, .buy-row > .buy-some { grid-column:4; }
+  .buy-row > .buy-kinds { grid-column:2; grid-row:1; padding:0; }
+  .buy-row > .buy-switch { margin-inline:auto; }
+}
