@@ -15,7 +15,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `app/` | 공개 홈·글 페이지(React), 작업공간·관리자·클립보드·수집 현황·트래커·택배·타임라인 화면(라우트 핸들러) |
+| `app/` | 공개 홈·글 페이지(React), 작업공간·관리자·클립보드·트래커·타임라인·DB 구조 화면(라우트 핸들러) |
 | `_posts/` | 공개 글 원본 Markdown. `YYYY-MM-DD-슬러그.md`로 추가한다 |
 | `admin/` | 관리자·작업공간 화면의 브라우저 모듈과 `index.html` 템플릿(Liquid). 작업공간 화면은 `admin/features/<기능>/`에 하나씩 있다([작업공간 기능 폴더](docs/workspace-features.md)). 빌드 전에 `public/admin-assets/`로 복사된다 |
 | `admin/vendor/` | Supabase 클라이언트와 markdown-it 번들(`editor-deps.js`)과 라이선스 |

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {claudeWindow, countdown, resetText, usageAhead, usageDay, usageSpeed, weeklyPieces} from '../admin/features/collection/quota-logic.js';
+import {claudeWindow, countdown, resetText, usageAhead, usageDay, usageSpeed, weeklyPieces} from '../admin/features/dashboard/quota-logic.js';
 
 const row = (extra = {}) => ({provider:'anthropic', window_minutes:10080, remaining_pct:95.9, severity:'normal', locked_reason:null, ...extra});
 

@@ -20,7 +20,7 @@
 
 ## 고르는 동작
 
-- `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다. 새 카드의 key는 `dashboard-layout.js`의 `valid`에도 적는다. 따로 화면이 없는 카드(집에서 떨어진 거리)는 대시보드 폴더에 둔다.
+- `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다. 새 카드의 key는 `dashboard-layout.js`의 `valid`에도 적는다. 따로 화면이 없는 카드(Claude 사용량, 집에서 떨어진 거리)는 대시보드 폴더에 둔다.
 - `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
 - `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다(기록 잔디 ↔ 연동 설정).
@@ -76,7 +76,7 @@
 
 지울 때: 되살릴 수 있으면(휴지통·보관) 묻지 않고 하고 5초 동안 되돌리기를 띄운다. 되살릴 수 없으면 먼저 묻는다. 지우는 말은 '휴지통으로'·'지우기'·'되살리기' 셋만 쓴다.
 
-물건·타임라인·구매 연결은 다시 설계하는 중이라 아직 이 부품으로 옮기지 않았다(`tests/design-parts.test.mjs`의 `waiting`). 필터 창(`filter()`)은 이 화면들도 같이 써서 예전 모양(`.ui-sheet`)이다.
+타임라인은 다시 설계하는 중이라 아직 이 부품으로 옮기지 않았다(`tests/design-parts.test.mjs`의 `waiting`). 필터 창(`filter()`)은 이 화면도 같이 써서 예전 모양(`.ui-sheet`)이다.
 
 기능 CSS에는 색을 hex로 적지 않는다(`npm test`가 막는다. 그림자의 검정만 예외). 쓰는 토큰이 정의돼 있는지도 테스트가 본다.
 

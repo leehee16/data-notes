@@ -5,7 +5,7 @@ import { featureFolders, featureGroups } from '../scripts/workspace-features.mjs
 
 test('작업공간 기능은 각자 폴더에서 등록되고 서로 겹치지 않는다', async () => {
   const features = await featureFolders();
-  assert.ok(features.length >= 9);
+  assert.ok(features.length >= 7);
   const keys = new Set(), hrefs = new Set(), orders = new Set();
   for (const f of features) {
     assert.equal(f.key, f.folder, `${f.folder}: key는 폴더 이름과 같아야 함`);

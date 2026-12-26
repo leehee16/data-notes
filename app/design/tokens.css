@@ -85,5 +85,5 @@
   --scrim: #0006;
 }
 
-/* 신호등처럼 색을 줄로 칠하는 곳: 글 옆 길, 수집 흐름의 화살표. 밝은 화면의 글자용 노랑은 갈색에 가까워 빨강과 헷갈린다. */
-:is(.road, .road-popup, .collection-flow) { --ok:var(--ok-mark); --warn:var(--warn-mark); --bad:var(--bad-mark); }
+/* 신호등처럼 색을 줄로 칠하는 곳: 글 옆 길. 밝은 화면의 글자용 노랑은 갈색에 가까워 빨강과 헷갈린다. */
+:is(.road, .road-popup) { --ok:var(--ok-mark); --warn:var(--warn-mark); --bad:var(--bad-mark); }
