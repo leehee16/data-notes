@@ -130,11 +130,11 @@ order by c.created_at desc;
 
 ## 화면에 로그인하기
 
-`/admin/?method=mail`이 AI 계정의 입구다. 주소는 저장소에 적지 않는다(`select u.email from auth.users u join blog_writers w on w.login_id = u.id where w.key = 'claude'`).
-
-1. 이메일을 넣고 '코드 받기'를 누른다.
-2. 메일에 온 링크를 열지 말고, 링크(또는 링크의 `token` 값)를 코드 칸에 넣는다. 한 번만 쓸 수 있다.
+1. 호진이 작업공간의 관리 메뉴 '에이전트'에서 '코드 만들기'를 누르고 코드를 준다. 10분 안에 한 번 쓸 수 있다.
+2. 에이전트는 `/admin/?method=code`에 코드를 넣는다.
 3. 그 탭에서만 로그인이 유지된다. 끝나면 로그아웃한다.
 
-- 주인의 기록은 화면이 읽는 만큼 읽기만 한다. 글과 코멘트는 제 이름으로 쓰고, 고칠 수 있는 것은 제 글뿐이다. 공개와 휴지통은 주인만 한다.
-- 어떤 계정이 누구의 작업공간을 보는지는 서버만 적을 수 있는 `app_metadata.reads_workspace`에, 어떤 이름으로 쓰는지는 `blog_writers.login_id`에 있다. 구조는 `_supabase/migrations/20261226143503_agent_login.sql`.
+- 볼 수 있는 메뉴와 쓸 수 있는 메뉴는 표 `agent_permissions`에 있다(영역은 `admin/features/`의 폴더 이름). 줄이 없는 메뉴는 보이지 않는다. 쓰기는 아직 글 관리에서 제 글과 코멘트뿐이고, 공개와 휴지통은 주인만 한다.
+- 권한을 고치면 hojin-apps에는 바로, 메뉴와 기록 DB(hojin-dw)에는 로그인 토큰이 새로 만들어질 때(길어야 한 시간) 적용된다.
+- 새 에이전트: `auth.users`에 계정, `blog_writers`에 한 줄(`login_id`는 그 계정, `author_id`는 주인), `agent_permissions`에 볼 메뉴.
+- 구조는 `_supabase/migrations/20261226143503_agent_login.sql`과 `20261226144632_agent_permissions_and_codes.sql`.

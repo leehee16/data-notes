@@ -1,4 +1,4 @@
-import { authOptions, workspaceOf } from './auth-session.js';
+import { accessTo, authOptions, workspaceOf } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
 import { mountDraftEditor } from './features/editor/draft-editor.js';
 
@@ -75,7 +75,7 @@ async function start() {
     return;
   }
   if (!data?.user) { requireLogin(true); return; }
-  if (!workspaceOf(data.user)) {
+  if (!workspaceOf(data.user) || accessTo(data.user, 'editor') !== 'write') {
     errorMessage('글을 쓸 권한이 없는 계정이에요.');
     return;
   }

@@ -55,7 +55,7 @@ permalink: /admin/
 <label class="field">비밀번호<input class="control" name="password" type="password" autocomplete="current-password" required></label>
 <button class="button button-primary" id="email-login" type="submit">이메일로 로그인</button>
 {% if site.recovery_redirect %}<button class="button recover-request" type="button" id="recover-request" data-redirect="{{ site.recovery_redirect | escape }}">비밀번호 재설정 메일 요청</button>{% endif %}
-{% if site.next_app %}<a class="login-method" href="/admin/?method=mail">AI 로그인</a>{% endif %}
+{% if site.next_app %}<a class="login-method" href="/admin/?method=code">AI 로그인</a>{% endif %}
 <p class="status login-feedback" id="login-feedback" role="status" aria-atomic="true"></p>
 </form>
 <section id="workspace" hidden>{% if site.next_app %}<a class="button" href="{{ '/workspace/' | relative_url }}">작업공간으로</a>{% endif %}<button class="button" id="logout">로그아웃</button>
