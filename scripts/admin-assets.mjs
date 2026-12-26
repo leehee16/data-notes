@@ -29,3 +29,11 @@ await writeFile(dest + '/workspace.css', css);
 
 await appendFile(dest + '/editor.css', '\n' + await readFile('admin/markdown-editor.css','utf8'));
 await build({entryPoints:['admin/markdown-editor.js'],outfile:dest+'/markdown-editor.js',bundle:true,format:'esm',minify:true,target:'es2020',legalComments:'eof'});
+
+// 수식(KaTeX): 다른 서버에서 받지 않고 여기서 내준다. 글에 수식이 있을 때만 불러온다. 글꼴은 woff2만 둔다.
+const katex = 'node_modules/katex/', tex = dest + '/vendor/katex/';
+await mkdir(tex + 'fonts', {recursive:true});
+await build({stdin:{contents:"export { default } from 'katex';", resolveDir:'.'},outfile:tex+'katex.js',bundle:true,format:'esm',minify:true,target:'es2020',legalComments:'eof'});
+await writeFile(tex + 'katex.css', (await readFile(katex + 'dist/katex-swap.min.css', 'utf8')).replace(/,url\([^)]*\.(?:woff|ttf)\) ?format\("[^"]*"\)/g, ''));
+for (const name of (await readdir(katex + 'dist/fonts')).filter(n => n.endsWith('.woff2'))) await cp(katex + 'dist/fonts/' + name, tex + 'fonts/' + name);
+await cp(katex + 'LICENSE', tex + 'LICENSE');

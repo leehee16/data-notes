@@ -1,12 +1,14 @@
 import { basicSetup } from 'codemirror';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
+import { imagesIn } from './images.js';
 import { undo, redo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
 import { markdown } from '@codemirror/lang-markdown';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { GFM } from '@lezer/markdown';
-import { newAskName } from './features/editor/comment-logic.js';
+import { popup } from '../app/design/popup.js';
+import { blockList, insertion, placeFor } from './features/editor/block-list.js';
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -15,7 +17,8 @@ function make(tag, className, text) {
   return node;
 }
 
-export function mountMarkdownEditor(form) {
+// images: 글에 넣을 이미지를 고르거나(choose) 올리는(add) 함수. 둘 다 이미지 번호들을 돌려준다.
+export function mountMarkdownEditor(form, images) {
   const textarea = form.elements.body;
   const label = textarea.closest('label');
   const article = form.querySelector('#preview');
@@ -52,12 +55,38 @@ export function mountMarkdownEditor(form) {
   };
   const writeTab = button(tabs, '작성', () => open('write'));
   const previewTab = button(tabs, '미리보기', () => open('preview'));
+  // 이미지는 문장을 가르지 않게 그 줄 바로 아래에 넣는다. 올리는 동안 글을 더 써도 처음 자리를 따라간다.
+  const places = new Set();
+  async function putImages(at, getting) {
+    const place = {at};
+    places.add(place);
+    const ids = await getting;
+    places.delete(place);
+    if (!view.dom.isConnected || !ids.length) return;
+    const doc = view.state.sliceDoc(), end = view.state.doc.lineAt(Math.min(place.at, doc.length)).to, {from, to} = placeFor(doc, end, end);
+    let insert = '';
+    for (const id of ids) insert += insertion({kind:'image', text:id}, {before:doc.slice(0, from) + insert, after:id === ids.at(-1) ? doc.slice(to) : ''}).insert;
+    view.dispatch({changes:{from, to, insert}, selection:{anchor:from + insert.length}, scrollIntoView:true, userEvent:'input'});
+    view.focus();
+  }
+  function takeImages(event, data, at) {
+    const files = imagesIn(data);
+    if (!files.length || view.composing) return false;
+    event.preventDefault();
+    void putImages(at, images.add(files));
+    return true;
+  }
   const extensions = [
     basicSetup, markdown({extensions: GFM}), oneDark, EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'마크다운 본문',autocapitalize:'sentences',spellcheck:'true'}),
     keymap.of([{key:'Mod-s',run:view => { if (!view.composing) form.requestSubmit(); return true; },preventDefault:true}]),
+    EditorView.domEventHandlers({
+      paste:event => takeImages(event, event.clipboardData, view.state.selection.main.to),
+      drop:event => takeImages(event, event.dataTransfer, view.posAtCoords({x:event.clientX, y:event.clientY}) ?? view.state.selection.main.to),
+    }),
     EditorView.updateListener.of(update => {
       if (!update.docChanged) return;
+      for (const place of places) place.at = update.changes.mapPos(place.at, 1);
       textarea.value = update.state.sliceDoc();
       textarea.dispatchEvent(new Event('input', {bubbles:true}));
     })
@@ -84,14 +113,29 @@ export function mountMarkdownEditor(form) {
   button(tools,'굵게',() => wrap('**','**','강조'));
   button(tools,'기울임',() => wrap('*','*','강조'));
   button(tools,'링크',() => wrap('[','](https://)','링크 이름'));
+  button(tools,'이미지',() => { if (!view.composing) void putImages(view.state.selection.main.to, images.choose()); });
   button(tools,'목록',() => prefixLines('- '));
   button(tools,'코드',() => wrap('\n```\n','\n```\n','코드'));
-  // 질문 칸은 혼자 한 문단이어야 해서 앞뒤로 한 줄씩 비운다. 고른 글이 있으면 그 글이 질문이 된다.
-  button(tools,'질문 칸',() => {
-    const {from,to} = view.state.selection.main;
-    const head = view.state.sliceDoc(0,from), tail = view.state.sliceDoc(to);
-    wrap((!head.trim() || head.endsWith('\n\n') ? '' : head.endsWith('\n') ? '\n' : '\n\n')+'```ask '+newAskName()+'\n',
-      '\n```'+(tail.startsWith('\n\n') ? '' : tail.startsWith('\n') ? '\n' : '\n\n'),'어떻게 생각하세요?');
+  // 글에 넣는 요소: 모양을 보고 고르면 예시가 든 상자가 들어간다. 글을 골라 두었으면 콜아웃과 질문 칸은 그 글을 담는다.
+  button(tools,'요소',() => {
+    if (view.composing) return;
+    const box = popup({title:'요소', className:'block-picker', onClose:() => box.element.remove()});
+    const list = make('div','block-list');
+    for (const block of blockList) {
+      const pick = make('button','block-pick');
+      pick.type = 'button';
+      pick.innerHTML = `<svg viewBox="0 0 100 54" aria-hidden="true">${block.art}</svg><b>${block.name}</b><small>${block.when}</small>`;
+      pick.addEventListener('click',() => {
+        const doc = view.state.sliceDoc(), {from,to} = placeFor(doc,view.state.selection.main.from,view.state.selection.main.to);
+        const added = insertion(block,{before:doc.slice(0,from),after:doc.slice(to),selected:doc.slice(from,to)});
+        box.close();
+        view.dispatch({changes:{from,to,insert:added.insert},selection:{anchor:from+added.from,head:from+added.to},scrollIntoView:true,userEvent:'input'});
+        view.focus();
+      });
+      list.append(pick);
+    }
+    box.body.append(list);
+    box.open();
   });
   button(tools,'찾기',() => { view.focus(); openSearchPanel(view); });
   button(tools,'실행 취소',() => { if (!view.composing) { undo(view); view.focus(); } });

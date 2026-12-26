@@ -62,11 +62,12 @@
 | 체크 칸 | `.ui-toggle[aria-pressed]` (기록 잔디 `trackChip`) |
 | 이전·오늘·다음 | `.ui-pager` / `pager()` |
 | 버튼 | `.button`(44px), `.button-small`(36px, 손가락 화면은 44px) / `button(글, {primary, small, submit, onClick})`, `iconButton(이름, 그림)` |
-| 팝업 | `design/popup.js` `popup({title, wide, changed, onSubmit, onClose})`. 제목과 X / `body` / `foot`(지우기는 `ui-popup-start`로 왼쪽 끝, 취소, 저장은 오른쪽 끝). 폭은 고치기 30rem, 자세히 보기(`wide`) 44rem. 휴대폰에서는 아래에서 올라온다. X·Esc·바깥 누르기로 닫히고, 쓰던 내용이 있으면 버튼 줄에서 한 번 묻는다 |
+| 팝업 | `design/popup.js` `popup({title, wide, changed, onSubmit, onClose})`, 모양은 `popup.css`(공개 글도 같이 쓴다). 제목과 X / `body` / `foot`(지우기는 `ui-popup-start`로 왼쪽 끝, 취소, 저장은 오른쪽 끝). 폭은 고치기 30rem, 자세히 보기(`wide`) 44rem. 휴대폰에서는 아래에서 올라온다. X·Esc·바깥 누르기로 닫히고, 쓰던 내용이 있으면 버튼 줄에서 한 번 묻는다 |
 | 되묻기 | 팝업 안에서는 `box.ask(물음, 버튼)`(같은 창의 버튼 줄), 열린 창이 없으면 `ask(물음, 버튼)`. 브라우저 `confirm()`은 쓰지 않는다 |
 | 이름 붙은 입력칸·고르기 | `field(이름, 칸)`, `pick([[값, 글]])`. 칸 여럿과 버튼 한 줄은 `.ui-form-row` |
 | 이름표 | `design/tip.js` `tip(버튼, 글)`. `iconButton`·`addButton`·새로고침에는 저절로 붙는다 |
 | 꼬리표·빈 목록·묶음 접기 | `.ui-tag`, `empty(글)`, `fold(제목)`. 접기는 묶음에만 쓰고 자세히 보기는 팝업으로 연다 |
+| 이미지 | `admin/images.js` `createImages(client, owner)`: `add(파일)`(줄여서 올리기), `list()`, `show(그린 곳, {small})`(`<img data-image="번호">`에 주소 넣기). 고르는 칸은 `filePick(글, onFiles)`. 저장소와 표는 글과 물건이 같이 쓴다 |
 | 밀어서 옮기는 줄 | `design/swipe-row.js` `swipeRow(줄, 내용, {left, right, onSwipe})`, 줄 끝 아이콘 버튼 `.ui-row-action` |
 
 검색·필터·정렬은 모든 화면에서 **[검색] [필터] [정렬] 한 줄**이다. 검색이 없는 화면은 그 자리에 '○건 · 전체'를 둔다. 필터는 줄에 늘어놓지 않고 필터 판 안에 둔다. 검색칸 안내 글은 '○○ 검색'이고, 띄어 쓴 단어가 모두 있으면 찾는다(`admin/search.js`). 정렬은 고르기 하나이고 '최신순'·'오래된순'으로 쓴다. 목록을 바꾸는 보기(휴지통·보관함·분류 탭)는 그 위의 탭 줄에 둔다.

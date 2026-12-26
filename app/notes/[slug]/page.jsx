@@ -4,6 +4,7 @@ import {getPosts,articleBody} from '../../../lib/posts';
 import {Shell} from '../../Shell';
 import {articlePublicUrl} from '../../../lib/public-url';
 import ArticleNotes from './ArticleNotes';
+import ArticleBlocks from './ArticleBlocks';
 import CopyArticleLink from './CopyArticleLink';
 import styles from './CopyArticleLink.module.css';
 export const dynamic='force-dynamic';
@@ -21,6 +22,7 @@ export default async function Article({params}){
     .filter(([post]) => post);
   return (
     <Shell>
+      {body.math && <link rel="stylesheet" href="/admin-assets/vendor/katex/katex.css" precedence="default"/>}
       <article className={body.withNotes ? 'reading reading-wide' : 'reading'}>
         <p className={styles.meta}>
           <small>{p.category && p.category + ' · '}<time dateTime={p.date}>{p.date}</time>{body.writer && ' · ' + body.writer}</small>
@@ -32,7 +34,7 @@ export default async function Article({params}){
           ? <ArticleNotes paragraphs={body.paragraphs}/>
           : body.html !== undefined
             ? <div dangerouslySetInnerHTML={{__html:body.html}}/>
-            : body.paragraphs.map((part, n) => <div className="reader-para-text" key={n} dangerouslySetInnerHTML={{__html:part.html}}/>)}
+            : <ArticleBlocks parts={body.paragraphs.map(part => part.html)}/>}
         {adjacent.length > 0 && (
           <nav aria-label="다른 글">
             {adjacent.map(([post, label]) => (
