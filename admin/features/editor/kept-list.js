@@ -3,7 +3,7 @@ import { createListPager, listPageSize, revealPageTop } from '../../design/list-
 import { el, empty as emptyText } from '../../design/ui.js';
 import { askBlock, brief, stamp } from './comment-logic.js';
 
-const columns = 'id,quote,content,created_at,blog_draft_paragraphs!inner(position,content,draft_id,blog_drafts!inner(title,trashed_at))';
+const columns = 'id,quote,content,created_at,blog_writers(name),blog_draft_paragraphs!inner(position,content,draft_id,blog_drafts!inner(title,trashed_at))';
 
 export function mountKeptList(client, {onOpen, onChange, onFail}) {
   const element = el('div', null, 'kept');
@@ -28,6 +28,7 @@ export function mountKeptList(client, {onOpen, onChange, onFail}) {
     const head = el('span', null, 'kept-head');
     const time = el('time', stamp(item.created_at));
     time.dateTime = item.created_at;
+    if (item.blog_writers) head.append(el('span', item.blog_writers.name));
     head.append(time, el('span', asked ? '답' : '코멘트', 'ui-tag'), el('span', place.blog_drafts.title, 'kept-title'));
     const source = el('span', asked?.question ?? item.quote ?? brief(place.content), 'kept-source');
     if (asked) source.dataset.ask = '';

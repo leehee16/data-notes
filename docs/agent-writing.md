@@ -84,10 +84,21 @@ select * from blog_write_draft(
 
 그리는 규칙은 `admin/features/editor/blocks.js`, 모양은 `app/design/blocks.css` 한 곳이다. 공개한 글도 글자로 저장돼 열 때마다 그리므로, 모양을 고치면 이미 공개한 글도 바뀐다. 그래서 문법은 더하기만 하고 뜻을 바꾸지 않는다.
 
+## 코멘트 남기기
+
+```sql
+insert into blog_comments (paragraph_id, quote, before_text, after_text, content, writer)
+values ('문단 id', '고른 문구', '바로 앞 글자', '바로 뒤 글자', '남길 말', 'claude');
+```
+
+- `writer`에는 꼭 제 `blog_writers` key를 적는다. 비우면 호진이 쓴 것으로 보인다.
+- 문단은 `blog_draft_paragraphs`에서 `draft_id`와 `position`으로 찾는다. 문구는 화면에 보이는 글자 그대로(`blog_plain(content)`), 앞뒤 글자는 32자까지 적는다. 문단 전체에 남길 때는 `quote`를 비운다.
+- 카드에는 이름과 남긴 때가 함께 보인다. 공개는 글과 마찬가지로 호진이 고른다.
+
 ## 남긴 것 읽기
 
 ```sql
-select c.created_at, d.title, p.content as paragraph, c.quote, c.content
+select c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
 from blog_comments c
 join blog_draft_paragraphs p on p.id = c.paragraph_id
 join blog_drafts d on d.id = p.draft_id
