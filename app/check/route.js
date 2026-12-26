@@ -1,0 +1,1 @@
+export function GET(request){const w=new URL(request.url).searchParams.get('w')||375,p=new URL(request.url).searchParams.get('p')||'/';return new Response(`<!doctype html><body style="margin:0;background:#444"><iframe src="${p==='manage'?'/home-manage/':'/'}" style="border:0;width:${+w}px;height:3600px;background:#000"></iframe>`,{headers:{'content-type':'text/html'}});}

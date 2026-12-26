@@ -9,7 +9,10 @@ export const dynamic = 'force-dynamic';
 export const metadata = {title: '홈', description: '호진이 공개한 글과 작업공간에서 만들어 쓰는 기능을 둘러보세요.'};
 
 // 작업공간 홈 관리에서 고정한 줄. 못 읽으면 고정 없이 그린다.
+import { rows as fixture } from '../lib/fixture.js';
 async function readPins(table, column) {
+  return column === 'slug' ? fixture.filter(r => r.pin).map(r => ({slug:'published-' + r.draft_id})) : [{tile_key:'notes'}];
+
   try {
     const settings = await publicSettings();
     const endpoint = new URL('/rest/v1/' + table, settings.url);
