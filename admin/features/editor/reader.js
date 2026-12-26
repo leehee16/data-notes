@@ -1,4 +1,4 @@
-// 글 읽기: 왼쪽은 글, 오른쪽은 같은 높이의 코멘트. 글 속 질문 칸에는 그 자리에서 답을 쓴다.
+// 글 읽기: 왼쪽은 글, 오른쪽은 같은 높이의 코멘트, 맨 끝은 길(post-road.js). 글 속 질문 칸에는 그 자리에서 답을 쓴다.
 // 좁은 화면은 코멘트 칸을 접고, 문단 옆 숫자를 누르면 팝업으로 연다.
 import { button, el } from '../../design/ui.js';
 import { ask, popup } from '../../design/popup.js';
@@ -6,6 +6,8 @@ import { createNotice } from '../../design/notice.js';
 import { createMarkdown } from './markdown.js';
 import { mountBlocks } from './blocks-view.js';
 import { wrapText } from './mark-text.js';
+import { mountRoad } from './post-road.js';
+import { roadFor } from './road-logic.js';
 import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
 
 const fields = 'id,quote,before_text,after_text,content,created_at';
@@ -53,6 +55,14 @@ export function mountReader(client, owner, {onBack}) {
   let env = {};
   const narrow = () => !side || getComputedStyle(side).display === 'none';
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => layout()) : null;
+  // 글 옆 길: 목차와 코멘트가 몰린 곳
+  const road = mountRoad(card, {popup, read() {
+    if (!text) return null;
+    const live = places.filter(place => place.position !== null);
+    const notes = place => place.ask ? 0 : place.comments.length;
+    return {...roadFor(live.map(place => place.content), live.reduce((sum, place) => sum + notes(place), 0)), text,
+      places:live.map(place => ({node:place.row, notes:notes(place)}))};
+  }});
 
   // ---- 저장
   async function save(place, anchor, content) {
@@ -228,6 +238,7 @@ export function mountReader(client, owner, {onBack}) {
     }
     side.replaceChildren(...cards);
     layout();
+    road.refresh();
   }
   function layout() {
     if (!side || element.hidden || narrow()) return;
@@ -330,7 +341,7 @@ export function mountReader(client, owner, {onBack}) {
     }
     const body = el('div', null, 'reader-body');
     body.append(text, side);
-    card.replaceChildren(body);
+    card.replaceChildren(body, road.element);
     observer?.disconnect();
     observer?.observe(text);
     drawSide();
@@ -368,6 +379,7 @@ export function mountReader(client, owner, {onBack}) {
     observer?.disconnect();
     hidePicker();
     card.replaceChildren();
+    road.refresh();
     element.hidden = true;
   }
   async function leave() {
@@ -376,5 +388,5 @@ export function mountReader(client, owner, {onBack}) {
     onBack();
   }
   return {element, open, dirty, leave() { sheet?.close(); hidePicker(); },
-    dispose() { disposed = true; document.removeEventListener('selectionchange', onSelect); sheet?.close(); close(); }};
+    dispose() { disposed = true; document.removeEventListener('selectionchange', onSelect); sheet?.close(); close(); road.dispose(); }};
 }
