@@ -56,11 +56,11 @@ export function layoutRows(tables, links, width) {
   const edges = lines.map(({parent, child, one}) => {
     const start = nodes.get(parent).ports.get(parent), end = nodes.get(child).ports.get(parent), lane = laneX(parent);
     const bar = py => `M${x - 6},${n(py - 4)}v8`;
-    return {d:roundedPath([[x, start], [lane, start], [lane, end], [x, end]]), ends:bar(start) + (one ? bar(end) : `M${x},${n(end - 4)}L${x - 7},${n(end)}L${x},${n(end + 4)}`)};
+    return {from:child, to:parent, d:roundedPath([[x, start], [lane, start], [lane, end], [x, end]]), ends:bar(start) + (one ? bar(end) : `M${x},${n(end - 4)}L${x - 7},${n(end)}L${x},${n(end + 4)}`)};
   });
   for (const id of selves) {
     const {y:top, h} = nodes.get(id), right = x + w;
-    edges.push({d:roundedPath([[right, top + h * .3], [right + 10, top + h * .3], [right + 10, top + h * .7], [right, top + h * .7]]), ends:''});
+    edges.push({from:id, to:id, d:roundedPath([[right, top + h * .3], [right + 10, top + h * .3], [right + 10, top + h * .7], [right, top + h * .7]]), ends:''});
   }
   return {rows:true, width, height:Math.max(0, y - GAP), nodes:[...nodes.values()], edges};
 }

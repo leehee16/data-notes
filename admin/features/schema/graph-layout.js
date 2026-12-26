@@ -279,6 +279,15 @@ export function layoutGraph(boxes, edges, options) {
   return {width:Math.ceil(right), height:Math.ceil(y + row), ...placed};
 }
 
+// 가장 붐비는 줄에 상자가 몇 개, 지나가는 선이 몇 개 놓이는지. 자리를 다 정하기 전에 상자 폭을 고르는 데 쓴다.
+export function crowding(boxes, edges) {
+  return components(boxes, edges).flatMap(ids => {
+    const mine = boxes.filter(box => ids.has(box.id)), lines = directed(mine, edges.filter(edge => ids.has(edge.from) && edge.from !== edge.to)), rank = ranks(mine, lines);
+    return Array.from({length:Math.max(...rank.values()) + 1}, (_, r) => ({boxes:mine.filter(box => rank.get(box.id) === r).length,
+      passes:mine.filter(box => rank.get(box.id) < r && lines.some(line => line.left === box.id && rank.get(line.right) > r)).length}));
+  });
+}
+
 const n = value => Math.round(value * 10) / 10;
 
 // 꺾이는 곳을 둥글린 선

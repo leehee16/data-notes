@@ -53,13 +53,14 @@ function depth(ids, links) {
   return Math.max(...ids.map(id => walk(id, new Set())));
 }
 
-export function layoutErd(tables, links, width) {
+// tight: 칸과 사이를 좁혀 단계가 많은 그림도 폭에 넣는다.
+export function layoutErd(tables, links, width, {tight = false} = {}) {
   const compact = width < COMPACT_BELOW;
   const shown = linkedTables(tables, links), ids = new Set(shown.map(table => table.id));
   if (!ids.size) return {width:0, height:0, compact, nodes:[], edges:[]};
   const own = links.filter(link => ids.has(link.from) && ids.has(link.to));
   const columns = depth([...ids], own);
-  const w = compact ? 92 : Math.floor(Math.max(168, Math.min(250, (width - 84 * (columns - 1)) / columns)));
+  const w = compact ? 92 : tight ? 132 : Math.floor(Math.max(168, Math.min(250, (width - 84 * (columns - 1)) / columns)));
   const nodes = new Map(shown.map(table => {
     const lines = nameLines(table.name, Math.floor((w - (compact ? 8 : 26)) / (compact ? CHAR_COMPACT : CHAR)));
     const rows = compact ? [] : keyColumns(table, own);
@@ -68,13 +69,13 @@ export function layoutErd(tables, links, width) {
   }));
   const rowAt = (id, names) => {
     const node = nodes.get(id);
-    return compact ? undefined : mean(names.map(name => node.head + (node.rows.findIndex(row => row.name === name) + .5) * ROW));
+    return compact || !node.rows.length ? undefined : mean(names.map(name => node.head + (node.rows.findIndex(row => row.name === name) + .5) * ROW));
   };
   const plan = layoutGraph([...nodes.values()], own.filter(link => link.from !== link.to).map((link, i) => ({
     link, from:link.to, to:link.from,
     fromKey:link.toColumns.join() + link.rule, fromAt:rowAt(link.to, link.toColumns),
     toKey:compact ? i : link.fromColumns.join() + link.rule, toAt:rowAt(link.from, link.fromColumns),
-  })), {width, gap:compact ? 14 : 18, laneGap:compact ? 6 : 10, least:compact ? 16 : 56, most:compact ? 24 : 110, room:compact ? 7 : 16});
+  })), {width, gap:compact ? 14 : 18, laneGap:compact ? 6 : tight ? 7 : 10, least:compact ? 16 : tight ? 34 : 56, most:compact ? 24 : 110, room:compact ? 7 : tight ? 12 : 16});
 
   const at = new Map(plan.boxes.map(box => [box.id, box]));
   const edges = plan.edges.map(({edge, back, points}) => ({link:edge.link, points, d:roundedPath(points),
