@@ -8,9 +8,12 @@ import {mountBlocks} from '../../../admin/features/editor/blocks-view.js';
 import {mountRoad} from '../../../admin/features/editor/post-road.js';
 import {popup} from '../../design/popup.js';
 
+function By({note}) {
+  return <p className="note-by">{note.writer && <span>{note.writer}</span>}<time dateTime={note.created_at} suppressHydrationWarning>{stamp(note.created_at)}</time></p>;
+}
 function Note({note,quote=false}) {
   return <article className="note-card" data-comment={note.id}>
-    <time dateTime={note.created_at} suppressHydrationWarning>{stamp(note.created_at)}</time>
+    <By note={note}/>
     {quote && note.quote && <q className="note-quote">{note.quote}</q>}
     <p className="note-text">{note.content}</p>
   </article>;
@@ -84,7 +87,7 @@ export default function ArticleNotes({paragraphs,road}) {
             {p.notes.length>0 && <button className="reader-add" type="button" aria-label={`코멘트 ${p.notes.length}개`} onClick={()=>open(i)}><span className="reader-count">{p.notes.length}</span></button>}</>
           : <div className="ask"><p className="ask-question">{p.question}</p>
             {p.notes.map(note=><div className="ask-answer" key={note.id} data-comment={note.id}>
-              <time dateTime={note.created_at} suppressHydrationWarning>{stamp(note.created_at)}</time><p>{note.content}</p></div>)}</div>}
+              <By note={note}/><p>{note.content}</p></div>)}</div>}
       </div>)}</div>
       <aside className="reader-side" ref={side} aria-label="코멘트">{cards.map(({note})=><Note key={note.id} note={note}/>)}</aside>
     </div>

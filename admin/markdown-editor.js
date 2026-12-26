@@ -1,6 +1,7 @@
 import { basicSetup } from 'codemirror';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
+import { imagesIn } from './images.js';
 import { undo, redo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
 import { markdown } from '@codemirror/lang-markdown';
@@ -16,7 +17,8 @@ function make(tag, className, text) {
   return node;
 }
 
-export function mountMarkdownEditor(form) {
+// images: 글에 넣을 이미지를 고르거나(choose) 올리는(add) 함수. 둘 다 이미지 번호들을 돌려준다.
+export function mountMarkdownEditor(form, images) {
   const textarea = form.elements.body;
   const label = textarea.closest('label');
   const article = form.querySelector('#preview');
@@ -56,12 +58,38 @@ export function mountMarkdownEditor(form) {
   // 밝은 화면에서는 편집기 기본 색(밝은 바탕용)을 그대로 쓴다.
   const theme = new Compartment();
   const themeNow = () => document.documentElement.dataset.theme === 'light' ? [] : oneDark;
+  // 이미지는 문장을 가르지 않게 그 줄 바로 아래에 넣는다. 올리는 동안 글을 더 써도 처음 자리를 따라간다.
+  const places = new Set();
+  async function putImages(at, getting) {
+    const place = {at};
+    places.add(place);
+    const ids = await getting;
+    places.delete(place);
+    if (!view.dom.isConnected || !ids.length) return;
+    const doc = view.state.sliceDoc(), end = view.state.doc.lineAt(Math.min(place.at, doc.length)).to, {from, to} = placeFor(doc, end, end);
+    let insert = '';
+    for (const id of ids) insert += insertion({kind:'image', text:id}, {before:doc.slice(0, from) + insert, after:id === ids.at(-1) ? doc.slice(to) : ''}).insert;
+    view.dispatch({changes:{from, to, insert}, selection:{anchor:from + insert.length}, scrollIntoView:true, userEvent:'input'});
+    view.focus();
+  }
+  function takeImages(event, data, at) {
+    const files = imagesIn(data);
+    if (!files.length || view.composing) return false;
+    event.preventDefault();
+    void putImages(at, images.add(files));
+    return true;
+  }
   const extensions = [
     basicSetup, markdown({extensions: GFM}), theme.of(themeNow()), EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'마크다운 본문',autocapitalize:'sentences',spellcheck:'true'}),
     keymap.of([{key:'Mod-s',run:view => { if (!view.composing) form.requestSubmit(); return true; },preventDefault:true}]),
+    EditorView.domEventHandlers({
+      paste:event => takeImages(event, event.clipboardData, view.state.selection.main.to),
+      drop:event => takeImages(event, event.dataTransfer, view.posAtCoords({x:event.clientX, y:event.clientY}) ?? view.state.selection.main.to),
+    }),
     EditorView.updateListener.of(update => {
       if (!update.docChanged) return;
+      for (const place of places) place.at = update.changes.mapPos(place.at, 1);
       textarea.value = update.state.sliceDoc();
       textarea.dispatchEvent(new Event('input', {bubbles:true}));
     })
@@ -90,6 +118,7 @@ export function mountMarkdownEditor(form) {
   button(tools,'굵게',() => wrap('**','**','강조'));
   button(tools,'기울임',() => wrap('*','*','강조'));
   button(tools,'링크',() => wrap('[','](https://)','링크 이름'));
+  button(tools,'이미지',() => { if (!view.composing) void putImages(view.state.selection.main.to, images.choose()); });
   button(tools,'목록',() => prefixLines('- '));
   button(tools,'코드',() => wrap('\n```\n','\n```\n','코드'));
   // 글에 넣는 요소: 모양을 보고 고르면 예시가 든 상자가 들어간다. 글을 골라 두었으면 콜아웃과 질문 칸은 그 글을 담는다.

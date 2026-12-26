@@ -44,6 +44,7 @@ select * from blog_write_draft(
 | `chart` 제목 | 크기나 흐름 | 표와 똑같이. 첫 열이 날짜나 시각이면 선, 아니면 막대 |
 | `number` 제목 | 기억할 숫자 | 한 줄에 `값 \| 이름 \| 덧붙일 말` |
 | `math` 제목 | 수식 | LaTeX. 빈 줄로 나누면 식 여러 개 |
+| `image` 제목 | 사진이나 그림 | 이미지 번호 한 줄. 아래 '이미지 넣기' |
 
     ```schema 책방
     book: 책 한 권
@@ -84,10 +85,39 @@ select * from blog_write_draft(
 
 그리는 규칙은 `admin/features/editor/blocks.js`, 모양은 `app/design/blocks.css` 한 곳이다. 공개한 글도 글자로 저장돼 열 때마다 그리므로, 모양을 고치면 이미 공개한 글도 바뀐다. 그래서 문법은 더하기만 하고 뜻을 바꾸지 않는다.
 
+## 이미지 넣기
+
+이미지는 표 `images`에 한 줄씩 있고, 글에는 그 번호만 적는다. 물건 사진도 같은 표라서 번호를 그대로 글에 쓸 수 있다.
+
+```sql
+select blog_add_image('claude', 'https://…/map.png');           -- 주소에 있는 그림
+select blog_add_image('claude', 'data:image/svg+xml,<svg …>');  -- 글자로 그린 그림. 글 속의 #은 %23으로
+select file_path, width, height from images where id = '…';     -- file_path가 차면 다 받은 것
+```
+
+    ```image 책방 지도
+    3f0c1a52-7b1e-4c55-9d0a-6f2f5c1d2e90
+    ```
+
+- `blog_add_image`는 번호를 바로 돌려주고 파일은 몇 초 뒤에 들어온다. JPG, PNG, GIF, WebP, SVG이고 20MB까지다. 계속 비어 있으면 `net._http_response`에 까닭이 남는다.
+- 숫자나 구조는 그림 대신 `chart`와 `schema`로 쓴다.
+- 이미지는 비공개로 보관하고, 공개된 글에 쓴 것만 방문자에게 보인다. 공개를 거두면 이미지도 닫힌다.
+
+## 코멘트 남기기
+
+```sql
+insert into blog_comments (paragraph_id, quote, before_text, after_text, content, writer)
+values ('문단 id', '고른 문구', '바로 앞 글자', '바로 뒤 글자', '남길 말', 'claude');
+```
+
+- `writer`에는 꼭 제 `blog_writers` key를 적는다. 비우면 호진이 쓴 것으로 보인다.
+- 문단은 `blog_draft_paragraphs`에서 `draft_id`와 `position`으로 찾는다. 문구는 화면에 보이는 글자 그대로(`blog_plain(content)`), 앞뒤 글자는 32자까지 적는다. 문단 전체에 남길 때는 `quote`를 비운다.
+- 카드에는 이름과 남긴 때가 함께 보인다. 공개는 글과 마찬가지로 호진이 고른다.
+
 ## 남긴 것 읽기
 
 ```sql
-select c.created_at, d.title, p.content as paragraph, c.quote, c.content
+select c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
 from blog_comments c
 join blog_draft_paragraphs p on p.id = c.paragraph_id
 join blog_drafts d on d.id = p.draft_id

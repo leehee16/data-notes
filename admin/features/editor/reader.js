@@ -10,7 +10,7 @@ import { mountRoad } from './post-road.js';
 import { roadFor } from './road-logic.js';
 import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
 
-const fields = 'id,quote,before_text,after_text,content,created_at';
+const fields = 'id,quote,before_text,after_text,content,created_at,blog_writers(name)';
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
 const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
@@ -27,12 +27,19 @@ const saveKey = (area, run) => area.addEventListener('keydown', event => {
   run();
 });
 
+// 누가 언제
+function byline(comment) {
+  const line = el('p', null, 'note-by');
+  const time = el('time', stamp(comment.created_at));
+  time.dateTime = comment.created_at;
+  if (comment.blog_writers) line.append(el('span', comment.blog_writers.name));
+  line.append(time);
+  return line;
+}
 function commentCard(comment, {withQuote}) {
   const card = el('article', null, 'note-card');
   card.dataset.comment = comment.id;
-  const time = el('time', stamp(comment.created_at));
-  time.dateTime = comment.created_at;
-  card.append(time);
+  card.append(byline(comment));
   // 글에서 지워진 문구는 줄을 그어 남긴다.
   if (comment.quote && (withQuote || comment.lost)) card.append(el(comment.lost ? 'del' : 'q', comment.quote, 'note-quote'));
   card.append(el('p', comment.content, 'note-text'));
@@ -124,9 +131,7 @@ export function mountReader(client, owner, {onBack}) {
   function answerElement(comment) {
     const answer = el('div', null, 'ask-answer');
     answer.dataset.comment = comment.id;
-    const time = el('time', stamp(comment.created_at));
-    time.dateTime = comment.created_at;
-    answer.append(time, el('p', comment.content));
+    answer.append(byline(comment), el('p', comment.content));
     return answer;
   }
   function askElement(place) {
