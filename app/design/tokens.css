@@ -16,6 +16,10 @@
   --warn: #f2bb63;
   --bad: #f07a6a;
   --info: #7cc8f8;
+  /* 글자가 아니라 굵은 줄로 칠하는 신호색. 어두운 화면에서는 위와 같다 */
+  --ok-mark: var(--ok);
+  --warn-mark: var(--warn);
+  --bad-mark: var(--bad);
   --focus: #ffffff;
   /* --ink으로 채운 버튼(주 동작)에 마우스를 올렸을 때 */
   --ink-hover: #ffffff;
@@ -72,8 +76,14 @@
   --warn: #875200;
   --bad: #b8321f;
   --info: #0a63a5;
+  --ok-mark: #1fa055;
+  --warn-mark: #e09600;
+  --bad-mark: #dc3b2a;
   --focus: #0a0a0a;
   --ink-hover: #3d3d3d;
   --shadow-pop: 0 .45rem 1.5rem #0002;
   --scrim: #0006;
 }
+
+/* 신호등처럼 색을 줄로 칠하는 곳: 글 옆 길, 수집 흐름의 화살표. 밝은 화면의 글자용 노랑은 갈색에 가까워 빨강과 헷갈린다. */
+:is(.road, .road-popup, .collection-flow) { --ok:var(--ok-mark); --warn:var(--warn-mark); --bad:var(--bad-mark); }
