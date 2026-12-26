@@ -3,14 +3,15 @@
 import { button, el } from '../../design/ui.js';
 import { ask, popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
+import { handBox, handCard } from '../../design/hand-card.js';
 import { createMarkdown } from './markdown.js';
 import { mountBlocks } from './blocks-view.js';
 import { wrapText } from './mark-text.js';
 import { mountRoad } from './post-road.js';
 import { roadFor } from './road-logic.js';
-import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
+import { anchorAt, askBlock, findQuote, brief, isAgent, stackCards, stamp } from './comment-logic.js';
 
-const fields = 'id,quote,before_text,after_text,content,created_at,blog_writers(name)';
+const fields = 'id,quote,before_text,after_text,content,created_at,writer,blog_writers(name)';
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
 const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
@@ -32,12 +33,22 @@ function byline(comment) {
   const line = el('p', null, 'note-by');
   const time = el('time', stamp(comment.created_at));
   time.dateTime = comment.created_at;
-  if (comment.blog_writers) line.append(el('span', comment.blog_writers.name));
+  if (comment.blog_writers) {
+    const name = el('span', comment.blog_writers.name);
+    if (isAgent(comment.writer)) name.dataset.agent = '';
+    line.append(name);
+  }
   line.append(time);
   return line;
 }
+// 손그림 테두리를 두른 상자
+function noteBox(tag, className, id) {
+  const box = el(tag, null, className);
+  box.innerHTML = `<svg class="hand-shape note-shape" viewBox="${handBox}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="${handCard(id)}"/></svg>`;
+  return box;
+}
 function commentCard(comment, {withQuote}) {
-  const card = el('article', null, 'note-card');
+  const card = noteBox('article', 'note-card', comment.id);
   card.dataset.comment = comment.id;
   card.append(byline(comment));
   // 글에서 지워진 문구는 줄을 그어 남긴다.
@@ -178,7 +189,7 @@ export function mountReader(client, owner, {onBack}) {
     begin(place, anchor);
   }
   function begin(place, anchor) {
-    const box = el('form', null, 'note-card note-compose');
+    const box = noteBox('form', 'note-card note-compose');
     const area = textarea('코멘트', 'note-pen');
     const submit = button('저장', {small:true, primary:true, submit:true});
     const foot = el('div', null, 'note-foot');

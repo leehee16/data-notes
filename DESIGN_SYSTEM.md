@@ -5,7 +5,8 @@
 ## 원본 파일
 
 - [토큰](app/design/tokens.css)에서 값을 정한다. 캔버스·표면·입력은 `--bg / --panel / --field`, 본문·보조 글자는 `--ink / --quiet`, 강조·오류·포커스는 `--accent / --bad / --focus`를 쓴다.
-- 화면은 어두운 화면과 밝은 화면 둘이다. 처음은 어두운 화면이고 메뉴의 '밝은 화면'을 누르면 [theme.js](public/theme.js)가 `<html data-theme="light">`를 적고 기억한다. 밝은 값은 토큰 파일의 `:root[data-theme="light"]` 한 곳에 있다(분류색은 [parts.css](app/design/parts.css)). 새 화면은 토큰 이름만 쓰면 두 화면에 다 맞는다. 새 색 토큰을 만들면 밝은 값도 함께 적는다.
+- 화면은 어두운 화면과 밝은 화면 둘이다. 처음은 어두운 화면이고 헤더의 해·달 버튼을 누르면 [theme.js](public/theme.js)가 `<html data-theme="light">`를 적고 기억한다. 밝은 값은 토큰 파일의 `:root[data-theme="light"]` 한 곳에 있다(분류색은 [parts.css](app/design/parts.css)). 새 화면은 토큰 이름만 쓰면 두 화면에 다 맞는다. 새 색 토큰을 만들면 밝은 값도 함께 적는다.
+- 코멘트 상자는 누가 썼든 같은 손그림 테두리([hand-card](app/design/hand-card.js))를 두르고, 글보다 눈에 띄지 않게 가늘고 옅은 선을 쓴다. AI가 쓴 것인지는 상자 모양이 아니라 이름 옆 배지로 알린다. 배지는 아직 없고, 에이전트의 이름에 `data-agent`만 붙어 있다([isAgent](admin/features/editor/comment-logic.js)).
 - 글꼴은 UI·한글 본문 `--sans`, 제목 `--display`, 코드 `--mono`다. 본문·메타·읽기·섹션·표제에 대응하는 `--type-*`를 선택한다. 간격은 `--space-xs`에서 `--space-xl`, 카드 안쪽은 `--pad`, 모서리는 `--radius-control / --radius / --radius-pill`이다.
 - [프리미티브](app/design/primitives.css)는 공통 동작과 상태를, [화면 스타일](app/theme.css)은 배치와 홈 일러스트를 담당한다. Next가 공개 CSS를 묶고, [관리자 에셋 준비](scripts/admin-assets.mjs)가 동일한 파일을 로그인·복구·콜백에 제공한다. 생성 디렉터리의 파일을 직접 편집하지 않는다.
 

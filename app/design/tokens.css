@@ -65,22 +65,22 @@
 /* 밝은 화면. 무엇을 쓸지는 public/theme.js가 <html data-theme>에 적는다. 이름은 위와 같고 색만 바뀐다. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f7f7;
-  --panel: #ffffff;
-  --field: #e9e9e9;
-  --hover: #d8d8d8;
-  --ink: #1c1c1c;
-  --quiet: #5c5c5c;
-  --accent: #0a0a0a;
-  --ok: #137240;
-  --warn: #875200;
-  --bad: #b8321f;
-  --info: #0a63a5;
+  --bg: #f5f1e8;
+  --panel: #fcfaf4;
+  --field: #ece6da;
+  --hover: #dfd6c5;
+  --ink: #27221a;
+  --quiet: #5f5648;
+  --accent: #1b160f;
+  --ok: #116839;
+  --warn: #7d4b00;
+  --bad: #ab2d1a;
+  --info: #0a5b98;
   --ok-mark: #1fa055;
   --warn-mark: #e09600;
   --bad-mark: #dc3b2a;
-  --focus: #0a0a0a;
-  --ink-hover: #3d3d3d;
+  --focus: #1b160f;
+  --ink-hover: #494234;
   --shadow-pop: 0 .45rem 1.5rem #0002;
   --scrim: #0006;
 }
