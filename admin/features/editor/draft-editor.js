@@ -2,7 +2,9 @@ import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
 import { mountReader } from './reader.js';
 import { createMarkdown } from './markdown.js';
-import { mountBlocks } from './blocks-view.js';
+import { mountBlocks, useImages } from './blocks-view.js';
+import { createImagePicker } from './image-picker.js';
+import { createImages } from '../../images.js';
 import {createNotice} from '../../design/notice.js';
 import {ask, popup} from '../../design/popup.js';
 import {button} from '../../design/ui.js';
@@ -13,6 +15,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   const editor = element('editor');
   const saveButton = element('save');
   const notice = createNotice(panel);
+  const images = createImages(client, owner);
+  useImages(images.show);
   let current, manager, back, reader;
   let dirty = false;
   const markdown = createMarkdown();
@@ -34,7 +38,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     try {
       const { mountMarkdownEditor } = await pending;
       if (owner === account && current && markdownLoading === pending) {
-        markdownControl = mountMarkdownEditor(editor);
+        markdownControl = mountMarkdownEditor(editor, createImagePicker(images, notice));
       }
     } catch { /* The existing textarea and preview remain usable. */ }
     finally { if (markdownLoading === pending) markdownLoading = null; }

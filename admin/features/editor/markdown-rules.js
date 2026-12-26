@@ -15,7 +15,7 @@ export function applyRules(markdown, base, {edit = false} = {}) {
   markdown.renderer.rules.fence = (tokens, index, options, env, self) => {
     const token = tokens[index];
     if (askName(token.info)) return `<div class="ask"><p class="ask-question">${markdown.utils.escapeHtml(token.content.trim())}</p><div class="ask-line"></div></div>\n`;
-    const block = renderBlock(token.info, token.content, {edit, md:text => markdown.render(text, env)});
+    const block = renderBlock(token.info, token.content, {edit, md:text => markdown.render(text, env), images:env?.images});
     return block?.html ?? fence(tokens, index, options, env, self) + (block?.hint ?? '');
   };
   // 보통 마크다운 표도 같은 모양으로 그린다. 목록이나 인용 안의 표는 그대로 둔다.

@@ -149,6 +149,11 @@
 .blk .blk-tex-raw { margin:0; padding:.9rem 1rem; overflow-x:auto; border-radius:var(--radius-control); background:var(--field); font:var(--type-small)/1.65 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; }
 .blk-tex-raw + :is(.blk-tex, .blk-tex-raw), .blk-tex + .blk-tex-raw { margin-top:.9rem; }
 
+/* 이미지: 글 폭까지만. 세로로 긴 사진은 화면 높이에 맞춘다 */
+.blk-image { display:block; width:auto; max-width:100%; height:auto; max-height:85vh; margin-inline:auto; border-radius:var(--radius-control); }
+.blk-image:not([src]) { width:100%; aspect-ratio:16/9; background:var(--field); }
+.blk .blk-image-missing { margin:0; }
+
 /* 팝업 속 표: 창이 스크롤하고 제목 줄과 첫 열은 남는다 */
 .ui-popup.blk-popup .ui-popup-body { overflow:auto; }
 .blk-popup .blk-scroll { overflow:visible; }
