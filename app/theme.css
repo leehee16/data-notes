@@ -163,6 +163,22 @@ code, pre { font-family: var(--mono); }
 .tile-strip { display: flex; align-items: center; padding: 0 1.25rem; font-size: 1.05rem; background: var(--panel); border: 1px solid var(--field); border-radius: var(--radius); font-weight: 700; }
 .tile-strip:hover { border-color: var(--hover); }
 .tile-empty { background: transparent; border-style: dashed; }
+/* 글 카드: 위에 제목, 남는 자리에 글 속 그림 하나. 그림이 없으면 제목을 크게. 크기는 카드 폭(cqi)을 따른다. */
+.post-tile { display: flex; flex-direction: column; gap: clamp(.6rem, 1.8cqw, 1.2rem); container-type: inline-size; padding: clamp(.85rem, 2.6cqw, 1.5rem); -webkit-tap-highlight-color: transparent; }
+.post-tile-title { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 0; font-size: clamp(.95rem, 6cqi, 1.35rem); font-weight: 700; line-height: 1.35; letter-spacing: -.035em; text-wrap: pretty; }
+.post-tile[data-plain] > .post-tile-title { -webkit-line-clamp: 5; font-size: clamp(1.2rem, 11cqi, 2.3rem); line-height: 1.25; letter-spacing: -.05em; }
+.post-tile-picture { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+.post-tile-photo { width: 100%; height: 100%; border-radius: var(--radius-control); object-fit: cover; }
+.post-tile-line { width: 100%; height: 100%; overflow: visible; fill: none; stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
+.post-tile-line path { vector-effect: non-scaling-stroke; }
+.post-tile-line [data-strong] { stroke-width: 3px; }
+.post-tile-line .post-tile-dot { stroke-width: 9px; }
+.post-tile-bars { flex: 0 1 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(3px, 2.4cqi, .6rem); min-height: 0; }
+.post-tile-bars > div { flex: 0 1 2.6rem; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.post-tile-bars i { flex: 1 1 0; min-width: 2px; min-height: 0; border-radius: 0 .3rem .3rem 0; }
+.post-tile-schema { width: 100%; height: 100%; margin-inline: auto; fill: none; stroke: var(--quiet); stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; }
+.post-tile-schema rect { fill: var(--field); stroke: var(--edge); }
+.post-tile-schema text { fill: var(--ink); stroke: none; font: 650 var(--type-label) var(--mono); text-anchor: middle; dominant-baseline: central; }
 /* 에이전트 카드: 헤더 말풍선과 같은 손그림 흰 테두리, 안은 배경색. */
 .tile-agent { position: relative; transform: rotate(-.4deg); }
 .tile-agent-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
