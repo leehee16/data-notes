@@ -16,3 +16,9 @@ export function discardLocalAuth(oneTime) {
   store.removeItem(authStorageKey);
   store.removeItem(authStorageKey + '-code-verifier');
 }
+// 이 로그인이 보는 작업공간의 주인. 주인은 자신, 읽기만 하는 계정(AI)은 app_metadata.reads_workspace, 나머지는 null.
+export function workspaceOf(user) {
+  const meta = user?.app_metadata;
+  if (meta?.blog_admin === true) return user.id;
+  return meta?.reads_workspace || null;
+}

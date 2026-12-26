@@ -44,3 +44,7 @@
 .face-login-google { display: grid; justify-items: center; gap: 16px; }
 .face-login-google .login-note { top: calc(100% + 1rem); margin: 0; }
 .face-login-google .button { min-height:44px; padding-inline:1.15rem; }
+.face-login-method + .face-login-method { margin-top: 14px; }
+.mail-login h1 { margin: 0 0 20px; font-size: 1.1rem; }
+.mail-login .button { width: 100%; }
+.mail-login #code-form { margin-top: 24px; }

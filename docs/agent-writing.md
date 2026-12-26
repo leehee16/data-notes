@@ -127,3 +127,14 @@ order by c.created_at desc;
 `p.content`가 ` ```ask `로 시작하면 그 질문의 답이고, 아니면 코멘트다. 표나 그림에 남긴 코멘트는 문구 없이 요소 전체에 붙는다. `p.position`이 비어 있으면 지금 글에 없는 문단이다.
 
 글이 바뀌면 트리거 `blog_sync_paragraphs`가 코멘트 자리를 다시 맞춘다. `blog_draft_paragraphs`는 직접 고치지 않는다.
+
+## 화면에 로그인하기
+
+`/admin/?method=mail`이 AI 계정의 입구다. 주소는 저장소에 적지 않는다(`select u.email from auth.users u join blog_writers w on w.login_id = u.id where w.key = 'claude'`).
+
+1. 이메일을 넣고 '코드 받기'를 누른다.
+2. 메일에 온 링크를 열지 말고, 링크(또는 링크의 `token` 값)를 코드 칸에 넣는다. 한 번만 쓸 수 있다.
+3. 그 탭에서만 로그인이 유지된다. 끝나면 로그아웃한다.
+
+- 주인의 기록은 화면이 읽는 만큼 읽기만 한다. 글과 코멘트는 제 이름으로 쓰고, 고칠 수 있는 것은 제 글뿐이다. 공개와 휴지통은 주인만 한다.
+- 어떤 계정이 누구의 작업공간을 보는지는 서버만 적을 수 있는 `app_metadata.reads_workspace`에, 어떤 이름으로 쓰는지는 `blog_writers.login_id`에 있다. 구조는 `_supabase/migrations/20261226143503_agent_login.sql`.

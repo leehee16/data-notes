@@ -38,7 +38,7 @@ function run({owner=true, google=false, oneTime=false}={}) {
  signInWithOAuth:async args=>{assert.equal(args.options.redirectTo,'https://hojinlee.com/admin/google/callback/');return {data:{url:'https://project.supabase.co/auth/v1/authorize'}}}};
  runInNewContext(src.replace(/^import .*;$/gm,''),{document,matchMedia:()=>({matches:true,addEventListener(){}}),window:{PublicKeyCredential:true,addEventListener(){}},
  URL,URLSearchParams,location:{href:'https://hojinlee.com/admin/',origin:'https://hojinlee.com',hash:'',replace:x=>dest.push(x),assign:x=>dest.push(x)},
- sessionStorage:mode,localStorage:fakeStore(),authOptions:temp=>({temp,storageKey:'none'}),isOneTime:()=>false,setOneTime:x=>modes.push(x),googleStartedKey:'started',discardLocalAuth:()=>{},
+ sessionStorage:mode,localStorage:fakeStore(),authOptions:temp=>({temp,storageKey:'none'}),isOneTime:()=>false,workspaceOf:user=>user?.app_metadata?.blog_admin===true?user.id:null,setOneTime:x=>modes.push(x),googleStartedKey:'started',discardLocalAuth:()=>{},
  createClient:(_u,_k,o)=>{opts.push(o.auth.temp);return {auth}}});
  return {listeners,blinks,dest,modes,note,opts};
 }
