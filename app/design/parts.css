@@ -172,6 +172,7 @@
 .ui-swipe-side:first-child { justify-content:flex-end; }
 .ui-swipe-icon { flex:none; width:1.3rem; height:1.3rem; transition:transform .2s ease; }
 .ui-swipe-row[data-swipe-ready] .ui-swipe-side { background:color-mix(in srgb, var(--swipe) 32%, var(--panel)); color:var(--swipe); }
+:root[data-theme="light"] .ui-swipe-row[data-swipe-ready] .ui-swipe-side { background:color-mix(in srgb, var(--swipe) 20%, var(--panel)); }
 .ui-swipe-row[data-swipe-ready] .ui-swipe-icon { transform:scale(1.33); }
 .ui-swipe-track[data-dragging] { cursor:grabbing; user-select:none; }
 @media (prefers-reduced-motion:reduce) { .ui-swipe-icon, .ui-swipe-side { transition:none; } }
