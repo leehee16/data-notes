@@ -1,9 +1,9 @@
 // 흐름 그림: 재료가 위, 결과가 아래. 폭에 들어가면 위에서 아래로 퍼지는 그림, 안 들어가면 한 줄에 하나씩 놓고 왼쪽에 화살표가 지나간다.
-import {layoutGraph, roundedPath} from './graph-layout.js';
+import {crowding, layoutGraph, roundedPath} from './graph-layout.js';
 import {COMPACT_BELOW, nameLines} from './erd-layout.js';
 
 const LETTER = 7.6, PAD = 4, SPACE = 4; // PAD·SPACE: 묶음 상자의 안쪽 여백과 칸 사이
-const BOX = 132, LANE = 7, ROW_GAP = 12;
+const BOX = 132, BOX_LEAST = 100, GAP = 10, LANE = 7, ROW_GAP = 12;
 const n = value => Math.round(value * 10) / 10;
 // 한글은 고정폭 글자 한 칸보다 넓다.
 const size = letter => /[ᄀ-ᇿ㄰-㆏가-힣]/.test(letter) ? 1.65 : 1;
@@ -87,8 +87,12 @@ function narrow(boxes, arrows, tables, width) {
 export function layoutFlow({boxes, arrows}, tables, width) {
   const byId = new Map(tables.map(table => [table.id, table]));
   if (!boxes.length) return {width:0, height:0, compact:false, boxes:[], edges:[]};
-  const plan = width < COMPACT_BELOW ? null
-    : layoutGraph(boxes.map(box => boxOf(box, byId, BOX, false)), arrows, {width, vertical:true, gap:10, laneGap:8, least:30, most:30, room:14});
+  // 붐비는 줄이 폭에 들어가게 칸을 좁힌다. 너무 좁아지면 한 줄에 하나씩 놓는다.
+  const w = Math.min(BOX, ...crowding(boxes, arrows).map(({boxes, passes}) => Math.floor((width + GAP - passes * (GAP + 2)) / boxes) - GAP));
+  let plan = null;
+  for (const size of width < COMPACT_BELOW || w < BOX_LEAST ? [] : new Set([w, Math.max(BOX_LEAST, w - 24)])) {
+    if (!(plan?.width <= width)) plan = layoutGraph(boxes.map(box => boxOf(box, byId, size, false)), arrows, {width, vertical:true, gap:GAP, laneGap:8, least:30, most:30, room:14});
+  }
   if (!plan || plan.width > width) return {compact:true, ...narrow(boxes, arrows, byId, Math.min(width, 480))};
   return {...plan, compact:false, edges:plan.edges.map(({edge, points}) => {
     const [x, y] = points.at(-1);
