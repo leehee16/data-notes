@@ -1,5 +1,5 @@
 // 밝은 화면·어두운 화면. 화면이 그려지기 전에 정해야 깜빡이지 않으므로 <head>에서 바로 읽는다(module·defer 아님).
-// 처음은 어두운 화면이고, 메뉴에서 바꾸면 이 브라우저에 기억한다. 색은 app/design/tokens.css의 [data-theme="light"].
+// 처음은 어두운 화면이고, 헤더의 해·달 버튼으로 바꾸면 이 브라우저에 기억한다. 색은 app/design/tokens.css의 [data-theme="light"].
 (() => {
   const root = document.documentElement, key = 'theme';
   const show = theme => {

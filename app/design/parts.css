@@ -25,7 +25,7 @@
   --width-field-long: 36rem;
 }
 
-/* 밝은 화면의 분류색: 같은 여덟 색을 흰 바탕에서 보이게 진하게 */
+/* 밝은 화면의 분류색: 같은 여덟 색을 종이색 바탕에서 보이게 진하게 */
 :root[data-theme="light"] {
   --series-green: #3f8f2e;
   --series-blue: #1c7fd6;
