@@ -43,6 +43,9 @@ export function findQuote(text, {quote, before_text:before = '', after_text:afte
   return best;
 }
 
+// 에이전트가 쓴 것인지: 로그인한 화면에서 쓰면 늘 'hojin'이고, 에이전트는 제 blog_writers key를 적는다.
+export const isAgent = writer => Boolean(writer) && writer !== 'hojin';
+
 // 코멘트 카드를 제 높이에 두되 서로 겹치면 아래로 민다. cards = [{top, height}] (위에서부터)
 export function stackCards(cards, gap = 10) {
   let floor = 0;

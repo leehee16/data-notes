@@ -27,15 +27,16 @@ a { color: inherit; text-underline-offset: .25em; }
 .masthead { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .nav-lock { flex: none; opacity: .75; }
 /* 주 메뉴: 삐뚤빼뚤 세 줄 버튼, 누르면 손그림 칸에 홈·전체 글·작업공간이 아래로 펼쳐진다. 큰 화면·휴대폰 같다. */
-.menu-slot { position: relative; flex: none; }
-.menu-open { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; -webkit-tap-highlight-color: transparent; transform: rotate(-3deg); }
+.menu-slot { position: relative; display: flex; flex: none; }
+.menu-open, .theme-switch { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; -webkit-tap-highlight-color: transparent; transform: rotate(-3deg); }
 /* 손가락으로 누르는 화면에서는 누른 뒤에도 버튼 둘레에 네모 테두리가 남지 않게. 마우스·키보드 화면의 초점 표시는 그대로다. */
-@media (pointer: coarse) { .menu-open:focus, .menu-open:focus-visible { outline: none; } }
+@media (pointer: coarse) { :is(.menu-open, .theme-switch):is(:focus, :focus-visible) { outline: none; } }
 .bar .site-menu { position: absolute; align-items: stretch; z-index: 20; top: calc(100% + .35rem); right: 0; display: flex; flex-direction: column; gap: .15rem; min-width: 10.5rem; padding: .6rem; transform: rotate(.6deg); }
 .bar .site-menu .nav-link { position: relative; justify-content: flex-start; min-height: 44px; padding: .5rem .8rem; gap: .35rem; border-radius: var(--radius-control); font-size: var(--type-body); }
-.theme-switch { background: none; cursor: pointer; }
+.theme-switch { transform: none; }
+.theme-switch > span { display: grid; }
 .theme-switch > .to-dark, [data-theme="light"] .theme-switch > .to-light { display: none; }
-[data-theme="light"] .theme-switch > .to-dark { display: inline; }
+[data-theme="light"] .theme-switch > .to-dark { display: grid; }
 .brand-hello { display: flex; align-items: center; gap: .9rem; min-width: 0; }
 /* 로고가 인사하는 말풍선: 손으로 그린 듯 삐뚤빼뚤한 흰 테두리, 꼬리가 왼쪽 로고를 가리킨다. */
 .greeting { position: relative; margin: 0; padding: .5rem 1.05rem .55rem 1.55rem; color: var(--accent); font-size: var(--type-body); font-weight: 650; line-height: 1.3; letter-spacing: -.01em; transform: rotate(-1.5deg); transform-origin: left center; }
