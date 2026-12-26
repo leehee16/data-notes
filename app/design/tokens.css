@@ -16,7 +16,13 @@
   --warn: #f2bb63;
   --bad: #f07a6a;
   --info: #7cc8f8;
+  /* 글자가 아니라 굵은 줄로 칠하는 신호색. 어두운 화면에서는 위와 같다 */
+  --ok-mark: var(--ok);
+  --warn-mark: var(--warn);
+  --bad-mark: var(--bad);
   --focus: #ffffff;
+  /* --ink으로 채운 버튼(주 동작)에 마우스를 올렸을 때 */
+  --ink-hover: #ffffff;
   --featured-surface: #1c1c1c;
   --featured-meta: #c8c8c8;
   --featured-summary: #d4d4d4;
@@ -38,6 +44,7 @@
   --pad: clamp(1.15rem, 3vw, 2.3rem);
   --radius-control: .55rem;
   --radius: .9rem;
+  --radius-card: 1.25rem;
   --radius-pill: 2rem;
   --shell-width: 72rem;
   --article-width: 43rem;
@@ -45,4 +52,38 @@
   --auth-width: 57rem;
   --control-height: 44px;
   --touch-height: 48px;
+  /* 선과 눌림, 팝업 뒤, 작은 글자: 작업공간과 공개 글이 같이 쓴다 */
+  --line: color-mix(in srgb, var(--quiet) 24%, transparent);
+  --edge: color-mix(in srgb, var(--quiet) 36%, transparent);
+  --active-surface: color-mix(in srgb, var(--panel), var(--accent) 12%);
+  --shadow-pop: 0 .45rem 1.5rem #0005;
+  --scrim: #0009;
+  --type-small: .85rem;
+  --type-label: .78rem;
 }
+
+/* 밝은 화면. 무엇을 쓸지는 public/theme.js가 <html data-theme>에 적는다. 이름은 위와 같고 색만 바뀐다. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f7f7;
+  --panel: #ffffff;
+  --field: #e9e9e9;
+  --hover: #d8d8d8;
+  --ink: #1c1c1c;
+  --quiet: #5c5c5c;
+  --accent: #0a0a0a;
+  --ok: #137240;
+  --warn: #875200;
+  --bad: #b8321f;
+  --info: #0a63a5;
+  --ok-mark: #1fa055;
+  --warn-mark: #e09600;
+  --bad-mark: #dc3b2a;
+  --focus: #0a0a0a;
+  --ink-hover: #3d3d3d;
+  --shadow-pop: 0 .45rem 1.5rem #0002;
+  --scrim: #0006;
+}
+
+/* 신호등처럼 색을 줄로 칠하는 곳: 글 옆 길, 수집 흐름의 화살표. 밝은 화면의 글자용 노랑은 갈색에 가까워 빨강과 헷갈린다. */
+:is(.road, .road-popup, .collection-flow) { --ok:var(--ok-mark); --warn:var(--warn-mark); --bad:var(--bad-mark); }

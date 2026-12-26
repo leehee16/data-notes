@@ -29,6 +29,7 @@ permalink: /admin/
   }, { once: true });
 })();
 </script>
+<script src="{{ '/theme.js' | relative_url }}"></script>
 <link rel="stylesheet" href="{{ '/admin/editor.css' | relative_url }}">
 </head><body{% if site.next_app %} data-app="next"{% endif %} data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
 {% if site.next_app %}
@@ -69,6 +70,6 @@ permalink: /admin/
 {% else %}<label class="field">분류<input class="control" name="category"></label>{% endif %}
 <label class="field">Markdown 본문<textarea class="control" rows="12" name="body"></textarea></label>
 <button class="button button-primary" id="save" type="submit">임시저장</button>
-<span id="save-status" class="status" role="status" aria-atomic="true"></span>{% if site.preview_publication %}<button class="button" type="button" id="publish">저장한 버전 발행</button><span id="publish-status" class="status" role="status"></span>{% endif %}</fieldset><h2>미리보기</h2><article id="preview"></article></form>
+<span id="save-status" class="status" role="status" aria-atomic="true"></span></fieldset><h2>미리보기</h2><article id="preview"></article></form>
 <!--draft-panel-end--></section></main>
 </body></html>

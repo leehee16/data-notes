@@ -10,7 +10,7 @@
 .button { cursor: pointer; font-weight: 650; }
 .button:hover, .chip:hover, .nav-link:hover { background: var(--hover); }
 .button-primary, .chip[aria-current="true"] { background: var(--ink); color: var(--bg); font-weight: 720; }
-.button-primary:hover { background: var(--focus); }
+.button-primary:hover { background: var(--ink-hover); }
 .button:is(:disabled,[aria-disabled="true"]) { opacity: .45; cursor: not-allowed; }
 .button[aria-busy="true"] { cursor: progress; }
 .control { width: 100%; min-width: 0; }
@@ -23,6 +23,9 @@
 .status[data-state="error"] { color: var(--bad); }
 .status[data-state="loading"] { color: var(--accent); }
 
+/* 작은 버튼: 보통 44px, 작게 36px 둘뿐. 손가락 화면에서는 모두 44px */
+.button-small { min-height:36px; padding:0 .75rem; font-size:var(--type-small); white-space:nowrap; }
+@media (pointer:coarse) { .button-small { min-height:44px; } }
 /* Icon actions share the same keyboard focus styles as other buttons. */
 .button.button-icon { inline-size:44px; block-size:44px; min-inline-size:44px; padding:0; }
 .button.button-refresh[data-busy] { cursor:progress; }

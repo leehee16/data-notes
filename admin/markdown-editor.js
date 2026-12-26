@@ -1,12 +1,13 @@
 import { basicSetup } from 'codemirror';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { undo, redo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
 import { markdown } from '@codemirror/lang-markdown';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { GFM } from '@lezer/markdown';
-import { newAskName } from './features/editor/comment-logic.js';
+import { popup } from '../app/design/popup.js';
+import { blockList, insertion, placeFor } from './features/editor/block-list.js';
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -52,8 +53,11 @@ export function mountMarkdownEditor(form) {
   };
   const writeTab = button(tabs, '작성', () => open('write'));
   const previewTab = button(tabs, '미리보기', () => open('preview'));
+  // 밝은 화면에서는 편집기 기본 색(밝은 바탕용)을 그대로 쓴다.
+  const theme = new Compartment();
+  const themeNow = () => document.documentElement.dataset.theme === 'light' ? [] : oneDark;
   const extensions = [
-    basicSetup, markdown({extensions: GFM}), oneDark, EditorView.lineWrapping,
+    basicSetup, markdown({extensions: GFM}), theme.of(themeNow()), EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'마크다운 본문',autocapitalize:'sentences',spellcheck:'true'}),
     keymap.of([{key:'Mod-s',run:view => { if (!view.composing) form.requestSubmit(); return true; },preventDefault:true}]),
     EditorView.updateListener.of(update => {
@@ -63,6 +67,8 @@ export function mountMarkdownEditor(form) {
     })
   ];
   const view = new EditorView({parent:host, state:EditorState.create({doc:textarea.value,extensions})});
+  const onTheme = () => view.dispatch({effects:theme.reconfigure(themeNow())});
+  addEventListener('themechange', onTheme);
   const wrap = (before, after, fallback) => {
     if (view.composing) return;
     const {from,to} = view.state.selection.main;
@@ -86,12 +92,26 @@ export function mountMarkdownEditor(form) {
   button(tools,'링크',() => wrap('[','](https://)','링크 이름'));
   button(tools,'목록',() => prefixLines('- '));
   button(tools,'코드',() => wrap('\n```\n','\n```\n','코드'));
-  // 질문 칸은 혼자 한 문단이어야 해서 앞뒤로 한 줄씩 비운다. 고른 글이 있으면 그 글이 질문이 된다.
-  button(tools,'질문 칸',() => {
-    const {from,to} = view.state.selection.main;
-    const head = view.state.sliceDoc(0,from), tail = view.state.sliceDoc(to);
-    wrap((!head.trim() || head.endsWith('\n\n') ? '' : head.endsWith('\n') ? '\n' : '\n\n')+'```ask '+newAskName()+'\n',
-      '\n```'+(tail.startsWith('\n\n') ? '' : tail.startsWith('\n') ? '\n' : '\n\n'),'어떻게 생각하세요?');
+  // 글에 넣는 요소: 모양을 보고 고르면 예시가 든 상자가 들어간다. 글을 골라 두었으면 콜아웃과 질문 칸은 그 글을 담는다.
+  button(tools,'요소',() => {
+    if (view.composing) return;
+    const box = popup({title:'요소', className:'block-picker', onClose:() => box.element.remove()});
+    const list = make('div','block-list');
+    for (const block of blockList) {
+      const pick = make('button','block-pick');
+      pick.type = 'button';
+      pick.innerHTML = `<svg viewBox="0 0 100 54" aria-hidden="true">${block.art}</svg><b>${block.name}</b><small>${block.when}</small>`;
+      pick.addEventListener('click',() => {
+        const doc = view.state.sliceDoc(), {from,to} = placeFor(doc,view.state.selection.main.from,view.state.selection.main.to);
+        const added = insertion(block,{before:doc.slice(0,from),after:doc.slice(to),selected:doc.slice(from,to)});
+        box.close();
+        view.dispatch({changes:{from,to,insert:added.insert},selection:{anchor:from+added.from,head:from+added.to},scrollIntoView:true,userEvent:'input'});
+        view.focus();
+      });
+      list.append(pick);
+    }
+    box.body.append(list);
+    box.open();
   });
   button(tools,'찾기',() => { view.focus(); openSearchPanel(view); });
   button(tools,'실행 취소',() => { if (!view.composing) { undo(view); view.focus(); } });
@@ -106,9 +126,11 @@ export function mountMarkdownEditor(form) {
   return {
     setBody(body) {
       view.setState(EditorState.create({doc:body,extensions}));
+      onTheme();
       open('write');
     },
     destroy() {
+      removeEventListener('themechange', onTheme);
       view.destroy();
       originalPreviewParent.append(heading,article);
       shell.remove();
