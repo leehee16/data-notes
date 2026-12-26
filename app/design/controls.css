@@ -23,7 +23,7 @@
   box-sizing:border-box; width:min(30rem, 100vw); max-width:100vw; max-height:80dvh; margin:auto auto 0; padding:0; overflow:auto;
   border:1px solid var(--hover); border-radius:1.25rem 1.25rem 0 0; background:var(--panel); color:var(--ink); text-align:start;
 }
-.ui-sheet::backdrop { background:#0009; }
+.ui-sheet::backdrop { background:var(--scrim); }
 .ui-sheet-body { padding:1rem 1.1rem 1.1rem; }
 .ui-sheet section + section { margin-top:.9rem; }
 .ui-sheet h3 { margin:0 0 .45rem; color:var(--quiet); font-size:.75rem; font-weight:600; letter-spacing:0; }
