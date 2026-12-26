@@ -10,11 +10,11 @@ import {popup} from '../../design/popup.js';
 import {handBox,handCard} from '../../design/hand-card.js';
 
 function By({note}) {
-  return <p className="note-by">{note.writer && <span>{note.writer}</span>}<time dateTime={note.created_at} suppressHydrationWarning>{stamp(note.created_at)}</time></p>;
+  return <p className="note-by">{note.writer && <span data-agent={note.agent?'':undefined}>{note.writer}</span>}<time dateTime={note.created_at} suppressHydrationWarning>{stamp(note.created_at)}</time></p>;
 }
 function Note({note,quote=false}) {
-  return <article className="note-card" data-comment={note.id} data-agent={note.agent?'':undefined}>
-    {note.agent && <svg className="hand-shape note-shape" viewBox={handBox} preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={handCard(note.id)}/></svg>}
+  return <article className="note-card" data-comment={note.id}>
+    <svg className="hand-shape note-shape" viewBox={handBox} preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={handCard(note.id)}/></svg>
     <By note={note}/>
     {quote && note.quote && <q className="note-quote">{note.quote}</q>}
     <p className="note-text">{note.content}</p>

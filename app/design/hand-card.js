@@ -1,4 +1,4 @@
-// 에이전트가 쓴 코멘트 카드에 두르는 손그림 테두리. 손그림은 AI의 것에만 쓴다(DESIGN_SYSTEM.md). 카드 크기에 맞춰 늘어나고, 줄 굵기는 그대로다(app/design/reader.css의 .note-shape).
+// 코멘트 상자에 두르는 손그림 테두리. 누가 썼든 같은 디자인이다. 카드 크기에 맞춰 늘어나고, 줄 굵기는 그대로다(app/design/reader.css의 .note-shape).
 // 나란히 놓여도 같은 그림이 되풀이되지 않게 세 모양을 코멘트 id로 나눠 쓴다. 같은 코멘트는 어디서나 같은 모양이다.
 export const handBox = '0 0 120 100';
 const shapes = [

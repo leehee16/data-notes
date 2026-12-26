@@ -33,18 +33,23 @@ function byline(comment) {
   const line = el('p', null, 'note-by');
   const time = el('time', stamp(comment.created_at));
   time.dateTime = comment.created_at;
-  if (comment.blog_writers) line.append(el('span', comment.blog_writers.name));
+  if (comment.blog_writers) {
+    const name = el('span', comment.blog_writers.name);
+    if (isAgent(comment.writer)) name.dataset.agent = '';
+    line.append(name);
+  }
   line.append(time);
   return line;
 }
+// 손그림 테두리를 두른 상자
+function noteBox(tag, className, id) {
+  const box = el(tag, null, className);
+  box.innerHTML = `<svg class="hand-shape note-shape" viewBox="${handBox}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="${handCard(id)}"/></svg>`;
+  return box;
+}
 function commentCard(comment, {withQuote}) {
-  const card = el('article', null, 'note-card');
+  const card = noteBox('article', 'note-card', comment.id);
   card.dataset.comment = comment.id;
-  // 에이전트의 코멘트만 손그림 테두리다.
-  if (isAgent(comment.writer)) {
-    card.dataset.agent = '';
-    card.innerHTML = `<svg class="hand-shape note-shape" viewBox="${handBox}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="${handCard(comment.id)}"/></svg>`;
-  }
   card.append(byline(comment));
   // 글에서 지워진 문구는 줄을 그어 남긴다.
   if (comment.quote && (withQuote || comment.lost)) card.append(el(comment.lost ? 'del' : 'q', comment.quote, 'note-quote'));
@@ -184,7 +189,7 @@ export function mountReader(client, owner, {onBack}) {
     begin(place, anchor);
   }
   function begin(place, anchor) {
-    const box = el('form', null, 'note-card note-compose');
+    const box = noteBox('form', 'note-card note-compose');
     const area = textarea('코멘트', 'note-pen');
     const submit = button('저장', {small:true, primary:true, submit:true});
     const foot = el('div', null, 'note-foot');
