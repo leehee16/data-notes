@@ -1,0 +1,82 @@
+/* 글 옆 길(목차 + 코멘트 자리). 그리는 코드는 admin/features/editor/post-road.js. theme.css가 불러온다.
+   길 색은 코멘트가 몰린 정도: 없으면 무채색, 한 개 초록, 두셋 노랑, 넷부터 빨강(road-logic.js). */
+.road {
+  --road-width:5px; --road-gap:6px; --road-under:var(--bg);
+  position:absolute; z-index:2; inset-block:0; inset-inline-end:calc(-1 * var(--space-md)); width:1.5rem; pointer-events:none;
+}
+.road-host { position:relative; }
+.reader .road { --road-gap:5px; --road-under:var(--panel); inset-block:1.2rem; inset-inline-end:0; }
+.road-stick {
+  position:sticky; top:calc(var(--header-offset, 5rem) + 1rem); box-sizing:border-box; height:min(100dvh - var(--header-offset, 5rem) - 2.5rem, 100%);
+  display:flex; flex-direction:column; pointer-events:auto;
+}
+.road-list { position:relative; flex:1 1 0; min-height:0; display:flex; flex-direction:column; gap:3px; }
+.road-row { position:relative; box-sizing:border-box; flex:var(--len) 1 0px; min-height:.4rem; display:flex; justify-content:flex-end; padding-inline-end:var(--road-gap); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.road-line { position:relative; flex:none; width:var(--road-width); overflow:hidden; border-radius:var(--radius-pill); background:var(--hover); }
+.road-jam { position:absolute; inset-inline:0; min-height:6px; background:var(--ok); }
+.road-jam[data-level="2"] { z-index:1; background:var(--warn); }
+.road-jam[data-level="3"] { z-index:2; background:var(--bad); }
+/* 지나온 길은 흐려진다 */
+.road-line::after { content:''; position:absolute; z-index:3; inset:0 0 auto; height:var(--passed, 0); background:color-mix(in srgb, var(--road-under) 62%, transparent); }
+.road-dot {
+  position:absolute; z-index:4; inset-inline-end:calc(var(--road-gap) + var(--road-width) / 2 - 6px); width:12px; height:12px; margin-top:-6px;
+  border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px var(--road-under); pointer-events:none;
+}
+.road-name { min-width:0; padding:0; border:0; background:none; color:var(--quiet); font:inherit; font-size:.82rem; line-height:1.4; text-align:start; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.road-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; }
+.road-name small { flex:none; color:var(--quiet); font-size:var(--type-label); font-weight:500; font-variant-numeric:tabular-nums; }
+.road-name:is(:hover, [aria-current]) { color:var(--ink); }
+.road-name[aria-current] { font-weight:650; }
+.road-left { flex:none; min-height:1.4em; margin:0; color:var(--quiet); font-size:var(--type-label); line-height:1.4; font-variant-numeric:tabular-nums; }
+.road-stick > .road-left { display:none; }
+/* 길에서 온 문단과 제목은 초점 테두리를 그리지 않는다 */
+:is(.reader-para, .reader-para-text, .reading)[tabindex="-1"]:focus { outline:0; }
+
+/* 길만 보이는 화면: 마우스를 올리거나 키보드로 옮겨 가면 제목이 옆에 뜨고, 손가락으로 누르면 목차 팝업이 열린다 */
+.road-stick .road-name { display:none; }
+.road-open { position:absolute; inset:0; z-index:5; width:100%; padding:0; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+@media (hover:hover) {
+  .road-open { display:none; }
+  .road-stick .road-row > .road-name {
+    position:absolute; z-index:6; opacity:0; pointer-events:none; top:50%; inset-inline-end:calc(100% - .2rem); translate:0 -50%; display:flex; gap:.5rem; width:max-content; max-width:18rem; padding:.3rem .6rem;
+    border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink); font-weight:500;
+  }
+  .road-stick .road-row:is(:hover, :focus-within) > .road-name { opacity:1; pointer-events:auto; }
+}
+/* 문단 옆 코멘트 개수가 길에 닿지 않게 */
+.road-host:has(> .road:not([hidden])) .reader-add { inset-inline-end:-.3rem; }
+
+/* 목차 팝업(휴대폰): 줄마다 손가락 높이를 두고, 남는 높이를 글 길이대로 나눈다 */
+.road-popup .road-list { --road-width:8px; --road-gap:0px; --road-under:var(--panel); flex:none; min-height:min(66dvh, 34rem); margin-top:.6rem; padding-inline-start:4px; }
+.road-popup .road-row { flex:var(--len) 0 44px; justify-content:flex-start; padding:0; }
+.road-popup .road-jam { min-height:8px; }
+.road-popup .road-dot { inset-inline:2px auto; }
+.road-popup .road-name { flex:1; display:flex; justify-content:space-between; gap:.75rem; align-self:flex-start; min-height:44px; margin-top:-.3rem; padding:.3rem 0 .3rem 1.1rem; color:var(--ink); font-size:var(--type-body); line-height:1.45; }
+.road-popup .road-name small { font-size:var(--type-small); line-height:1.45rem; }
+.road-popup .road-text { -webkit-line-clamp:2; }
+.road-popup .road-row[data-sub] > .road-name { padding-inline-start:2rem; color:var(--quiet); font-size:.95rem; }
+
+/* 넓은 공개 글: 글 왼쪽에 길과 제목을 같이 둔다 */
+@media (min-width:79rem) {
+  .reading .road { --road-width:8px; --road-gap:0px; inset-inline:auto calc(100% + 2.25rem); width:12.25rem; }
+  .reading .road-stick { height:min(max(100dvh - 17rem, 20rem), 100%, 42rem); gap:.7rem; }
+  .reading .road-stick > .road-left { display:block; }
+  .reading .road-open { display:none; }
+  .reading .road-row { justify-content:flex-start; padding:0 0 0 2px; }
+  .reading .road-dot { inset-inline:0 auto; }
+  .reading .road[data-kind=names] .road-row { container:road-row / size; min-height:1.55rem; }
+  .reading .road-stick .road-row > .road-name { position:static; opacity:1; pointer-events:auto; translate:none; flex:1; display:flex; justify-content:space-between; gap:.5rem; align-self:flex-start; width:auto; max-width:none; margin-top:-.2rem; padding:0 0 .35rem .9rem; border:0; background:none; color:var(--quiet); }
+  .reading .road-stick .road-row > .road-name:is(:hover, [aria-current]) { color:var(--ink); }
+  .reading .road-stick .road-row > .road-name[aria-current] { font-weight:650; }
+  .reading .road-row[data-sub] > .road-name { padding-inline-start:1.6rem; }
+  .reading .road-list[data-tight] .road-row[data-sub] { min-height:.4rem; }
+  .reading .road-list[data-tight] .road-row[data-sub] > .road-name { display:none; }
+  .reading .road-list[data-scroll] { overflow-y:auto; scrollbar-width:none; }
+  .reading .road[data-kind=bare] { width:1.5rem; inset-inline-end:calc(100% + .9rem); }
+  .reading .road[data-kind=bare] .road-left { display:none; }
+  @container road-row (min-height:2.7rem) { .reading .road-text { -webkit-line-clamp:2; } }
+  /* 코멘트가 옆에 있는 글은 길, 글, 코멘트를 한 덩어리로 가운데에 둔다(길 14.5rem + 글과 코멘트 65.5rem) */
+  .reading.reading-road {
+    margin-inline:calc(max(var(--space-md), 50vw - 40rem) + 14.5rem - (50vw - var(--shell-width) / 2)) calc(max(var(--space-md), 50vw - 40rem) - (50vw - var(--shell-width) / 2));
+  }
+}
