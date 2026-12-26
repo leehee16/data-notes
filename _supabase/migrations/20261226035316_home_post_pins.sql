@@ -14,3 +14,4 @@ create policy home_post_pins_admin_insert on public.home_post_pins for insert to
  with check (((select auth.jwt())->'app_metadata'->'blog_admin')='true'::jsonb);
 create policy home_post_pins_admin_delete on public.home_post_pins for delete to authenticated
  using (((select auth.jwt())->'app_metadata'->'blog_admin')='true'::jsonb);
+comment on table public.home_post_pins is '홈 맨 윗줄에 고정한 글. slug는 공개 주소 /notes/<slug>/의 이름';
