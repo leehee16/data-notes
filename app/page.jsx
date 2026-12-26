@@ -1,18 +1,21 @@
 import {Shell} from './Shell';
+import {PostTile} from './PostTile';
 import {homeTiles, pinnedTiles} from '../admin/home-tiles.js';
+import {homeCards} from '../lib/home-cards.js';
+import {getPosts, postPictures} from '../lib/posts';
 import {publicSettings} from '../lib/settings';
 
 export const dynamic = 'force-dynamic';
-export const metadata = {title: '홈', description: '호진의 작업공간에서 만들어 쓰는 기능을 둘러보세요.'};
+export const metadata = {title: '홈', description: '호진이 공개한 글과 작업공간에서 만들어 쓰는 기능을 둘러보세요.'};
 
-// 작업공간 홈 관리에서 고정한 카드. 못 읽으면 고정 영역 없이 격자만 그린다.
-async function readPins() {
+// 작업공간 홈 관리에서 고정한 줄. 못 읽으면 고정 없이 그린다.
+async function readPins(table, column) {
   try {
     const settings = await publicSettings();
-    const endpoint = new URL('/rest/v1/home_pins', settings.url);
-    endpoint.search = new URLSearchParams({select:'tile_key', order:'pinned_at.asc'});
+    const endpoint = new URL('/rest/v1/' + table, settings.url);
+    endpoint.search = new URLSearchParams({select:column, order:'pinned_at.asc'});
     const response = await fetch(endpoint, {headers:{apikey:settings.publishable_key}, cache:'no-store'});
-    return response.ok ? pinnedTiles(await response.json()) : [];
+    return response.ok ? await response.json() : [];
   } catch {
     return [];
   }
@@ -57,16 +60,19 @@ function Art({kind}) {
   }
 }
 
-// 홈 카드는 누르는 링크가 아니다. 나중에 카드 안에 요소를 넣는다.
-// 맨 윗줄: 에이전트 카드(두 칸), 한 칸에 쌓인 좌우로 긴 카드 세 장, 고정한 카드, 남는 칸은 빈 격자로 둔다.
+// 순서: 맨 윗줄(에이전트 두 칸, 한 칸에 쌓인 소개 카드 세 장, 고정한 글) → 나머지 글 → 기능 카드. 사이마다 구분선.
+// 고정한 글은 두 칸이라 한 줄에 하나씩 놓이고, 남는 한 칸은 빈 격자로 둔다.
 // 에이전트 카드는 말풍선과 같은 손그림 흰 테두리의 빈 자리다. 안을 채우는 기능은 아직 없다.
+// 기능 카드는 누르는 링크가 아니다. 고정한 기능이 앞에 온다.
 const introStrips = ['포트폴리오', '소개', '기타'];
-const span = tile => tile.size === 'wide' ? 2 : 1;
 
 export default async function Home() {
-  const pins = await readPins();
-  const used = 2 + 1 + pins.reduce((sum, tile) => sum + span(tile), 0);
-  const empty = (3 - used % 3) % 3;
+  const [posts, postPins, tilePins] = await Promise.all([getPosts(), readPins('home_post_pins', 'slug'), readPins('home_pins', 'tile_key')]);
+  const {pinned, rest} = homeCards(posts, postPins.map(row => row.slug));
+  const wide = new Set(pinned);
+  const pictures = await postPictures([...pinned, ...rest], post => wide.has(post) ? 700 : 330);
+  const card = post => <PostTile key={post.slug} post={post} picture={pictures.get(post.slug)} wide={wide.has(post)}/>;
+  const front = pinnedTiles(tilePins), tiles = [...front, ...homeTiles.filter(tile => !front.includes(tile))];
   return <Shell active="홈">
     <div className="tile-frame">
       <div className="tile-grid home-top">
@@ -78,19 +84,20 @@ export default async function Home() {
         <div className="tile-strips">
           {introStrips.map(name => <span key={name} className="tile-strip">{name}</span>)}
         </div>
-        {pins.map(tile => <div key={tile.key} className={`tile tile-pinned${tile.size === 'wide' ? ' tile-wide' : ''}`}>
-          <span aria-hidden="true"><Art kind={tile.key}/></span>
-          <span className="tile-name">{tile.name}</span>
-        </div>)}
-        {repeat(empty, i => <span key={i} className="tile tile-empty" aria-hidden="true"/>)}
+        {pinned.map(card)}
+        {repeat(pinned.length, i => <span key={i} className="tile tile-empty" aria-hidden="true"/>)}
       </div>
+      {rest.length > 0 && <>
+        <hr className="home-divider"/>
+        <section className="tile-grid" aria-label="글">{rest.map(card)}</section>
+      </>}
       <hr className="home-divider"/>
-      <div className="tile-grid">
-        {homeTiles.map(tile => <div key={tile.key} className={`tile${tile.size ? ' tile-' + tile.size : ''}`}>
+      <section className="tile-grid" aria-label="기능">
+        {tiles.map(tile => <div key={tile.key} className={`tile${tile.size ? ' tile-' + tile.size : ''}`}>
           <span aria-hidden="true"><Art kind={tile.key}/></span>
           <span className="tile-name">{tile.name}</span>
         </div>)}
-      </div>
+      </section>
     </div>
   </Shell>;
 }

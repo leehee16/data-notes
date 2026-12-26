@@ -21,6 +21,7 @@ button.quota-ring { position:relative; padding:0; border:0; border-radius:50%; b
 .quota-piece:nth-child(even) { opacity:.32; }
 .quota-value { display:grid; justify-items:center; font-size:1.15rem; font-weight:700; line-height:1.15; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
 .quota-value small { font-size:.62rem; font-weight:500; letter-spacing:0; opacity:.7; }
+:root[data-theme="light"] .quota-value small { opacity:.9; }
 .quota-window[data-low] > .quota-ring { color:var(--warn); }
 .quota-window[data-stale] > .quota-ring { color:var(--quiet); }
 .quota-note { margin:.1rem 0 0; color:var(--quiet); font-size:var(--type-label); line-height:1.4; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }

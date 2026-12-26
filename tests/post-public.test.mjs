@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countNotes, isStale, notesLine, publicLabel, publicState } from '../admin/features/editor/public-logic.js';
-import { publishedBody, publishedPost } from '../lib/published.js';
+import { publishedBody, publishedPicture, publishedPost } from '../lib/published.js';
 
 test('공개 상태 이름', () => {
   assert.deepEqual([null, {comments_public:false}, {comments_public:true}].map(publicState), ['private', 'post', 'post_and_comments']);
@@ -58,4 +58,12 @@ test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 �
   assert.deepEqual(body.paragraphs[1].notes.map(n => n.writer), ['호진', 'Claude']);
   assert.deepEqual(body.paragraphs[0].notes.map(n => n.quote), ['링크']);
   assert.equal(publishedBody({...row, comments_public:false, blog_publication_comments:[]}).withNotes, false);
+});
+
+test('홈 카드의 그림: 처음 나오는 그래프나 이어진 구조 그림 하나', () => {
+  const chart = '```chart 달마다\n| 달 | **가** | 나 |\n| 2026-01 | 1 | 3 |\n| 2026-02 | 2 | null |\n```';
+  const alone = '```schema\na\n- id bigint pk\n```', linked = '```schema\na\n- id bigint pk\nb\n- a_id bigint > a.id\n```';
+  assert.equal(publishedPicture(['글', alone, '| 가 | 나 |\n| --- | --- |\n| 1 | 2 |', chart, linked], 330).kind, 'line');
+  assert.equal(publishedPicture([alone, linked, chart], 330).kind, 'schema');
+  assert.equal(publishedPicture(['글', '```sql\nselect 1\n```', '![그림](https://i.test/x.png)'], 330), null);
 });

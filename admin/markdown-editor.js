@@ -1,5 +1,5 @@
 import { basicSetup } from 'codemirror';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { undo, redo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
@@ -53,8 +53,11 @@ export function mountMarkdownEditor(form) {
   };
   const writeTab = button(tabs, '작성', () => open('write'));
   const previewTab = button(tabs, '미리보기', () => open('preview'));
+  // 밝은 화면에서는 편집기 기본 색(밝은 바탕용)을 그대로 쓴다.
+  const theme = new Compartment();
+  const themeNow = () => document.documentElement.dataset.theme === 'light' ? [] : oneDark;
   const extensions = [
-    basicSetup, markdown({extensions: GFM}), oneDark, EditorView.lineWrapping,
+    basicSetup, markdown({extensions: GFM}), theme.of(themeNow()), EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'마크다운 본문',autocapitalize:'sentences',spellcheck:'true'}),
     keymap.of([{key:'Mod-s',run:view => { if (!view.composing) form.requestSubmit(); return true; },preventDefault:true}]),
     EditorView.updateListener.of(update => {
@@ -64,6 +67,8 @@ export function mountMarkdownEditor(form) {
     })
   ];
   const view = new EditorView({parent:host, state:EditorState.create({doc:textarea.value,extensions})});
+  const onTheme = () => view.dispatch({effects:theme.reconfigure(themeNow())});
+  addEventListener('themechange', onTheme);
   const wrap = (before, after, fallback) => {
     if (view.composing) return;
     const {from,to} = view.state.selection.main;
@@ -121,9 +126,11 @@ export function mountMarkdownEditor(form) {
   return {
     setBody(body) {
       view.setState(EditorState.create({doc:body,extensions}));
+      onTheme();
       open('write');
     },
     destroy() {
+      removeEventListener('themechange', onTheme);
       view.destroy();
       originalPreviewParent.append(heading,article);
       shell.remove();
