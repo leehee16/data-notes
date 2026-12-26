@@ -103,10 +103,21 @@ select file_path, width, height from images where id = '…';     -- file_path�
 - 숫자나 구조는 그림 대신 `chart`와 `schema`로 쓴다.
 - 이미지는 비공개로 보관하고, 공개된 글에 쓴 것만 방문자에게 보인다. 공개를 거두면 이미지도 닫힌다.
 
+## 코멘트 남기기
+
+```sql
+insert into blog_comments (paragraph_id, quote, before_text, after_text, content, writer)
+values ('문단 id', '고른 문구', '바로 앞 글자', '바로 뒤 글자', '남길 말', 'claude');
+```
+
+- `writer`에는 꼭 제 `blog_writers` key를 적는다. 비우면 호진이 쓴 것으로 보인다.
+- 문단은 `blog_draft_paragraphs`에서 `draft_id`와 `position`으로 찾는다. 문구는 화면에 보이는 글자 그대로(`blog_plain(content)`), 앞뒤 글자는 32자까지 적는다. 문단 전체에 남길 때는 `quote`를 비운다.
+- 카드에는 이름과 남긴 때가 함께 보인다. 공개는 글과 마찬가지로 호진이 고른다.
+
 ## 남긴 것 읽기
 
 ```sql
-select c.created_at, d.title, p.content as paragraph, c.quote, c.content
+select c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
 from blog_comments c
 join blog_draft_paragraphs p on p.id = c.paragraph_id
 join blog_drafts d on d.id = p.draft_id
