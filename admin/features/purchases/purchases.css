@@ -9,10 +9,11 @@
 .buy-title { margin:1.6rem 0 0; font-size:1.25rem; font-weight:700; letter-spacing:0; }
 .buy-body > :first-child > .buy-title:first-child { margin-top:0; }
 .buy-rest { scroll-margin-top:var(--header-offset, 5rem); }
-.buy-day { margin:0; padding:1rem 0 .5rem; border-bottom:1px solid var(--line); color:var(--quiet); font-size:var(--type-body); }
 .buy-row { align-items:start; padding:.45rem 0; border-bottom:1px solid var(--line); }
 .buy-main { grid-column:1; grid-row:1; min-width:0; }
 .buy-name { display:block; padding-top:.55rem; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
+.buy-day { padding:.75rem 0 .25rem; color:var(--quiet); font-size:var(--type-body); }
+.buy-day > .buy-main { padding:.6rem 0; line-height:1.5; }
 .buy-row[data-off] .buy-name { padding-bottom:.55rem; color:var(--quiet); }
 .buy-row > .buy-switch { grid-column:2; grid-row:1; }
 .buy-row > .buy-own, .buy-row > .buy-some { grid-column:3; grid-row:1; }

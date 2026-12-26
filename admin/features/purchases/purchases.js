@@ -5,7 +5,7 @@ import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {createApi, reason} from './purchases-api.js';
-import {DURABLE, KINDS, PLATFORM_LABEL, SAME, canSplit, connect, kindText, otherProducts, ownedCount, pages, pieces, place, sections, setKind} from './purchases-model.js';
+import {DURABLE, KINDS, PLATFORM_LABEL, SAME, byOrder, canSplit, connect, kindText, otherProducts, ownedCount, pages, pieces, place, sections, setKind} from './purchases-model.js';
 
 const PAGE = 20;  // 정해진 것 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
@@ -119,6 +119,13 @@ export function mountPurchases({client, label}) {
     save(on ? '다시 인식했어요' : '뺐어요', [{...key(line), recognized:on ? null : false}]);
     redraw();
   }
+  // 주문 통째로. DB에는 상품마다 적고 되돌리기는 한 번이다
+  function setOrder(lines, on) {
+    const changed = lines.filter(line => line.recognized !== on);
+    for (const line of changed) { line.recognized = on; if (on) kept.out.delete(line.id); }
+    save(on ? '주문을 다시 인식했어요' : '주문을 뺐어요', changed.map(line => ({...key(line), recognized:on ? null : false})));
+    redraw();
+  }
   function chooseKind(product, kind) {
     if (product.kind === kind) return;
     setKind(product, kind);
@@ -207,7 +214,14 @@ export function mountPurchases({client, label}) {
     node.classList.add('buy-own');
     return node;
   }
-  const list = groups => groups.flatMap(group => [el('p', whenWhere(group[0]), 'buy-day'), ...group.map(row)]);
+  // 주문 줄: 상품이 둘 이상이면 주문 통째로 인식을 켜고 끈다
+  function order(lines) {
+    const node = el('div', null, 'buy-row buy-day'), on = lines.some(line => line.recognized), name = whenWhere(lines[0]);
+    node.append(el('span', name, 'buy-main'));
+    if (lines.length > 1) node.append(toggle(on, name + ' 주문 인식', 'order ' + lines[0].order_id, value => setOrder(lines, value)));
+    return node;
+  }
+  const list = groups => groups.flatMap(lines => [order(lines), ...lines.map(row)]);
 
   // ── 카드 ──
   function draw() {
@@ -243,23 +257,26 @@ export function mountPurchases({client, label}) {
     sheet.body.replaceChildren(...view.nodes);
     sheet.body.scrollTop = scrollTop;
   }
-  // 산 상품 한 줄과 오른쪽 글자 링크
-  function entry(line, link) {
+  // 이름과 작은 글, 오른쪽 글자 링크
+  function entry(name, small, link) {
     const node = el('div', null, 'buy-entry'), words = el('div');
-    words.append(el('span', nameOf(line)), el('small', whenWhere(line)));
+    words.append(el('span', name), ...small ? [el('small', small)] : []);
     node.append(words, ...link ? [link] : []);
     return node;
   }
   const VIEWS = {
     out() {
       const {out} = sections(data, kept);
-      return {title:'뺀 것', nodes:out.length ? out.map(line => entry(line, press('되돌리기', 'buy-link', 'back ' + line.id, () => setRecognized(line, true)))) : [empty('뺀 것이 없어요.')]};
+      return {title:'뺀 것', nodes:out.length ? byOrder(out).flatMap(lines => [
+        ...lines.length > 1 ? [entry(whenWhere(lines[0]), '', press('모두 되돌리기', 'buy-link', 'all ' + lines[0].order_id, () => setOrder(lines, true)))] : [],
+        ...lines.map(line => entry(nameOf(line), lines.length > 1 ? '' : whenWhere(line), press('되돌리기', 'buy-link', 'back ' + line.id, () => setRecognized(line, true)))),
+      ]) : [empty('뺀 것이 없어요.')]};
     },
     product(line) {
       const {product} = line, members = product.lines.filter(x => x.recognized);
       return {title:product.name, nodes:[
         kinds(product, 'pick', product.name),
-        ...members.map(x => entry(x, members.length > 1 && canSplit(x) && press('나누기', 'buy-link', 'split ' + x.id, () => void split(x)))),
+        ...members.map(x => entry(nameOf(x), whenWhere(x), members.length > 1 && canSplit(x) && press('나누기', 'buy-link', 'split ' + x.id, () => void split(x)))),
         press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
       ]};
     },

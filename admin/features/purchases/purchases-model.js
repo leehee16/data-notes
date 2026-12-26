@@ -37,17 +37,17 @@ export function place(data, before) {
   }
   return {todo, out};
 }
-// 같은 주문끼리 묶는다
+// 같은 주문끼리 묶는다. 고를 것이 하나라도 있는 주문은 통째로 위에 둔다
 export function byOrder(lines) {
   const groups = new Map();
   for (const line of lines) { if (!groups.has(line.order_id)) groups.set(line.order_id, []); groups.get(line.order_id).push(line); }
   return [...groups.values()];
 }
 export function sections(data, {todo, out}) {
-  const shown = data.lines.filter(line => !out.has(line.id));
+  const shown = byOrder(data.lines.filter(line => !out.has(line.id))), asking = lines => lines.some(line => todo.has(line.id));
   return {
-    todo:byOrder(shown.filter(line => todo.has(line.id))), rest:byOrder(shown.filter(line => !todo.has(line.id))),
-    count:shown.filter(isOpen).length, out:data.lines.filter(line => !line.recognized),
+    todo:shown.filter(asking), rest:shown.filter(lines => !asking(lines)),
+    count:shown.flat().filter(isOpen).length, out:data.lines.filter(line => !line.recognized),
   };
 }
 // 주문을 가르지 않고 size줄씩 넘긴다
