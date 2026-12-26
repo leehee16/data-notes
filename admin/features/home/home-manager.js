@@ -1,61 +1,88 @@
 import { homeTiles } from '../../home-tiles.js';
-import { button, card, el, page, pageHead } from '../../design/ui.js';
+import { button, card, el, empty, page, pageHead } from '../../design/ui.js';
+import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 
-// 메인 홈 맨 위에 고정할 카드를 켜고 끈다. 고정 목록은 hojin-apps home_pins.
+// 메인 홈에 고정할 글과 기능 카드를 켜고 끈다. 고정한 글은 home_post_pins, 기능은 home_pins(hojin-apps).
 export function mountHomeManager(client) {
   let disposed = false;
-  const pinned = new Set();
   // 공통 화면 틀 + 제목 줄 + 카드
   const root = page({className:'home-manager'});
-  const body = card(null, {className:'home-manager-card'});
-  root.append(pageHead('홈 관리').element, body);
-  const list = el('ul', null, 'home-manager-list');
-  body.append(list);
+  root.append(pageHead('홈 관리').element);
   const notice = createNotice(root), loadNotice = createNotice(root);
   loadNotice.busy('불러오는 중…');
 
-  const rows = homeTiles.map(tile => {
-    const item = el('li');
-    const toggle = button(null, {onClick:() => flip(tile, toggle)});
-    item.append(el('span', tile.name), toggle);
-    list.append(item);
-    return [tile, toggle];
-  });
-  function paint() {
-    for (const [tile, toggle] of rows) {
-      const on = pinned.has(tile.key);
+  // items: [{key, name}]. 이름과 고정 버튼 한 줄씩, 길면 열 줄마다 넘긴다.
+  function pinList(title, {table, column, pinnedText}) {
+    const box = card(title, {className:'home-manager-card'}), list = el('ul', null, 'home-manager-list');
+    const pinned = new Set();
+    let items = [], at = 0;
+    const pager = createListPager(list, title + ' 페이지', direction => {
+      const fromButton = pager.element.contains(document.activeElement);
+      at += direction;
+      draw();
+      revealPageTop(list, fromButton);
+    });
+    box.append(list, pager.element);
+
+    function paint(toggle, item) {
+      const on = pinned.has(item.key);
       toggle.textContent = on ? '고정됨' : '고정';
       toggle.setAttribute('aria-pressed', String(on));
-      toggle.setAttribute('aria-label', `${tile.name} ${on ? '고정 풀기' : '고정하기'}`);
+      toggle.setAttribute('aria-label', `${item.name} ${on ? '고정 풀기' : '고정하기'}`);
     }
-  }
-  async function flip(tile, toggle) {
-    const on = pinned.has(tile.key);
-    if (on) pinned.delete(tile.key); else pinned.add(tile.key);
-    paint();
-    toggle.disabled = true;
-    const request = on
-      ? client.from('home_pins').delete().eq('tile_key', tile.key)
-      : client.from('home_pins').insert({tile_key: tile.key});
-    const {error} = await request;
-    if (disposed) return;
-    toggle.disabled = false;
-    if (error) {
-      if (on) pinned.add(tile.key); else pinned.delete(tile.key);
-      paint();
-      notice.bad(`${tile.name}을(를) 저장하지 못했어요. 다시 눌러 주세요.`);
-    } else {
-      notice.ok(on ? `${tile.name} 고정을 풀었어요.` : `${tile.name}을(를) 메인 홈 맨 위에 고정했어요.`);
+    function draw() {
+      list.replaceChildren(...items.slice(at * listPageSize, (at + 1) * listPageSize).map(item => {
+        const row = el('li'), toggle = button(null, {onClick:() => flip(item, toggle)});
+        paint(toggle, item);
+        row.append(el('span', item.name), toggle);
+        return row;
+      }));
+      const pages = Math.max(1, Math.ceil(items.length / listPageSize));
+      pager.update(at, at + 1 < pages, pages);
     }
+    async function flip(item, toggle) {
+      const on = pinned.has(item.key);
+      if (on) pinned.delete(item.key); else pinned.add(item.key);
+      paint(toggle, item);
+      toggle.disabled = true;
+      const {error} = await (on
+        ? client.from(table).delete().eq(column, item.key)
+        : client.from(table).insert({[column]: item.key}));
+      if (disposed) return;
+      toggle.disabled = false;
+      if (error) {
+        if (on) pinned.add(item.key); else pinned.delete(item.key);
+        paint(toggle, item);
+        notice.bad(`${item.name}을(를) 저장하지 못했어요. 다시 눌러 주세요.`);
+      } else {
+        notice.ok(on ? `${item.name} 고정을 풀었어요.` : `${item.name}을(를) ${pinnedText}`);
+      }
+    }
+    return {box, async load(source) {
+      const [next, {data, error}] = await Promise.all([source, client.from(table).select(column)]);
+      if (disposed) return;
+      if (error) throw error;
+      for (const row of data) pinned.add(row[column]);
+      items = next;
+      draw();
+      if (!items.length) list.replaceWith(empty('아직 공개한 글이 없어요.'));
+    }};
   }
-  paint();
-  client.from('home_pins').select('tile_key').then(({data, error}) => {
+
+  const posts = pinList('글', {table:'home_post_pins', column:'slug', pinnedText:'메인 홈 맨 위에 고정했어요.'});
+  const tiles = pinList('기능 카드', {table:'home_pins', column:'tile_key', pinnedText:'기능 카드 맨 앞에 고정했어요.'});
+  root.append(posts.box, tiles.box);
+
+  async function publicPosts() {
+    const response = await fetch('/home-manage/posts/', {cache:'no-store'});
+    if (!response.ok) throw new Error('home posts ' + response.status);
+    return (await response.json()).map(({slug, title}) => ({key:slug, name:title}));
+  }
+  Promise.allSettled([posts.load(publicPosts()), tiles.load(homeTiles)]).then(results => {
     if (disposed) return;
     loadNotice.clear();
-    if (error) { notice.bad('고정 목록을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.'); return; }
-    for (const row of data) pinned.add(row.tile_key);
-    paint();
+    if (results.some(result => result.status === 'rejected')) notice.bad('고정 목록을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.');
   });
   return {element: root, dispose() { disposed = true; }};
 }
