@@ -2,6 +2,7 @@
 // 새 카드는 그 기능 폴더의 index.js에 widgets를 적으면 된다. 화면이 따로 없는 카드는 아래 dashboardWidgets에 둔다.
 import { mountDashboardLayout } from './dashboard-layout.js';
 import { createLocationCard } from './location-card.js';
+import { createQuota } from './quota.js';
 import { page } from '../../design/ui.js';
 
 function tile(section) {
@@ -14,10 +15,13 @@ function tile(section) {
 }
 
 export function dashboardWidgets(ctx) {
-  const location = createLocationCard(ctx);
+  const quota = createQuota(ctx), location = createLocationCard(ctx);
   return {
-    widgets:[{key:'location', order:40, name:'집에서 떨어진 거리', element:location.element, tile:true}],
-    dispose:location.dispose,
+    widgets:[
+      {key:'quota', order:10, name:'Claude 사용량', element:quota.element, tile:true},
+      {key:'location', order:40, name:'집에서 떨어진 거리', element:location.element, tile:true},
+    ],
+    dispose() { quota.dispose(); location.dispose(); },
   };
 }
 

@@ -130,7 +130,7 @@ export function fromClipboard(items = [], archived = [], insights = new Map()) {
   return events.filter(Boolean);
 }
 
-// 택배 추적: 고른 택배사의 처리 기록 중 집화와 배송 완료만 (중간 이동은 택배 화면에서 본다)
+// 택배 추적: 고른 택배사의 처리 기록 중 집화와 배송 완료만
 export function fromParcels(rows = []) {
   const events = [];
   for (const row of rows) {
@@ -143,7 +143,7 @@ export function fromParcels(rows = []) {
       // 같은 시각에 다른 상태가 있을 수 있어 시각만으로 구분하지 않는다. 택배사가 준 id가 있으면 그것을 쓴다.
       const stepKey = step.id != null ? 'id:' + step.id : [step.at, step.status ?? '', step.location ?? ''].join('|');
       events.push(make({id:'delivery:parcel_status:' + row.id + ':' + stepKey, at:step.at, source:'delivery', kind:'parcel_status',
-        origin:'parcel', title:(step.status || '처리') + ' · ' + row.number, detail:selected.label ?? null, href:'/parcels/',
+        origin:'parcel', title:(step.status || '처리') + ' · ' + row.number, detail:selected.label ?? null,
         ref:{table:'parcel_lookups', key:row.id}}));
     }
   }

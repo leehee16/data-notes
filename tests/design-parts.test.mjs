@@ -31,7 +31,7 @@ test('작업공간 CSS가 쓰는 토큰은 모두 정의돼 있다', async () =>
 });
 
 // 다시 설계하는 중이라 아직 공통 부품으로 옮기지 않은 화면. 옮기면 여기서 뺀다.
-const waiting = new Set(['items', 'timeline', 'purchases']);
+const waiting = new Set(['timeline']);
 const featureJs = async () => {
   const files = ['admin/workspace.js', 'admin/compose.js'];
   for (const folder of await readdir('admin/features')) {
