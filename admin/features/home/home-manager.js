@@ -54,9 +54,9 @@ export function mountHomeManager(client) {
       if (error) {
         if (on) pinned.add(item.key); else pinned.delete(item.key);
         paint(toggle, item);
-        notice.bad(`${item.name}을(를) 저장하지 못했어요. 다시 눌러 주세요.`);
+        notice.bad('고정을 저장하지 못했어요. 다시 눌러 주세요.');
       } else {
-        notice.ok(on ? `${item.name} 고정을 풀었어요.` : `${item.name}을(를) ${pinnedText}`);
+        notice.ok(on ? '고정을 풀었어요.' : pinnedText);
       }
     }
     return {box, async load(source) {
@@ -70,8 +70,8 @@ export function mountHomeManager(client) {
     }};
   }
 
-  const posts = pinList('글', {table:'home_post_pins', column:'slug', pinnedText:'메인 홈 맨 위에 고정했어요.'});
-  const tiles = pinList('기능 카드', {table:'home_pins', column:'tile_key', pinnedText:'기능 카드 맨 앞에 고정했어요.'});
+  const posts = pinList('글', {table:'home_post_pins', column:'slug', pinnedText:'글을 홈 맨 위에 고정했어요.'});
+  const tiles = pinList('기능 카드', {table:'home_pins', column:'tile_key', pinnedText:'기능 카드를 맨 앞에 고정했어요.'});
   root.append(posts.box, tiles.box);
 
   async function publicPosts() {
