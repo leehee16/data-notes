@@ -1,23 +1,32 @@
-// DB 구조: 표끼리의 이어짐(ERD), 무엇이 무엇으로 만들어지는지(흐름), 표 목록. 누르면 칼럼과 앞뒤 표가 팝업으로 열린다.
+// DB 구조: 프로젝트와 스키마를 하나씩 골라, 그 스키마의 이어짐(ERD), 무엇이 무엇으로 만들어지는지(흐름), 표 목록을 본다.
+// 누르면 칼럼과 앞뒤 표가 팝업으로 열린다. 다른 스키마의 표는 이름만 보이고, 누르면 그 스키마로 넘어간다.
 // 구조는 열 때마다 DB 목록에서 읽는다. 여기에는 표 이름도 스키마 이름도 적지 않는다.
-import {button, card, el, empty, page} from '../../design/ui.js';
+import {button, card, chips, el, empty, page} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {layoutErd} from './erd-layout.js';
 import {layoutFlow} from './flow-layout.js';
-import {downstream, flowGraph, flowSteps, readFlow, upstream} from './flow-logic.js';
+import {downstream, flowGraph, flowSteps, readFlow, scopeFlow, upstream} from './flow-logic.js';
 import {createPicture, svg} from './picture.js';
+import {planErd, schemaOrder, scopeLinks} from './scope.js';
 
 const DW_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/schema-map';
 
-async function readSchema(client, signal) {
-  const {data} = await client.auth.getSession();
-  const token = data?.session?.access_token;
-  if (!token) throw new Error('no session');
-  const response = await fetch(DW_URL, {method:'POST', signal, cache:'no-store', headers:{Authorization:'Bearer ' + token}});
-  if (!response.ok) throw new Error('schema-map ' + response.status);
-  return response.json();
-}
+// 프로젝트마다 구조를 읽는 창구. 둘 다 {tables, links, flows?}를 준다. 스키마는 창구가 알아서 다 보내므로 여기에 적지 않는다.
+const projects = [
+  {key:'hojin-dw', async read(client, signal) {
+    const {data} = await client.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) throw new Error('no session');
+    const response = await fetch(DW_URL, {method:'POST', signal, cache:'no-store', headers:{Authorization:'Bearer ' + token}});
+    if (!response.ok) throw new Error('schema-map ' + response.status);
+    return response.json();
+  }},
+  {key:'hojin-apps', async read(client, signal) {
+    const {data, error} = await client.rpc('schema_map').abortSignal(signal);
+    if (error) throw error;
+    return data;
+  }},
+];
 
 const lineClass = rule => 'schema-line' + (rule ? ' schema-line-rule' : '');
 
@@ -34,12 +43,14 @@ function legendItem(text, ...paths) {
 }
 
 // ERD: 외래 키는 이은 선, 칼럼 이름은 끊은 선. 끝 모양은 한 줄(막대)인지 여러 줄(세 갈래)인지.
+// 스키마 이름은 다른 스키마의 표에만 붙인다. 지금 보는 스키마는 위에서 골라 두었다.
 function erdView({tables, links}, onOpen) {
   const cell = box => {
-    const node = el('button', null, 'schema-node');
+    const node = el('button', null, 'schema-node' + (box.table.other ? ' schema-node-other' : ' schema-node-own'));
     node.type = 'button';
     node.setAttribute('aria-label', box.id);
-    node.append(el('span', box.table.schema, 'schema-node-place'), ...box.lines.map(line => el('span', line, 'schema-node-name')));
+    if (box.table.other) node.append(el('span', box.table.schema, 'schema-node-place'));
+    node.append(...box.lines.map(line => el('span', line, 'schema-node-name')));
     if (box.rows.length) {
       const rows = el('span', null, 'schema-node-rows');
       for (const row of box.rows) {
@@ -52,11 +63,13 @@ function erdView({tables, links}, onOpen) {
     node.addEventListener('click', () => onOpen(box.id));
     return {...box, node};
   };
+  let last = {}; // 탭이나 스키마를 오갈 때 같은 폭이면 다시 계산하지 않는다.
   return {
     key:'erd', label:'ERD',
-    legend:() => [legendItem('외래 키', [lineClass(false), 'M1,6H33']), legendItem('칼럼 이름', [lineClass(true), 'M1,6H33'])],
+    legend:() => [[false, '외래 키'], [true, '칼럼 이름']].filter(([rule]) => links.some(link => Boolean(link.rule) === rule)).map(([rule, text]) => legendItem(text, [lineClass(rule), 'M1,6H33'])),
     plan(width) {
-      const plan = layoutErd(tables, links, width);
+      if (last.width !== width) last = {width, plan:planErd({tables, links}, width)};
+      const {plan} = last;
       return {...plan, cells:plan.nodes.map(cell), wires:plan.edges.map(({link, d, ends}) => ({data:link, paths:[[lineClass(link.rule), d], ['schema-end', ends]]}))};
     },
     around(id) {
@@ -71,7 +84,7 @@ function flowView({tables}, flow, onOpen) {
   const place = new Map(tables.map((table, i) => [table.id, i]));
   const graph = flowGraph(flow, name => place.get(name) ?? -1);
   const boxes = new Map(graph.boxes.map(box => [box.id, box.names]));
-  let last = {}; // 탭을 오갈 때 같은 폭이면 다시 계산하지 않는다.
+  let last = {};
   return {
     key:'flow', label:'흐름',
     legend:() => [legendItem('재료에서 결과로', ['schema-line', 'M1,6H28'], ['schema-arrow', 'M26,2L33,6L26,10Z'])],
@@ -79,10 +92,10 @@ function flowView({tables}, flow, onOpen) {
       if (last.width !== width) last = {width, plan:layoutFlow(graph, tables, width)};
       const {plan} = last;
       const cells = plan.boxes.flatMap(box => box.cells.map(cell => {
-        const node = el('button', null, 'schema-node schema-node-flow' + (cell.table ? '' : ' schema-node-outside'));
+        const node = el('button', null, 'schema-node schema-node-flow schema-node-' + flow.kind(cell.id));
         node.type = 'button';
         node.setAttribute('aria-label', cell.id);
-        if (cell.table) node.append(el('span', cell.table.schema, 'schema-node-place'));
+        if (flow.kind(cell.id) === 'other') node.append(el('span', cell.table.schema, 'schema-node-place'));
         node.append(...cell.lines.map(line => el('span', line, 'schema-node-name')));
         node.addEventListener('click', () => onOpen(cell.id));
         return {...cell, node, x:box.x + cell.x, y:box.y + cell.y};
@@ -99,27 +112,23 @@ function flowView({tables}, flow, onOpen) {
   };
 }
 
-function tableList({tables, onOpen}) {
+function tableList(tables, onOpen) {
   const element = card('표', {className:'schema-list'});
-  for (const schema of new Set(tables.map(table => table.schema))) {
-    const section = el('section');
-    const list = el('ul');
-    section.append(el('h3', schema), list);
-    for (const table of tables.filter(table => table.schema === schema)) {
-      const item = el('li');
-      const open = el('button', null, 'schema-row');
-      open.type = 'button';
-      const name = el('span', null, 'schema-row-name');
-      name.append(el('span', table.name));
-      if (table.view) name.append(el('span', '뷰', 'ui-tag'));
-      open.append(name);
-      if (table.note) open.append(el('span', table.note, 'schema-row-note'));
-      open.addEventListener('click', () => onOpen(table.id));
-      item.append(open);
-      list.append(item);
-    }
-    element.append(section);
+  const list = el('ul');
+  for (const table of tables) {
+    const item = el('li');
+    const open = el('button', null, 'schema-row');
+    open.type = 'button';
+    const name = el('span', null, 'schema-row-name');
+    name.append(el('span', table.name));
+    if (table.view) name.append(el('span', '뷰', 'ui-tag'));
+    open.append(name);
+    if (table.note) open.append(el('span', table.note, 'schema-row-note'));
+    open.addEventListener('click', () => onOpen(table.id));
+    item.append(open);
+    list.append(item);
   }
+  element.append(list);
   return element;
 }
 
@@ -200,51 +209,113 @@ function details(box, {links}, flow, table, onOpen) {
   ].filter(Boolean));
 }
 
-export function mountSchema({client, label}) {
+export function mountSchema({client, label, params}) {
   const element = page({className:'schema-page'});
   element.append(el('h1', label, 'quota-sr-only'));
   const body = el('div');
-  element.append(body);
   const notice = createNotice(element);
   const request = new AbortController();
   const box = popup({wide:true, className:'schema-popup'});
-  let picture = null;
+  const loaded = new Map(), ready = new Map(); // 프로젝트마다: 읽는 중인 약속, 다 읽은 구조
+  let now = {project:projects[0].key, schema:null}, picture = null, view;
 
-  async function load() {
-    body.replaceChildren();
-    notice.busy('불러오는 중…');
-    let data;
-    try {
-      data = await readSchema(client, AbortSignal.any([request.signal, AbortSignal.timeout(15000)]));
-    } catch {
-      if (request.signal.aborted) return;
-      notice.bad('DB 구조를 불러오지 못했어요. 다시 읽기를 눌러 주세요.');
-      const retry = card();
-      retry.append(button('다시 읽기', {small:true, onClick:load}));
-      body.replaceChildren(retry);
-      return;
+  const where = card(null, {className:'schema-where'});
+  const projectTabs = chips(projects.map(({key}) => ({value:key, label:key})), {tabs:true, label:'프로젝트', onChange:project => go({project})});
+  const schemaBox = el('div');
+  let schemaChips = null; // {project, element, set}
+  where.append(projectTabs.element, schemaBox);
+  element.append(where, body);
+
+  function read(key) {
+    if (!loaded.has(key)) {
+      const reading = projects.find(project => project.key === key).read(client, AbortSignal.any([request.signal, AbortSignal.timeout(15000)])).then(data => {
+        const flow = readFlow(data.tables, data.flows ?? []);
+        ready.set(key, {...data, flow, schemas:schemaOrder(data.tables, flow), views:new Map()});
+      });
+      loaded.set(key, reading);
+      reading.catch(() => loaded.delete(key));
     }
-    if (request.signal.aborted) return;
+    return loaded.get(key);
+  }
+
+  // 다른 곳으로 넘어간다. 뒤로 가기로 돌아올 수 있게 주소에도 적는다. pick: 넘어가서 또렷하게 할 표
+  function go({project = now.project, schema = null, pick}) {
+    show({project, schema}, pick);
+    history.pushState(null, '', location.pathname + '?' + new URLSearchParams({db:now.project, ...(now.schema && {schema:now.schema})}));
+  }
+
+  function show(next, pick) {
+    now = {project:projects.some(({key}) => key === next.project) ? next.project : projects[0].key, schema:next.schema};
+    projectTabs.set(now.project);
+    const data = ready.get(now.project);
+    if (data) { draw(data, pick); return; }
+    clear();
+    schemaBox.replaceChildren();
+    notice.busy('불러오는 중…');
+    const {project} = now, mine = () => !request.signal.aborted && now.project === project;
+    read(project).then(() => { if (mine()) { notice.clear(); draw(ready.get(project)); } }, () => {
+      if (!mine()) return;
+      notice.bad(project + ' 구조를 불러오지 못했어요. 다시 읽기를 눌러 주세요.');
+      const retry = card();
+      retry.append(button('다시 읽기', {small:true, onClick:() => show(now)}));
+      body.replaceChildren(retry);
+    });
+  }
+
+  function clear() {
+    picture?.dispose();
+    picture = null;
+    body.replaceChildren();
+  }
+
+  function draw(data, pick) {
+    clear();
     notice.clear();
-    const {tables, links} = data, flow = readFlow(tables, data.flows ?? []);
-    // DB 바깥의 원천은 칼럼이 없어 팝업 없이 그림에서만 고른다.
-    const open = id => {
-      picture?.pick(id);
-      const table = tables.find(table => table.id === id);
-      if (!table) return;
-      details(box, data, flow, table, open);
-      box.open();
-    };
+    if (!data.schemas.includes(now.schema)) now.schema = data.schemas[0] ?? null;
+    if (schemaChips?.project !== now.project) {
+      schemaChips = {project:now.project, ...chips(data.schemas.map(name => ({value:name, label:name})), {label:'스키마', onChange:schema => go({schema})})};
+    }
+    schemaChips.set(now.schema);
+    if (!schemaBox.contains(schemaChips.element)) schemaBox.replaceChildren(...(data.schemas.length ? [schemaChips.element] : []));
+    const tables = data.tables.filter(table => table.schema === now.schema);
     if (!tables.length) {
       const none = card();
       none.append(empty('표가 없어요.'));
       body.replaceChildren(none);
       return;
     }
-    const views = [links.length && erdView(data, open), flow.drawn.length && flowView(data, flow, open)].filter(Boolean);
-    picture = views.length ? createPicture(views) : null;
-    body.replaceChildren(...[picture?.element, tableList({tables, onOpen:open})].filter(Boolean));
+    if (!data.views.has(now.schema)) {
+      const near = scopeLinks(data, now.schema), flow = scopeFlow(data.flow, data.tables, now.schema);
+      data.views.set(now.schema, [near.links.length && erdView(near, choose), flow.drawn.length && flowView(data, flow, choose)].filter(Boolean));
+    }
+    const views = data.views.get(now.schema);
+    picture = views.length ? createPicture(views, {key:view, onView:key => { view = key; }}) : null;
+    body.replaceChildren(...[picture?.element, tableList(tables, open)].filter(Boolean));
+    if (pick) picture?.pick(pick, {find:true});
   }
-  void load();
-  return {element, dispose() { request.abort(); picture?.dispose(); box.close(); box.element.remove(); }};
+
+  const tableOf = id => ready.get(now.project).tables.find(table => table.id === id);
+  // 그림에서 고르기: 이 스키마의 표는 팝업, 다른 스키마의 표는 그 스키마로, DB 바깥의 원천은 칼럼이 없어 그림에서만 고른다.
+  function choose(id) {
+    const table = tableOf(id);
+    if (table && table.schema !== now.schema) go({schema:table.schema, pick:id});
+    else if (table) open(id);
+    else picture?.pick(id);
+  }
+  // 팝업 열기. 팝업 안에서 다른 스키마의 표를 누르면 뒤의 화면도 그 스키마로 넘어간다.
+  function open(id) {
+    const table = tableOf(id);
+    if (table.schema !== now.schema) go({schema:table.schema, pick:id});
+    else picture?.pick(id);
+    const data = ready.get(now.project);
+    details(box, data, data.flow, table, open);
+    box.open();
+  }
+
+  const fromAddress = params => ({project:params?.get('db'), schema:params?.get('schema')});
+  const back = () => { box.close(); show(fromAddress(new URL(location.href).searchParams)); };
+  window.addEventListener('popstate', back);
+  show(fromAddress(params));
+  for (const {key} of projects) read(key).catch(() => {}); // 프로젝트를 바꿀 때 바로 보이게 미리 읽는다.
+  return {element, dispose() { window.removeEventListener('popstate', back); request.abort(); picture?.dispose(); box.close(); box.element.remove(); }};
 }

@@ -35,7 +35,16 @@ export function readFlow(tables, flows) {
   const {next, back} = table(pairs);
   // 그림에는 표만 놓는다. 다른 표로 넘어가는 중간 뷰는 길로 보고, 아무 데도 넘기지 않는 뷰는 결과라 남긴다.
   const between = name => Boolean(shown.get(name)?.view) && next.has(name) && back.has(name);
-  return {next, back, between, drawn:contract(pairs, between), isTable:name => shown.has(name)};
+  return {next, back, pairs, between, drawn:contract(pairs, between), isTable:name => shown.has(name)};
+}
+
+// 스키마 하나의 흐름: 그 스키마의 표와, 바로 앞뒤에 이어진 다른 스키마의 표와 바깥까지.
+export function scopeFlow(flow, tables, schema) {
+  const own = new Map(tables.filter(table => table.schema === schema).map(table => [table.id, table]));
+  // 뷰만 있는 스키마에서는 뷰가 곧 내용이라 길로 보지 않는다.
+  const views = [...own.values()].every(table => table.view);
+  const drawn = views ? contract(flow.pairs, name => flow.between(name) && !own.has(name)) : flow.drawn;
+  return {...flow, drawn:drawn.filter(([from, to]) => own.has(from) || own.has(to)), kind:name => own.has(name) ? 'own' : flow.isTable(name) ? 'other' : 'outside'};
 }
 
 function reach(map, start) {
@@ -83,7 +92,7 @@ export function flowGraph(flow, order = () => 0) {
   const lines = groups.flatMap(a => groups.filter(b => link(a, b) && !groups.some(c => c !== a && c !== b && further(a, c) && further(c, b))).map(b => [a, b]));
   const sameEnds = new Map();
   for (const group of groups) {
-    const key = JSON.stringify([lines.filter(line => line[1] === group).map(line => groups.indexOf(line[0])), lines.filter(line => line[0] === group).map(line => groups.indexOf(line[1])), group.every(flow.isTable)]);
+    const key = JSON.stringify([lines.filter(line => line[1] === group).map(line => groups.indexOf(line[0])), lines.filter(line => line[0] === group).map(line => groups.indexOf(line[1])), [...new Set(group.map(flow.kind ?? flow.isTable))]]);
     if (!sameEnds.has(key)) sameEnds.set(key, []);
     sameEnds.get(key).push(group);
   }

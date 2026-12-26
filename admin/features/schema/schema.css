@@ -1,7 +1,12 @@
-/* DB 구조: 위는 그림(ERD·흐름), 아래는 표 목록. 칸의 줄 높이와 여백은 erd-layout.js·flow-layout.js의 계산과 같아야 선이 맞는다. */
+/* DB 구조: 맨 위에서 프로젝트와 스키마를 고르고, 아래는 그 스키마의 그림(ERD·흐름)과 표 목록. 칸의 줄 높이와 여백은 erd-layout.js·flow-layout.js의 계산과 같아야 선이 맞는다. */
 .schema-page :is(ul, h3) { margin:0; padding:0; }
 .schema-page ul, .schema-popup ul { list-style:none; margin:0; padding:0; }
 .schema-page h3, .schema-popup h3 { margin:0; color:var(--quiet); font-size:var(--type-label); font-weight:600; letter-spacing:0; }
+
+.schema-where { margin-bottom:.875rem; }
+.schema-where > .ui-tabs { margin-bottom:.9rem; }
+.schema-where > :empty { display:none; }
+.schema-where > .ui-tabs:has(+ :empty) { margin-bottom:0; }
 
 .schema-picture > .ui-card-tabs { align-items:center; margin-bottom:.9rem; }
 .schema-legend { flex:none; display:flex; gap:1rem; color:var(--quiet); font-size:var(--type-label); white-space:nowrap; }
@@ -39,6 +44,15 @@
 .schema-node.schema-node-outside > .schema-node-name { font-family:inherit; font-weight:500; }
 [data-compact][data-view="flow"] > .schema-node { padding-inline:10px; text-align:start; }
 
+/* 지금 보는 스키마의 표는 스키마 이름을 적지 않아 이름을 가운데로 내린다. 다른 스키마의 표는 끊은 테두리에 이름만 */
+.schema-node-own { padding-top:15px; }
+.schema-node-own > .schema-node-rows { margin-top:13px; }
+.schema-node-flow.schema-node-own, [data-compact] > .schema-node-own { padding-top:13px; }
+.schema-node-other { border-style:dashed; background:var(--panel); color:var(--quiet); }
+
+/* 한 줄에 하나씩 놓은 ERD(editor/erd-rows.js) */
+[data-rows] > .schema-node { display:flex; flex-direction:column; justify-content:center; padding:0 12px; }
+
 /* 고른 표와 이어진 것만 또렷하게 */
 .schema-node:hover, .schema-node[data-chosen] { background:var(--hover); }
 .schema-node[data-chosen] { border-color:var(--ink); }
@@ -46,8 +60,7 @@
 [data-picked] :is(.schema-line, .schema-end)[data-near] { stroke:var(--ink); }
 [data-picked] .schema-arrow[data-near] { fill:var(--ink); }
 
-.schema-list section + section { margin-top:1.4rem; }
-.schema-list ul { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap:.4rem; margin-top:.5rem; }
+.schema-list ul { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap:.4rem; }
 .schema-row { box-sizing:border-box; display:grid; grid-template-columns:minmax(0,1fr); align-content:center; gap:.1rem; width:100%; height:100%; min-height:56px; padding:.5rem .75rem; border:0; border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
 .schema-row:hover { background:var(--hover); }
 .schema-row > span { min-width:0; }
