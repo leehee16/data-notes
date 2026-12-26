@@ -58,7 +58,7 @@
 /* 넓은 공개 글: 글 왼쪽에 길과 제목을 같이 둔다 */
 @media (min-width:79rem) {
   .reading .road { --road-width:8px; --road-gap:0px; inset-inline:auto calc(100% + 2.25rem); width:12.25rem; }
-  .reading .road-stick { height:min(100dvh - var(--header-offset, 5rem) - 2.5rem, 100%, 42rem); gap:.7rem; }
+  .reading .road-stick { height:min(max(100dvh - 17rem, 20rem), 100%, 42rem); gap:.7rem; }
   .reading .road-stick > .road-left { display:block; }
   .reading .road-open { display:none; }
   .reading .road-row { justify-content:flex-start; padding:0 0 0 2px; }

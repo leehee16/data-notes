@@ -35,7 +35,7 @@ export function mountRoad(host, {popup, read}) {
   // ---- 그리기
   function road() {
     const list = node('div', 'road-list'), dot = node('i', 'road-dot');
-    const rows = parts.map(part => {
+    const rows = parts.map((part, i) => {
       const row = node('div', 'road-row'), line = node('span', 'road-line');
       const long = Math.max(1, part.bottom - part.top);
       row.style.setProperty('--len', String(Math.round(long)));
@@ -56,28 +56,29 @@ export function mountRoad(host, {popup, read}) {
           name.append(node('small', '', String(part.notes)));
           name.setAttribute('aria-label', `${part.name}, 코멘트 ${part.notes}개`);
         }
-        name.addEventListener('click', event => { event.stopPropagation(); go(part, part.place); });
+        name.addEventListener('click', event => { event.stopPropagation(); go(i, part.place); });
         row.append(name);
       }
-      row.addEventListener('click', event => press(event, row, part));
+      row.addEventListener('click', event => press(event, row, i));
       return row;
     });
     list.append(...rows, dot);
     return {list, rows, dot};
   }
   // 길을 누르면 색이 든 자리는 그 문단으로, 나머지는 그 구간의 처음으로 간다. 제목 없는 길은 누른 만큼 간다.
-  function press(event, row, part) {
+  function press(event, row, i) {
+    const part = parts[i];
     const box = row.getBoundingClientRect(), y = event.clientY - box.top;
     const scale = box.height / (part.bottom - part.top);
     const far = jam => { const from = (jam.top - part.top) * scale, to = (jam.bottom - part.top) * scale; return y < from ? from - y : y > to ? y - to : 0; };
     const jam = part.jams.reduce((best, one) => !best || far(one) < far(best) ? one : best, null);
-    if (jam && far(jam) <= NEAR) go(part, jam.place);
-    else if (now.kind === 'names') go(part, part.place);
-    else go(part, null, part.top + y / scale);
+    if (jam && far(jam) <= NEAR) go(i, jam.place);
+    else if (now.kind === 'names') go(i, part.place);
+    else go(i, null, part.top + y / scale);
   }
-  function go(part, place, at) {
+  function go(i, place, at) {
     sheet?.box.close();
-    held = parts.indexOf(part);
+    held = i;
     // 글 맨 앞은 제목까지 보이게 올라간다.
     const target = place === -1 ? now.text.closest('.reading') ?? now.text : place === null ? now.text : now.places[place].node;
     const top = scrollY + target.getBoundingClientRect().top + (at ?? 0) - header() - 20;
