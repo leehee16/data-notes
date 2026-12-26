@@ -29,6 +29,7 @@ permalink: /admin/
   }, { once: true });
 })();
 </script>
+<script src="{{ '/theme.js' | relative_url }}"></script>
 <link rel="stylesheet" href="{{ '/admin/editor.css' | relative_url }}">
 </head><body{% if site.next_app %} data-app="next"{% endif %} data-url="{{ site.blog_admin.url | escape }}" data-key="{{ site.blog_admin.publishable_key | escape }}">
 {% if site.next_app %}

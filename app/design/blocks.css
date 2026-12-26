@@ -7,6 +7,7 @@
   --blk-shade-3:color-mix(in srgb, var(--quiet) 66%, var(--bg));
   --blk-shade-4:color-mix(in srgb, var(--quiet) 42%, var(--bg));
 }
+:root[data-theme="light"] { --blk-shade-3:color-mix(in srgb, var(--quiet) 84%, var(--bg)); --blk-shade-4:color-mix(in srgb, var(--quiet) 56%, var(--bg)); }
 :is(.ui-card, .ui-popup, .markdown-compose-preview) { --blk-surface:var(--panel); }
 
 .blk { margin:1.8rem 0; font-size:var(--type-body); line-height:1.5; }
