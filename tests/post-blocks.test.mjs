@@ -99,7 +99,7 @@ test('골라 넣기: 앞뒤로 한 줄씩 비우고, 넣은 예시가 골라진�
   for (const block of blockList) assert.doesNotMatch(write.render(put(block.kind, '', '')[0]), /blk-hint/, block.kind);
 });
 
-test('남긴 것 목록에서는 요소를 이름과 제목으로 부른다', () => {
+test('코멘트 목록에서는 요소를 이름과 제목으로 부른다', () => {
   assert.equal(blockLabel(fence('table 팔린 빵', '| a |')), '표 · 팔린 빵');
   assert.equal(blockLabel(fence('schema', 'a')), '구조');
   assert.equal(brief(fence('note', '콜아웃은 글로')), '콜아웃은 글로');

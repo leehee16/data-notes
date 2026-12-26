@@ -1,5 +1,5 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
-import { button, chips, controls, el, empty as emptyText, field, filter, searchBox, sorter, summary as keptSummary, addButton } from '../../design/ui.js';
+import { button, chips, controls, el, empty as emptyText, field, filter, icon, iconButton, searchBox, sorter, summary as keptSummary, addButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { matchesWords, searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
@@ -12,6 +12,13 @@ const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
+const shapes = {
+  more:'M5 12h.01M12 12h.01M19 12h.01',
+  edit:'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
+  show:'M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  tag:'M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-9 9zM8 8h.01',
+};
+
 const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
@@ -22,7 +29,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
-  const views = chips([{value:'active', label:'글'}, {value:'kept', label:'남긴 것'}, {value:'trash', label:'휴지통'}],
+  const views = chips([{value:'active', label:'글'}, {value:'kept', label:'코멘트'}, {value:'trash', label:'휴지통'}],
     {label:'글 상태', tabs:true, onChange:switchTo});
   const tabs = views.element;
   const activeTab = tabs.querySelector('[data-value="active"]');
@@ -36,7 +43,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   let category = '', topic = '';
   const picks = filter({onReset:() => { category = topic = ''; reset(); }});
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
-  const keptCount = keptSummary(); // 남긴 것에는 검색이 없어 그 자리에 건수를 둔다
+  const keptCount = keptSummary(); // 코멘트에는 검색이 없어 그 자리에 건수를 둔다
   const filters = controls(search, keptCount, picks.element, sort.element);
   // 카드 첫 줄: 검색·필터·정렬·새 글·새로고침. 보기 탭은 그 아래.
   filters.classList.add('ui-card-top');
@@ -57,7 +64,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   const list = el('div');
   list.append(summary, empty, rows, pager.element);
   const kept = mountKeptList(client, {onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
-    keptTab.textContent = '남긴 것 ' + total;
+    keptTab.textContent = '코멘트 ' + total;
     keptCount.textContent = total + '개';
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
 
@@ -76,12 +83,31 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   const picker = mountPublicPicker(client, owner, {notice, onSaved:(id, publication) => {
     items = items.map(item => item.id === id ? {...item, blog_publications:publication} : item);
     render();
-    rows.querySelector('[data-id="' + id + '"] [data-public]')?.focus();
+    moreOf(id)?.focus();
   }, onGone:async () => {
     await refresh();
     notice.bad('다른 곳에서 글이 바뀌었어요. 목록에서 다시 골라 주세요.');
   }});
-  root.append(filters,toolbar,list,kept.element,box.element,picker.element);
+  // 글 하나의 ⋯: 읽기 말고 할 일은 모두 이 팝업에 있다.
+  const menu = popup();
+  menu.body.classList.add('draft-menu');
+  const moreOf = id => rows.querySelector('[data-id="' + id + '"] .draft-more');
+  function openMenu(row, more) {
+    if (mutation) return;
+    const item = (text, shape, run) => {
+      const choice = button('', {onClick:() => { menu.close(); run(); }});
+      choice.append(icon(shape), text);
+      return choice;
+    };
+    menu.heading.textContent = row.title;
+    menu.body.replaceChildren(
+      item('편집', shapes.edit, () => void open(row, more)),
+      item('공개', shapes.show, () => void picker.open(row)),
+      item('주제·태그', shapes.tag, () => editMeta(row)),
+      item('휴지통으로', 'trash', () => void setTrashed(row, true)));
+    menu.open();
+  }
+  root.append(filters,toolbar,list,kept.element,box.element,picker.element,menu.element);
 
   function editMeta(row) {
     if (mutation) return;
@@ -103,7 +129,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
     box.setBusy(false);
     if (saved && box.isOpen) {
       box.close();
-      (rows.querySelector('[data-id="' + row.id + '"] button') ?? search).focus();
+      (moreOf(row.id) ?? search).focus();
     }
   }
 
@@ -165,16 +191,23 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
       if (!disposed && token === opening) { loadNotice.clear(); notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.'); }
     } finally { control.disabled = false; }
   }
+  // 글 하나: [제목 ⋯] / 주제·태그 / 공개 상태 · 쓴 사람 · 날짜. 어디를 눌러도 읽기로 열린다.
   function rowElement(row) {
     const li = el('li',null,'draft-row');
     li.dataset.id = row.id;
-    const main = el('div',null,'draft-row-main');
-    if (row.trashed_at) main.append(el('span', row.title,'draft-row-title'));
-    else {
+    const top = el('div',null,'draft-row-top');
+    if (row.trashed_at) {
+      const restore = button('되살리기', {small:true, onClick:() => void setTrashed(row, false)});
+      restore.setAttribute('aria-label',row.title + ' 되살리기');
+      top.append(el('span', row.title,'draft-row-title'), restore);
+    } else {
       const title = el('button', row.title, 'draft-row-title');
       title.type = 'button';
-      title.onclick = () => void open(row,title);
-      main.append(title);
+      title.onclick = () => readDraft(row.id);
+      const more = iconButton(row.title + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기'});
+      more.setAttribute('aria-haspopup', 'dialog');
+      more.onclick = () => openMenu(row, more);
+      top.append(title, more);
     }
     const labels = el('div',null,'draft-row-labels');
     const label = (value,pick) => {
@@ -186,9 +219,8 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
     if (row.category) labels.append(label(row.category, value => { category = value; }));
     else labels.append(el('span','주제 없음','draft-unclassified'));
     for (const value of row.topics ?? []) labels.append(label(value, name => { topic = name; }));
-    main.append(labels);
 
-    const right = el('div',null,'draft-row-side');
+    const meta = el('p',null,'draft-row-meta');
     const timestamp = row.trashed_at || row.updated_at || row.created_at;
     const time = el('time',date.format(new Date(timestamp)));
     time.dateTime = timestamp;
@@ -202,31 +234,11 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
         state.rel = 'noopener';
         state.setAttribute('aria-label', row.title + ' ' + state.textContent + ', 공개된 글 열기');
       }
-      right.append(state);
+      meta.append(state, ' · ');
     }
-    const written = el('span', null, 'draft-row-written');
-    if (row.blog_writers) written.append(row.blog_writers.name + ' · ');
-    written.append(time);
-    right.append(written);
-    const controls = el('div',null,'draft-row-actions');
-    if (!row.trashed_at) {
-      const read = button('읽기', {small:true, onClick:() => readDraft(row.id)});
-      read.setAttribute('aria-label',row.title + ' 읽기');
-      controls.append(read);
-      const show = button('공개', {small:true, onClick:() => { if (!mutation) void picker.open(row); }});
-      show.dataset.public = '';
-      show.setAttribute('aria-label',row.title + ' 공개 고르기');
-      controls.append(show);
-      const edit = button('주제·태그', {small:true, onClick:() => editMeta(row)});
-      edit.setAttribute('aria-label',row.title + ' 주제·태그 고치기');
-      controls.append(edit);
-    }
-    const word = row.trashed_at ? '되살리기' : '휴지통으로';
-    const move = button(word, {small:true, onClick:() => void setTrashed(row, !row.trashed_at)});
-    move.setAttribute('aria-label',row.title + ' ' + word);
-    controls.append(move);
-    right.append(controls);
-    li.append(main,right);
+    if (row.blog_writers) meta.append(row.blog_writers.name + ' · ');
+    meta.append(time);
+    li.append(top,labels,meta);
     return li;
   }
 
@@ -307,7 +319,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
       loaded = true;
       loadNotice.clear();
       render();
-      if (!await keptRead && !disposed && token === request) loadNotice.bad('남긴 것을 불러오지 못했어요. 새로고침을 눌러 주세요.');
+      if (!await keptRead && !disposed && token === request) loadNotice.bad('코멘트를 불러오지 못했어요. 새로고침을 눌러 주세요.');
       return true;
     } catch {
       if (!disposed && token === request) { loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.'); }
@@ -320,5 +332,5 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
     }
   }
   render();
-  return {element:root, refresh, leave() { opening++; endUndo(); box.close(); picker.close(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); box.close(); picker.dispose(); kept.dispose(); rows.replaceChildren();}};
+  return {element:root, refresh, leave() { opening++; endUndo(); menu.close(); box.close(); picker.close(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); menu.close(); box.close(); picker.dispose(); kept.dispose(); rows.replaceChildren();}};
 }
