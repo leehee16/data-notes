@@ -53,3 +53,22 @@ test('안내 말투는 했어요 하나다', async () => {
     assert.equal(words, null, `${file}: ${words}`);
   }
 });
+
+const rootBlock = (css, selector) => Object.fromEntries([...css.slice(css.indexOf(selector + ' {')).split('\n}')[0].matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6});/gi)].map(m => [m[1], m[2]]));
+const luminance = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+
+test('밝은 화면은 쓰는 색을 빠짐없이 정하고, 글자는 어두운 화면처럼 바탕에서 읽힌다', async () => {
+  for (const file of ['app/design/tokens.css', 'app/design/parts.css']) {
+    const css = await readFile(file, 'utf8');
+    const dark = rootBlock(css, ':root'), light = rootBlock(css, ':root[data-theme="light"]');
+    assert.deepEqual(Object.keys(dark).filter(name => !name.startsWith('--featured') && !light[name]), [], file);
+  }
+  const css = await readFile('app/design/tokens.css', 'utf8');
+  for (const theme of [':root', ':root[data-theme="light"]']) {
+    const color = rootBlock(css, theme);
+    for (const text of ['--ink', '--quiet', '--accent', '--ok', '--warn', '--bad', '--info'])
+      for (const ground of ['--bg', '--panel', '--field']) assert.ok(contrast(color[text], color[ground]) >= 4.5, `${theme} ${text} / ${ground}`);
+  }
+});
