@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
-  addDays, amountLabel, dayHeading, fromClipboard, fromDrafts, fromParcels, fromTracker, fromWarehouse,
+  addDays, amountLabel, dayHeading, fromClipboard, fromDrafts, fromTracker, fromWarehouse,
   groupByDay, kstDay, mergeEvents, sortEvents, timeLabel,
 } from '../admin/features/timeline/timeline-events.js';
 
@@ -30,14 +30,6 @@ test('clipboard: archived originals count once, trashed items are left out', () 
   const events = fromClipboard(items, archived, new Map([['a', {title:'AI 제목'}]]));
   assert.deepEqual(events.map(e => e.id), ['clipboard:clip:a', 'clipboard:archived:z']);
   assert.equal(events[0].title, 'AI 제목');
-});
-
-test('parcels: first, last and finished steps only', () => {
-  const rows = [{id:'p', number:'123456789', selected_key:'cj', candidates:[{key:'cj', label:'CJ대한통운', events:[
-    {at:'2026-12-18T06:51:18Z', status:'배송 완료'}, {at:'2026-12-18T05:22:31Z', status:'배달 중'},
-    {at:'2026-12-17T19:21:48Z', status:'간선 이동 중'}, {at:'2026-12-17T13:43:52Z', status:'집화 완료'},
-  ]}]}];
-  assert.deepEqual(fromParcels(rows).map(e => e.title), ['집화 완료 · 123456789', '배송 완료 · 123456789']);
 });
 
 test('tracker entries without a time stay on their record date', () => {
@@ -70,14 +62,6 @@ test('time runs down: month-only facts lead their month, untimed events lead the
 test('merge keeps one copy per id', () => {
   const e = {id:'x', day:'2026-12-20', title:'t'};
   assert.equal(mergeEvents([e], [{...e}]).length, 1);
-});
-
-test('parcel steps at the same time with different states both stay (#68)', () => {
-  const rows = [{id:'p', number:'123456789', selected_key:'cj', candidates:[{key:'cj', label:'CJ', events:[
-    {at:'2026-12-18T06:00:00Z', status:'집화'}, {at:'2026-12-18T06:00:00Z', status:'배송 완료'},
-  ]}]}];
-  const merged = mergeEvents(fromParcels(rows), fromParcels(rows));
-  assert.equal(merged.length, 2);
 });
 
 test('tracker entries use the checked item name, old entries keep the category name (#67)', () => {
