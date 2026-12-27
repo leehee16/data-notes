@@ -7,8 +7,13 @@ import {createNotice} from '../../design/notice.js';
 import { mountKeptList } from './kept-list.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { mountPostGroups } from './post-groups.js';
+import { postCard } from '../../design/glass-card.js';
+import { summaryOf, summaryPart } from './post-summary.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public)';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public),draft_paragraphs(position,content)';
+const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
+// 글의 앞부분은 요약만 뽑고 버린다
+const withSummary = ({draft_paragraphs, ...row}) => ({...row, summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
@@ -54,7 +59,8 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
   const notice = createNotice(root), loadNotice = createNotice(root);
   const summary = el('p',null,'draft-count');
   summary.setAttribute('aria-live','polite');
-  const rows = el('ul',null,'draft-rows');
+  const rows = el('ul',null,'draft-rows'), frame = el('div',null,'tile-frame');
+  frame.append(rows);
   const pager = createListPager(rows, '글 목록 페이지', direction => {
     if (disposed || mutation) return;
     const fromButton = pager.element.contains(document.activeElement);
@@ -64,7 +70,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
   });
   const empty = emptyText('');
   const list = el('div');
-  list.append(summary, empty, rows, pager.element);
+  list.append(summary, empty, frame, pager.element);
   const kept = mountKeptList(client, {onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
     keptTab.textContent = '코멘트 ' + total;
     count();
@@ -166,11 +172,11 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       setLoading(false);
       rows.removeAttribute('aria-busy');
       // 제목이나 주제를 고치면 공개본과 달라질 수 있어 다시 묻는다. 태그와 휴지통은 공개본과 상관없다.
-      items = items.map(item => item.id === row.id ? {...data, changed:item.changed} : item);
+      items = items.map(item => item.id === row.id ? {...withSummary(data), changed:item.changed} : item);
       if (data.publications && 'category' in fields) void markChanged();
       render();
       if (success) notice.ok(success); else notice.clear();
-      return data;
+      return withSummary(data);
     } catch {
       if (!disposed) notice.bad('저장하지 못했어요. 다시 눌러 주세요.');
       return null;
@@ -201,24 +207,31 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       if (!disposed && token === opening) { loadNotice.clear(); notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.'); }
     } finally { control.disabled = false; }
   }
-  // 글 하나: [제목 ⋯] / 주제·태그 / 공개 상태 · 쓴 사람 · 날짜. 어디를 눌러도 읽기로 열린다.
+  // 글 하나: 홈과 같은 유리 카드. 어디를 눌러도 읽기로 열린다. 오른쪽 위에 ⋯, 공개한 글은 왼쪽 위에 상태.
+  function cardElement(row) {
+    const li = el('li',null,'draft-card'), title = el('button',row.title);
+    li.dataset.id = row.id;
+    title.type = 'button';
+    title.onclick = () => readDraft(row.id);
+    const more = iconButton(row.title + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기'});
+    more.setAttribute('aria-haspopup', 'dialog');
+    more.onclick = () => openMenu(row, more);
+    li.append(postCard({id:row.id, image:row.cover_image_id, summary:row.summary, writer:row.writers?.name}, title), more);
+    if (row.publications) {
+      const state = el('p',null,'draft-card-state');
+      state.append(...publicStatus(row, () => openPublic(row)));
+      li.append(state);
+    }
+    return li;
+  }
+  // 휴지통의 글 하나: [제목 되살리기] / 주제·태그 / 쓴 사람 · 휴지통으로 보낸 날
   function rowElement(row) {
     const li = el('li',null,'draft-row');
     li.dataset.id = row.id;
     const top = el('div',null,'draft-row-top');
-    if (row.trashed_at) {
-      const restore = button('되살리기', {small:true, onClick:() => void setTrashed(row, false)});
-      restore.setAttribute('aria-label',row.title + ' 되살리기');
-      top.append(el('span', row.title,'draft-row-title'), restore);
-    } else {
-      const title = el('button', row.title, 'draft-row-title');
-      title.type = 'button';
-      title.onclick = () => readDraft(row.id);
-      const more = iconButton(row.title + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기'});
-      more.setAttribute('aria-haspopup', 'dialog');
-      more.onclick = () => openMenu(row, more);
-      top.append(title, more);
-    }
+    const restore = button('되살리기', {small:true, onClick:() => void setTrashed(row, false)});
+    restore.setAttribute('aria-label',row.title + ' 되살리기');
+    top.append(el('span', row.title,'draft-row-title'), restore);
     const labels = el('div',null,'draft-row-labels');
     const label = (value,pick) => {
       const b = el('button', value, 'ui-chip draft-chip');
@@ -231,13 +244,9 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     for (const value of row.topics ?? []) labels.append(label(value, name => { topic = name; }));
 
     const meta = el('p',null,'draft-row-meta');
-    const timestamp = row.trashed_at || row.updated_at || row.created_at;
-    const time = el('time',date.format(new Date(timestamp)));
-    time.dateTime = timestamp;
-    time.title = row.trashed_at ? '휴지통으로 보낸 날' : row.updated_at ? '마지막으로 수정한 날' : '작성한 날';
-    if (!row.trashed_at) {
-      meta.append(...publicStatus(row, () => openPublic(row)), ' · ');
-    }
+    const time = el('time',date.format(new Date(row.trashed_at)));
+    time.dateTime = row.trashed_at;
+    time.title = '휴지통으로 보낸 날';
     if (row.writers) meta.append(row.writers.name + ' · ');
     meta.append(time);
     li.append(top,labels,meta);
@@ -279,10 +288,12 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     summary.textContent = loaded ? filtered.length + above.length + '개' : '';
     empty.hidden = !loaded || filtered.length + above.length > 0;
     empty.textContent = group.length ? '고른 조건에 맞는 글이 없어요.' : trash ? '휴지통이 비어 있어요.' : '아직 저장한 글이 없어요.';
-    const pages = Math.max(1, Math.ceil(filtered.length / listPageSize));
+    const size = trash ? listPageSize : cardPage, pages = Math.max(1, Math.ceil(filtered.length / size));
     page = Math.min(page, pages - 1);
-    const offset = page * listPageSize;
-    rows.replaceChildren(...above, ...filtered.slice(offset, offset + listPageSize).map(rowElement));
+    const offset = page * size;
+    rows.className = trash ? 'draft-rows' : 'tile-grid draft-cards';
+    rows.replaceChildren(...above, ...filtered.slice(offset, offset + size).map(trash ? rowElement : cardElement));
+    if (!trash) void showImages?.(rows, {small:true});
     pager.update(page, page + 1 < pages, pages);
   }
   function reset() { page = 0; render(); }
@@ -314,7 +325,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       let after = null;
       while (true) {
         let query = client.schema('blog').from('drafts').select(columns).eq('author_id',owner)
-          .order('id',{ascending:true}).limit(150);
+          .lte('draft_paragraphs.position',summaryPart).order('id',{ascending:true}).limit(150);
         if (after) query = query.gt('id',after);
         const {data,error} = await query.abortSignal(signal);
         if (disposed || token !== request) return false;
@@ -325,7 +336,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
         after = data.at(-1).id;
       }
       const before = new Set(items.filter(item => item.changed).map(item => item.id));
-      items = found.map(item => ({...item, changed:before.has(item.id)}));
+      items = found.map(item => ({...withSummary(item), changed:before.has(item.id)}));
       loaded = true;
       loadNotice.clear();
       groups.render();

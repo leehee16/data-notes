@@ -76,6 +76,7 @@ export function createImages(client, owner) {
     const row = known.get(node.dataset.image), url = row && linkOf(pathOf(row.id, small));
     if (!url) return false;
     if (row.width) { node.width = row.width; node.height = row.height; }
+    node.dataset.type = row.file_type;
     node.src = url;
     return true;
   }

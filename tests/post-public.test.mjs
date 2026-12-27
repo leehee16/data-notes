@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countNotes, notesLine, publicLabel, publicState, saveLabel } from '../admin/features/editor/public-logic.js';
-import { publishedBody, publishedPicture, publishedPost } from '../lib/published.js';
+import { publishedBody, publishedPost } from '../lib/published.js';
+import { summaryOf } from '../admin/features/editor/post-summary.js';
 
 test('공개 상태 이름', () => {
   assert.deepEqual([null, {comments_public:false}, {comments_public:true}].map(publicState), ['private', 'post', 'post_and_comments']);
@@ -33,7 +34,8 @@ test('공개한 글의 날짜는 한국 날짜다', () => {
   assert.equal(post.date, '2026-12-25');
   assert.equal(post.slug, 'published-x');
   assert.equal(post.cover, '');
-  assert.equal(publishedPost({draft_id:'x', published_at:'2026-12-24T16:00:00Z', cover_image_id:'y'}).cover, '/images/y/');
+  const more = publishedPost({draft_id:'x', published_at:'2026-12-24T16:00:00Z', cover_image_id:'y', cover:{file_type:'image/png'}, writers:{name:'호진'}});
+  assert.deepEqual([more.cover, more.coverType, more.writer], ['/images/y/', 'image/png', '호진']);
 });
 
 test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 붙인다', () => {
@@ -54,10 +56,13 @@ test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 �
   assert.equal(publishedBody({...row, comments_public:false, publication_comments:[]}).withNotes, false);
 });
 
-test('홈 카드의 그림: 처음 나오는 그래프나 이어진 구조 그림 하나', () => {
-  const chart = '```chart 달마다\n| 달 | **가** | 나 |\n| 2026-01 | 1 | 3 |\n| 2026-02 | 2 | null |\n```';
-  const alone = '```schema\na\n- id bigint pk\n```', linked = '```schema\na\n- id bigint pk\nb\n- a_id bigint > a.id\n```';
-  assert.equal(publishedPicture(['글', alone, '| 가 | 나 |\n| --- | --- |\n| 1 | 2 |', chart, linked], 330).kind, 'line');
-  assert.equal(publishedPicture([alone, linked, chart], 330).kind, 'schema');
-  assert.equal(publishedPicture(['글', '```sql\nselect 1\n```', '![그림](https://i.test/x.png)'], 330), null);
+
+test('요약: 요점의 첫 줄, 없으면 문장이 든 첫 문단. 쓴 사람과 언제 쓴 글은 건너뛴다', () => {
+  const by = '**쓴 사람:** Claude(에이전트) · 2026년 12월 25일';
+  assert.equal(summaryOf(['글쓴이: Claude. 원칙을 적었다.', '첫 문단이다.', '```key\n1. **요점** 하나다.\n2. 둘\n```']), '요점 하나다.');
+  assert.equal(summaryOf([by, '# 제목', '본문이 [여기](https://e.test) 있다. \\[1\\]']), '본문이 여기 있다.');
+  assert.equal(summaryOf(['2021년 11월에 쓴 글', '문단 별 개요', '1. 서론 : 움직임', '교보문고에 간다.']), '교보문고에 간다.');
+  assert.equal(summaryOf(['2026년 12월 11일에 쓴 글. 실험은 이렇다.', '모델은 18종이다.']), '모델은 18종이다.');
+  assert.equal(summaryOf(['짧은 말']), '짧은 말');
+  assert.equal(summaryOf([]), '');
 });

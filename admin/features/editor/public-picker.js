@@ -1,9 +1,11 @@
 // 글마다 공개 고르기: 홈에 보일 카드 / 나만 보기, 글만, 글과 코멘트. 저장한 순간의 글과 코멘트가 나간다.
 import { button, el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
+import { postCard } from '../../design/glass-card.js';
+import { summaryOf } from './post-summary.js';
 import { countNotes, notesLine, publicLabel, publicState, saveLabel, shows } from './public-logic.js';
 
-const columns = 'id,title,revision,cover_image_id,draft_paragraphs(position,content,comments(id)),publications(comments_public)';
+const columns = 'id,title,revision,cover_image_id,writers!blog_drafts_writer_fkey(name),draft_paragraphs(position,content,comments(id)),publications(comments_public)';
 
 // 공개 상태와 '바뀜'. 목록과 읽기 화면이 같이 쓴다. post: {id, title, publications, changed}, onChanged(): '바뀜'을 눌렀을 때
 export function publicStatus(post, onChanged) {
@@ -32,7 +34,7 @@ export async function changedPosts(client, id) {
 // showImages: 표지 주소를 넣는 함수(admin/images.js). onSaved(글 id, {comments_public} 또는 null), onGone(글 id): 그 사이에 글이 바뀌었을 때
 export function mountPublicPicker(client, owner, {notice, showImages, onSaved, onGone}) {
   let draft = null, changed = false, disposed = false, request = 0;
-  const box = popup({changed:() => false, onSubmit:() => void save(), onClose:() => notice.clear('bad')});
+  const box = popup({title:'공개', changed:() => false, onSubmit:() => void save(), onClose:() => notice.clear('bad')});
   const group = el('div', null, 'public-choices');
   group.setAttribute('role', 'radiogroup');
   const lines = new Map();
@@ -56,20 +58,10 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
   const name = () => { submit.textContent = saveLabel(picked(), changed); };
   group.addEventListener('change', name);
 
-  // 홈에 보일 카드. 모양은 홈의 카드(app/PostTile.jsx)와 같은 CSS를 쓴다. 표지가 없으면 제목만 창 위에 둔다.
-  function drawCard({title, cover_image_id:id}) {
-    card.hidden = !id;
-    box.heading.textContent = id ? '공개' : title;
-    if (!id) { card.replaceChildren(); return; }
-    const tile = el('div', null, 'tile post-tile tile-cover');
-    for (const className of ['cover-ground', 'cover-art']) {
-      const image = el('img', null, className);
-      image.alt = '';
-      image.dataset.image = id;
-      tile.append(image);
-    }
-    tile.append(el('p', title, 'post-tile-title'));
-    card.replaceChildren(tile);
+  // 홈에 보일 카드. 표지가 없는 글은 도형이 들어간다.
+  function drawCard({id, title, cover_image_id:image, draft_paragraphs:parts, writers}) {
+    const words = parts.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content);
+    card.replaceChildren(postCard({id, image, summary:summaryOf(words), writer:writers?.name}, el('p', title)));
   }
 
   async function open(row) {
