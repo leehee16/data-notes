@@ -1,6 +1,6 @@
 import {
   SOURCES, SOURCE_LABEL, WAREHOUSE_SOURCES, addDays, amountLabel, countBySource, dayHeading, fromClipboard,
-  fromDrafts, fromParcels, fromTracker, fromWarehouse, groupByDay, kindLabel, kstDay, mergeEvents, originLabel,
+  fromDrafts, fromTracker, fromWarehouse, groupByDay, kindLabel, kstDay, mergeEvents, originLabel,
   sortEvents, timeLabel,
 } from './timeline-events.js';
 import { card, controls, filter, page, pageHead, sorter, status as statusLine, summary as summaryLine } from '../../design/ui.js';
@@ -43,7 +43,7 @@ export function mountTimeline(client) {
   const hidden = new Set(stored(hiddenKey, []).filter(s => SOURCE_LABEL.has(s)));
   let warehouse = 'unknown'; // unknown | ok | missing | failed
   let busy = false;
-  let parcels = null, trackers = null, trackerItems = null;
+  let trackers = null, trackerItems = null;
 
   const root = page({className:'timeline-view'});
   const head = pageHead('타임라인');
@@ -148,8 +148,6 @@ export function mountTimeline(client) {
       client.from('tracker_entries_v2').select('id,tracker_id,category_id,record_date,occurred_at')
         .gte('record_date', f).lt('record_date', t).limit(2000).abortSignal(signal).then(check),
     ]);
-    parcels ??= await client.from('parcel_lookups').select('id,number,candidates,selected_key,deleted_at')
-      .is('deleted_at', null).order('created_at', {ascending:false}).limit(200).abortSignal(signal).then(check);
     trackers ??= await client.from('trackers').select('id,name').abortSignal(signal).then(check);
     trackerItems ??= await client.from('tracker_categories').select('id,name').abortSignal(signal).then(check);
     const ids = items.map(i => i.id);
@@ -159,10 +157,9 @@ export function mountTimeline(client) {
         .in('clipboard_item_id', ids).abortSignal(signal).then(check);
       for (const r of rows) insights.set(r.clipboard_item_id, r);
     }
-    const inWindow = e => e.day >= f && e.day < t;
     return [
       ...fromClipboard(items, archived, insights), ...fromDrafts(drafts),
-      ...fromTracker(entries, trackers, trackerItems), ...fromParcels(parcels).filter(inWindow),
+      ...fromTracker(entries, trackers, trackerItems),
     ];
   }
 
@@ -206,7 +203,7 @@ export function mountTimeline(client) {
       if (signal.aborted) return;
       events = replace ? mergeEvents(apps.rows, dw.rows) : mergeEvents(events, apps.rows, dw.rows);
       const notes = [];
-      if (apps.failed) notes.push('작업공간 기록(클립보드·택배·기록 잔디·글)을 읽지 못했습니다.');
+      if (apps.failed) notes.push('작업공간 기록(클립보드·기록 잔디·글)을 읽지 못했습니다.');
       if (dw.failed || warehouse === 'failed') notes.push('주문·쇼핑몰 배송·생활 기록·메일을 읽지 못했습니다.');
       if (warehouse === 'missing') notes.push('주문·쇼핑몰 배송·생활 기록·메일은 아직 연결 전이라 보이지 않습니다.');
       const failed = apps.failed || dw.failed || warehouse === 'failed';

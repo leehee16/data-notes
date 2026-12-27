@@ -24,8 +24,8 @@
 | `_supabase/migrations/` | hojin-apps에 적용된 마이그레이션. 파일 이름은 DB에 기록된 버전과 같다 |
 | `_supabase/hojin-dw/` | hojin-dw에 적용·배포할 SQL과 엣지 함수 |
 | `n8n/` | n8n 파이프라인 관제 수집 워크플로와 테스트 |
-| `scripts/` | 빌드 보조 스크립트와 택배 워커 테스트 |
-| `docs/` | 기능별 설명: [작업공간](docs/personal-workspace.md), [클립보드](docs/clipboard.md), [택배 워커](docs/parcel-worker.md), [파이프라인 수집](docs/pipeline-collector.md), [타임라인](docs/timeline.md) |
+| `scripts/` | 빌드 보조 스크립트 |
+| `docs/` | 기능별 설명: [작업공간](docs/personal-workspace.md), [클립보드](docs/clipboard.md), [파이프라인 수집](docs/pipeline-collector.md), [타임라인](docs/timeline.md) |
 
 화면 토큰과 부품은 [디자인 시스템](DESIGN_SYSTEM.md)에 있다.
 
