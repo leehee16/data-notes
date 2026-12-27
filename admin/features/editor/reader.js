@@ -368,7 +368,7 @@ export function mountReader(client, owner, {onBack}) {
     const token = ++request;
     notice.busy('불러오는 중…');
     const [draft, rows] = await Promise.all([
-      client.from('blog_drafts').select('id,title,category,body,created_at,updated_at,blog_writers(name)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.from('blog_drafts').select('id,title,category,body,created_at,updated_at,blog_writers!blog_drafts_writer_fkey(name)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.from('blog_draft_paragraphs').select(`id,position,content,blog_comments(${fields})`).eq('draft_id', draftId).order('position'),
     ]);
     if (disposed || token !== request) return false;

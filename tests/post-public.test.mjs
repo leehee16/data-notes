@@ -29,6 +29,7 @@ test('공개한 뒤에 바뀌었는지 안다', () => {
   assert.equal(isStale(draft()), false);
   assert.equal(isStale({...draft(), blog_publications:null}), false);
   assert.equal(isStale({...draft(), title:'새 제목'}), true);
+  assert.equal(isStale({...draft(), cover_image_id:'표지'}), true);
   const edited = draft(); edited.blog_draft_paragraphs[1].content = '고친 문단';
   assert.equal(isStale(edited), true);
   const noted = draft(); noted.blog_draft_paragraphs[1].blog_comments.push({id:'d'});
@@ -41,6 +42,8 @@ test('공개한 글의 날짜는 한국 날짜다', () => {
   const post = publishedPost({draft_id:'x', title:'t', category:'', description:'d', published_at:'2026-12-24T16:00:00Z'});
   assert.equal(post.date, '2026-12-25');
   assert.equal(post.slug, 'published-x');
+  assert.equal(post.cover, '');
+  assert.equal(publishedPost({draft_id:'x', published_at:'2026-12-24T16:00:00Z', cover_image_id:'y'}).cover, '/images/y/');
 });
 
 test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 붙인다', () => {

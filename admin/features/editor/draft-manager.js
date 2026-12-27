@@ -7,8 +7,9 @@ import {createNotice} from '../../design/notice.js';
 import { mountKeptList } from './kept-list.js';
 import { mountPublicPicker } from './public-picker.js';
 import { publicLabel } from './public-logic.js';
+import { mountPostGroups } from './post-groups.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,blog_writers(name),blog_publications(comments_public)';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,blog_writers!blog_drafts_writer_fkey(name),blog_publications(comments_public)';
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
@@ -16,23 +17,25 @@ const shapes = {
   more:'M5 12h.01M12 12h.01M19 12h.01',
   edit:'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   show:'M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  group:'M12 4 21 8.5 12 13 3 8.5zM3.5 13 12 17.2 20.5 13M3.5 17 12 21.2 20.5 17',
   tag:'M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-9 9zM8 8h.01',
 };
 
 const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
-// readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다.
-export function mountDraftManager(client, owner, openDraft, head, readDraft) {
+// readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다. showImages: 표지 주소를 넣는 함수(admin/images.js)
+export function mountDraftManager(client, owner, openDraft, head, readDraft, showImages) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let view = 'active', trash = false, page = 0, mutation = false;
   const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
-  const views = chips([{value:'active', label:'글'}, {value:'kept', label:'코멘트'}, {value:'trash', label:'휴지통'}],
+  const views = chips([{value:'active', label:'글'}, {value:'groups', label:'묶음'}, {value:'kept', label:'코멘트'}, {value:'trash', label:'휴지통'}],
     {label:'글 상태', tabs:true, onChange:switchTo});
   const tabs = views.element;
   const activeTab = tabs.querySelector('[data-value="active"]');
+  const groupTab = tabs.querySelector('[data-value="groups"]');
   const trashTab = tabs.querySelector('[data-value="trash"]');
   const keptTab = tabs.querySelector('[data-value="kept"]');
   head.actions.prepend(addButton('새 글', {href:'/admin/?view=new'}));
@@ -43,7 +46,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   let category = '', topic = '';
   const picks = filter({onReset:() => { category = topic = ''; reset(); }});
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
-  const keptCount = keptSummary(); // 코멘트에는 검색이 없어 그 자리에 건수를 둔다
+  const keptCount = keptSummary(); // 묶음과 코멘트에는 검색이 없어 그 자리에 건수를 둔다
   const filters = controls(search, keptCount, picks.element, sort.element);
   // 카드 첫 줄: 검색·필터·정렬·새 글·새로고침. 보기 탭은 그 아래.
   filters.classList.add('ui-card-top');
@@ -65,8 +68,11 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   list.append(summary, empty, rows, pager.element);
   const kept = mountKeptList(client, {onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
     keptTab.textContent = '코멘트 ' + total;
-    keptCount.textContent = total + '개';
+    count();
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
+
+  const groups = mountPostGroups(client, {notice, drafts:() => items, showImages, onOpen:id => readDraft(id), shapes, onChange:() => render()});
+  const count = () => { keptCount.textContent = view === 'groups' ? groups.total + '개' : view === 'kept' && kept.total !== null ? kept.total + '개' : ''; };
 
   const categoryInput = el('input',null,'control');
   categoryInput.maxLength = 160;
@@ -104,10 +110,11 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
       item('편집', shapes.edit, () => void open(row, more)),
       item('공개', shapes.show, () => void picker.open(row)),
       item('주제·태그', shapes.tag, () => editMeta(row)),
+      item('묶음', shapes.group, () => groups.choose(row)),
       item('휴지통으로', 'trash', () => void setTrashed(row, true)));
     menu.open();
   }
-  root.append(filters,toolbar,list,kept.element,box.element,picker.element,menu.element);
+  root.append(filters,toolbar,list,groups.element,kept.element,box.element,picker.element,menu.element,...groups.popups);
 
   function editMeta(row) {
     if (mutation) return;
@@ -245,10 +252,15 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
   function render() {
     const activeCount = items.filter(item => !item.trashed_at).length;
     activeTab.textContent = '글 ' + (loaded ? activeCount : '');
-    trashTab.textContent = '휴지통 ' + (loaded ? items.length-activeCount : '');
+    const oldGroups = groups.trashed();
+    trashTab.textContent = '휴지통 ' + (loaded ? items.length-activeCount+oldGroups.length : '');
+    groupTab.textContent = '묶음 ' + (loaded ? groups.total : '');
     views.set(view);
-    list.hidden = view === 'kept';
-    kept.element.hidden = keptCount.hidden = !list.hidden;
+    list.hidden = view === 'kept' || view === 'groups';
+    keptCount.hidden = !list.hidden;
+    kept.element.hidden = view !== 'kept';
+    groups.element.hidden = view !== 'groups';
+    count();
     search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
     const group = items.filter(item => Boolean(item.trashed_at) === trash);
     const categories = unique(group.map(item=>item.category)), topics = unique(group.flatMap(item=>item.topics ?? []));
@@ -267,14 +279,16 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
       (trash && row.trashed_at) || row.updated_at || row.created_at;
     filtered.sort((a,b) => sort.select.value === 'title' ? a.title.localeCompare(b.title,'ko') :
       new Date(byDate(b)) - new Date(byDate(a)) || a.id.localeCompare(b.id));
-    summary.textContent = loaded ? filtered.length + '개' : '';
-    empty.hidden = !loaded || filtered.length > 0;
+    // 휴지통의 묶음은 첫 쪽 맨 위에. 글을 찾거나 고르는 동안에는 글만 보인다.
+    const above = trash && !page && !words.length && !category && !topic ? oldGroups : [];
+    summary.textContent = loaded ? filtered.length + above.length + '개' : '';
+    empty.hidden = !loaded || filtered.length + above.length > 0;
     empty.textContent = group.length ? '고른 조건에 맞는 글이 없어요.' : trash ? '휴지통이 비어 있어요.' : '아직 저장한 글이 없어요.';
-    const count = Math.max(1, Math.ceil(filtered.length / listPageSize));
-    page = Math.min(page, count - 1);
+    const pages = Math.max(1, Math.ceil(filtered.length / listPageSize));
+    page = Math.min(page, pages - 1);
     const offset = page * listPageSize;
-    rows.replaceChildren(...filtered.slice(offset, offset + listPageSize).map(rowElement));
-    pager.update(page, page + 1 < count, count);
+    rows.replaceChildren(...above, ...filtered.slice(offset, offset + listPageSize).map(rowElement));
+    pager.update(page, page + 1 < pages, pages);
   }
   function reset() { page = 0; render(); }
   function switchTo(next) {
@@ -300,7 +314,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
     rows.setAttribute('aria-busy','true');
     if (!loaded) loadNotice.busy('불러오는 중…');
     try {
-      const keptRead = kept.refresh();
+      const keptRead = kept.refresh(), groupRead = groups.refresh();
       const found = [];
       let after = null;
       while (true) {
@@ -318,8 +332,10 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
       items = found;
       loaded = true;
       loadNotice.clear();
+      groups.render();
       render();
       if (!await keptRead && !disposed && token === request) loadNotice.bad('코멘트를 불러오지 못했어요. 새로고침을 눌러 주세요.');
+      if (!await groupRead && !disposed && token === request) loadNotice.bad('묶음을 불러오지 못했어요. 새로고침을 눌러 주세요.');
       return true;
     } catch {
       if (!disposed && token === request) { loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.'); }
@@ -332,5 +348,5 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft) {
     }
   }
   render();
-  return {element:root, refresh, leave() { opening++; endUndo(); menu.close(); box.close(); picker.close(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); menu.close(); box.close(); picker.dispose(); kept.dispose(); rows.replaceChildren();}};
+  return {element:root, refresh, leave() { opening++; endUndo(); menu.close(); box.close(); picker.close(); groups.leave(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); menu.close(); box.close(); picker.dispose(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
 }

@@ -21,12 +21,12 @@ export function notesLine({comments, answers}) {
   return (parts.length > 1 ? parts.join('와 ') : parts[0]) + '도 함께 보여요';
 }
 
-// 공개한 뒤에 글이나 (코멘트까지 공개했다면) 코멘트가 바뀌었는지
+// 공개한 뒤에 글이나 표지, (코멘트까지 공개했다면) 코멘트가 바뀌었는지
 export function isStale(draft) {
   const out = draft.blog_publications;
   if (!out) return false;
   const live = draft.blog_draft_paragraphs.filter(p => p.position !== null).sort((a, b) => a.position - b.position);
-  if (out.title !== draft.title || out.category !== draft.category || JSON.stringify(out.paragraphs) !== JSON.stringify(live.map(p => p.content))) return true;
+  if (out.title !== draft.title || out.category !== draft.category || (out.cover_image_id ?? null) !== (draft.cover_image_id ?? null) || JSON.stringify(out.paragraphs) !== JSON.stringify(live.map(p => p.content))) return true;
   if (!out.comments_public) return false;
   const ids = list => JSON.stringify(list.sort());
   return ids(live.flatMap(p => p.blog_comments.map(c => c.id))) !== ids(out.blog_publication_comments.map(c => c.comment_id));
