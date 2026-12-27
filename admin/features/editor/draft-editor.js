@@ -1,6 +1,7 @@
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
 import { mountReader } from './reader.js';
+import { mountPublicPicker } from './public-picker.js';
 import { createMarkdown } from './markdown.js';
 import { mountBlocks, useImages } from './blocks-view.js';
 import { createImagePicker } from './image-picker.js';
@@ -17,7 +18,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   const notice = createNotice(panel);
   const images = createImages(client, owner);
   useImages(images.show);
-  let current, manager, back, reader;
+  let current, manager, back, reader, picker;
   let dirty = false;
   const markdown = createMarkdown();
   function preview(body) {
@@ -91,6 +92,14 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   if (view === 'editor') {
     element('draft-list-title').hidden = true;
     element('list').hidden = true;
+    picker = mountPublicPicker(client, owner, {notice, showImages:images.show, onSaved:(id, publication) => {
+      reader.setPublic(id, publication);
+      manager.setPublic(id, publication);
+    }, onGone:async id => {
+      if (reader.element.hidden) await manager.refresh();
+      else if (!reader.dirty()) await reader.open(id); // 쓰던 코멘트가 있으면 화면을 그대로 둔다
+      notice.bad('다른 곳에서 글이 바뀌었어요. 다시 골라 주세요.');
+    }});
     manager = mountDraftManager(client, owner, row => {
       manager.element.hidden = true;
       if (head) head.actions.hidden = true;
@@ -99,9 +108,9 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     }, head, async (draftId, commentId) => {
       if (!await reader.open(draftId, commentId)) return;
       manager.element.hidden = true;
-    }, images.show);
+    }, images.show, picker.open);
     // 글 읽기에서 목록으로 돌아오면 보던 탭과 쪽이 그대로다.
-    reader = mountReader(client, owner, {onBack:() => { manager.element.hidden = false; void manager.refresh(); }});
+    reader = mountReader(client, owner, {onBack:() => { manager.element.hidden = false; void manager.refresh(); }, onEdit:manager.edit, onPublic:picker.open});
     back = button('목록으로', {className:'draft-back'});
     back.hidden = true;
     back.onclick = async () => {
@@ -113,7 +122,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       manager.element.querySelector('input[type="search"]').focus();
       void manager.refresh();
     };
-    editor.before(manager.element, back, reader.element);
+    editor.before(manager.element, back, reader.element, picker.element);
   }
   editor.onsubmit = async event => {
     event.preventDefault();
@@ -165,7 +174,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   if (view === 'new') element('fresh').click();
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),
-    leave: () => { manager?.leave(); reader?.leave(); },
+    leave: () => { picker?.close(); manager?.leave(); reader?.leave(); },
     async confirmExit() {
       if (!await canLeave()) return false;
       window.removeEventListener('beforeunload',beforeUnload);
@@ -175,6 +184,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       owner = null;
       window.removeEventListener('beforeunload', beforeUnload);
       clearEditor();
+      picker?.dispose();
       manager?.dispose();
       reader?.dispose();
     },
