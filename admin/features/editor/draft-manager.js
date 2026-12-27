@@ -9,7 +9,7 @@ import { mountPublicPicker } from './public-picker.js';
 import { publicLabel } from './public-logic.js';
 import { mountPostGroups } from './post-groups.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,blog_writers(name),blog_publications(comments_public)';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,blog_writers!blog_drafts_writer_fkey(name),blog_publications(comments_public)';
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
