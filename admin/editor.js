@@ -86,7 +86,7 @@ element('fresh').onclick = () => {
 };
 async function loadList() {
   const account = owner;
-  const { data, error } = await client.from('blog_drafts').select('id,title,category,body,revision')
+  const { data, error } = await client.schema('blog').from('drafts').select('id,title,category,body,revision')
     .eq('author_id', account).order('created_at', { ascending: false });
   if (owner !== account) return;
   if (error) throw error;
@@ -189,7 +189,7 @@ editor.onsubmit = async event => {
   saveStatus.textContent = '저장 중…';
   const submittedTitle = editor.elements.title.value;
   try {
-    const drafts = client.from('blog_drafts');
+    const drafts = client.schema('blog').from('drafts');
     const query = row.revision
       ? drafts.update({...fields, revision: row.revision + 1}).eq('id', row.id).eq('revision', row.revision)
       : drafts.insert({...fields, id: row.id});

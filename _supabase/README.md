@@ -4,7 +4,7 @@
 
 전용 프로젝트에서 migrations/20261212065207_blog_drafts.sql을 적용한다. 공개 회원가입은 끄고, 관리자가 사전에 만든 계정에 서버의 Admin API로 app_metadata.blog_admin을 JSON boolean true로 설정한다. 권한 변경 뒤에는 새 액세스 토큰으로 로그인한다.
 
-_config.yml의 blog_admin.url에 전용 HTTPS 프로젝트 주소, blog_admin.publishable_key에 sb_publishable_ 공개 키를 넣는다. 화면은 /data-notes/admin/이다. 서비스 역할 키는 서버 전용이다. 임시글은 blog_drafts에만 저장된다.
+_config.yml의 blog_admin.url에 전용 HTTPS 프로젝트 주소, blog_admin.publishable_key에 sb_publishable_ 공개 키를 넣는다. 화면은 /data-notes/admin/이다. 서비스 역할 키는 서버 전용이다. 임시글은 blog.drafts에만 저장된다.
 
 admin/vendor/editor-deps.js는 @supabase/supabase-js 2.120.0과 markdown-it 15.0.3을 esbuild 0.28.2로 번들한 파일이다. 진입 모듈의 내보내기는 다음과 같다.
 
@@ -19,10 +19,10 @@ export { default as MarkdownIt } from 'markdown-it';
 
 `20261215101945_blog_draft_management.sql`은 기존 임시글에 주제(복수), 갱신 시각과 휴지통 상태를 추가합니다. 기존 글의 수정 시각은 소급해 채우지 않습니다. 이전 행은 목록에서 작성 날짜를 사용합니다.
 
-글 관리에서는 소유자의 목록 정보만 먼저 읽고, 본문은 제목으로 글을 열 때 읽습니다. 휴지통은 복원 가능한 상태 변경입니다. 이 목록은 기존 정적 블로그 글이 아니라 `blog_drafts`를 관리합니다.
+글 관리에서는 소유자의 목록 정보만 먼저 읽고, 본문은 제목으로 글을 열 때 읽습니다. 휴지통은 복원 가능한 상태 변경입니다. 이 목록은 기존 정적 블로그 글이 아니라 `blog.drafts`를 관리합니다.
 
-'공개'에서 고른 순간의 글은 `blog_publications`에, 함께 공개한 코멘트와 답은 `blog_publication_comments`에 담깁니다(`20261224073532_post_publications.sql`). 그 뒤에 고친 글은 '공개'에서 다시 저장해야 나갑니다. 휴지통에 있는 동안에는 공개한 글도 보이지 않고, 되살리면 다시 보입니다.
+'공개'에서 고른 순간의 글은 `blog.publications`에, 함께 공개한 코멘트와 답은 `blog.publication_comments`에 담깁니다(`20261224073532_post_publications.sql`). 그 뒤에 고친 글은 '공개'에서 다시 저장해야 나갑니다. 휴지통에 있는 동안에는 공개한 글도 보이지 않고, 되살리면 다시 보입니다.
 
-글과 물건의 이미지는 비공개 버킷 `images`와 표 `images`에 있습니다(`20261226084748_images.sql`). 물건에 붙인 것은 `thing_images`, 공개된 글이 쓰는 것은 `blog_publication_images`이고, 방문자는 뒤의 것만 `/images/<번호>/`로 봅니다. `functions/images`는 에이전트가 주소로 넣은 이미지를 받아 둡니다.
+글과 물건의 이미지는 비공개 버킷 `images`와 표 `images`에 있습니다(`20261226084748_images.sql`). 물건에 붙인 것은 `thing_images`, 공개된 글이 쓰는 것은 `blog.publication_images`이고, 방문자는 뒤의 것만 `/images/<번호>/`로 봅니다. `functions/images`는 에이전트가 주소로 넣은 이미지를 받아 둡니다.
 
 작업공간에서 단일 **주제**는 기존 `category`, 복수 **태그**는 기존 `topics` 열을 사용합니다. `20261215102846_blog_draft_insert_tags.sql` 적용 후 새 글을 처음 임시저장할 때도 태그를 함께 저장합니다. 두 필드 모두 선택 사항입니다.

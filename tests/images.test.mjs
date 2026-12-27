@@ -30,8 +30,8 @@ test('글 관리: 번호만 두고, 잘못 적으면 알려 준다', () => {
 });
 
 test('공개한 글: 읽을 수 있는 이미지만 크기와 함께 나간다', () => {
-  const row = {paragraphs:[fence(id), fence(id.replace('3f', '4f'))], comments_public:false, blog_publication_comments:[],
-    blog_publication_images:[{images:{id, file_path:'a/b.jpg', width:1200, height:800}}, {images:null}]};
+  const row = {paragraphs:[fence(id), fence(id.replace('3f', '4f'))], comments_public:false, publication_comments:[],
+    publication_images:[{images:{id, file_path:'a/b.jpg', width:1200, height:800}}, {images:null}]};
   const [shown, hidden] = publishedBody(row).paragraphs;
   assert.match(shown.html, new RegExp(`width="1200" height="800" decoding="async" loading="lazy" src="/images/${id}/"`));
   assert.equal(hidden.html, '');

@@ -87,7 +87,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
   if(trackersLoading)return;
   trackersLoading=true;
   try{
-   const {data,error}=await client.from('trackers').select('id,name').is('parent_tracker_id',null).order('name').limit(100).abortSignal(signal);
+   const {data,error}=await client.schema('tracker').from('trackers').select('id,name').is('parent_tracker_id',null).order('name').limit(100).abortSignal(signal);
    if(signal?.aborted)return;
    trackersFailed=Boolean(error);
    if(error)listNotice.bad(trackersText);else listNotice.clear();
@@ -105,7 +105,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
   const token=++seq;
   const [p,r]=await Promise.allSettled([
    client.from('workspace_dashboard_layouts').select('layout').eq('user_id',owner).maybeSingle().abortSignal(signal),
-   client.from('trackers').select('id,name').is('parent_tracker_id',null).order('name').limit(100).abortSignal(signal),
+   client.schema('tracker').from('trackers').select('id,name').is('parent_tracker_id',null).order('name').limit(100).abortSignal(signal),
   ]);
   if(token!==seq||signal?.aborted)return;
   loading=false;

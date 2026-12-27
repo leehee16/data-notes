@@ -11,7 +11,7 @@ import { mountRoad } from './post-road.js';
 import { roadFor } from './road-logic.js';
 import { anchorAt, askBlock, findQuote, brief, isAgent, stackCards, stamp } from './comment-logic.js';
 
-const fields = 'id,quote,before_text,after_text,content,created_at,writer,blog_writers(name)';
+const fields = 'id,quote,before_text,after_text,content,created_at,writer,writers(name)';
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
 const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
@@ -33,8 +33,8 @@ function byline(comment) {
   const line = el('p', null, 'note-by');
   const time = el('time', stamp(comment.created_at));
   time.dateTime = comment.created_at;
-  if (comment.blog_writers) {
-    const name = el('span', comment.blog_writers.name);
+  if (comment.writers) {
+    const name = el('span', comment.writers.name);
     if (isAgent(comment.writer)) name.dataset.agent = '';
     line.append(name);
   }
@@ -87,7 +87,7 @@ export function mountReader(client, owner, {onBack}) {
     const words = content.trim();
     if (!words) return null;
     notice.busy('저장 중…');
-    const {data, error} = await client.from('blog_comments')
+    const {data, error} = await client.schema('blog').from('comments')
       .insert({paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
     if (disposed) return null;
     if (error || !data) {
@@ -336,7 +336,7 @@ export function mountReader(client, owner, {onBack}) {
     const title = el('h2', draft.title, 'reader-title');
     title.tabIndex = -1;
     const written = draft.updated_at || draft.created_at;
-    const meta = el('p', [draft.blog_writers?.name, day.format(new Date(written)), draft.category].filter(Boolean).join(' · '), 'reader-meta');
+    const meta = el('p', [draft.writers?.name, day.format(new Date(written)), draft.category].filter(Boolean).join(' · '), 'reader-meta');
     text = el('div', null, 'reader-text');
     side = el('aside', null, 'reader-side');
     side.setAttribute('aria-label', '코멘트');
@@ -368,8 +368,8 @@ export function mountReader(client, owner, {onBack}) {
     const token = ++request;
     notice.busy('불러오는 중…');
     const [draft, rows] = await Promise.all([
-      client.from('blog_drafts').select('id,title,category,body,created_at,updated_at,blog_writers!blog_drafts_writer_fkey(name)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
-      client.from('blog_draft_paragraphs').select(`id,position,content,blog_comments(${fields})`).eq('draft_id', draftId).order('position'),
+      client.schema('blog').from('drafts').select('id,title,category,body,created_at,updated_at,writers!blog_drafts_writer_fkey(name)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.schema('blog').from('draft_paragraphs').select(`id,position,content,comments(${fields})`).eq('draft_id', draftId).order('position'),
     ]);
     if (disposed || token !== request) return false;
     if (draft.error || rows.error || !draft.data) {
@@ -379,7 +379,7 @@ export function mountReader(client, owner, {onBack}) {
     notice.clear();
     compose = null;
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
-      comments:[...row.blog_comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
+      comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
     element.hidden = false;
     const title = render(draft.data);
     if (commentId) point(commentId);

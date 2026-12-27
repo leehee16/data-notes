@@ -17,7 +17,7 @@ export function createCategoryDialog(client, {getCategories, onChange, notice}) 
   const box = popup({title:'분류', changed:() => Boolean(input.value.trim()), onSubmit:create, onClose:() => notice.clear('bad')});
   box.body.append(line, list, none);
 
-  const table = () => client.from('clipboard_categories');
+  const table = () => client.schema('clipboard').from('categories');
   const entries = new Map(); // 분류 id → 줄. 다시 그려도 쓰던 이름칸과 초점이 남게 줄을 다시 쓴다.
   let queue = Promise.resolve();
 
@@ -45,7 +45,7 @@ export function createCategoryDialog(client, {getCategories, onChange, notice}) 
   function saveOrder() {
     const ids = idsInList();
     if (ids.join() !== getCategories().map(category => category.id).join()) {
-      void save(() => client.rpc('order_clipboard_categories', {p_ids:ids}));
+      void save(() => client.schema('clipboard').rpc('order_categories', {p_ids:ids}));
     }
   }
 

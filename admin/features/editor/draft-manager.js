@@ -9,7 +9,7 @@ import { mountPublicPicker } from './public-picker.js';
 import { publicLabel } from './public-logic.js';
 import { mountPostGroups } from './post-groups.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,blog_writers!blog_drafts_writer_fkey(name),blog_publications(comments_public)';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public)';
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
@@ -87,7 +87,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
   box.body.append(context,field('주제',categoryInput),field('태그 (쉼표로 구분, 10개까지)',topicsInput));
   box.foot.append(button('취소',{onClick:box.requestClose}),button('저장',{primary:true, submit:true}));
   const picker = mountPublicPicker(client, owner, {notice, onSaved:(id, publication) => {
-    items = items.map(item => item.id === id ? {...item, blog_publications:publication} : item);
+    items = items.map(item => item.id === id ? {...item, publications:publication} : item);
     render();
     moreOf(id)?.focus();
   }, onGone:async () => {
@@ -159,7 +159,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     mutation = true;
     notice.busy('저장 중…');
     try {
-      let query = client.from('blog_drafts').update({...fields,revision:row.revision+1})
+      let query = client.schema('blog').from('drafts').update({...fields,revision:row.revision+1})
         .eq('author_id',owner).eq('id',row.id).eq('revision',row.revision);
       query = row.trashed_at ? query.not('trashed_at','is',null) : query.is('trashed_at',null);
       const {data,error} = await query.select(columns).maybeSingle();
@@ -188,7 +188,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     control.disabled = true;
     loadNotice.busy('불러오는 중…');
     try {
-      const {data,error} = await client.from('blog_drafts').select('id,title,category,body,topics,revision')
+      const {data,error} = await client.schema('blog').from('drafts').select('id,title,category,body,topics,revision')
         .eq('author_id',owner).eq('id',row.id).is('trashed_at',null).maybeSingle();
       if (disposed || token !== opening) return;
       loadNotice.clear();
@@ -234,8 +234,8 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     time.title = row.trashed_at ? '휴지통으로 보낸 날' : row.updated_at ? '마지막으로 수정한 날' : '작성한 날';
     if (!row.trashed_at) {
       // 공개한 글은 누르면 방문자가 보는 글이 새 창에 열린다.
-      const state = el(row.blog_publications ? 'a' : 'span', publicLabel(row.blog_publications), 'draft-row-public');
-      if (row.blog_publications) {
+      const state = el(row.publications ? 'a' : 'span', publicLabel(row.publications), 'draft-row-public');
+      if (row.publications) {
         state.href = '/notes/published-' + row.id + '/';
         state.target = '_blank';
         state.rel = 'noopener';
@@ -243,7 +243,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       }
       meta.append(state, ' · ');
     }
-    if (row.blog_writers) meta.append(row.blog_writers.name + ' · ');
+    if (row.writers) meta.append(row.writers.name + ' · ');
     meta.append(time);
     li.append(top,labels,meta);
     return li;
@@ -318,7 +318,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       const found = [];
       let after = null;
       while (true) {
-        let query = client.from('blog_drafts').select(columns).eq('author_id',owner)
+        let query = client.schema('blog').from('drafts').select(columns).eq('author_id',owner)
           .order('id',{ascending:true}).limit(150);
         if (after) query = query.gt('id',after);
         const {data,error} = await query.abortSignal(signal);

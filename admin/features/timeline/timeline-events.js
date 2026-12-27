@@ -120,12 +120,12 @@ export function fromClipboard(items = [], archived = [], insights = new Map()) {
     const insight = insights.get(item.id);
     events.push(make({id:'clipboard:clip:' + item.id, at:item.created_at, source:'clipboard', kind:'clip', origin:'clipboard',
       title:insight?.title || firstLine(item.content), detail:insight?.summary || null, href:'/clipboard/',
-      ref:{table:'clipboard_items', key:item.id}}));
+      ref:{table:'clipboard.items', key:item.id}}));
   }
   for (const item of archived) {
     events.push(make({id:'clipboard:archived:' + item.id, at:item.created_at, source:'clipboard', kind:'archived', origin:'clipboard',
       title:firstLine(item.content), detail:null, href:'/clipboard/',
-      ref:{table:'clipboard_archive', key:item.id}}));
+      ref:{table:'clipboard.archive', key:item.id}}));
   }
   return events.filter(Boolean);
 }
@@ -138,14 +138,14 @@ export function fromTracker(entries = [], trackers = [], categories = []) {
     day:e.occurred_at ? kstDay(e.occurred_at) : e.record_date, precision:e.occurred_at ? 'minute' : 'day',
     source:'tracker', kind:'tracker_entry', origin:'기록 잔디',
     title:(e.category_id && itemNames.get(e.category_id)) || names.get(e.tracker_id) || '기록',
-    href:'/trackers/?tracker=' + encodeURIComponent(e.tracker_id), ref:{table:'tracker_entries_v2', key:e.id}})).filter(Boolean);
+    href:'/trackers/?tracker=' + encodeURIComponent(e.tracker_id), ref:{table:'tracker.entries', key:e.id}})).filter(Boolean);
 }
 
 // 글: 휴지통에 없는 초안을 처음 만든 때
 export function fromDrafts(rows = []) {
   return rows.filter(r => !r.trashed_at).map(r => make({id:'note:draft:' + r.id, at:r.created_at, source:'note', kind:'draft',
     origin:'작업공간', title:r.title || '제목 없는 초안', detail:r.category || null, href:'/admin/?view=editor',
-    ref:{table:'blog_drafts', key:r.id}})).filter(Boolean);
+    ref:{table:'blog.drafts', key:r.id}})).filter(Boolean);
 }
 
 export function sortEvents(events, newestFirst = false) {

@@ -48,9 +48,9 @@ export function todayChecks({client,trackerId,signal,notice}){
  async function load(){
   const day=today();
   const [roots,categories,entries]=await Promise.all([
-   client.from('trackers').select('id,color').is('parent_tracker_id',null).order('name').order('id').abortSignal(signal),
-   client.from('tracker_categories').select('id,name,archived_at,unit,unit_price').eq('tracker_id',trackerId).order('name').order('id').abortSignal(signal),
-   client.from('tracker_entries_v2').select('id,category_id,source_id,amount').eq('tracker_id',trackerId).eq('record_date',day).order('created_at').order('id').abortSignal(signal),
+   client.schema('tracker').from('trackers').select('id,color').is('parent_tracker_id',null).order('name').order('id').abortSignal(signal),
+   client.schema('tracker').from('categories').select('id,name,archived_at,unit,unit_price').eq('tracker_id',trackerId).order('name').order('id').abortSignal(signal),
+   client.schema('tracker').from('entries').select('id,category_id,source_id,amount').eq('tracker_id',trackerId).eq('record_date',day).order('created_at').order('id').abortSignal(signal),
   ]).then(results=>results.map(check));
   if(signal?.aborted)return;
   const palette=trackerPalette(),index=roots.findIndex(r=>r.id===trackerId);
@@ -59,15 +59,15 @@ export function todayChecks({client,trackerId,signal,notice}){
   const rows=categories.map((c,i)=>({...c,color:shade(color,i)})).filter(c=>!c.archived_at).map(c=>{
    const saved=entries.filter(r=>r.category_id===c.id),manual=saved.filter(r=>!r.source_id);
    const {row,minus,plus,done}=trackChip({name:c.name,color:c.color,unit:c.unit},saved);
-   const add=amount=>async()=>check(await client.from('tracker_entries').insert({tracker_id:trackerId,category_id:c.id,record_date:day,amount}).abortSignal(signal));
+   const add=amount=>async()=>check(await client.schema('tracker').from('entries').insert({tracker_id:trackerId,category_id:c.id,record_date:day,amount}).abortSignal(signal));
    const on=(button,sign,work)=>{button.dataset.key=c.id+sign;button.onclick=()=>void write(button,day,work)};
    if(done){
     // 자동으로 들어온 기록만 있으면 끌 수 없다. 끄면 그날 손으로 넣은 기록을 모두 지운다.
     done.disabled=saved.length>0&&!manual.length;
-    on(done,'✓',saved.length?async()=>check(await client.from('tracker_entries').delete().eq('record_date',day).is('source_id',null).eq('category_id',c.id).abortSignal(signal)):add(1));
+    on(done,'✓',saved.length?async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',day).is('source_id',null).eq('category_id',c.id).abortSignal(signal)):add(1));
    }else{
     minus.disabled=!manual.length;
-    on(minus,'−',async()=>check(await client.from('tracker_entries').delete().eq('record_date',day).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
+    on(minus,'−',async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',day).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
     on(plus,'+',add(c.unit_price??1));
    }
    return row;
