@@ -3,7 +3,7 @@ import { button, card, el, empty, page, pageHead } from '../../design/ui.js';
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 
-// 메인 홈에 고정할 글과 기능 카드를 켜고 끈다. 고정한 글은 home_post_pins, 기능은 home_pins(hojin-apps).
+// 메인 홈에 고정할 글과 기능 카드를 켜고 끈다. 고정한 글은 home.post_pins, 기능은 home.tile_pins(hojin-apps).
 export function mountHomeManager(client) {
   let disposed = false;
   // 공통 화면 틀 + 제목 줄 + 카드
@@ -47,8 +47,8 @@ export function mountHomeManager(client) {
       paint(toggle, item);
       toggle.disabled = true;
       const {error} = await (on
-        ? client.from(table).delete().eq(column, item.key)
-        : client.from(table).insert({[column]: item.key}));
+        ? client.schema('home').from(table).delete().eq(column, item.key)
+        : client.schema('home').from(table).insert({[column]: item.key}));
       if (disposed) return;
       toggle.disabled = false;
       if (error) {
@@ -60,7 +60,7 @@ export function mountHomeManager(client) {
       }
     }
     return {box, async load(source) {
-      const [next, {data, error}] = await Promise.all([source, client.from(table).select(column)]);
+      const [next, {data, error}] = await Promise.all([source, client.schema('home').from(table).select(column)]);
       if (disposed) return;
       if (error) throw error;
       for (const row of data) pinned.add(row[column]);
@@ -70,8 +70,8 @@ export function mountHomeManager(client) {
     }};
   }
 
-  const posts = pinList('글', {table:'home_post_pins', column:'slug', pinnedText:'글을 홈 맨 위에 고정했어요.'});
-  const tiles = pinList('기능 카드', {table:'home_pins', column:'tile_key', pinnedText:'기능 카드를 맨 앞에 고정했어요.'});
+  const posts = pinList('글', {table:'post_pins', column:'slug', pinnedText:'글을 홈 맨 위에 고정했어요.'});
+  const tiles = pinList('기능 카드', {table:'tile_pins', column:'tile_key', pinnedText:'기능 카드를 맨 앞에 고정했어요.'});
   root.append(posts.box, tiles.box);
 
   async function publicPosts() {

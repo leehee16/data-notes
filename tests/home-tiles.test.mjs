@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { homeTiles, pinnedTiles } from '../admin/home-tiles.js';
 
-test('tile keys fit the home_pins check and are unique', () => {
+test('tile keys fit the home.tile_pins check and are unique', () => {
   const keys = homeTiles.map(t => t.key);
   assert.equal(new Set(keys).size, keys.length);
   for (const key of keys) assert.match(key, /^[a-z][a-z-]{0,39}$/);
