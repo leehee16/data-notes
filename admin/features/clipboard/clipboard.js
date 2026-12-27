@@ -31,11 +31,11 @@ const dashboardPageSize = 20;
 const screenLimit = 500;
 const archiveColumns = 'id,clipboard_item_id,content,created_at,archived_at,source,browser,os,kind,file_path,file_type,file_size';
 const maxSize = 32 * 1024;
-const table = 'clipboard_items';
+const table = 'items';
 const itemColumns = 'id,content,created_at,source,browser,os,updated_at,deleted_at,file_path,file_type,file_size';
 // 휴지통 항목은 옮긴 지 30일 뒤 DB 정리 작업이 지움
 const trashDays = 30;
-const archiveTable = 'clipboard_archive';
+const archiveTable = 'archive';
 const sourceLabels = {
   desktop_web: 'PC 브라우저',
   mobile_web: '모바일 브라우저',
@@ -357,13 +357,13 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       }
     }
     const trashedUpdate = (row, trashed) => signal => {
-      let query = client.from(table).update({deleted_at:trashed ? new Date().toISOString() : null})
+      let query = client.schema('clipboard').from(table).update({deleted_at:trashed ? new Date().toISOString() : null})
         .eq('user_id', owner).eq('id', row.id);
       query = trashed ? query.is('deleted_at', null) : query.not('deleted_at', 'is', null);
       return query.select('id').abortSignal(signal);
     };
     const archiveMove = (row, trashed) => signal =>
-      client.rpc('clipboard_archive_set_trashed', {p_archive_id:row.id, p_trashed:trashed}).abortSignal(signal);
+      client.schema('clipboard').rpc('archive_set_trashed', {p_archive_id:row.id, p_trashed:trashed}).abortSignal(signal);
 
     function fileButton(row, label, save) {
       return button(label, {onClick:async () => {
@@ -396,7 +396,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         // 밀어서 옮길 때와 같은 길로 보낸다(5초 되돌리기, 그 뒤 저장).
         const trash = toTrash(() => { box.close(); queueMove(row, 'trash'); });
         const keep = button(row.archived ? '보관됨' : '보관', {onClick:() => void run(
-          signal => client.rpc('archive_clipboard_item', {item_id:row.id}).abortSignal(signal), '보관했어요.', '보관하지 못했어요. 다시 눌러 주세요.')});
+          signal => client.schema('clipboard').rpc('archive_item', {item_id:row.id}).abortSignal(signal), '보관했어요.', '보관하지 못했어요. 다시 눌러 주세요.')});
         keep.disabled = Boolean(row.archived);
         box.foot.replaceChildren(trash, ...copies, keep, button('취소', {onClick:box.requestClose}), button('저장', {primary:true, submit:true}));
       }
@@ -409,7 +409,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
       if (bytes.encode(value).length > maxSize) { notice.bad('한 번에 32KB까지 저장할 수 있어요.'); return; }
       // 원문을 건드리지 않았으면 줄바꿈까지 저장된 그대로 보냄 (textarea는 CRLF를 LF로 바꿈)
       const kept = value === row.content.replace(/\r\n?/g, '\n') ? row.content : value;
-      void run(signal => client.rpc('save_clipboard_item', {
+      void run(signal => client.schema('clipboard').rpc('save_item', {
         p_item_id:row.id, p_title:titleInput.value.trim(), p_category:categoryPick.value || null,
         p_content:kept, p_updated_at:row.updated_at,
       }).abortSignal(signal), '저장했어요.', '저장하지 못했어요. 다시 눌러 주세요.');
@@ -446,7 +446,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     return feedback;
   }
   async function archive(row) {
-    const {data, error} = await client.rpc('archive_clipboard_item', {item_id:row.id});
+    const {data, error} = await client.schema('clipboard').rpc('archive_item', {item_id:row.id});
     if (error || data !== true) throw error || new Error('Item unavailable');
   }
   // 밀어서 보관(왼쪽)·휴지통(오른쪽). 5초 동안 되돌리기를 띄우고, 그 뒤에 실제로 저장함.
@@ -460,7 +460,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         await archive(move.row);
         move.row.archived = true;
       } else {
-        const {data, error} = await client.from(table).update({deleted_at:new Date().toISOString()})
+        const {data, error} = await client.schema('clipboard').from(table).update({deleted_at:new Date().toISOString()})
           .eq('user_id', owner).eq('id', move.row.id).is('deleted_at', null).select('id');
         if (error) throw error;
         if (!data?.length) throw new Error('Item changed');
@@ -645,7 +645,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     const rows = [];
     while (rows.length < max) {
       const size = Math.min(101, max - rows.length);
-      const {data, error} = await client.rpc(fn, {...args, p_offset:rows.length, p_limit:size}).abortSignal(signal);
+      const {data, error} = await client.schema('clipboard').rpc(fn, {...args, p_offset:rows.length, p_limit:size}).abortSignal(signal);
       if (error) throw error;
       rows.push(...(data ?? []).map(row => row.item));
       if ((data ?? []).length < size) break;
@@ -666,8 +666,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     }
     const lists = await Promise.all(words.map(async (word, index) => {
       const hits = await (view === 'archive-trash'
-        ? readChunks('clipboard_archive_trash_page', {p_term:word}, max, signal)
-        : readChunks('search_clipboard_items', {p_view:view, p_term:word}, max, signal));
+        ? readChunks('archive_trash_page', {p_term:word}, max, signal)
+        : readChunks('search_items', {p_view:view, p_term:word}, max, signal));
       return [...hits, ...listed.filter(row => keys[index].includes(insights.get(itemId(row))?.category))];
     }));
     return rowsInAll(lists, view === 'archive' ? 'archived_at' : view === 'all' ? 'created_at' : 'deleted_at');
@@ -675,10 +675,10 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   async function readRows(view, search, signal) {
     const max = quick ? screenLimit : dashboardPageSize;
     if (search) return searchRows(view, search, signal);
-    if (view === 'archive-trash') return readChunks('clipboard_archive_trash_page', {p_term:''}, max, signal);
+    if (view === 'archive-trash') return readChunks('archive_trash_page', {p_term:''}, max, signal);
     const archived = view === 'archive';
     const orderColumn = archived ? 'archived_at' : view === 'trash' ? 'deleted_at' : 'created_at';
-    let query = client.from(archived ? archiveTable : table).select(archived ? archiveColumns : itemColumns)
+    let query = client.schema('clipboard').from(archived ? archiveTable : table).select(archived ? archiveColumns : itemColumns)
       .eq('user_id', owner).order(orderColumn, {ascending:false}).order('id', {ascending:false});
     query = view === 'trash' ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
     const {data, error} = await query.range(0, max - 1).abortSignal(signal);
@@ -718,7 +718,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
         if (view === 'all' && rows.length) {
           const kept = new Set();
           for (let i = 0; i < rows.length; i += 150) {
-            const {data, error} = await client.rpc('clipboard_archive_states', {
+            const {data, error} = await client.schema('clipboard').rpc('archive_states', {
               source_ids:rows.slice(i, i + 150).map(row => row.id), archive_ids:[],
             }).abortSignal(controller.signal);
             if (error) break;
@@ -760,7 +760,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     notice.busy('저장 중…');
     write = new AbortController();
     try {
-      const {error} = await client.from(table).insert({content, ...browserDetails()}).abortSignal(write.signal);
+      const {error} = await client.schema('clipboard').from(table).insert({content, ...browserDetails()}).abortSignal(write.signal);
       if (error) throw error;
       if (!disposed) {
         // 저장하는 동안 이어 붙인 글이 있으면 보낸 부분만 지우고 새로 넣은 글만 남긴다.

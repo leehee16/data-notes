@@ -1,4 +1,4 @@
-// 클립보드의 이미지·파일. 파일은 비공개 버킷에, 목록은 clipboard_items에 둔다(content는 파일 이름).
+// 클립보드의 이미지·파일. 파일은 비공개 버킷에, 목록은 clipboard.items에 둔다(content는 파일 이름).
 export const fileBucket = 'clipboard-files';
 export const maxFileSize = 50 * 1024 * 1024;
 
@@ -37,7 +37,7 @@ export async function uploadFile(client, owner, file, details, signal) {
   const path = `${owner}/${crypto.randomUUID()}${extension ? '.' + extension : ''}`;
   const uploaded = await client.storage.from(fileBucket).upload(path, file, {contentType:type});
   if (uploaded.error) throw uploaded.error;
-  const {error} = await client.from('clipboard_items')
+  const {error} = await client.schema('clipboard').from('items')
     .insert({content:name, file_path:path, file_type:type, file_size:file.size, ...details}).abortSignal(signal);
   if (error) throw error;
 }

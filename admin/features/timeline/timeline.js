@@ -139,21 +139,21 @@ export function mountTimeline(client) {
     const lo = startOf(f), hi = startOf(t);
     const check = r => { if (r.error) throw r.error; return r.data ?? []; };
     const [items, archived, drafts, entries] = await Promise.all([
-      client.from('clipboard_items').select('id,content,created_at,deleted_at').is('deleted_at', null)
+      client.schema('clipboard').from('items').select('id,content,created_at,deleted_at').is('deleted_at', null)
         .gte('created_at', lo).lt('created_at', hi).order('created_at').limit(1000).abortSignal(signal).then(check),
-      client.from('clipboard_archive').select('id,clipboard_item_id,content,created_at')
+      client.schema('clipboard').from('archive').select('id,clipboard_item_id,content,created_at')
         .gte('created_at', lo).lt('created_at', hi).order('created_at').limit(1000).abortSignal(signal).then(check),
-      client.from('blog_drafts').select('id,title,category,created_at,trashed_at').is('trashed_at', null)
+      client.schema('blog').from('drafts').select('id,title,category,created_at,trashed_at').is('trashed_at', null)
         .gte('created_at', lo).lt('created_at', hi).limit(500).abortSignal(signal).then(check),
-      client.from('tracker_entries_v2').select('id,tracker_id,category_id,record_date,occurred_at')
+      client.schema('tracker').from('entries').select('id,tracker_id,category_id,record_date,occurred_at')
         .gte('record_date', f).lt('record_date', t).limit(2000).abortSignal(signal).then(check),
     ]);
-    trackers ??= await client.from('trackers').select('id,name').abortSignal(signal).then(check);
-    trackerItems ??= await client.from('tracker_categories').select('id,name').abortSignal(signal).then(check);
+    trackers ??= await client.schema('tracker').from('trackers').select('id,name').abortSignal(signal).then(check);
+    trackerItems ??= await client.schema('tracker').from('categories').select('id,name').abortSignal(signal).then(check);
     const ids = items.map(i => i.id);
     const insights = new Map();
     if (ids.length) {
-      const rows = await client.from('clipboard_item_insights').select('clipboard_item_id,title,summary,sensitivity')
+      const rows = await client.schema('clipboard').from('item_insights').select('clipboard_item_id,title,summary,sensitivity')
         .in('clipboard_item_id', ids).abortSignal(signal).then(check);
       for (const r of rows) insights.set(r.clipboard_item_id, r);
     }

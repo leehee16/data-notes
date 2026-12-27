@@ -22,9 +22,9 @@
 
 | 묶음 | 원본 | 읽는 길 |
 | --- | --- | --- |
-| 클립보드 | hojin-apps `clipboard_items`(휴지통 제외), `clipboard_archive` | 브라우저, 소유자 RLS |
-| 기록 잔디 | hojin-apps `tracker_entries_v2` | 브라우저, 소유자 RLS |
-| 글 | hojin-apps `blog_drafts`(휴지통 제외)의 만든 때 | 브라우저, 소유자 RLS |
+| 클립보드 | hojin-apps `clipboard.items`(휴지통 제외), `clipboard.archive` | 브라우저, 소유자 RLS |
+| 기록 잔디 | hojin-apps `tracker.entries` | 브라우저, 소유자 RLS |
+| 글 | hojin-apps `blog.drafts`(휴지통 제외)의 만든 때 | 브라우저, 소유자 RLS |
 | 주문·결제 | hojin-dw 결제 표: `purchase_members`의 대표 주문 하나가 구매 한 건, 금액과 결제수단은 `payment_events`, 환불은 돌아온 날의 따로 사건. 결제 표에 아직 없는 Gmail 거래 메일(`mail_triage`)은 같은 결제의 메일을 하나로 묶어 '거래'로 | 엣지 함수 `timeline-events` |
 | 배송 | hojin-dw `order_events`. 같은 구매의 같은 날 같은 사건은 하나 | 엣지 함수 |
 | 생활 기록 | hojin-dw `timeline_silver.facts` | 엣지 함수 |

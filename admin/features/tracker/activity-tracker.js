@@ -71,7 +71,7 @@ export function mountActivityTracker(client,initialTracker){
   none.textContent=!busy&&!tracks.length?'아직 트래커가 없어요.':'';
  }
  async function refreshTrackers(signal){
-  tracks=check(await client.from('trackers').select('id,name,parent_tracker_id,description').order('name').order('id').abortSignal(signal));
+  tracks=check(await client.schema('tracker').from('trackers').select('id,name,parent_tracker_id,description').order('name').order('id').abortSignal(signal));
   if(disposed)return;
   const roots=tracks.filter(t=>!t.parent_tracker_id);
   if(!tracks.some(t=>t.id===selected))selected=(roots.find(t=>t.id===initialTracker)??roots[0])?.id??'';
@@ -82,7 +82,7 @@ export function mountActivityTracker(client,initialTracker){
 
  async function settings(signal){
   if(!selected){manage.replaceChildren();return;}
-  categories=check(await client.from('tracker_categories').select('id,name,parent_category_id,archived_at').eq('tracker_id',selected).order('name').abortSignal(signal));
+  categories=check(await client.schema('tracker').from('categories').select('id,name,parent_category_id,archived_at').eq('tracker_id',selected).order('name').abortSignal(signal));
   fill(filter,categoryChoices('전체 카테고리',categories));
   fill(entryCategory,categoryChoices('분류 없음'));
   drawManage();
@@ -114,8 +114,8 @@ export function mountActivityTracker(client,initialTracker){
  function editTracker(track){
   const name=input(track?.name),description=input(track?.description??'',500);
   openForm(track?'트래커 고치기':'트래커 추가',track?[['이름',name],['설명',description]]:[['이름',name]],async signal=>{
-   if(track)check(await client.from('trackers').update({name:name.value.trim(),description:description.value.trim()}).eq('id',track.id).select('id').single().abortSignal(signal));
-   else{selected=check(await client.from('trackers').insert({name:name.value.trim()}).select('id').single().abortSignal(signal)).id;filter.value='';}
+   if(track)check(await client.schema('tracker').from('trackers').update({name:name.value.trim(),description:description.value.trim()}).eq('id',track.id).select('id').single().abortSignal(signal));
+   else{selected=check(await client.schema('tracker').from('trackers').insert({name:name.value.trim()}).select('id').single().abortSignal(signal)).id;filter.value='';}
    await refreshTrackers(signal);await reload(signal);
   },track?'저장했어요.':'트래커를 추가했어요.');
  }
@@ -126,26 +126,26 @@ export function mountActivityTracker(client,initialTracker){
   const parent=pick([['','상위 없음'],...parents],{value:category?.parent_category_id??''}),archived=checkbox('보관함으로 옮기기',Boolean(category?.archived_at));
   openForm(category?'카테고리 고치기':'카테고리 추가',[['이름',name],...(hasChildren?[]:[['상위 카테고리',parent]]),...(category?[archived.box]:[])],async signal=>{
    const values={name:name.value.trim(),parent_category_id:hasChildren?null:parent.value||null};
-   if(category)check(await client.from('tracker_categories').update({...values,archived_at:archived.node.checked?(category.archived_at??new Date().toISOString()):null}).eq('id',category.id).select('id').single().abortSignal(signal));
-   else check(await client.from('tracker_categories').insert({tracker_id:selected,...values}).abortSignal(signal));
+   if(category)check(await client.schema('tracker').from('categories').update({...values,archived_at:archived.node.checked?(category.archived_at??new Date().toISOString()):null}).eq('id',category.id).select('id').single().abortSignal(signal));
+   else check(await client.schema('tracker').from('categories').insert({tracker_id:selected,...values}).abortSignal(signal));
    await reload(signal);
   });
  }
  // 기록은 휴지통이 없어 되살릴 수 없으므로 먼저 묻는다.
  async function removeEntry(record,text){
   if(!await ask(`${date.value} ${text} 기록을 지울까요?`,'지우기')||disposed)return;
-  void run(async signal=>{check(await client.from('tracker_entries').delete().eq('id',record.id).select('id').single().abortSignal(signal));await refreshEntries(signal);},'기록을 지웠어요.');
+  void run(async signal=>{check(await client.schema('tracker').from('entries').delete().eq('id',record.id).select('id').single().abortSignal(signal));await refreshEntries(signal);},'기록을 지웠어요.');
  }
 
  function entriesQuery(signal){
-  let q=client.from('tracker_entries_v2').select('id,created_at,category_id').eq('tracker_id',selected).eq('record_date',date.value);
+  let q=client.schema('tracker').from('entries').select('id,created_at,category_id').eq('tracker_id',selected).eq('record_date',date.value);
   if(filter.value)q=q.in('category_id',[filter.value,...categories.filter(c=>c.parent_category_id===filter.value).map(c=>c.id)]);
   return q.order('created_at').order('id').limit(30).abortSignal(signal);
  }
  async function refreshEntries(signal){
   if(!selected){grid.replaceChildren();details.replaceChildren();return;}
   const [g,rows]=await Promise.all([
-   client.rpc('tracker_v2_day_counts',{p_tracker_id:selected,p_category_id:filter.value||null,p_from:days[0],p_to:todayDate}).abortSignal(signal),
+   client.schema('tracker').rpc('day_counts',{p_tracker_id:selected,p_category_id:filter.value||null,p_from:days[0],p_to:todayDate}).abortSignal(signal),
    entriesQuery(signal),
   ]);
   if(disposed)return;
@@ -191,7 +191,7 @@ export function mountActivityTracker(client,initialTracker){
   event.preventDefault();
   if(!selected||!date.reportValidity())return;
   void run(async signal=>{
-   check(await client.from('tracker_entries').insert({tracker_id:selected,category_id:entryCategory.value||null,record_date:date.value}).abortSignal(signal));await refreshEntries(signal);
+   check(await client.schema('tracker').from('entries').insert({tracker_id:selected,category_id:entryCategory.value||null,record_date:date.value}).abortSignal(signal));await refreshEntries(signal);
   },'기록을 추가했어요.');
  };
  void run(async signal=>{await refreshTrackers(signal);await reload(signal);});

@@ -45,7 +45,11 @@ function readLinks(sql) {
       const column = /^add column (?:if not exists )?(\w+)/i.exec(line);
       if (column) add(changed[1], column[1], line);
     }
-  return {links, keys};
+  // blog 스키마로 옮기며 바뀐 이름. 외래 키 이름은 그대로다
+  const now = new Map([...[...plain.matchAll(/alter (?:table|view) blog\.(\w+) rename to (\w+)/gi)].map(([, old, name]) => [old, name]),
+    ...[...plain.matchAll(/create view blog\.(\w+) [^;]*? from public\.(\w+)/gi)].map(([, name, old]) => [old, name])]);
+  const named = table => now.get(table) ?? table;
+  return {links:links.map(link => ({...link, table:named(link.table), to:named(link.to)})), keys:new Map([...keys].map(([table, key]) => [named(table), key]))};
 }
 // from에서 to로 가는 길: 바로 잇는 외래 키, 그리고 기본 키 안에 두 표의 외래 키가 다 든 연결 표
 function ways({links, keys}, from, to) {
@@ -90,18 +94,18 @@ const schema = readLinks(migrations);
 
 test('글 관리의 요청마다 표를 잇는 길이 하나씩이다', () => {
   const all = readdirSync(new URL(folder, root)).filter(name => name.endsWith('.js')).flatMap(name => requests(folder + name));
-  for (const table of ['blog_drafts', 'blog_draft_paragraphs', 'blog_comments', 'blog_post_groups'])
+  for (const table of ['drafts', 'draft_paragraphs', 'comments', 'post_groups'])
     assert.ok(all.some(one => one.table === table && one.select.includes('(')), table + ' 요청을 읽지 못했어요');
   assert.deepEqual(all.flatMap(({table, select, where}) => check(schema, table, select, where)), []);
 });
 
 test('공개한 글의 요청도 표를 잇는 길이 하나씩이다', () => {
-  const [, select] = /select:'([^']*blog_writers\([^']*)'/.exec(read('lib/posts.js'));
-  assert.deepEqual(check(schema, 'blog_publications', select, 'lib/posts.js'), []);
+  const [, select] = /select:'([^']*writers\([^']*)'/.exec(read('lib/posts.js'));
+  assert.deepEqual(check(schema, 'publications', select, 'lib/posts.js'), []);
 });
 
 test('연결 표가 생기면 이름을 안 적은 요청을 잡아낸다', () => {
-  const found = check(schema, 'blog_drafts', 'id,blog_writers(name)', '예');
+  const found = check(schema, 'drafts', 'id,writers(name)', '예');
   assert.equal(found.length, 1);
-  assert.match(found[0], /blog_drafts_writer_fkey, blog_post_group_decisions/);
+  assert.match(found[0], /blog_drafts_writer_fkey, post_group_decisions/);
 });

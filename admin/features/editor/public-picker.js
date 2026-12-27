@@ -3,11 +3,11 @@ import { button, el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { countNotes, notesLine, publicLabel, publicState, saveLabel, shows } from './public-logic.js';
 
-const columns = 'id,title,revision,cover_image_id,blog_draft_paragraphs(position,content,blog_comments(id)),blog_publications(comments_public)';
+const columns = 'id,title,revision,cover_image_id,draft_paragraphs(position,content,comments(id)),publications(comments_public)';
 
-// 공개 상태와 '바뀜'. 목록과 읽기 화면이 같이 쓴다. post: {id, title, blog_publications, changed}, onChanged(): '바뀜'을 눌렀을 때
+// 공개 상태와 '바뀜'. 목록과 읽기 화면이 같이 쓴다. post: {id, title, publications, changed}, onChanged(): '바뀜'을 눌렀을 때
 export function publicStatus(post, onChanged) {
-  const live = post.blog_publications, name = publicLabel(live);
+  const live = post.publications, name = publicLabel(live);
   const state = el(live ? 'a' : 'span', name, 'draft-row-public');
   if (!live) return [state];
   // 공개한 글은 누르면 방문자가 보는 글이 새 창에 열린다.
@@ -24,7 +24,7 @@ export function publicStatus(post, onChanged) {
 }
 // 공개한 뒤에 바뀐 글의 번호들. id를 주면 그 글만 본다. 못 읽으면 null
 export async function changedPosts(client, id) {
-  const query = client.rpc('blog_changed_publications');
+  const query = client.schema('blog').rpc('changed_publications');
   const {data, error} = await (id ? query.eq('draft_id', id) : query);
   return error ? null : new Set(data.map(row => row.draft_id));
 }
@@ -76,7 +76,7 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
     const token = ++request;
     notice.busy('불러오는 중…');
     const [{data, error}, found] = await Promise.all([
-      client.from('blog_drafts').select(columns).eq('author_id', owner).eq('id', row.id).is('trashed_at', null).maybeSingle(),
+      client.schema('blog').from('drafts').select(columns).eq('author_id', owner).eq('id', row.id).is('trashed_at', null).maybeSingle(),
       changedPosts(client, row.id)]);
     if (disposed || token !== request) return;
     if (error || !data || !found) { notice.bad('글을 불러오지 못했어요. 새로고침을 눌러 주세요.'); return; }
@@ -85,8 +85,8 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
     changed = found.has(data.id);
     drawCard(data);
     group.setAttribute('aria-label', data.title + ' 공개');
-    lines.get('post_and_comments').textContent = notesLine(countNotes(data.blog_draft_paragraphs));
-    const now = publicState(data.blog_publications);
+    lines.get('post_and_comments').textContent = notesLine(countNotes(data.draft_paragraphs));
+    const now = publicState(data.publications);
     for (const input of inputs) input.checked = input.value === now;
     name();
     box.open(inputs.find(input => input.checked));
@@ -94,10 +94,10 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
   }
   async function save() {
     const show = picked();
-    if (show === publicState(draft.blog_publications) && !changed) { box.close(); return; }
+    if (show === publicState(draft.publications) && !changed) { box.close(); return; }
     box.setBusy(true);
     notice.busy('저장 중…');
-    const {error} = await client.rpc('blog_set_public', {p_draft:draft.id, p_revision:draft.revision, p_show:show});
+    const {error} = await client.schema('blog').rpc('set_public', {p_draft:draft.id, p_revision:draft.revision, p_show:show});
     if (disposed) return;
     box.setBusy(false);
     if (error?.code === 'PT409' || error?.code === 'PT404') { box.close(); onGone(draft.id); return; }

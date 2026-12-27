@@ -1,10 +1,10 @@
 // 글묶음: 시리즈와 프로젝트. '묶음' 탭의 목록, 글 하나를 묶음에 넣고 빼는 팝업, 새 묶음과 이름 고치기.
-// 표 blog_post_groups(묶음)와 blog_post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 blog_post_group_posts에서 읽는다.
+// 표 post_groups(묶음)와 post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
 import { button, el, field, icon, iconButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { groupPosts, kinds } from './group-logic.js';
 
-const columns = 'id,type,name,created_at,trashed_at,maker:blog_writers!blog_post_groups_writer_fkey(name)';
+const columns = 'id,type,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name)';
 const day = new Intl.DateTimeFormat('en-US', {timeZone:'Asia/Seoul', month:'2-digit', day:'2-digit'});
 
 // drafts(): 지금 읽어 둔 글. showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
@@ -34,7 +34,7 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     finally { busy = false; box?.setBusy(false); }
   }
   const must = ({data, error}) => { if (error) throw error; return data; };
-  const decide = list => list.length ? client.from('blog_post_group_decisions')
+  const decide = list => list.length ? client.schema('blog').from('post_group_decisions')
     .upsert(list.map(({id, included}) => ({group_id:id, draft_id:target.id, included, decided_at:new Date().toISOString()})), {onConflict:'group_id,draft_id,writer'}).then(must) : null;
 
   // ---- 글 하나를 묶음에 넣고 빼기
@@ -79,7 +79,7 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     if (!name) { notice.bad('묶음 이름을 적어 주세요.'); nameInput.focus(); return; }
     const type = types.querySelector('input:checked').value;
     const saved = await save(maker, async () => {
-      const {id} = must(await client.from('blog_post_groups').insert({type, name}).select('id').single());
+      const {id} = must(await client.schema('blog').from('post_groups').insert({type, name}).select('id').single());
       await decide([...list, {id, included:true}]);
     });
     if (saved) { maker.close(); notice.ok('묶음을 만들었어요.'); }
@@ -107,7 +107,7 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
   renamer.foot.append(button('취소', {onClick:renamer.requestClose}), button('저장', {primary:true, submit:true}));
   const menu = popup();
   menu.body.classList.add('draft-menu');
-  const update = (group, fields) => client.from('blog_post_groups').update(fields).eq('id', group.id).select('id').single().then(must);
+  const update = (group, fields) => client.schema('blog').from('post_groups').update(fields).eq('id', group.id).select('id').single().then(must);
   function openMenu(group) {
     const item = (text, shape, run) => {
       const node = button('', {onClick:() => { menu.close(); run(); }});
@@ -177,8 +177,8 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
 
   async function read() {
     const [found, inside] = await Promise.all([
-      client.from('blog_post_groups').select(columns).order('created_at', {ascending:false}).order('id').then(must),
-      client.from('blog_post_group_posts').select('group_id,draft_id').then(must)]);
+      client.schema('blog').from('post_groups').select(columns).order('created_at', {ascending:false}).order('id').then(must),
+      client.schema('blog').from('post_group_posts').select('group_id,draft_id').then(must)]);
     if (disposed) return;
     groups = found;
     links = inside;

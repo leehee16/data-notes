@@ -141,7 +141,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     notice.busy('저장 중…');
     const submittedTitle = editor.elements.title.value;
     try {
-      const drafts = client.from('blog_drafts');
+      const drafts = client.schema('blog').from('drafts');
       const query = row.revision
         ? drafts.update({...fields, revision: row.revision + 1}).eq('author_id', account).eq('id', row.id).eq('revision', row.revision)
         : drafts.insert({...fields, id: row.id});

@@ -31,7 +31,7 @@ export function applyRules(markdown, base, {edit = false} = {}) {
       state.tokens.splice(start, end - start + 1, one);
     }
   });
-  // ==글== → 형광펜. 안에 =와 `는 쓰지 않는다. 화면에 보이는 글자를 셈하는 comment-logic.js의 plain, DB의 blog_plain과 같은 규칙이다.
+  // ==글== → 형광펜. 안에 =와 `는 쓰지 않는다. 화면에 보이는 글자를 셈하는 comment-logic.js의 plain, DB의 blog.plain과 같은 규칙이다.
   const line = /==((?:[^=`\s]|[^=`\s][^=`\n]*[^=`\s]))==/y;
   markdown.inline.ruler.before('emphasis', 'key_line', (state, silent) => {
     line.lastIndex = state.pos;

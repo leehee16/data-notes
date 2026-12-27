@@ -10,9 +10,9 @@ test('공개 상태 이름', () => {
 
 const ask = '```ask 표본\n어떻게 생각하세요?\n```';
 const paragraphs = [
-  {position:2, content:ask, blog_comments:[{id:'b'}]},
-  {position:1, content:'첫 문단', blog_comments:[{id:'a'}, {id:'c'}]},
-  {position:null, content:'지운 문단', blog_comments:[{id:'z'}]}];
+  {position:2, content:ask, comments:[{id:'b'}]},
+  {position:1, content:'첫 문단', comments:[{id:'a'}, {id:'c'}]},
+  {position:null, content:'지운 문단', comments:[{id:'z'}]}];
 
 test('함께 보일 코멘트와 답을 센다. 지운 문단의 것은 빼고', () => {
   const count = countNotes(paragraphs);
@@ -38,8 +38,8 @@ test('공개한 글의 날짜는 한국 날짜다', () => {
 
 test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 붙인다', () => {
   const note = (comment_id, n, created_at, more = {}) => ({comment_id, n, quote:null, before_text:'', after_text:'', content:comment_id, created_at, ...more});
-  const row = {paragraphs:['<b>x</b> [링크][a] ![그림](https://i.test/x.png) [나쁨](javascript:alert(1))', ask, '[a]: https://e.test'], comments_public:true, blog_writers:{name:'Claude'},
-    blog_publication_comments:[note('늦은 답', 2, '2026-12-24T02:00:00Z', {writer:'claude', blog_writers:{name:'Claude'}}), note('답', 2, '2026-12-24T01:00:00Z', {writer:'hojin', blog_writers:{name:'호진'}}), note('코멘트', 1, '2026-12-24T01:00:00Z', {quote:'링크'})]};
+  const row = {paragraphs:['<b>x</b> [링크][a] ![그림](https://i.test/x.png) [나쁨](javascript:alert(1))', ask, '[a]: https://e.test'], comments_public:true, writers:{name:'Claude'},
+    publication_comments:[note('늦은 답', 2, '2026-12-24T02:00:00Z', {writer:'claude', writers:{name:'Claude'}}), note('답', 2, '2026-12-24T01:00:00Z', {writer:'hojin', writers:{name:'호진'}}), note('코멘트', 1, '2026-12-24T01:00:00Z', {quote:'링크'})]};
   const body = publishedBody(row);
   assert.equal(body.writer, 'Claude');
   assert.equal(body.withNotes, true);
@@ -51,7 +51,7 @@ test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 �
   assert.deepEqual(body.paragraphs[1].notes.map(n => n.writer), ['호진', 'Claude']);
   assert.deepEqual(body.paragraphs[1].notes.map(n => n.agent), [false, true]);
   assert.deepEqual(body.paragraphs[0].notes.map(n => n.quote), ['링크']);
-  assert.equal(publishedBody({...row, comments_public:false, blog_publication_comments:[]}).withNotes, false);
+  assert.equal(publishedBody({...row, comments_public:false, publication_comments:[]}).withNotes, false);
 });
 
 test('홈 카드의 그림: 처음 나오는 그래프나 이어진 구조 그림 하나', () => {
