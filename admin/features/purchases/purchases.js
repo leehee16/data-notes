@@ -6,7 +6,7 @@ import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
-import {DURABLE, KINDS, PLATFORM_LABEL, SAME, byOrder, canSplit, changeRows, connect, hasParcel, isGoods, kindText, otherProducts, ownedCount, pages, pieces, place, sections, setKind, setReceived} from './purchases-model.js';
+import {CATEGORIES, DURABLE, KINDS, PLATFORM_LABEL, SAME, byOrder, canSplit, categoryText, changeRows, connect, hasParcel, isGoods, kindText, otherProducts, ownedCount, pages, pickedBy, pieces, place, sections, setCategory, setKind, setReceived} from './purchases-model.js';
 
 const PAGE = 20;  // 정해진 것 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
@@ -134,6 +134,13 @@ export function mountPurchases({client, label}) {
     save(`${kindText(kind)}로 정했어요`, [{product:product.id, kind}]);
     redraw();
   }
+  function chooseCategory(product, category) {
+    sheet.close();
+    const next = product.input_category === category ? null : category;
+    setCategory(product, next);
+    save(next ? `${categoryText(category)}에 넣었어요` : '처음 카테고리로 돌렸어요', [{product:product.id, category:next}]);
+    redraw();
+  }
   // 비우고 저장하면 규칙이 만든 처음 이름으로 돌아간다
   function rename(product, typed) {
     const name = typed.trim() || null;
@@ -212,6 +219,12 @@ export function mountPurchases({client, label}) {
     node.setAttribute('aria-pressed', String(received));
     return node;
   }
+  function categoryLink(product, mark, line, otherwise) {
+    const node = press(categoryText(product.category) || otherwise, 'buy-link', mark, () => open({view:'category', line:line.id}));
+    const name = pickedBy(product);
+    if (name) node.append(el('span', name, 'buy-by'));
+    return node;
+  }
   function row(line) {
     const node = el('div', null, 'buy-row'), ordered = nameOf(line), {product} = line;
     const main = el('div', null, 'buy-main'), shownName = line.recognized && product ? product.name : ordered;
@@ -221,6 +234,7 @@ export function mountPurchases({client, label}) {
     const links = el('div', null, 'buy-links'), durable = product.kind === DURABLE, todo = kept.todo.has(line.id);
     main.append(press(product.name, 'buy-link buy-name', 'product ' + line.id, () => open({view:'product', line:line.id})));
     if (ordered !== product.name) main.append(el('span', ordered, 'buy-ordered'));
+    if (isGoods(product)) links.append(categoryLink(product, 'category ' + line.id, line, '카테고리'));
     if (!todo) links.append(press(kindText(product.kind), 'buy-link', 'kind ' + line.id, () => open({view:'product', line:line.id})));
     if (durable) links.append(press(`물건 ${pieces(line).toLocaleString('ko-KR')}개`, 'buy-link', 'count ' + line.id, () => open({view:'things', line:line.id})));
     if (hasParcel(line)) links.prepend(parcel(line, product.name));
@@ -316,6 +330,7 @@ export function mountPurchases({client, label}) {
       const {product} = line, members = product.lines.filter(x => x.recognized);
       return {title:product.name, nodes:[
         fact('이름', press('바꾸기', 'buy-link', 'rename', () => open({view:'name', line:line.id, typed:product.name}))),
+        ...isGoods(product) ? [fact('카테고리', categoryLink(product, 'category', line, '고르기'))] : [],
         kinds(product, 'pick', product.name),
         ...members.map(x => entry(nameOf(x), whenWhere(x), members.length > 1 && canSplit(x) && press('나누기', 'buy-link', 'split ' + x.id, () => void split(x)))),
         press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
@@ -329,6 +344,16 @@ export function mountPurchases({client, label}) {
       input.addEventListener('input', () => { shown.typed = input.value; });
       return {title:'이름 바꾸기', nodes:[input, ...[...new Set(product.lines.filter(x => x.recognized).map(nameOf))].map(name => el('p', name, 'buy-ordered'))],
         foot:[button('취소', {onClick:() => sheet.close()}), button('저장', {primary:true, submit:true})]};
+    },
+    category(line) {
+      const node = el('div', null, 'buy-categories'), {product} = line;
+      node.append(...CATEGORIES.map(([category, text]) => {
+        const one = press(text, 'button buy-kind', 'category ' + category, () => chooseCategory(product, category));
+        one.setAttribute('aria-pressed', String(product.category === category));
+        if (product.base_by && product.base_category === category) one.append(el('span', product.base_by, 'buy-by'));
+        return one;
+      }));
+      return {title:'카테고리', nodes:[node]};
     },
     log() {
       const {changes, more} = shown, nodes = [];

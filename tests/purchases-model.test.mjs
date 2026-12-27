@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canSplit, changeRows, connect, hasParcel, otherProducts, ownedCount, pages, place, sections, setKind, setReceived} from '../admin/features/purchases/purchases-model.js';
+import {canSplit, changeRows, connect, hasParcel, otherProducts, ownedCount, pages, pickedBy, place, sections, setCategory, setKind, setReceived} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -54,12 +54,24 @@ test('쪽은 주문을 가르지 않는다', () => {
   assert.deepEqual(pages([], 3), []);
 });
 
+test('직접 고른 카테고리가 먼저이고, 지우면 에이전트의 것이나 임시 값으로 돌아간다', () => {
+  const cup = {base_category:'household', base_by:'어떤 에이전트', input_category:null, category:'household'};
+  assert.equal(pickedBy(cup), '어떤 에이전트');
+  setCategory(cup, 'kitchen');
+  assert.deepEqual([cup.category, cup.base_category, pickedBy(cup)], ['kitchen', 'household', null]);
+  setCategory(cup, 'household'); // 에이전트와 같은 것도 직접 고른 것이다
+  assert.deepEqual([cup.category, pickedBy(cup)], ['household', null]);
+  setCategory(cup, null);
+  assert.deepEqual([cup.category, pickedBy(cup)], ['household', '어떤 에이전트']);
+  assert.equal(pickedBy({category:'household', input_category:null, base_by:null}), null);
+});
+
 test('바꾼 기록은 화면의 말로 보이고, 한 번에 끈 주문은 한 줄이다', () => {
   const at = '2026-12-27T01:00:00Z', off = {at, field:'recognized', before:'true', after:'false'};
   const rows = changeRows([{...off, name:'컵'}, {...off, name:'식빵'}, {at, name:'책상', field:'name', before:'원목 책상 1200', after:'책상'},
-    {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}]);
+    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}]);
   assert.deepEqual(rows.map(r => [r.name, r.count, r.label, r.before, r.after]), [
-    ['컵', 2, '인식', '켬', '끔'], ['책상', 1, '이름', '원목 책상 1200', '책상'], ['등록했던 물건', 1, '남은 것', '', '3개'],
+    ['컵', 2, '인식', '켬', '끔'], ['책상', 1, '이름', '원목 책상 1200', '책상'], ['책상', 1, '카테고리', '', '가구·인테리어'], ['등록했던 물건', 1, '남은 것', '', '3개'],
     ['컵', 1, '구분', '소모품', '처음 값'], ['컵', 1, '묶음', '', '같은 프로덕트 · 머그컵'],
   ]);
 });

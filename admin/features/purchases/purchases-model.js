@@ -1,10 +1,17 @@
-// 구매 화면의 계산. 산 상품 한 줄에서 인식(줄마다), 구분(프로덕트마다), 받음(상자마다), 소유(물건마다)를 답한다.
+// 구매 화면의 계산. 산 상품 한 줄에서 인식(줄마다), 구분과 카테고리(프로덕트마다), 받음(상자마다), 소유(물건마다)를 답한다.
 import {matchesWords, searchWords} from '../../search.js';
 
 // DB에 적는 값과 화면의 말
 export const DURABLE = 'durable', SAME = 'same';
 export const KINDS = [[DURABLE, '내구재'], ['consumable', '소모품'], ['service', '서비스']];
 export const kindText = kind => KINDS.find(([value]) => value === kind)?.[1] ?? '';
+export const CATEGORIES = [
+  ['appliance', '가전'], ['electronics', '전자기기'], ['computer', '컴퓨터·주변기기'], ['kitchen', '주방'], ['furniture', '가구·인테리어'], ['tool', '공구'],
+  ['household', '생활용품'], ['cleaning', '청소·세탁'], ['bathroom', '욕실·위생'], ['stationery', '문구·사무'], ['food', '식품'], ['health', '건강·의약'],
+  ['beauty', '뷰티'], ['clothing', '의류'], ['accessory', '신발·가방·잡화'], ['book', '도서·음반'], ['hobby', '취미·운동'], ['vehicle', '자동차·오토바이'],
+  ['pet', '반려동물'], ['tobacco', '담배'],
+];
+export const categoryText = category => CATEGORIES.find(([value]) => value === category)?.[1] ?? '';
 export const PLATFORM_LABEL = new Map([
   ['coupang', '쿠팡'], ['naverpay', '네이버페이'], ['aladin', '알라딘'], ['taobao', '타오바오'], ['aliexpress', '알리익스프레스'], ['ssg', 'SSG'],
   ['applestore', 'Apple Store'], ['apple', 'App Store'], ['cafe24', '카페24'], ['shopify', 'Shopify'], ['cgv', 'CGV'], ['fastcampus', '패스트캠퍼스'],
@@ -23,7 +30,7 @@ export function connect({products, lines, things}) {
   return {lines:all, lineById, productById};
 }
 
-// 내구재, 소모품, 아직 구분이 없는 것. 서비스는 받거나 가질 것이 없다
+// 내구재, 소모품, 아직 구분이 없는 것. 서비스는 받거나 가질 것이 없고 카테고리도 없다
 export const isGoods = product => product.kind !== 'service';
 export const isOpen = line => line.recognized && !line.product?.kind;
 export const pieces = line => (line.quantity ?? 1) * (line.item_count ?? 1);
@@ -96,10 +103,18 @@ export function otherProducts(data, product, typed) {
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 }
 
+// 카테고리는 직접 고른 것(input_category)이 먼저이고, 없으면 바탕의 것(base_category). 고른 것을 한 번 더 누르면 바탕으로 돌아간다.
+// 바탕은 에이전트가 고른 것이고, 아직 고르지 않았으면 임시 값이다. 화면에는 고른 에이전트의 이름(base_by)만 붙고 임시 값에는 이름이 없다
+export const pickedBy = product => product.category && !product.input_category ? product.base_by ?? null : null;
+export function setCategory(product, category) {
+  product.input_category = category;
+  product.category = category ?? product.base_category;
+}
+
 // ── 바꾼 기록 ──
 const onOff = value => value === 'true' ? '켬' : '끔';
 const FIELDS = {
-  name:['이름', value => value], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff],
+  name:['이름', value => value], category:['카테고리', categoryText], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff],
   item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
   parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
 };
