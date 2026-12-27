@@ -4,9 +4,9 @@ import { button, el, field, icon, iconButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { groupCard, postCard } from '../../design/glass-card.js';
 import { groupPosts } from './group-logic.js';
+import { cardOf } from './post-summary.js';
 
 const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name)';
-const cardOf = ({id, cover_image_id, summary, writers}) => ({id, image:cover_image_id, summary, writer:writers?.name});
 
 // drafts(): 지금 읽어 둔 글. showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
 export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onChange, shapes}) {

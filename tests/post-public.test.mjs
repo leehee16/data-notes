@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countNotes, notesLine, publicLabel, publicState, saveLabel } from '../admin/features/editor/public-logic.js';
 import { publishedBody, publishedPost } from '../lib/published.js';
-import { summaryOf } from '../admin/features/editor/post-summary.js';
+import { cardOf, summaryOf } from '../admin/features/editor/post-summary.js';
+import { cardDay } from '../app/design/card-day.js';
 
 test('공개 상태 이름', () => {
   assert.deepEqual([null, {comments_public:false}, {comments_public:true}].map(publicState), ['private', 'post', 'post_and_comments']);
@@ -65,4 +66,10 @@ test('요약: 요점의 첫 줄, 없으면 문장이 든 첫 문단. 쓴 사람�
   assert.equal(summaryOf(['2026년 12월 11일에 쓴 글. 실험은 이렇다.', '모델은 18종이다.']), '모델은 18종이다.');
   assert.equal(summaryOf(['짧은 말']), '짧은 말');
   assert.equal(summaryOf([]), '');
+});
+
+test('카드의 날짜: 공개한 글은 처음 공개한 날, 공개 전이면 만든 날(서울)', () => {
+  const row = {id:'a', cover_image_id:null, summary:'요약', writers:{name:'호진'}, created_at:'2026-12-26T16:30:00Z', publications:null};
+  assert.equal(cardDay(cardOf(row).at), '2026. 12. 27.');
+  assert.equal(cardDay(cardOf({...row, publications:{published_at:'2026-12-28T01:00:00Z'}}).at), '2026. 12. 28.');
 });

@@ -8,9 +8,9 @@ import { mountKeptList } from './kept-list.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { mountPostGroups } from './post-groups.js';
 import { postCard } from '../../design/glass-card.js';
-import { summaryOf, summaryPart } from './post-summary.js';
+import { cardOf, summaryOf, summaryPart } from './post-summary.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public),draft_paragraphs(position,content)';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
 // 글의 앞부분은 요약만 뽑고 버린다
 const withSummary = ({draft_paragraphs, ...row}) => ({...row, summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
@@ -216,7 +216,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     const more = iconButton(row.title + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기'});
     more.setAttribute('aria-haspopup', 'dialog');
     more.onclick = () => openMenu(row, more);
-    li.append(postCard({id:row.id, image:row.cover_image_id, summary:row.summary, writer:row.writers?.name}, title), more);
+    li.append(postCard(cardOf(row), title), more);
     if (row.publications) {
       const state = el('p',null,'draft-card-state');
       state.append(...publicStatus(row, () => openPublic(row)));

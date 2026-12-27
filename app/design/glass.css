@@ -26,7 +26,10 @@
 /* 카드 어디를 눌러도 제목을 누른 것과 같다 */
 :is(a, button).glass-title::after { content:""; position:absolute; inset:-100cqi 0 0; }
 .glass-summary { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-top:3px; color:#15130fd9; font-size:clamp(.72rem, 6.4cqi, 1.05rem); font-weight:500; line-height:1.4; letter-spacing:-.025em; word-break:break-all; }
-.glass-by { margin-top:auto; padding-top:4px; font-size:clamp(.7rem, 5.8cqi, .95rem); font-weight:700; line-height:1.3; }
+/* 쓴 사람은 왼쪽, 날짜는 오른쪽 끝 */
+.glass-by { display:flex; justify-content:space-between; gap:.5rem; margin-top:auto; padding-top:4px; font-size:clamp(.7rem, 5.8cqi, .95rem); font-weight:500; line-height:1.3; }
+.glass-by > b { min-width:0; overflow:hidden; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.glass-by > span { flex:none; margin-inline-start:auto; color:#15130fd9; font-variant-numeric:tabular-nums; }
 .glass-count { margin-top:2px; color:#15130fd9; font-size:clamp(.8rem, 3.7cqi, 1rem); font-weight:500; line-height:1.4; }
 /* 옆으로 두 칸인 카드(묶음, 홈에 고정한 글) */
 .glass-group > .glass-pane { min-height:40%; padding:max(11px, 3cqi) max(15px, 4cqi); justify-content:flex-end; }
