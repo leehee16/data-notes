@@ -3,8 +3,8 @@ import { button, el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { countNotes, isStale, notesLine, publicState, shows } from './public-logic.js';
 
-const columns = 'id,title,category,revision,blog_draft_paragraphs(position,content,blog_comments(id)),' +
-  'blog_publications(title,category,paragraphs,comments_public,blog_publication_comments(comment_id))';
+const columns = 'id,title,category,revision,cover_image_id,blog_draft_paragraphs(position,content,blog_comments(id)),' +
+  'blog_publications(title,category,cover_image_id,paragraphs,comments_public,blog_publication_comments(comment_id))';
 
 // onSaved(글 id, {comments_public} 또는 null), onGone(): 그 사이에 글이 바뀌었을 때
 export function mountPublicPicker(client, owner, {notice, onSaved, onGone}) {

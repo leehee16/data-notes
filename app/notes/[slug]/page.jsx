@@ -26,6 +26,7 @@ export default async function Article({params}){
     <Shell>
       {body.math && <link rel="stylesheet" href="/admin-assets/vendor/katex/katex.css" precedence="default"/>}
       <article className={shape} data-road={body.road?.kind || undefined}>
+        {p.cover && <div className="cover-band" aria-hidden="true"><img src={p.cover} alt=""/></div>}
         <p className={styles.meta}>
           <small>{p.category && p.category + ' · '}<time dateTime={p.date}>{p.date}</time>{body.writer && ' · ' + body.writer}</small>
           <CopyArticleLink url={articlePublicUrl(p.slug)}/>

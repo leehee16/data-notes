@@ -173,3 +173,22 @@ test('수식: 그리는 코드가 오기 전에는 글자 그대로, 온 뒤에�
   assert.doesNotMatch(open.render(fence('math', '\\href{javascript:alert(1)}{x} \\includegraphics{https://e.test/a.png}')), /<a |<img/);
   assert.ok(hasMath('```math 제목\nx\n```') && !hasMath('```mathematica\nx\n```') && !hasMath('math'));
 });
+
+test('형광펜: ==글==만 칠하고, 비교 기호와 코드는 그대로 둔다', () => {
+  assert.equal(open.render('==**표의** 42%==다. a == b, `x==1`과 `y==2`'), '<p><strong class="key-line"><strong>표의</strong> 42%</strong>다. a == b, <code>x==1</code>과 <code>y==2</code></p>\n');
+  assert.equal(brief('==**표의** 42%==다. a == b'), '표의 42%다. a == b');
+});
+
+test('그래프에 나온 두 이름은 글 어디서나 같은 색이고, 글자는 그대로다', () => {
+  const chart = fence('chart', '| 달 | 섞인 칸 | 나란한 칸 | 셋째 |\n| 2026-01 | 3 | 1 | 2 |\n| 2026-02 | 4 | 2 | 2 |');
+  const after = fence('chart', '| 이름 | 나란한 칸 | 섞인 칸 |\n| 가 | 3 | 1 |');
+  const html = open.render(['섞인 칸에서는 뒤섞인 칸과 `섞인 칸`이 다르다. 섞인 칸막이.', '## 나란한 칸', fence('number', '5% | 나란한 칸'), chart, after].join('\n\n'));
+  const toned = [...html.matchAll(/<span class="tone" data-tone="(\d)">([^<]*)<\/span>/g)].map(m => m[1] + m[2]);
+  assert.deepEqual(toned, ['1섞인 칸', '2나란한 칸']);
+  assert.match(html, /<h2>나란한 칸<\/h2>/);
+  assert.match(html, /stroke:var\(--tone-1\)[\s\S]*blk-bars[\s\S]*background:var\(--tone-2\)[\s\S]*background:var\(--tone-1\)/, '둘째 그래프는 차례가 달라도 이름의 색을 따른다');
+  assert.doesNotMatch(open.render('섞인 칸\n\n' + fence('chart', '| 달 | 섞인 칸 |\n| 2026-01 | 3 |\n| 2026-02 | 4 |')), /class="tone"|--tone/, '이름이 하나면 칠하지 않는다');
+  const env = {};
+  open.parse('섞인 칸\n\n' + chart, env);
+  assert.match(open.render('섞인 칸은', env), /data-tone="1"/, '문단마다 그려도 글 전체의 색을 따른다');
+});

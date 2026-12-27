@@ -3,6 +3,7 @@ layout: post
 title: "완료 건수가 늘었다. 실제로도 늘었을까?"
 description: "같은 이벤트가 두 번 들어왔을 때, 무엇을 세고 있는지 확인한 작업 노트."
 category: 데이터 품질
+cover: /covers/duplicate-events.svg
 ---
 가상 예시이며 실제 회사나 고객 데이터는 사용하지 않았다.
 

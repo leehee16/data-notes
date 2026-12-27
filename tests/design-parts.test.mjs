@@ -68,7 +68,7 @@ test('밝은 화면은 쓰는 색을 빠짐없이 정하고, 글자는 어두운
   const css = await readFile('app/design/tokens.css', 'utf8');
   for (const theme of [':root', ':root[data-theme="light"]']) {
     const color = rootBlock(css, theme);
-    for (const text of ['--ink', '--quiet', '--accent', '--ok', '--warn', '--bad', '--info'])
+    for (const text of ['--ink', '--quiet', '--accent', '--ok', '--warn', '--bad', '--info', '--tone-1', '--tone-2'])
       for (const ground of ['--bg', '--panel', '--field']) assert.ok(contrast(color[text], color[ground]) >= 4.5, `${theme} ${text} / ${ground}`);
   }
 });

@@ -1,8 +1,9 @@
 import {Shell} from './Shell';
+import GroupTile from './GroupTile';
 import {PostTile} from './PostTile';
 import {homeTiles, pinnedTiles} from '../admin/home-tiles.js';
 import {homeCards} from '../lib/home-cards.js';
-import {getPosts, postPictures} from '../lib/posts';
+import {getPosts, postPictures, publicGroups} from '../lib/posts';
 import {publicSettings} from '../lib/settings';
 
 export const dynamic = 'force-dynamic';
@@ -60,17 +61,17 @@ function Art({kind}) {
   }
 }
 
-// 순서: 맨 윗줄(에이전트 두 칸, 한 칸에 쌓인 소개 카드 세 장, 고정한 글) → 나머지 글 → 기능 카드. 사이마다 구분선.
+// 순서: 맨 윗줄(에이전트 두 칸, 한 칸에 쌓인 소개 카드 세 장, 고정한 글) → 나머지 글과 글묶음 → 기능 카드. 사이마다 구분선.
 // 고정한 글은 두 칸이라 한 줄에 하나씩 놓이고, 남는 한 칸은 빈 격자로 둔다.
 // 에이전트 카드는 말풍선과 같은 손그림 흰 테두리의 빈 자리다. 안을 채우는 기능은 아직 없다.
 // 기능 카드는 누르는 링크가 아니다. 고정한 기능이 앞에 온다.
 const introStrips = ['포트폴리오', '소개', '기타'];
 
 export default async function Home() {
-  const [posts, postPins, tilePins] = await Promise.all([getPosts(), readPins('home_post_pins', 'slug'), readPins('home_pins', 'tile_key')]);
-  const {pinned, rest} = homeCards(posts, postPins.map(row => row.slug));
+  const [posts, groups, postPins, tilePins] = await Promise.all([getPosts(), publicGroups(), readPins('home_post_pins', 'slug'), readPins('home_pins', 'tile_key')]);
+  const {pinned, cards} = homeCards(posts, postPins.map(row => row.slug), groups);
   const wide = new Set(pinned);
-  const pictures = await postPictures([...pinned, ...rest], post => wide.has(post) ? 700 : 330);
+  const pictures = await postPictures([...pinned, ...cards.flatMap(card => card.post ?? [])], post => wide.has(post) ? 700 : 330);
   const card = post => <PostTile key={post.slug} post={post} picture={pictures.get(post.slug)} wide={wide.has(post)}/>;
   const front = pinnedTiles(tilePins), tiles = [...front, ...homeTiles.filter(tile => !front.includes(tile))];
   return <Shell active="홈">
@@ -87,9 +88,10 @@ export default async function Home() {
         {pinned.map(card)}
         {repeat(pinned.length, i => <span key={i} className="tile tile-empty" aria-hidden="true"/>)}
       </div>
-      {rest.length > 0 && <>
+      {cards.length > 0 && <>
         <hr className="home-divider"/>
-        <section className="tile-grid" aria-label="글">{rest.map(card)}</section>
+        <section className="tile-grid" aria-label="글">{cards.map(({post, group, posts}) => post ? card(post) : <GroupTile key={group.id} group={group}
+          posts={posts.map(({slug, title, date, cover}) => ({slug, title, date, cover}))}/>)}</section>
       </>}
       <hr className="home-divider"/>
       <section className="tile-grid" aria-label="기능">

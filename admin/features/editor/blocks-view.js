@@ -90,6 +90,7 @@ export function mountBlocks(root, popup) {
   function line(block, svg, table, axis) {
     const read = block.querySelector('.blk-read');
     let picked = null, plan;
+    if (read.dataset.tones) table.tones = new Map(JSON.parse(read.dataset.tones)); // 글 전체에서 정한 색
     const draw = () => {
       const width = svg.clientWidth;
       if (!width) return;

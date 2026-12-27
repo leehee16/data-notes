@@ -21,6 +21,12 @@
   --warn-mark: var(--warn);
   --bad-mark: var(--bad);
   --focus: #ffffff;
+  /* 글 안의 색: 그래프의 첫째·둘째 이름, 형광펜, 요점 상자 */
+  --tone-1: #bda9ff;
+  --tone-2: #7fd8d0;
+  --marker: #ffd65a66;
+  --key-surface: #ffd65a1c;
+  --key-edge: #ffd65a;
   /* --ink으로 채운 버튼(주 동작)에 마우스를 올렸을 때 */
   --ink-hover: #ffffff;
   --featured-surface: #1c1c1c;
@@ -80,6 +86,11 @@
   --warn-mark: #e09600;
   --bad-mark: #dc3b2a;
   --focus: #1b160f;
+  --tone-1: #5b3fc4;
+  --tone-2: #0b6b73;
+  --marker: #ffdc6b;
+  --key-surface: #ffe9a6;
+  --key-edge: #b98900;
   --ink-hover: #494234;
   --shadow-pop: 0 .45rem 1.5rem #0002;
   --scrim: #0006;
