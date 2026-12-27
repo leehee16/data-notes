@@ -1,4 +1,4 @@
-// 연동 설정: 트래커 하나의 최근 12주 기록과, 카테고리·소스·분류 규칙 관리.
+// 연동 설정: 트래커 하나의 최근 12주 기록과, 카테고리 관리.
 // 고치기와 추가는 모두 공통 팝업에서 한다.
 import {addButton,button,card,controls,el,empty,field,fold,page,pageHead,pick} from '../../design/ui.js';
 import {ask,popup} from '../../design/popup.js';
@@ -12,7 +12,6 @@ export function recentDays(today){
  const weekStart=ts-((new Date(ts).getUTCDay()+6)%7)*DAY;
  return Array.from({length:84},(_,i)=>dateAt(weekStart+(i-77)*DAY));
 }
-const providers=[['apple_health','Apple 건강'],['home_assistant','Home Assistant'],['custom','기타']];
 function input(value='',maxLength=80){const node=el('input',null,'control');node.value=value;node.maxLength=maxLength;node.autocomplete='off';return node;}
 function checkbox(label,checked){const box=el('label',null,'ui-check'),node=el('input');node.type='checkbox';node.checked=checked;box.append(node,label);return {box,node};}
 function fill(select,choices,value){const keep=value??select.value;select.replaceChildren(...pick(choices).children);select.value=choices.some(([key])=>key===keep)?keep:'';}
@@ -34,7 +33,7 @@ export function mountActivityTracker(client,initialTracker){
  body.append(top,none,grid,entry,details);
  element.append(head.element,body,manage);
 
- let tracks=[],categories=[],sources=[],rules=[],busy=false,disposed=false,ctrl,selected='';
+ let tracks=[],categories=[],busy=false,disposed=false,ctrl,selected='';
  const opened=new Set();
  const todayDate=fmt.format(new Date()),days=recentDays(todayDate);
  date.min=days[0];date.max=todayDate;date.value=todayDate;
@@ -83,12 +82,7 @@ export function mountActivityTracker(client,initialTracker){
 
  async function settings(signal){
   if(!selected){manage.replaceChildren();return;}
-  const [a,b,c]=await Promise.all([
-   client.from('tracker_categories').select('id,name,parent_category_id,archived_at').eq('tracker_id',selected).order('name').abortSignal(signal),
-   client.from('tracker_sources').select('id,name,provider,enabled').order('name').abortSignal(signal),
-   client.from('tracker_source_rules').select('id,source_id,event_type,category_id').eq('tracker_id',selected).order('event_type').abortSignal(signal),
-  ]);
-  categories=check(a);sources=check(b);rules=check(c);
+  categories=check(await client.from('tracker_categories').select('id,name,parent_category_id,archived_at').eq('tracker_id',selected).order('name').abortSignal(signal));
   fill(filter,categoryChoices('전체 카테고리',categories));
   fill(entryCategory,categoryChoices('분류 없음'));
   drawManage();
@@ -113,14 +107,7 @@ export function mountActivityTracker(client,initialTracker){
   current.append(el('strong',track.name),el('span',track.description,'ui-label'),edit(track.name,()=>editTracker(track)));
   manage.replaceChildren(current,
    group('category','카테고리',button('+ 카테고리',{small:true,onClick:()=>editCategory(null)}),categories.map(c=>
-    row((c.parent_category_id?nameOf(categories,c.parent_category_id,'')+' / ':'')+c.name,[c.archived_at&&'보관됨'],edit(c.name,()=>editCategory(c)))),'아직 카테고리가 없어요.'),
-   group('source','소스',button('+ 소스',{small:true,onClick:()=>editSource(null)}),sources.map(x=>
-    row(x.name,[providers.find(([key])=>key===x.provider)?.[1],!x.enabled&&'수집 꺼짐'],edit(x.name,()=>editSource(x)))),'아직 소스가 없어요.'),
-   ...(sources.length?[group('rule','분류 규칙',button('+ 규칙',{small:true,onClick:addRule}),rules.map(rule=>{
-    const text=nameOf(sources,rule.source_id,'소스')+' · '+rule.event_type+' → '+nameOf(categories,rule.category_id,'트래커');
-    const remove=button('지우기',{small:true,onClick:()=>void removeRule(rule,text)});remove.setAttribute('aria-label',text+' 지우기');
-    return row(text,[],remove);
-   }),'아직 분류 규칙이 없어요.')]:[]));
+    row((c.parent_category_id?nameOf(categories,c.parent_category_id,'')+' / ':'')+c.name,[c.archived_at&&'보관됨'],edit(c.name,()=>editCategory(c)))),'아직 카테고리가 없어요.'));
  }
  const reload=async signal=>{await settings(signal);await refreshEntries(signal);};
 
@@ -144,33 +131,14 @@ export function mountActivityTracker(client,initialTracker){
    await reload(signal);
   });
  }
- function editSource(source){
-  const name=input(source?.name),provider=pick(providers),enabled=checkbox('수집 허용',source?.enabled??true);
-  openForm(source?'소스 고치기':'소스 추가',[['이름',name],source?enabled.box:['종류',provider]],async signal=>{
-   if(source)check(await client.from('tracker_sources').update({name:name.value.trim(),enabled:enabled.node.checked}).eq('id',source.id).select('id').single().abortSignal(signal));
-   else check(await client.from('tracker_sources').insert({provider:provider.value,name:name.value.trim()}).abortSignal(signal));
-   await settings(signal);
-  });
- }
- function addRule(){
-  const event=input('',100),source=pick(sources.map(x=>[x.id,x.name])),target=pick(categoryChoices('트래커에만 기록'));
-  openForm('분류 규칙 추가',[['이벤트 이름',event],['소스',source],['기록할 카테고리',target]],async signal=>{
-   check(await client.from('tracker_source_rules').insert({source_id:source.value,event_type:event.value.trim(),tracker_id:selected,category_id:target.value||null}).abortSignal(signal));
-   await settings(signal);
-  });
- }
- // 규칙과 기록은 휴지통이 없어 되살릴 수 없으므로 먼저 묻는다.
- async function removeRule(rule,text){
-  if(!await ask(`‘${text}’ 규칙을 지울까요?`,'지우기')||disposed)return;
-  void run(async signal=>{check(await client.from('tracker_source_rules').delete().eq('id',rule.id).select('id').single().abortSignal(signal));await settings(signal);},'규칙을 지웠어요.');
- }
+ // 기록은 휴지통이 없어 되살릴 수 없으므로 먼저 묻는다.
  async function removeEntry(record,text){
   if(!await ask(`${date.value} ${text} 기록을 지울까요?`,'지우기')||disposed)return;
   void run(async signal=>{check(await client.from('tracker_entries').delete().eq('id',record.id).select('id').single().abortSignal(signal));await refreshEntries(signal);},'기록을 지웠어요.');
  }
 
  function entriesQuery(signal){
-  let q=client.from('tracker_entries_v2').select('id,created_at,source_id,category_id').eq('tracker_id',selected).eq('record_date',date.value);
+  let q=client.from('tracker_entries_v2').select('id,created_at,category_id').eq('tracker_id',selected).eq('record_date',date.value);
   if(filter.value)q=q.in('category_id',[filter.value,...categories.filter(c=>c.parent_category_id===filter.value).map(c=>c.id)]);
   return q.order('created_at').order('id').limit(30).abortSignal(signal);
  }
@@ -195,7 +163,7 @@ export function mountActivityTracker(client,initialTracker){
   details.replaceChildren(...entries.map(record=>{
    const text=nameOf(categories,record.category_id,'분류 없음');
    const remove=button('지우기',{small:true,onClick:()=>void removeEntry(record,text)});remove.setAttribute('aria-label',date.value+' '+text+' 기록 지우기');
-   return row(text,[nameOf(sources,record.source_id,record.source_id?'연결된 소스':'직접')],remove);
+   return row(text,[],remove);
   }));
   if(count>entries.length)details.append(el('li',`${count}건 가운데 먼저 저장한 ${entries.length}건이에요.`,'ui-empty'));
   if(!entries.length)details.append(el('li','고른 날짜에 기록이 없어요.','ui-empty'));

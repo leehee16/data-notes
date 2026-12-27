@@ -26,15 +26,15 @@ export const SOURCES = [
   ['note', '글'],
 ];
 export const SOURCE_LABEL = new Map(SOURCES);
-// 창고(hojin-dw)에서만 오는 묶음. 배송은 택배 추적(hojin-apps)과 쇼핑몰 배송 기록(hojin-dw)이 함께 채운다.
-export const WAREHOUSE_SOURCES = ['order', 'life', 'mail'];
+// 창고(hojin-dw)에서만 오는 묶음
+export const WAREHOUSE_SOURCES = ['order', 'delivery', 'life', 'mail'];
 
 const ORIGIN_LABEL = {
   coupang:'쿠팡', coupang_eats:'쿠팡이츠', coupang_wow:'쿠팡 와우', naverpay:'네이버페이',
   naver_series:'네이버 시리즈', naver_serieson:'네이버 시리즈온', naver_webtoon:'네이버 웹툰', naver_plus:'네이버플러스',
   neople:'네오플', aladin:'알라딘', cgv:'CGV', lotte_cinema:'롯데시네마', kream:'KREAM', apple_store:'Apple Store',
   ssg:'SSG', '11st':'11번가', tving:'티빙', uniqlo:'유니클로', kyobo:'교보문고', fastcampus:'패스트캠퍼스',
-  tada:'타다', casetify:'케이스티파이', 'personal-timeline':'내 기록', clipboard:'클립보드', parcel:'택배 추적',
+  tada:'타다', casetify:'케이스티파이', 'personal-timeline':'내 기록', clipboard:'클립보드',
 };
 export const originLabel = origin => ORIGIN_LABEL[origin] ?? (origin || '');
 
@@ -47,7 +47,7 @@ const KIND_LABEL = {
   autopay_cancelled:'자동결제 해지', autocharge_changed:'자동충전 변경', reservation_cancelled:'예약 취소',
   action:'한 일', result:'결과', event:'일어난 일',
   alert:'확인 필요', transaction:'거래', account_notice:'계정 알림', job_posting:'채용',
-  clip:'저장', archived:'보관', parcel_status:'택배', tracker_entry:'기록', draft:'초안 작성',
+  clip:'저장', archived:'보관', tracker_entry:'기록', draft:'초안 작성',
 };
 export const kindLabel = kind => KIND_LABEL[kind] ?? kind;
 
@@ -126,26 +126,6 @@ export function fromClipboard(items = [], archived = [], insights = new Map()) {
     events.push(make({id:'clipboard:archived:' + item.id, at:item.created_at, source:'clipboard', kind:'archived', origin:'clipboard',
       title:firstLine(item.content), detail:null, href:'/clipboard/',
       ref:{table:'clipboard_archive', key:item.id}}));
-  }
-  return events.filter(Boolean);
-}
-
-// 택배 추적: 고른 택배사의 처리 기록 중 집화와 배송 완료만
-export function fromParcels(rows = []) {
-  const events = [];
-  for (const row of rows) {
-    if (row.deleted_at) continue;
-    const selected = (row.candidates ?? []).find(c => c.key === row.selected_key);
-    if (!selected) continue;
-    const steps = [...(selected.events ?? [])].filter(e => e?.at).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-    const keep = steps.filter((e, i) => i === 0 || i === steps.length - 1 || /완료|반송|취소/.test(e.status ?? ''));
-    for (const step of keep) {
-      // 같은 시각에 다른 상태가 있을 수 있어 시각만으로 구분하지 않는다. 택배사가 준 id가 있으면 그것을 쓴다.
-      const stepKey = step.id != null ? 'id:' + step.id : [step.at, step.status ?? '', step.location ?? ''].join('|');
-      events.push(make({id:'delivery:parcel_status:' + row.id + ':' + stepKey, at:step.at, source:'delivery', kind:'parcel_status',
-        origin:'parcel', title:(step.status || '처리') + ' · ' + row.number, detail:selected.label ?? null,
-        ref:{table:'parcel_lookups', key:row.id}}));
-    }
   }
   return events.filter(Boolean);
 }

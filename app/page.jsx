@@ -9,13 +9,13 @@ import {publicSettings} from '../lib/settings';
 export const dynamic = 'force-dynamic';
 export const metadata = {title: '홈', description: '호진이 공개한 글과 작업공간에서 만들어 쓰는 기능을 둘러보세요.'};
 
-// 작업공간 홈 관리에서 고정한 줄. 못 읽으면 고정 없이 그린다.
+// 작업공간 홈 관리에서 고정한 줄(hojin-apps의 home 스키마). 못 읽으면 고정 없이 그린다.
 async function readPins(table, column) {
   try {
     const settings = await publicSettings();
     const endpoint = new URL('/rest/v1/' + table, settings.url);
     endpoint.search = new URLSearchParams({select:column, order:'pinned_at.asc'});
-    const response = await fetch(endpoint, {headers:{apikey:settings.publishable_key}, cache:'no-store'});
+    const response = await fetch(endpoint, {headers:{apikey:settings.publishable_key, 'Accept-Profile':'home'}, cache:'no-store'});
     return response.ok ? await response.json() : [];
   } catch {
     return [];
@@ -68,7 +68,7 @@ function Art({kind}) {
 const introStrips = ['포트폴리오', '소개', '기타'];
 
 export default async function Home() {
-  const [posts, groups, postPins, tilePins] = await Promise.all([getPosts(), publicGroups(), readPins('home_post_pins', 'slug'), readPins('home_pins', 'tile_key')]);
+  const [posts, groups, postPins, tilePins] = await Promise.all([getPosts(), publicGroups(), readPins('post_pins', 'slug'), readPins('tile_pins', 'tile_key')]);
   const {pinned, cards} = homeCards(posts, postPins.map(row => row.slug), groups);
   const wide = new Set(pinned);
   const pictures = await postPictures([...pinned, ...cards.flatMap(card => card.post ?? [])], post => wide.has(post) ? 700 : 330);

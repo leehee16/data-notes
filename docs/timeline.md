@@ -23,7 +23,6 @@
 | 묶음 | 원본 | 읽는 길 |
 | --- | --- | --- |
 | 클립보드 | hojin-apps `clipboard_items`(휴지통 제외), `clipboard_archive` | 브라우저, 소유자 RLS |
-| 배송(택배 추적) | hojin-apps `parcel_lookups`의 고른 택배사 기록. 첫 단계, 마지막 단계, 완료·반송·취소만 | 브라우저, 소유자 RLS |
 | 기록 잔디 | hojin-apps `tracker_entries_v2` | 브라우저, 소유자 RLS |
 | 글 | hojin-apps `blog_drafts`(휴지통 제외)의 만든 때 | 브라우저, 소유자 RLS |
 | 주문·결제 | hojin-dw 결제 표: `purchase_members`의 대표 주문 하나가 구매 한 건, 금액과 결제수단은 `payment_events`, 환불은 돌아온 날의 따로 사건. 결제 표에 아직 없는 Gmail 거래 메일(`mail_triage`)은 같은 결제의 메일을 하나로 묶어 '거래'로 | 엣지 함수 `timeline-events` |
@@ -36,7 +35,7 @@
 작업공간 로그인은 hojin-apps에만 있고 hojin-dw에는 사용자가 없다. 그래서 브라우저가 hojin-dw를 직접 읽지 않고, hojin-dw의 엣지 함수
 `timeline-events`(`_supabase/hojin-dw/functions/timeline-events/`)가 hojin-apps 세션 토큰을 공개 JWKS로 확인한 뒤
 `timeline_gold.list_events`(`_supabase/hojin-dw/migrations/`)만 부른다. 새 키나 비밀 값은 쓰지 않는다.
-함수가 배포되기 전에는 주문·결제, 생활 기록, 메일 필터를 `연결 전`으로 보여 주고, 배송에는 택배 추적만 나온다.
+함수가 배포되기 전에는 주문·결제, 배송, 생활 기록, 메일 필터를 `연결 전`으로 보여 준다.
 
 ## 새 출처 붙이기
 
