@@ -1,9 +1,9 @@
 import {Shell} from './Shell';
 import GroupTile from './GroupTile';
-import {PostTile} from './PostTile';
+import {GlassPost} from './GlassCard';
 import {homeTiles, pinnedTiles} from '../admin/home-tiles.js';
 import {homeCards} from '../lib/home-cards.js';
-import {getPosts, postPictures, publicGroups} from '../lib/posts';
+import {getPosts, publicGroups, withSummaries} from '../lib/posts';
 import {publicSettings} from '../lib/settings';
 
 export const dynamic = 'force-dynamic';
@@ -69,10 +69,10 @@ const introStrips = ['포트폴리오', '소개', '기타'];
 
 export default async function Home() {
   const [posts, groups, postPins, tilePins] = await Promise.all([getPosts(), publicGroups(), readPins('post_pins', 'slug'), readPins('tile_pins', 'tile_key')]);
-  const {pinned, cards} = homeCards(posts, postPins.map(row => row.slug), groups);
-  const wide = new Set(pinned);
-  const pictures = await postPictures([...pinned, ...cards.flatMap(card => card.post ?? [])], post => wide.has(post) ? 700 : 330);
-  const card = post => <PostTile key={post.slug} post={post} picture={pictures.get(post.slug)} wide={wide.has(post)}/>;
+  const chosen = homeCards(posts, postPins.map(row => row.slug), groups);
+  const full = await withSummaries([...chosen.pinned, ...chosen.cards.flatMap(card => card.post ?? card.posts)]);
+  const pinned = chosen.pinned.map(full), cards = chosen.cards.map(card => card.post ? {post:full(card.post)} : {...card, posts:card.posts.map(full)});
+  const card = (post, wide) => <GlassPost key={post.slug} post={post} wide={wide}/>;
   const front = pinnedTiles(tilePins), tiles = [...front, ...homeTiles.filter(tile => !front.includes(tile))];
   return <Shell active="홈">
     <div className="tile-frame">
@@ -85,13 +85,13 @@ export default async function Home() {
         <div className="tile-strips">
           {introStrips.map(name => <span key={name} className="tile-strip">{name}</span>)}
         </div>
-        {pinned.map(card)}
+        {pinned.map(post => card(post, true))}
         {repeat(pinned.length, i => <span key={i} className="tile tile-empty" aria-hidden="true"/>)}
       </div>
       {cards.length > 0 && <>
         <hr className="home-divider"/>
         <section className="tile-grid" aria-label="글">{cards.map(({post, group, posts}) => post ? card(post) : <GroupTile key={group.id} group={group}
-          posts={posts.map(({slug, title, date, cover}) => ({slug, title, date, cover}))}/>)}</section>
+          posts={posts.map(({slug, title, summary, writer, cover, coverType}) => ({slug, title, summary, writer, cover, coverType}))}/>)}</section>
       </>}
       <hr className="home-divider"/>
       <section className="tile-grid" aria-label="기능">

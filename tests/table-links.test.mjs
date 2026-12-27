@@ -100,8 +100,9 @@ test('글 관리의 요청마다 표를 잇는 길이 하나씩이다', () => {
 });
 
 test('공개한 글의 요청도 표를 잇는 길이 하나씩이다', () => {
-  const [, select] = /select:'([^']*writers\([^']*)'/.exec(read('lib/posts.js'));
-  assert.deepEqual(check(schema, 'publications', select, 'lib/posts.js'), []);
+  const all = [...read('lib/posts.js').matchAll(/select:'([^']*writers\([^']*)'/g)].map(([, select]) => select);
+  assert.equal(all.length, 2);
+  for (const select of all) assert.deepEqual(check(schema, 'publications', select, 'lib/posts.js'), []);
 });
 
 test('연결 표가 생기면 이름을 안 적은 요청을 잡아낸다', () => {

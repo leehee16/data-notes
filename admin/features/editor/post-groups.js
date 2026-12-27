@@ -1,19 +1,21 @@
-// 글묶음: 시리즈와 프로젝트. '묶음' 탭의 목록, 글 하나를 묶음에 넣고 빼는 팝업, 새 묶음과 이름 고치기.
+// 글묶음. 한 글이 여러 묶음에 들 수 있다. '묶음' 탭의 카드, 글 하나를 묶음에 넣고 빼는 팝업, 새 묶음과 이름 고치기.
 // 표 post_groups(묶음)와 post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
 import { button, el, field, icon, iconButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
-import { groupPosts, kinds } from './group-logic.js';
+import { groupCard, postCard } from '../../design/glass-card.js';
+import { groupPosts } from './group-logic.js';
 
-const columns = 'id,type,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name)';
-const day = new Intl.DateTimeFormat('en-US', {timeZone:'Asia/Seoul', month:'2-digit', day:'2-digit'});
+const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name)';
+const cardOf = ({id, cover_image_id, summary, writers}) => ({id, image:cover_image_id, summary, writer:writers?.name});
 
 // drafts(): 지금 읽어 둔 글. showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
 export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onChange, shapes}) {
   let groups = [], links = [], disposed = false, target = null, busy = false, renamed = null, undoTimer;
   const element = el('div');
-  const rows = el('ul', null, 'draft-rows');
+  const rows = el('ul', null, 'tile-grid draft-cards'), frame = el('div', null, 'tile-frame');
+  frame.append(rows);
   const empty = el('p', '아직 묶음이 없어요.', 'ui-empty');
-  element.append(empty, rows);
+  element.append(empty, frame);
   const live = () => groups.filter(group => !group.trashed_at);
   const postsOf = group => groupPosts(group, links, drafts());
 
@@ -50,11 +52,10 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
   }});
   picker.body.append(context, choices);
   picker.foot.append(button('새 묶음', {className:'ui-popup-start', onClick:() => openMaker()}), button('취소', {onClick:picker.requestClose}), button('저장', {primary:true, submit:true}));
-  function choice(type, name, value, label, line, checked) {
+  function choice(value, label, line, checked) {
     const row = el('label', null, 'public-choice'), input = el('input');
-    Object.assign(input, {type, name, value, checked});
-    row.append(input, el('span', label));
-    if (line) row.append(el('small', line));
+    Object.assign(input, {type:'checkbox', name:'group', value, checked});
+    row.append(input, el('span', label), el('small', line));
     return row;
   }
   // 글 관리의 ⋯에서 부른다. 묶음이 하나도 없으면 바로 새 묶음을 만든다.
@@ -62,35 +63,30 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     target = draft;
     context.textContent = draft.title;
     before = new Set(links.filter(link => link.draft_id === draft.id).map(link => link.group_id));
-    choices.replaceChildren(...live().map(group => choice('checkbox', 'group', group.id, group.name, `${kinds[group.type]} · ${postsOf(group).length}편`, before.has(group.id))));
+    choices.replaceChildren(...live().map(group => choice(group.id, group.name, `${postsOf(group).length}편`, before.has(group.id))));
     if (live().length) picker.open(); else openMaker();
   }
 
   // ---- 새 묶음: 만들면서 이 글을 넣는다. 앞 팝업에서 바꾼 것도 함께 저장한다.
   const nameInput = el('input', null, 'control');
   nameInput.maxLength = 60;
-  const types = el('div', null, 'public-choices');
-  types.setAttribute('role', 'radiogroup');
-  types.setAttribute('aria-label', '종류');
-  types.append(...Object.entries(kinds).map(([value, label]) => choice('radio', 'group-type', value, label, '', false)));
   let list = [];
   const maker = popup({title:'새 묶음', changed:() => Boolean(nameInput.value.trim()), onClose:() => notice.clear('bad'), onSubmit:async () => {
     const name = nameInput.value.trim();
     if (!name) { notice.bad('묶음 이름을 적어 주세요.'); nameInput.focus(); return; }
-    const type = types.querySelector('input:checked').value;
     const saved = await save(maker, async () => {
-      const {id} = must(await client.schema('blog').from('post_groups').insert({type, name}).select('id').single());
+      // 종류는 이제 쓰지 않는다. 표에서 type 칸을 지울 때 같이 뺀다.
+      const {id} = must(await client.schema('blog').from('post_groups').insert({name, type:'series'}).select('id').single());
       await decide([...list, {id, included:true}]);
     });
     if (saved) { maker.close(); notice.ok('묶음을 만들었어요.'); }
   }});
-  maker.body.append(field('이름', nameInput), types);
+  maker.body.append(field('이름', nameInput));
   maker.foot.append(button('취소', {onClick:maker.requestClose}), button('저장', {primary:true, submit:true}));
   function openMaker() {
     list = picker.isOpen ? changes() : [];
     picker.close();
     nameInput.value = '';
-    types.querySelector('input').checked = true;
     maker.open(nameInput);
   }
 
@@ -134,45 +130,42 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
   function show(group) {
     const posts = postsOf(group);
     const box = popup({title:group.name, onClose:() => box.element.remove()});
-    const items = el('ol', null, 'group-list');
-    items.append(...posts.map((post, i) => {
-      const row = el('li'), title = el('button', post.title), time = el('time', day.format(new Date(post.created_at)).replace('/', '.'));
-      const cover = el(post.cover_image_id ? 'img' : 'span', null, 'group-thumb');
-      if (post.cover_image_id) { cover.dataset.image = post.cover_image_id; cover.alt = ''; }
+    const items = el('ul', null, 'glass-inside');
+    items.append(...posts.map(post => {
+      const row = el('li'), title = el('button', post.title);
       title.type = 'button';
       title.addEventListener('click', () => { box.close(); onOpen(post.id); });
-      time.dateTime = post.created_at;
-      if (group.type === 'series') row.append(el('span', String(i + 1), 'group-number'));
-      row.append(cover, title, time);
+      row.append(postCard(cardOf(post), title));
       return row;
     }));
-    box.body.append(el('p', `${kinds[group.type]} · ${posts.length}편`, 'group-sub'), items);
+    box.body.append(el('p', posts.length + '편', 'glass-count-line'), items);
     box.open();
     void showImages?.(items, {small:true});
   }
 
+  function cardElement(group) {
+    const row = el('li', null, 'draft-card draft-card-wide'), title = el('button', group.name);
+    title.type = 'button';
+    title.setAttribute('aria-haspopup', 'dialog');
+    title.addEventListener('click', () => show(group));
+    const more = iconButton(group.name + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기', onClick:() => openMenu(group)});
+    more.setAttribute('aria-haspopup', 'dialog');
+    row.append(groupCard(postsOf(group).map(cardOf), title), more);
+    return row;
+  }
+  // 휴지통의 묶음 하나
   function rowElement(group) {
-    const row = el('li', null, 'draft-row'), top = el('div', null, 'draft-row-top'), labels = el('div', null, 'draft-row-labels');
-    if (group.trashed_at) {
-      const restore = button('되살리기', {small:true, onClick:() => void setTrashed(group, false)});
-      restore.setAttribute('aria-label', group.name + ' 되살리기');
-      top.append(el('span', group.name, 'draft-row-title'), restore);
-    } else {
-      const title = el('button', group.name, 'draft-row-title');
-      title.type = 'button';
-      title.setAttribute('aria-haspopup', 'dialog');
-      title.addEventListener('click', () => show(group));
-      const more = iconButton(group.name + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기', onClick:() => openMenu(group)});
-      more.setAttribute('aria-haspopup', 'dialog');
-      top.append(title, more);
-    }
-    labels.append(el('span', kinds[group.type], 'ui-chip draft-chip'));
-    row.append(top, labels, el('p', [postsOf(group).length + '편', group.maker?.name].filter(Boolean).join(' · '), 'draft-row-meta'));
+    const row = el('li', null, 'draft-row'), top = el('div', null, 'draft-row-top');
+    const restore = button('되살리기', {small:true, onClick:() => void setTrashed(group, false)});
+    restore.setAttribute('aria-label', group.name + ' 되살리기');
+    top.append(el('span', group.name, 'draft-row-title'), restore);
+    row.append(top, el('p', ['묶음', postsOf(group).length + '편', group.maker?.name].filter(Boolean).join(' · '), 'draft-row-meta'));
     return row;
   }
   function render() {
     empty.hidden = live().length > 0;
-    rows.replaceChildren(...live().map(rowElement));
+    rows.replaceChildren(...live().map(cardElement));
+    void showImages?.(rows, {small:true});
   }
 
   async function read() {
