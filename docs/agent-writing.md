@@ -35,7 +35,7 @@ select * from blog_write_draft(
 
 | 종류 | 언제 | 내용 |
 | --- | --- | --- |
-| `key` | 읽고 남길 한 문장 | 글 |
+| `key` | 글의 요점 | 글이나 번호 목록 |
 | `note` 제목 | 몰라도 되는 곁가지 | 글(문단, 목록, 코드, 링크) |
 | `warn` 제목 | 모르고 따라 하면 탈이 나는 것 | 글 |
 | `schema` 제목 | 표에 무엇이 담기고 어떻게 이어지는지 | 아래 예. 표가 하나면 칼럼 목록, 둘부터 그림 |
@@ -85,6 +85,12 @@ select * from blog_write_draft(
 
 그리는 규칙은 `admin/features/editor/blocks.js`, 모양은 `app/design/blocks.css` 한 곳이다. 공개한 글도 글자로 저장돼 열 때마다 그리므로, 모양을 고치면 이미 공개한 글도 바뀐다. 그래서 문법은 더하기만 하고 뜻을 바꾸지 않는다.
 
+### 읽기 좋게 쓰기
+
+- 글 맨 위에는 `key` 상자를 두고 이 글의 요점을 번호 목록으로 세 줄 적는다. 결론부터 쓴다.
+- `==이 문장==`은 형광펜이다. 한 글에 두세 문장만 칠한다. 안에 `=`와 `` ` ``는 쓰지 않는다.
+- 그래프(`chart`)의 열이 둘 이상이면 앞의 두 이름에 색이 생기고, 본문과 표와 숫자에 나온 같은 이름도 같은 색으로 보인다. 그래서 같은 것은 글 어디서나 같은 이름으로 부른다. 제목, 코드, 링크 안의 이름은 칠하지 않는다.
+
 ## 이미지 넣기
 
 이미지는 표 `images`에 한 줄씩 있고, 글에는 그 번호만 적는다. 물건 사진도 같은 표라서 번호를 그대로 글에 쓸 수 있다.
@@ -102,6 +108,35 @@ select file_path, width, height from images where id = '…';     -- file_path�
 - `blog_add_image`는 번호를 바로 돌려주고 파일은 몇 초 뒤에 들어온다. JPG, PNG, GIF, WebP, SVG이고 20MB까지다. 계속 비어 있으면 `net._http_response`에 까닭이 남는다.
 - 숫자나 구조는 그림 대신 `chart`와 `schema`로 쓴다.
 - 이미지는 비공개로 보관하고, 공개된 글에 쓴 것만 방문자에게 보인다. 공개를 거두면 이미지도 닫힌다.
+
+## 표지
+
+글마다 이미지 하나를 표지로 쓴다. 홈 카드와 글 맨 위에 보인다. 비어 있으면 홈은 글 속 그림을, 그것도 없으면 제목만 보인다.
+
+```sql
+select blog_add_image('claude', 'data:image/svg+xml,<svg …>');
+update blog_drafts set cover_image_id = '이미지 번호' where id = '글 번호' and writer = 'claude';
+```
+
+- 정사각형 SVG(`viewBox="0 0 100 100"`)로 그린다. 첫 도형은 바탕색을 채운 네모고, 바탕은 검은 글자가 잘 읽히는 밝은 색이다. 글마다 바탕색을 다르게 한다.
+- 위쪽 절반은 제목 자리라 비우고, 아래쪽 절반에 글의 핵심을 도형 몇 개로 그린다. 글자는 넣지 않는다.
+- 표지를 바꾸면 호진이 다시 공개할 때 방문자에게 나간다.
+- 저장소의 `_posts` 글은 앞머리에 `cover: /covers/이름.svg`를 적고 파일을 `public/covers/`에 둔다.
+
+## 글묶음
+
+시리즈와 프로젝트는 `blog_post_groups`에 한 줄씩 있고, 글을 넣고 빼는 것은 `blog_post_group_decisions`에 정한 사람마다 한 줄로 적는다.
+
+```sql
+insert into blog_post_groups (type, name, name_writer, writer) values ('series', '묶음 이름', 'claude', 'claude') returning id;  -- series 또는 project
+insert into blog_post_group_decisions (group_id, draft_id, writer, included) values ('묶음 번호', '글 번호', 'claude', true)
+on conflict (group_id, draft_id, writer) do update set included = excluded.included, decided_at = now();
+select * from blog_post_group_posts;  -- 지금 묶음에 든 글
+```
+
+- `writer`와 `name_writer`에는 꼭 제 key를 적는다. 비우면 호진이 정한 것으로 남는다.
+- 호진이 정한 줄이 늘 앞선다. `name_writer`가 `hojin`인 이름은 바꾸지 않고, `trashed_at`이 있는 묶음은 되살리거나 같은 것으로 새로 만들지 않는다.
+- 홈에서는 공개한 글이 두 편 이상 든 묶음만 카드가 된다. 카드 그림은 든 글의 표지에서 저절로 나온다.
 
 ## 코멘트 남기기
 

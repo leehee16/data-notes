@@ -67,7 +67,7 @@ export function stamp(value, now = new Date()) {
 
 // 목록에 한 줄로 보일 글자: 마크다운 기호를 뺀다(DB의 blog_plain과 같은 규칙).
 export const plain = content => content
-  .replace(/\[([^\][]*)\]\([^()\s]*\)/g, '$1').replace(/\*\*|~~|`/g, '').replace(/\*(\S|\S[^*\n]*\S)\*/g, '$1')
+  .replace(/\[([^\][]*)\]\([^()\s]*\)/g, '$1').replace(/==([^=`\s]|[^=`\s][^=`\n]*[^=`\s])==/g, '$1').replace(/\*\*|~~|`/g, '').replace(/\*(\S|\S[^*\n]*\S)\*/g, '$1')
   .replace(/^(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '');
 // 표는 칸 글자만 이어서, 글 속 요소는 '표 · 제목'으로 보인다.
 export const brief = content => blockLabel(content) ?? (/^\s*\|/.test(content)

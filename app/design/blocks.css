@@ -20,10 +20,10 @@
 /* 글 관리에서만 보이는 알림: 무엇을 잘못 적었는지 */
 .blk-hint { margin:-1rem 0 1.8rem; color:var(--warn); font-size:var(--type-small); line-height:1.5; }
 
-/* 콜아웃: 요점은 위아래 선과 제목 글꼴, 참고는 옅은 바탕, 주의만 색을 쓴다 */
+/* 콜아웃: 요점은 노란 상자, 참고는 옅은 바탕, 주의는 선 */
 .blk-call { margin:1.8rem 0; font-size:var(--type-body); line-height:1.75; }
-.blk-call[data-call="key"] { padding:1.15rem 0 1.25rem; border-block:1px solid var(--quiet); font:600 1.32rem/1.55 var(--display); letter-spacing:-.035em; text-wrap:pretty; }
-.blk-call:is([data-call="note"], [data-call="warn"]) { padding:.95rem 1.1rem 1.05rem; border-radius:var(--radius-control); }
+.blk-call { padding:.95rem 1.1rem 1.05rem; border-radius:var(--radius-control); }
+.blk-call[data-call="key"] { border-inline-start:3px solid var(--key-edge); border-start-start-radius:0; border-end-start-radius:0; background:var(--key-surface); line-height:1.7; }
 .blk-call[data-call="note"] { background:var(--field); }
 .blk-call[data-call="note"] code { background:var(--hover); }
 .blk-call[data-call="warn"] { border:1px solid color-mix(in srgb, var(--warn) 55%, transparent); }
@@ -34,6 +34,13 @@
 .blk-call-text > :last-child { margin-bottom:0; }
 .blk-call-text :is(p, ul, ol) { margin:0 0 .7rem; }
 .blk-call-text :is(ul, ol) { padding-inline-start:1.25rem; }
+
+/* 그래프에 나온 이름은 본문과 표, 숫자에서도 같은 색이고, ==글==은 형광펜이다 */
+.tone[data-tone="1"] { color:var(--tone-1); font-weight:650; }
+.tone[data-tone="2"] { color:var(--tone-2); font-weight:650; }
+.blk-numbers > div:has(> span > .tone[data-tone="1"]) > strong { color:var(--tone-1); }
+.blk-numbers > div:has(> span > .tone[data-tone="2"]) > strong { color:var(--tone-2); }
+.key-line { background:linear-gradient(transparent 58%, var(--marker) 58%); -webkit-box-decoration-break:clone; box-decoration-break:clone; }
 
 /* 표 */
 .blk-scroll { overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--hover) transparent; }

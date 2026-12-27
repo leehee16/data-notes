@@ -99,7 +99,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     }, head, async (draftId, commentId) => {
       if (!await reader.open(draftId, commentId)) return;
       manager.element.hidden = true;
-    });
+    }, images.show);
     // 글 읽기에서 목록으로 돌아오면 보던 탭과 쪽이 그대로다.
     reader = mountReader(client, owner, {onBack:() => { manager.element.hidden = false; void manager.refresh(); }});
     back = button('목록으로', {className:'draft-back'});
