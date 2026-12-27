@@ -37,8 +37,8 @@ async function readAll(makePage){
 }
 async function loadCatalog(){
  const [roots,children]=await Promise.all([
-  readAll(()=>client.from('trackers').select('id,name,color,parent_tracker_id').is('parent_tracker_id',null).order('name').order('id')),
-  readAll(()=>client.from('tracker_categories').select('id,tracker_id,name,archived_at,unit,unit_price').order('name').order('id')),
+  readAll(()=>client.schema('tracker').from('trackers').select('id,name,color,parent_tracker_id').is('parent_tracker_id',null).order('name').order('id')),
+  readAll(()=>client.schema('tracker').from('categories').select('id,tracker_id,name,archived_at,unit,unit_price').order('name').order('id')),
  ]);
  groups=roots.map((g,index)=>({id:g.id,name:g.name,color:pickColor(palette,g.color,index),tracks:[]}));
  const byId=new Map(groups.map(g=>[g.id,g]));
@@ -68,7 +68,7 @@ async function loadRecords({catalog=false}={}){
   if(catalog)await loadCatalog();
   if(request!==generation||signal.aborted)return;
   // space 화면이 누적 집계라 처음부터 오늘까지 읽는다.
-  const rows=await readAll(()=>client.from('tracker_entries_v2').select('id,tracker_id,category_id,record_date,source_id,amount')
+  const rows=await readAll(()=>client.schema('tracker').from('entries').select('id,tracker_id,category_id,record_date,source_id,amount')
    .lte('record_date',today).order('record_date').order('created_at').order('id'));
   if(request!==generation||signal.aborted)return;
   indexRecords(rows);reading=false;recordsReady=true;renderRecord();renderManage();loadBubble.clear();return true;
@@ -203,13 +203,13 @@ function renderRecord(focus){
        });
        action.dataset.key=t.id+sign;action.disabled=off||reading||!recordsReady;
      };
-     const add=amount=>async()=>check(await client.from('tracker_entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount}).abortSignal(signal));
+     const add=amount=>async()=>check(await client.schema('tracker').from('entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount}).abortSignal(signal));
      if(done){
        // 단위가 없으면 했음/안 함. 끄면 그날 손으로 넣은 기록을 모두 지우고, 자동 기록만 있으면 끌 수 없다.
-       step(done,'✓',saved.length?!manual.length:closed,saved.length?async()=>check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).eq('category_id',t.id).abortSignal(signal)):add(1));
+       step(done,'✓',saved.length?!manual.length:closed,saved.length?async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',date).is('source_id',null).eq('category_id',t.id).abortSignal(signal)):add(1));
      }else{
        // −는 손으로 넣은 마지막 한 번만 뺀다. 누를 때의 규모를 기록에 남겨 나중에 규모를 바꿔도 지난 기록은 그대로다.
-       step(minus,'−',!manual.length,async()=>check(await client.from('tracker_entries').delete().eq('record_date',date).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
+       step(minus,'−',!manual.length,async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',date).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
        step(plus,'+',closed,add(t.size??1));
      }
      rows.append(row);
@@ -258,7 +258,7 @@ function renderManage(){
   row.append(label,restore);return row;
  }));
 }
-function setArchived(t,on){return async()=>check(await client.from('tracker_categories').update({archived_at:on?new Date().toISOString():null}).eq('id',t.id).select('id').single().abortSignal(signal))}
+function setArchived(t,on){return async()=>check(await client.schema('tracker').from('categories').update({archived_at:on?new Date().toISOString():null}).eq('id',t.id).select('id').single().abortSignal(signal))}
 const restoreTrack=(g,t)=>write(setArchived(t,false),()=>apply(g.id,t.name+' 되살렸어요.'));
 async function apply(groupId,msg){
  expanded.add(groupId);const loaded=await loadRecords({catalog:true});if(signal.aborted||!loaded)return;
@@ -329,15 +329,15 @@ function saveEditor(){
  void write(async()=>{
   if(kind==='group'){
    const colorKey=colorKeys[palette.indexOf(color)]??'green';
-   if(g)check(await client.from('trackers').update({name,color:colorKey}).eq('id',g.id).select('id').single().abortSignal(signal));
+   if(g)check(await client.schema('tracker').from('trackers').update({name,color:colorKey}).eq('id',g.id).select('id').single().abortSignal(signal));
    else{
-    const newRow=check(await client.from('trackers').insert({name}).select('id').single().abortSignal(signal));
+    const newRow=check(await client.schema('tracker').from('trackers').insert({name}).select('id').single().abortSignal(signal));
     groupId=newRow.id;
-    const res=await client.from('trackers').update({color:colorKey}).eq('id',groupId).select('id').single().abortSignal(signal);
+    const res=await client.schema('tracker').from('trackers').update({color:colorKey}).eq('id',groupId).select('id').single().abortSignal(signal);
     colorWarning=Boolean(res.error);
    }
-  }else if(t)check(await client.from('tracker_categories').update({name,unit,unit_price:size}).eq('id',t.id).select('id').single().abortSignal(signal));
-  else check(await client.from('tracker_categories').insert({tracker_id:groupId,name,unit,unit_price:size}).abortSignal(signal));
+  }else if(t)check(await client.schema('tracker').from('categories').update({name,unit,unit_price:size}).eq('id',t.id).select('id').single().abortSignal(signal));
+  else check(await client.schema('tracker').from('categories').insert({tracker_id:groupId,name,unit,unit_price:size}).abortSignal(signal));
  },async()=>{editor.close();bubble.clear();await apply(groupId,colorWarning?name+' 추가했어요. 색은 다시 골라 주세요.':name+' 저장했어요.')}).finally(()=>editor.setBusy(false));
 }
 function archiveTrack(){

@@ -5,7 +5,7 @@
 ## 글 쓰기
 
 ```sql
-select * from blog_write_draft(
+select * from blog.write_draft(
   p_writer => 'claude',          -- blog_writers의 key
   p_key    => 'sample-size',     -- 글쓴이 안에서 글을 가리키는 이름. 같은 이름이면 같은 글
   p_title  => '표본이 크면 다 믿어도 될까',
@@ -96,8 +96,8 @@ select * from blog_write_draft(
 이미지는 표 `images`에 한 줄씩 있고, 글에는 그 번호만 적는다. 물건 사진도 같은 표라서 번호를 그대로 글에 쓸 수 있다.
 
 ```sql
-select blog_add_image('claude', 'https://…/map.png');           -- 주소에 있는 그림
-select blog_add_image('claude', 'data:image/svg+xml,<svg …>');  -- 글자로 그린 그림. 글 속의 #은 %23으로
+select blog.add_image('claude', 'https://…/map.png');           -- 주소에 있는 그림
+select blog.add_image('claude', 'data:image/svg+xml,<svg …>');  -- 글자로 그린 그림. 글 속의 #은 %23으로
 select file_path, width, height from images where id = '…';     -- file_path가 차면 다 받은 것
 ```
 
@@ -105,17 +105,17 @@ select file_path, width, height from images where id = '…';     -- file_path�
     3f0c1a52-7b1e-4c55-9d0a-6f2f5c1d2e90
     ```
 
-- `blog_add_image`는 번호를 바로 돌려주고 파일은 몇 초 뒤에 들어온다. JPG, PNG, GIF, WebP, SVG이고 20MB까지다. 계속 비어 있으면 `net._http_response`에 까닭이 남는다.
+- `blog.add_image`는 번호를 바로 돌려주고 파일은 몇 초 뒤에 들어온다. JPG, PNG, GIF, WebP, SVG이고 20MB까지다. 계속 비어 있으면 `net._http_response`에 까닭이 남는다.
 - 숫자나 구조는 그림 대신 `chart`와 `schema`로 쓴다.
 - 이미지는 비공개로 보관하고, 공개된 글에 쓴 것만 방문자에게 보인다. 공개를 거두면 이미지도 닫힌다.
 
 ## 표지
 
-글마다 이미지 하나를 표지로 쓴다. 홈 카드와 글 맨 위에 보인다. 비어 있으면 홈은 글 속 그림을, 그것도 없으면 제목만 보인다.
+에이전트가 새 글을 쓰면 표지도 그 자리에서 그려 넣는다. 글마다 이미지 하나를 표지로 쓴다. 홈 카드와 글 맨 위에 보인다. 비어 있으면 홈은 글 속 그림을, 그것도 없으면 제목만 보인다.
 
 ```sql
-select blog_add_image('claude', 'data:image/svg+xml,<svg …>');
-update blog_drafts set cover_image_id = '이미지 번호' where id = '글 번호' and writer = 'claude';
+select blog.add_image('claude', 'data:image/svg+xml,<svg …>');
+update blog.drafts set cover_image_id = '이미지 번호' where id = '글 번호' and writer = 'claude';
 ```
 
 - 정사각형 SVG(`viewBox="0 0 100 100"`)로 그린다. 첫 도형은 바탕색을 채운 네모고, 바탕은 검은 글자가 잘 읽히는 밝은 색이다. 글마다 바탕색을 다르게 한다.
@@ -125,40 +125,50 @@ update blog_drafts set cover_image_id = '이미지 번호' where id = '글 번�
 
 ## 글묶음
 
-시리즈와 프로젝트는 `blog_post_groups`에 한 줄씩 있고, 글을 넣고 빼는 것은 `blog_post_group_decisions`에 정한 사람마다 한 줄로 적는다.
+시리즈와 프로젝트는 `blog.post_groups`에 한 줄씩 있고, 글을 넣고 빼는 것은 `blog.post_group_decisions`에 정한 사람마다 한 줄로 적는다.
 
 ```sql
-insert into blog_post_groups (type, name, name_writer, writer) values ('series', '묶음 이름', 'claude', 'claude') returning id;  -- series 또는 project
-insert into blog_post_group_decisions (group_id, draft_id, writer, included) values ('묶음 번호', '글 번호', 'claude', true)
+insert into blog.post_groups (type, name, name_writer, writer) values ('series', '묶음 이름', 'claude', 'claude') returning id;  -- series 또는 project
+insert into blog.post_group_decisions (group_id, draft_id, writer, included) values ('묶음 번호', '글 번호', 'claude', true)
 on conflict (group_id, draft_id, writer) do update set included = excluded.included, decided_at = now();
-select * from blog_post_group_posts;  -- 지금 묶음에 든 글
+select * from blog.post_group_posts;  -- 지금 묶음에 든 글
 ```
 
 - `writer`와 `name_writer`에는 꼭 제 key를 적는다. 비우면 호진이 정한 것으로 남는다.
 - 호진이 정한 줄이 늘 앞선다. `name_writer`가 `hojin`인 이름은 바꾸지 않고, `trashed_at`이 있는 묶음은 되살리거나 같은 것으로 새로 만들지 않는다.
 - 홈에서는 공개한 글이 두 편 이상 든 묶음만 카드가 된다. 카드 그림은 든 글의 표지에서 저절로 나온다.
 
+## 말할 때 채우기
+
+이미 있는 글의 표지, 묶음, 요점은 호진이 말한 글에만 채운다. 새로 쓰는 글은 쓸 때 표지까지 같이 넣는다(위 '표지').
+
+1. 말한 글의 `body`와 지금 있는 묶음(`blog.post_groups`)을 읽는다.
+2. `writer`가 제 key인 글이면 맨 위에 요점 세 줄을 넣고 두세 문장을 형광펜으로 칠한다. 호진이 쓴 글의 본문은 고치지 않는다.
+3. 표지를 그려 `cover_image_id`에 넣는다. 이미 있으면 바꿔 달라고 했을 때만 바꾼다.
+4. 이어지는 글이 있으면 묶음에 넣는다. 호진이 정한 것은 그대로 둔다.
+5. 무엇을 채웠는지 알린다. 공개는 호진이 한다.
+
 ## 코멘트 남기기
 
 ```sql
-insert into blog_comments (paragraph_id, quote, before_text, after_text, content, writer)
+insert into blog.comments (paragraph_id, quote, before_text, after_text, content, writer)
 values ('문단 id', '고른 문구', '바로 앞 글자', '바로 뒤 글자', '남길 말', 'claude');
 ```
 
 - `writer`에는 꼭 제 `blog_writers` key를 적는다. 비우면 호진이 쓴 것으로 보인다.
-- 문단은 `blog_draft_paragraphs`에서 `draft_id`와 `position`으로 찾는다. 문구는 화면에 보이는 글자 그대로(`blog_plain(content)`), 앞뒤 글자는 32자까지 적는다. 문단 전체에 남길 때는 `quote`를 비운다.
+- 문단은 `blog.draft_paragraphs`에서 `draft_id`와 `position`으로 찾는다. 문구는 화면에 보이는 글자 그대로(`blog.plain(content)`), 앞뒤 글자는 32자까지 적는다. 문단 전체에 남길 때는 `quote`를 비운다.
 - 카드에는 이름과 남긴 때가 함께 보인다. 공개는 글과 마찬가지로 호진이 고른다.
 
 ## 남긴 것 읽기
 
 ```sql
 select c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
-from blog_comments c
-join blog_draft_paragraphs p on p.id = c.paragraph_id
-join blog_drafts d on d.id = p.draft_id
+from blog.comments c
+join blog.draft_paragraphs p on p.id = c.paragraph_id
+join blog.drafts d on d.id = p.draft_id
 order by c.created_at desc;
 ```
 
 `p.content`가 ` ```ask `로 시작하면 그 질문의 답이고, 아니면 코멘트다. 표나 그림에 남긴 코멘트는 문구 없이 요소 전체에 붙는다. `p.position`이 비어 있으면 지금 글에 없는 문단이다.
 
-글이 바뀌면 트리거 `blog_sync_paragraphs`가 코멘트 자리를 다시 맞춘다. `blog_draft_paragraphs`는 직접 고치지 않는다.
+글이 바뀌면 트리거 `blog.sync_paragraphs`가 코멘트 자리를 다시 맞춘다. `blog.draft_paragraphs`는 직접 고치지 않는다.

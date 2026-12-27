@@ -3,7 +3,7 @@ import { createListPager, listPageSize, revealPageTop } from '../../design/list-
 import { el, empty as emptyText } from '../../design/ui.js';
 import { askBlock, brief, stamp } from './comment-logic.js';
 
-const columns = 'id,quote,content,created_at,blog_writers(name),blog_draft_paragraphs!inner(position,content,draft_id,blog_drafts!inner(title,trashed_at))';
+const columns = 'id,quote,content,created_at,writers(name),draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))';
 
 export function mountKeptList(client, {onOpen, onChange, onFail}) {
   const element = el('div', null, 'kept');
@@ -20,7 +20,7 @@ export function mountKeptList(client, {onOpen, onChange, onFail}) {
   element.append(empty, rows, pager.element);
 
   function rowElement(item) {
-    const place = item.blog_draft_paragraphs, asked = askBlock(place.content);
+    const place = item.draft_paragraphs, asked = askBlock(place.content);
     const li = el('li', null, 'kept-row');
     const open = el('button', null, 'kept-open');
     open.type = 'button';
@@ -28,8 +28,8 @@ export function mountKeptList(client, {onOpen, onChange, onFail}) {
     const head = el('span', null, 'kept-head');
     const time = el('time', stamp(item.created_at));
     time.dateTime = item.created_at;
-    if (item.blog_writers) head.append(el('span', item.blog_writers.name));
-    head.append(time, el('span', asked ? '답' : '코멘트', 'ui-tag'), el('span', place.blog_drafts.title, 'kept-title'));
+    if (item.writers) head.append(el('span', item.writers.name));
+    head.append(time, el('span', asked ? '답' : '코멘트', 'ui-tag'), el('span', place.drafts.title, 'kept-title'));
     const source = el('span', asked?.question ?? item.quote ?? brief(place.content), 'kept-source');
     if (asked) source.dataset.ask = '';
     if (place.position === null) source.dataset.gone = '';
@@ -42,8 +42,8 @@ export function mountKeptList(client, {onOpen, onChange, onFail}) {
   async function refresh() {
     const token = ++request;
     const from = page * listPageSize;
-    const {data, error, count} = await client.from('blog_comments').select(columns, {count:'exact'})
-      .is('blog_draft_paragraphs.blog_drafts.trashed_at', null)
+    const {data, error, count} = await client.schema('blog').from('comments').select(columns, {count:'exact'})
+      .is('draft_paragraphs.drafts.trashed_at', null)
       .order('created_at', {ascending:false}).order('id').range(from, from + listPageSize - 1);
     if (disposed || token !== request) return false;
     if (error) return false;

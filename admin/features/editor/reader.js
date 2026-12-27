@@ -9,9 +9,10 @@ import { mountBlocks } from './blocks-view.js';
 import { wrapText } from './mark-text.js';
 import { mountRoad } from './post-road.js';
 import { roadFor } from './road-logic.js';
+import { changedPosts, publicStatus } from './public-picker.js';
 import { anchorAt, askBlock, findQuote, brief, isAgent, stackCards, stamp } from './comment-logic.js';
 
-const fields = 'id,quote,before_text,after_text,content,created_at,writer,blog_writers(name)';
+const fields = 'id,quote,before_text,after_text,content,created_at,writer,writers(name)';
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
 const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
@@ -33,8 +34,8 @@ function byline(comment) {
   const line = el('p', null, 'note-by');
   const time = el('time', stamp(comment.created_at));
   time.dateTime = comment.created_at;
-  if (comment.blog_writers) {
-    const name = el('span', comment.blog_writers.name);
+  if (comment.writers) {
+    const name = el('span', comment.writers.name);
     if (isAgent(comment.writer)) name.dataset.agent = '';
     line.append(name);
   }
@@ -57,18 +58,22 @@ function commentCard(comment, {withQuote}) {
   return card;
 }
 
-export function mountReader(client, owner, {onBack}) {
+// onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
+export function mountReader(client, owner, {onBack, onEdit, onPublic}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
   const notice = createNotice(element);
   const markdown = createMarkdown();
-  const back = button('목록으로', {className:'draft-back', onClick:() => void leave()});
+  const top = el('div', null, 'reader-top');
+  const edit = button('편집', {onClick:() => void openEditor()});
+  top.append(button('목록으로', {onClick:() => void leave()}), edit, button('공개', {primary:true, onClick:() => onPublic(post)}));
   const card = el('div', null, 'ui-card reader-card');
   const picker = button('코멘트', {small:true, className:'reader-pick'});
   picker.hidden = true;
-  element.append(back, card, picker);
+  element.append(top, card, picker);
 
+  let post = null, status = null; // 지금 읽는 글과, 그 글의 공개 상태가 놓인 자리
   let request = 0, disposed = false, places = [], text = null, side = null, compose = null, picked = null, sheet = null;
   let env = {};
   const narrow = () => !side || getComputedStyle(side).display === 'none';
@@ -87,7 +92,7 @@ export function mountReader(client, owner, {onBack}) {
     const words = content.trim();
     if (!words) return null;
     notice.busy('저장 중…');
-    const {data, error} = await client.from('blog_comments')
+    const {data, error} = await client.schema('blog').from('comments')
       .insert({paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
     if (disposed) return null;
     if (error || !data) {
@@ -95,6 +100,7 @@ export function mountReader(client, owner, {onBack}) {
       return null;
     }
     place.comments.push(data);
+    if (post?.publications?.comments_public) { post = {...post, changed:true}; drawStatus(); }
     notice.ok('저장했어요.');
     return data;
   }
@@ -336,7 +342,10 @@ export function mountReader(client, owner, {onBack}) {
     const title = el('h2', draft.title, 'reader-title');
     title.tabIndex = -1;
     const written = draft.updated_at || draft.created_at;
-    const meta = el('p', [draft.blog_writers?.name, day.format(new Date(written)), draft.category].filter(Boolean).join(' · '), 'reader-meta');
+    const meta = el('p', null, 'reader-meta');
+    status = el('span');
+    drawStatus();
+    meta.append(status, ' · ' + [draft.writers?.name, day.format(new Date(written)), draft.category].filter(Boolean).join(' · '));
     text = el('div', null, 'reader-text');
     side = el('aside', null, 'reader-side');
     side.setAttribute('aria-label', '코멘트');
@@ -363,23 +372,26 @@ export function mountReader(client, owner, {onBack}) {
     drawSide();
     return title;
   }
+  const drawStatus = () => status.replaceChildren(...publicStatus(post, () => onPublic(post)));
   // 못 열면 false
   async function open(draftId, commentId) {
     const token = ++request;
     notice.busy('불러오는 중…');
-    const [draft, rows] = await Promise.all([
-      client.from('blog_drafts').select('id,title,category,body,created_at,updated_at,blog_writers!blog_drafts_writer_fkey(name)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
-      client.from('blog_draft_paragraphs').select(`id,position,content,blog_comments(${fields})`).eq('draft_id', draftId).order('position'),
+    const [draft, rows, changed] = await Promise.all([
+      client.schema('blog').from('drafts').select('id,title,category,body,created_at,updated_at,writers!blog_drafts_writer_fkey(name),publications(comments_public)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.schema('blog').from('draft_paragraphs').select(`id,position,content,comments(${fields})`).eq('draft_id', draftId).order('position'),
+      changedPosts(client, draftId),
     ]);
     if (disposed || token !== request) return false;
-    if (draft.error || rows.error || !draft.data) {
+    if (draft.error || rows.error || !changed || !draft.data) {
       notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.');
       return false;
     }
     notice.clear();
     compose = null;
+    post = {id:draftId, title:draft.data.title, publications:draft.data.publications, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
-      comments:[...row.blog_comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
+      comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
     element.hidden = false;
     const title = render(draft.data);
     if (commentId) point(commentId);
@@ -391,7 +403,7 @@ export function mountReader(client, owner, {onBack}) {
     request++;
     compose = null;
     places = [];
-    text = side = null;
+    text = side = post = status = null;
     observer?.disconnect();
     hidePicker();
     card.replaceChildren();
@@ -403,6 +415,15 @@ export function mountReader(client, owner, {onBack}) {
     close();
     onBack();
   }
-  return {element, open, dirty, leave() { sheet?.close(); hidePicker(); },
+  async function openEditor() {
+    if (dirty() && !await ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기')) return;
+    if (post && await onEdit(post.id, edit)) close();
+  }
+  function setPublic(id, publication) {
+    if (post?.id !== id) return;
+    post = {...post, publications:publication, changed:false};
+    drawStatus();
+  }
+  return {element, open, dirty, setPublic, leave() { sheet?.close(); hidePicker(); },
     dispose() { disposed = true; document.removeEventListener('selectionchange', onSelect); sheet?.close(); close(); road.dispose(); }};
 }

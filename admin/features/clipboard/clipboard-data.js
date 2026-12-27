@@ -3,12 +3,12 @@ import { normalizeSearch } from '../../search.js';
 
 export const uncategorized = '분류 전';
 
-// 항목의 정리 값(타이틀·분류 key). ids는 clipboard_items.id
+// 항목의 정리 값(타이틀·분류 key). ids는 clipboard.items의 id
 export async function loadInsights(client, ids, signal) {
   const map = new Map();
   const unique = [...new Set(ids.filter(Boolean))];
   for (let i = 0; i < unique.length; i += 150) {
-    const {data, error} = await client.from('clipboard_item_insights')
+    const {data, error} = await client.schema('clipboard').from('item_insights')
       .select('clipboard_item_id,category,title,updated_at')
       .in('clipboard_item_id', unique.slice(i, i + 150)).abortSignal(signal);
     if (error) throw error;
@@ -19,7 +19,7 @@ export async function loadInsights(client, ids, signal) {
 
 // 정한 순서대로. 순서가 아직 없는 새 분류는 맨 뒤에 만든 순서로.
 export async function loadCategories(client, signal) {
-  const {data, error} = await client.from('clipboard_categories').select('id,key,name,created_at')
+  const {data, error} = await client.schema('clipboard').from('categories').select('id,key,name,created_at')
     .order('position', {ascending:true, nullsFirst:false})
     .order('created_at', {ascending:true}).order('id', {ascending:true}).abortSignal(signal);
   if (error) throw error;

@@ -1,5 +1,5 @@
 // 코멘트 자리와 질문 칸의 규칙. 화면 없이 셈만 한다(Node 테스트로 확인).
-// 문단을 나누고 자리를 이어받는 규칙은 DB 트리거(blog_sync_paragraphs)에 있고, 여기는 화면에 그릴 자리만 찾는다.
+// 문단을 나누고 자리를 이어받는 규칙은 DB 트리거(blog.sync_paragraphs)에 있고, 여기는 화면에 그릴 자리만 찾는다.
 import { blockLabel } from './blocks.js';
 
 const CONTEXT = 32;
@@ -43,7 +43,7 @@ export function findQuote(text, {quote, before_text:before = '', after_text:afte
   return best;
 }
 
-// 에이전트가 쓴 것인지: 로그인한 화면에서 쓰면 늘 'hojin'이고, 에이전트는 제 blog_writers key를 적는다.
+// 에이전트가 쓴 것인지: 로그인한 화면에서 쓰면 늘 'hojin'이고, 에이전트는 제 writers key를 적는다.
 export const isAgent = writer => Boolean(writer) && writer !== 'hojin';
 
 // 코멘트 카드를 제 높이에 두되 서로 겹치면 아래로 민다. cards = [{top, height}] (위에서부터)
@@ -65,7 +65,7 @@ export function stamp(value, now = new Date()) {
     part({hour:'2-digit', minute:'2-digit', hourCycle:'h23'}, date);
 }
 
-// 목록에 한 줄로 보일 글자: 마크다운 기호를 뺀다(DB의 blog_plain과 같은 규칙).
+// 목록에 한 줄로 보일 글자: 마크다운 기호를 뺀다(DB의 blog.plain과 같은 규칙).
 export const plain = content => content
   .replace(/\[([^\][]*)\]\([^()\s]*\)/g, '$1').replace(/==([^=`\s]|[^=`\s][^=`\n]*[^=`\s])==/g, '$1').replace(/\*\*|~~|`/g, '').replace(/\*(\S|\S[^*\n]*\S)\*/g, '$1')
   .replace(/^(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '');

@@ -5,7 +5,8 @@ import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {createApi, reason} from './purchases-api.js';
-import {DURABLE, KINDS, PLATFORM_LABEL, SAME, byOrder, canSplit, connect, kindText, otherProducts, ownedCount, pages, pieces, place, sections, setKind} from './purchases-model.js';
+import {receiveIcon} from './receive-icon.js';
+import {CATEGORIES, DURABLE, KINDS, PLATFORM_LABEL, SAME, byOrder, canSplit, categoryText, changeRows, connect, hasParcel, isGoods, kindText, otherProducts, ownedCount, pages, pickedBy, pieces, place, sections, setCategory, setKind, setReceived} from './purchases-model.js';
 
 const PAGE = 20;  // 정해진 것 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
@@ -16,6 +17,7 @@ function whenWhere(line) {
   const at = line.at && new Date(line.at);
   return [at && (year.format(at) === year.format(new Date()) ? day : fullDay).format(at), PLATFORM_LABEL.get(line.platform) ?? line.platform].filter(Boolean).join(' · ');
 }
+const clock = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'numeric', minute:'2-digit'});
 const nameOf = line => [line.name, line.option].filter(Boolean).join(' / ');
 
 export function mountPurchases({client, label}) {
@@ -132,9 +134,31 @@ export function mountPurchases({client, label}) {
     save(`${kindText(kind)}로 정했어요`, [{product:product.id, kind}]);
     redraw();
   }
+  function chooseCategory(product, category) {
+    sheet.close();
+    const next = product.input_category === category ? null : category;
+    setCategory(product, next);
+    save(next ? `${categoryText(category)}에 넣었어요` : '처음 카테고리로 돌렸어요', [{product:product.id, category:next}]);
+    redraw();
+  }
+  // 비우고 저장하면 규칙이 만든 처음 이름으로 돌아간다
+  function rename(product, typed) {
+    const name = typed.trim() || null;
+    sheet.close();
+    if (name === product.name) return;
+    product.name = name ?? product.name;
+    save(name ? '이름을 바꿨어요' : '처음 이름으로 돌렸어요', [{product:product.id, name}]);
+    redraw();
+  }
   function setOwned(thing, owned) {
     Object.assign(thing, {owned, owned_by:'input'});
     save(owned ? '소유를 켰어요' : '소유를 껐어요', [{thing:thing.id, owned}]);
+    redraw();
+  }
+  // 한 상자에 담긴 다른 상품은 창구의 답이 와야 같이 바뀐다
+  function receive(line, on) {
+    setReceived(line, on);
+    save(on ? '받았어요' : '오는 중으로 돌렸어요', [{...key(line), received:on || null}]);
     redraw();
   }
   function setCount(line, count) {
@@ -187,26 +211,41 @@ export function mountPurchases({client, label}) {
     }));
     return node;
   }
+  // 이름 아래 맨 앞에 있고, 누르면 그 자리에서 모양만 바뀐다
+  function parcel(line, name) {
+    const received = Boolean(line.received), node = press(null, 'buy-parcel', 'parcel ' + line.id, () => receive(line, !received));
+    node.append(receiveIcon(received));
+    node.setAttribute('aria-label', name + ' 받음');
+    node.setAttribute('aria-pressed', String(received));
+    return node;
+  }
+  function categoryLink(product, mark, line, otherwise) {
+    const node = press(categoryText(product.category) || otherwise, 'buy-link', mark, () => open({view:'category', line:line.id}));
+    const name = pickedBy(product);
+    if (name) node.append(el('span', name, 'buy-by'));
+    return node;
+  }
   function row(line) {
-    const node = el('div', null, 'buy-row'), name = nameOf(line), {product} = line;
-    const main = el('div', null, 'buy-main');
-    main.append(el('span', name, 'buy-name'));
-    node.append(main, toggle(line.recognized, name + ' 인식', 'rec ' + line.id, on => setRecognized(line, on)));
-    if (!line.recognized) { node.dataset.off = ''; return node; }
-    if (!product) return node;
+    const node = el('div', null, 'buy-row'), ordered = nameOf(line), {product} = line;
+    const main = el('div', null, 'buy-main'), shownName = line.recognized && product ? product.name : ordered;
+    node.append(main, toggle(line.recognized, shownName + ' 인식', 'rec ' + line.id, on => setRecognized(line, on)));
+    if (!line.recognized) node.dataset.off = '';
+    if (!line.recognized || !product) { main.append(el('span', ordered, 'buy-name')); return node; }
     const links = el('div', null, 'buy-links'), durable = product.kind === DURABLE, todo = kept.todo.has(line.id);
-    const productLink = press(product.name, 'buy-link buy-product', 'product ' + line.id, () => open({view:'product', line:line.id}));
-    links.append(productLink);
-    if (durable) links.append(press(`물건 ${pieces(line).toLocaleString('ko-KR')}개`, 'buy-link', 'count ' + line.id, () => open({view:'things', line:line.id})));
+    main.append(press(product.name, 'buy-link buy-name', 'product ' + line.id, () => open({view:'product', line:line.id})));
+    if (ordered !== product.name) main.append(el('span', ordered, 'buy-ordered'));
+    if (isGoods(product)) links.append(categoryLink(product, 'category ' + line.id, line, '카테고리'));
     if (!todo) links.append(press(kindText(product.kind), 'buy-link', 'kind ' + line.id, () => open({view:'product', line:line.id})));
-    main.append(links);
-    if (durable && line.things.length === 1) node.append(ownSwitch(line, line.things[0], name + ' 소유'));
-    else if (durable && line.things.length) {
+    if (durable) links.append(press(`물건 ${pieces(line).toLocaleString('ko-KR')}개`, 'buy-link', 'count ' + line.id, () => open({view:'things', line:line.id})));
+    if (hasParcel(line)) links.prepend(parcel(line, product.name));
+    if (links.childElementCount) main.append(links);
+    if (product.kind && isGoods(product) && line.things.length === 1) node.append(ownSwitch(line, line.things[0], product.name + ' 소유'));
+    else if (product.kind && isGoods(product) && line.things.length) {
       const some = press(`${ownedCount(line)}/${line.things.length}`, 'buy-link buy-some', 'some ' + line.id, () => open({view:'things', line:line.id}));
-      some.setAttribute('aria-label', `${name} 소유 ${line.things.length}개 중 ${ownedCount(line)}개`);
+      some.setAttribute('aria-label', `${product.name} 소유 ${line.things.length}개 중 ${ownedCount(line)}개`);
       node.append(some);
     }
-    if (todo) node.append(kinds(product, 'pick ' + line.id, name));
+    if (todo) node.append(kinds(product, 'pick ' + line.id, product.name));
     return node;
   }
   function ownSwitch(line, thing, name) {
@@ -227,7 +266,7 @@ export function mountPurchases({client, label}) {
   function draw() {
     const {todo, rest, count, out} = sections(data, kept), split = pages(rest, PAGE);
     at = Math.min(at, Math.max(split.length - 1, 0));
-    outSlot.replaceChildren(...out.length ? [press(`뺀 것 ${out.length.toLocaleString('ko-KR')}개`, 'buy-link', 'out', () => open({view:'out'}))] : []);
+    outSlot.replaceChildren(press('기록', 'buy-link', 'log', () => void openLog()), ...out.length ? [press(`뺀 것 ${out.length.toLocaleString('ko-KR')}개`, 'buy-link', 'out', () => open({view:'out'}))] : []);
     todoBox.replaceChildren(...todo.length ? [el('h2', `고를 것${count ? ' ' + count.toLocaleString('ko-KR') : ''}`, 'buy-title'), ...list(todo)] : []);
     restBox.replaceChildren(...todo.length && rest.length ? [el('h2', '정해진 것', 'buy-title')] : [], ...list(split[at] ?? []));
     if (!todo.length && !rest.length) restBox.append(empty('구매가 없어요.'));
@@ -244,19 +283,34 @@ export function mountPurchases({client, label}) {
 
   // ── 팝업 ──
   let shown = null;
-  const sheet = popup({onClose() { shown = null; }});
+  const sheet = popup({onClose() { shown = null; }, onSubmit() { if (shown?.view === 'name') rename(data.lineById.get(shown.line).product, shown.typed); }});
   function open(view) {
     shown = view;
     paint();
-    sheet.open(sheet.body.querySelector('input[type=search]'));
+    sheet.open(sheet.body.querySelector('input'));
   }
   function paint() {
     const line = shown.line && data.lineById.get(shown.line), view = shown.line && !line?.product ? {title:'', nodes:[empty('그사이 기록이 바뀌었어요. 닫고 다시 골라 주세요.')]} : VIEWS[shown.view](line);
     const {scrollTop} = sheet.body;
     sheet.heading.textContent = view.title;
     sheet.body.replaceChildren(...view.nodes);
+    sheet.foot.replaceChildren(...view.foot ?? []);
     sheet.body.scrollTop = scrollTop;
   }
+  async function openLog(before = null) {
+    if (!before) open({view:'log', changes:null});
+    const view = shown;
+    try {
+      await saving;
+      const result = await call('changes', {before});
+      Object.assign(view, {changes:[...view.changes ?? [], ...result.changes], more:result.more});
+    } catch (error) {
+      if (!stop.signal.aborted) notice.bad(reason(error, '바꾼 기록을 불러오지 못했어요.'));
+      return;
+    }
+    if (shown === view) paint();
+  }
+  const fact = (name, value) => { const node = el('div', null, 'buy-fact'); node.append(el('span', name), value); return node; };
   // 이름과 작은 글, 오른쪽 글자 링크
   function entry(name, small, link) {
     const node = el('div', null, 'buy-entry'), words = el('div');
@@ -275,10 +329,45 @@ export function mountPurchases({client, label}) {
     product(line) {
       const {product} = line, members = product.lines.filter(x => x.recognized);
       return {title:product.name, nodes:[
+        fact('이름', press('바꾸기', 'buy-link', 'rename', () => open({view:'name', line:line.id, typed:product.name}))),
+        ...isGoods(product) ? [fact('카테고리', categoryLink(product, 'category', line, '고르기'))] : [],
         kinds(product, 'pick', product.name),
         ...members.map(x => entry(nameOf(x), whenWhere(x), members.length > 1 && canSplit(x) && press('나누기', 'buy-link', 'split ' + x.id, () => void split(x)))),
         press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
       ]};
+    },
+    name(line) {
+      const input = el('input', null, 'control'), {product} = line;
+      input.value = shown.typed;
+      input.maxLength = 300;
+      input.setAttribute('aria-label', '이름');
+      input.addEventListener('input', () => { shown.typed = input.value; });
+      return {title:'이름 바꾸기', nodes:[input, ...[...new Set(product.lines.filter(x => x.recognized).map(nameOf))].map(name => el('p', name, 'buy-ordered'))],
+        foot:[button('취소', {onClick:() => sheet.close()}), button('저장', {primary:true, submit:true})]};
+    },
+    category(line) {
+      const node = el('div', null, 'buy-categories'), {product} = line;
+      node.append(...CATEGORIES.map(([category, text]) => {
+        const one = press(text, 'button buy-kind', 'category ' + category, () => chooseCategory(product, category));
+        one.setAttribute('aria-pressed', String(product.category === category));
+        if (product.base_by && product.base_category === category) one.append(el('span', product.base_by, 'buy-by'));
+        return one;
+      }));
+      return {title:'카테고리', nodes:[node]};
+    },
+    log() {
+      const {changes, more} = shown, nodes = [];
+      let date = '';
+      for (const row of changeRows(changes ?? [])) {
+        const at = new Date(row.at), on = (year.format(at) === year.format(new Date()) ? day : fullDay).format(at);
+        if (on !== date) nodes.push(el('h3', date = on, 'buy-date'));
+        const node = el('div', null, 'buy-change'), text = el('p');
+        text.append(row.label + ' ', ...row.before ? [el('span', row.before), ' → '] : [], el('b', row.after));
+        node.append(el('strong', row.name + (row.count > 1 ? ` 외 ${row.count - 1}개` : '')), el('time', clock.format(at)), text);
+        nodes.push(node);
+      }
+      if (more) nodes.push(press('더 보기', 'buy-link', 'more', () => void openLog(more)));
+      return {title:'바꾼 기록', nodes:nodes.length ? nodes : changes ? [empty('바꾼 것이 없어요.')] : []};
     },
     other(line) {
       const input = searchBox('프로덕트'), names = el('div');
@@ -294,7 +383,6 @@ export function mountPurchases({client, label}) {
     },
     things(line) {
       const count = line.item_count ?? 1, many = (line.quantity ?? 1) > 1, step = el('div', null, 'buy-step');
-      const fact = (name, value) => { const node = el('div', null, 'buy-fact'); node.append(el('span', name), value); return node; };
       const less = button('−', {onClick:() => { if (count > 1) setCount(line, count - 1); }}), more = button('+', {onClick:() => setCount(line, count + 1)});
       less.setAttribute('aria-label', '하나 줄이기'); less.dataset.mark = 'less';
       more.setAttribute('aria-label', '하나 늘리기'); more.dataset.mark = 'more';

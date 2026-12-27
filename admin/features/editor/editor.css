@@ -31,6 +31,8 @@ button.draft-row-title::after { content:""; position:absolute; inset:0; }
 @media (hover:hover) { .draft-menu > .button:hover { background:var(--field); } }
 .draft-meta-context { color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
 .draft-back { margin-bottom:.75rem; }
+.reader-top { display:flex; gap:.5rem; margin-bottom:.75rem; }
+.reader-top > :first-child { margin-inline-end:auto; }
 /* 작업공간 글 관리: 쓰는 칸은 ui-card라 위 여백·미리보기 제목만 맞춘다 */
 .ui-page.workspace-draft #editor.ui-card { margin-top:0; }
 .ui-page.workspace-draft #editor h2 { font-size:var(--type-body); margin:1.25rem 0 .5rem; }
@@ -50,6 +52,10 @@ button.draft-row-title::after { content:""; position:absolute; inset:0; }
 .draft-manager .ui-controls > [hidden] { display:none; }
 a.draft-row-public { position:relative; z-index:1; color:var(--ok); text-decoration:none; }
 a.draft-row-public:hover { text-decoration:underline; text-underline-offset:3px; }
+/* 바뀜: 공개한 뒤에 고친 글. 누르면 공개 팝업 */
+.draft-row-changed { position:relative; z-index:1; padding:0; border:0; background:none; color:var(--warn); font:inherit; font-weight:650; cursor:pointer; }
+.draft-row-changed::after { content:""; position:absolute; inset:-.3rem -.2rem; }
+@media (hover:hover) { .draft-row-changed:hover { text-decoration:underline; text-underline-offset:3px; } }
 
 /* 코멘트: 한 줄 = 코멘트나 답 하나. 때·종류·글 제목 / 고른 문구나 질문 / 남긴 글 */
 .kept-row { border-top:1px solid var(--line); }
@@ -78,5 +84,7 @@ a.draft-row-public:hover { text-decoration:underline; text-underline-offset:3px;
 .public-choice:has(input:checked) { border-color:var(--ink); background:var(--ink); color:var(--bg); }
 .public-choice:has(input:checked) > small { color:inherit; opacity:.75; }
 .public-choice:has(input:focus-visible) { outline:2px solid var(--focus); outline-offset:3px; }
-.public-note { color:var(--quiet); font-size:var(--type-small); }
-.public-note[hidden] { display:none; }
+/* 홈에 보일 카드. 모양은 theme.css의 .tile-cover */
+.public-card { width:11rem; height:11rem; justify-self:center; }
+.public-card[hidden] { display:none; }
+.public-card > .tile { height:100%; box-sizing:border-box; }
