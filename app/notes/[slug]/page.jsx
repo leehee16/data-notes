@@ -25,7 +25,7 @@ export default async function Article({params}){
   return (
     <Shell>
       {body.math && <link rel="stylesheet" href="/admin-assets/vendor/katex/katex.css" precedence="default"/>}
-      <article className={shape}>
+      <article className={shape} data-road={body.road?.kind || undefined}>
         <p className={styles.meta}>
           <small>{p.category && p.category + ' · '}<time dateTime={p.date}>{p.date}</time>{body.writer && ' · ' + body.writer}</small>
           <CopyArticleLink url={articlePublicUrl(p.slug)}/>
