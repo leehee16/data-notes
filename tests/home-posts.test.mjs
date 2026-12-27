@@ -5,11 +5,19 @@ import { firstPicture } from '../lib/card-picture.js';
 
 const posts = Array.from({length:40}, (_, i) => ({slug:'p' + i}));
 test('고정한 글은 오래돼도 나오고 격자에서는 빠진다. 순서는 받은 그대로', () => {
-  const {pinned, rest} = homeCards(posts, ['p39', 'p1', '내린 글']);
+  const {pinned, cards} = homeCards(posts, ['p39', 'p1', '내린 글']);
   assert.deepEqual(pinned.map(post => post.slug), ['p1', 'p39']);
-  assert.equal(rest.length, newest);
-  assert.deepEqual(rest.slice(0, 3).map(post => post.slug), ['p0', 'p2', 'p3']);
-  assert.deepEqual(homeCards([], ['p1']), {pinned:[], rest:[]});
+  assert.equal(cards.length, newest);
+  assert.deepEqual(cards.slice(0, 3).map(({post}) => post.slug), ['p0', 'p2', 'p3']);
+  assert.deepEqual(homeCards([], ['p1']), {pinned:[], cards:[]});
+});
+test('묶음: 공개한 글이 두 편부터 카드가 되고, 가장 새 글의 자리에 놓이고, 든 글은 격자에서 빠진다', () => {
+  const groups = [{id:'a', type:'series', name:'연재', slugs:['p6', 'p4', '내린 글', 'p2']}, {id:'b', type:'project', name:'만들기', slugs:['p9', 'p1']}, {id:'c', type:'series', name:'한 편', slugs:['p0']}];
+  const {pinned, cards} = homeCards(posts.slice(0, 10), ['p4'], groups);
+  assert.deepEqual(pinned.map(post => post.slug), ['p4']);
+  assert.deepEqual(cards.map(card => card.post?.slug ?? card.group.id), ['p0', 'b', 'a', 'p3', 'p5', 'p7', 'p8']);
+  assert.deepEqual(cards[1].posts.map(post => post.slug), ['p1', 'p9'], '프로젝트는 최신순');
+  assert.deepEqual(cards[2].posts.map(post => post.slug), ['p6', 'p4', 'p2'], '시리즈는 쓴 차례대로');
 });
 
 const chart = rows => firstPicture([{type:'fence', info:'chart 제목', content:rows + '\n'}]);

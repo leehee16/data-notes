@@ -188,8 +188,40 @@ export function readChart(text) {
   if (axis && new Set(values).size < 2) axis = null;
   return {table, axis, bad};
 }
-export const seriesOf = table => table.cols.map((col, k) => ({...col, k})).filter(col => col.k && col.kind === 'number');
+// 이름이 둘 이상이면 앞의 두 이름에 색을 준다. table.tones(이름 → 1·2)가 있으면 글 전체에서 정한 색을 따른다.
+export const seriesOf = table => table.cols.map((col, k) => ({...col, k})).filter(col => col.k && col.kind === 'number')
+  .map((col, i, all) => ({...col, tone:all.length < 2 ? 0 : table.tones ? table.tones.get(col.name) ?? 0 : i < 2 ? i + 1 : 0}));
+// 글에 있는 그래프들(본문 글자) → 이름마다의 색. 색은 둘뿐이고 먼저 나온 이름이 갖는다.
+export function tonesOf(charts) {
+  const tones = new Map();
+  for (const text of charts) {
+    const names = seriesOf(readChart(text).table).map(col => col.name);
+    if (names.length > 1) for (const name of names) if (tones.size < 2 && !tones.has(name)) tones.set(name, tones.size + 1);
+  }
+  return tones;
+}
+// 그려 둔 HTML에서 그 이름을 찾아 감싼다. 글자는 그대로 두므로 코멘트 자리도 그대로다.
+// 제목, 코드, 그래프, 링크, 버튼 안은 두고, 다른 낱말의 일부도 두되 뒤에 붙은 조사는 허용한다.
+const JOSA = '(?:은|는|이|가|을|를|의|에|에서|에게|도|만|과|와|로|으로|부터|까지|보다|처럼|마다|이나|나|이다|다|였다|이었다|인|이라|라){0,2}';
+const LEAVE = /^<(h[1-6]|code|pre|a|button|figcaption|svg)[\s>]|^<figure class="blk" data-blk="(?:chart|schema|math|image)"|^<span class="(?:tone|katex)/;
+export function paintNames(html, tones) {
+  const names = [...(tones?.keys() ?? [])].filter(name => name.length > 1).sort((a, b) => b.length - a.length);
+  if (!names.length) return html;
+  const find = new RegExp(`(?<![가-힣A-Za-z0-9])(${names.map(name => esc(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?=${JOSA}(?![가-힣A-Za-z0-9]))`, 'g');
+  const tone = new Map(names.map(name => [esc(name), tones.get(name)]));
+  let leaving = null, deep = 0;
+  return html.split(/(<[^>]*>)/).map((part, i) => {
+    if (i % 2) {
+      const name = /^<\/?([a-z0-9]+)/i.exec(part)?.[1];
+      if (leaving) { if (name === leaving) deep += part[1] === '/' ? -1 : 1; if (!deep) leaving = null; }
+      else if (LEAVE.test(part)) { leaving = name; deep = 1; }
+      return part;
+    }
+    return leaving ? part : part.replace(find, found => `<span class="tone" data-tone="${tone.get(found)}">${found}</span>`);
+  }).join('');
+}
 export const shade = (series, i) => {
+  if (series[i].tone) return `var(--tone-${series[i].tone})`;
   const strongest = series.some(item => item.strong);
   if (strongest && series[i].strong) return 'var(--accent)';
   const place = strongest ? 1 + series.slice(0, i).filter(item => !item.strong).length : i;
@@ -283,13 +315,15 @@ function bars(table, series) {
     rows.map(row => `<div class="blk-bar-row"${row.strong ? ' data-strong' : ''}><span>${row[0] === null ? NULL : inline(read(row[0]))}</span><div>${series.map((item, s) => bar(row, item, s)).join('')}</div></div>`).join('') + '</div>' +
     foot(rows.length < table.rows.length ? more('table', count(table.rows.length) + ' 모두 보기') : '');
 }
-function chart(title, text) {
-  const {table, axis, bad} = readChart(text), series = seriesOf(table);
+function chart(title, text, md, edit, images, tones) {
+  const {table, axis, bad} = readChart(text);
+  table.tones = tones;
+  const series = seriesOf(table);
   table.bad.push(...bad);
   if (!series.length || !table.rows.length) return {html:figure('table', title, text, tableBody(table)), bad:[...table.bad, ...(table.rows.length ? ['숫자 열이 없어서 표로 그렸어요.'] : [])]};
   if (!axis && (table.cols[0].kind !== 'date' || table.rows.length < 2)) return {html:figure('chart', title, text, bars(table, series)), bad:table.bad};
   const {svg, read} = drawLine(table, 640, null, axis);
-  return {bad:table.bad, html:figure('chart', title, text, `<div class="blk-read">${read}</div><svg class="blk-plot" viewBox="0 0 640 ${LINE_HEIGHT}" tabindex="0" role="img" aria-label="${esc(title || series.map(item => item.name).join(', '))}">${svg}</svg>` +
+  return {bad:table.bad, html:figure('chart', title, text, `<div class="blk-read"${tones ? ` data-tones="${esc(JSON.stringify([...tones]))}"` : ''}>${read}</div><svg class="blk-plot" viewBox="0 0 640 ${LINE_HEIGHT}" tabindex="0" role="img" aria-label="${esc(title || series.map(item => item.name).join(', '))}">${svg}</svg>` +
     (axis ? `<p class="blk-scale">가로축: ${inline(table.cols[0].name)}${axis === 'log' ? ' · 로그 눈금이라 같은 거리가 같은 배수예요' : ''}</p>` : '') + foot(more('table', '표로 보기')))};
 }
 
@@ -351,13 +385,13 @@ const hint = bad => bad.length ? `<p class="blk-hint">${esc(bad.slice(0, 3).join
 
 export const plainTable = (text, {edit = false} = {}) => { const {html, bad} = table('', text); return html + (edit ? hint(bad) : ''); };
 // 요소가 아니면 null. edit이면 무엇이 틀렸는지 아래에 적는다(글 관리에서만). md: 콜아웃 안의 글을 그리는 함수
-export function renderBlock(info, text, {edit = false, md = inline, images} = {}) {
+export function renderBlock(info, text, {edit = false, md = inline, images, tones} = {}) {
   const [, name, title] = /^(\S*)\s*(.*)$/.exec(info.trim());
   if (!Object.hasOwn(kinds, name)) {
     const known = edit && name.length > 2 && Object.keys(kinds).find(kind => almost(name, kind));
     return known ? {code:true, hint:hint([`모르는 이름이에요: ${name}. ${known}를 쓰려던 건가요?`])} : null;
   }
-  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit, images);
+  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit, images, tones);
   return {html:html + (edit ? hint(bad) : '')};
 }
 // 코멘트 목록처럼 한 줄로 부를 때: '표 · 제목'

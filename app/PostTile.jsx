@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {Cover} from './Cover';
 
 // 그림은 글자를 뺀 모양이라 읽기 프로그램에는 제목만 들린다. 자리 계산은 lib/card-picture.js.
 function Picture({picture}) {
@@ -31,8 +32,12 @@ function Picture({picture}) {
   }
 }
 
-// 홈의 글 카드. 카드 전체가 그 글로 가는 링크다. 그림이 없으면 제목이 카드를 채운다.
+// 홈의 글 카드. 카드 전체가 그 글로 가는 링크다. 표지가 있으면 표지를 채우고, 없으면 글 속 그림을, 그것도 없으면 제목을 크게 쓴다.
 export function PostTile({post, picture, wide}) {
+  if (post.cover) return <Link href={'/notes/' + post.slug + '/'} className={'tile post-tile tile-cover' + (wide ? ' tile-wide' : '')}>
+    <Cover src={post.cover}/>
+    <h2 className="post-tile-title">{post.title}</h2>
+  </Link>;
   return <Link href={'/notes/' + post.slug + '/'} className={'tile post-tile' + (wide ? ' tile-wide' : '')} data-plain={picture ? undefined : ''}>
     <h2 className="post-tile-title">{post.title}</h2>
     {picture && <div className="post-tile-picture" aria-hidden="true"><Picture picture={picture}/></div>}
