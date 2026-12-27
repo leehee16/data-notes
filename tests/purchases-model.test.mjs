@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canSplit, connect, otherProducts, ownedCount, pages, place, sections, setKind} from '../admin/features/purchases/purchases-model.js';
+import {canSplit, changeRows, connect, hasParcel, otherProducts, ownedCount, pages, place, sections, setKind, setReceived} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -22,7 +22,7 @@ test('내구재로 고르면 도착한 것은 소유가 켜지고, 직접 답한
   setKind(desk.product, 'durable');
   assert.equal(desk.things[0].owned, true);
   setKind(desk.product, 'consumable');
-  assert.equal(desk.things[0].owned, null);
+  assert.deepEqual([desk.things[0].owned, desk.things[0].owned_by], [false, 'rule']); // 소모품은 무소유로 시작한다
   desk.delivered = false;
   setKind(desk.product, 'durable');
   assert.equal(desk.things[0].owned, null);
@@ -52,4 +52,29 @@ test('인식한 줄에 이름과 옵션이 다른 것이 섞였을 때만 나눌
 test('쪽은 주문을 가르지 않는다', () => {
   assert.deepEqual(pages([[1, 2], [3], [4, 5, 6], [7]], 3).map(p => p.flat().length), [3, 3, 1]);
   assert.deepEqual(pages([], 3), []);
+});
+
+test('바꾼 기록은 화면의 말로 보이고, 한 번에 끈 주문은 한 줄이다', () => {
+  const at = '2026-12-27T01:00:00Z', off = {at, field:'recognized', before:'true', after:'false'};
+  const rows = changeRows([{...off, name:'컵'}, {...off, name:'식빵'}, {at, name:'책상', field:'name', before:'원목 책상 1200', after:'책상'},
+    {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}]);
+  assert.deepEqual(rows.map(r => [r.name, r.count, r.label, r.before, r.after]), [
+    ['컵', 2, '인식', '켬', '끔'], ['책상', 1, '이름', '원목 책상 1200', '책상'], ['등록했던 물건', 1, '남은 것', '', '3개'],
+    ['컵', 1, '구분', '소모품', '처음 값'], ['컵', 1, '묶음', '', '같은 프로덕트 · 머그컵'],
+  ]);
+});
+
+test('받으면 내구재는 소유가 켜지고 소모품은 무소유다. 돌리면 다시 오는 중이다', () => {
+  const data = connect(state()), desk = data.lineById.get('2-1'), bread = data.lineById.get('1-1');
+  setKind(desk.product, 'durable');
+  assert.equal(hasParcel(desk), false); // 가게 기록으로 도착한 것
+  setReceived(desk, false);
+  assert.deepEqual([hasParcel(desk), desk.received, desk.things[0].owned], [true, null, null]);
+  setReceived(desk, true);
+  assert.deepEqual([hasParcel(desk), desk.received, desk.things[0].owned], [true, true, true]);
+  bread.things = [{id:'1-1#1', owned:null, owned_by:null}];
+  setReceived(bread, true);
+  assert.equal(bread.things[0].owned, false);
+  setKind(desk.product, 'service');
+  assert.equal(hasParcel(desk), false);
 });

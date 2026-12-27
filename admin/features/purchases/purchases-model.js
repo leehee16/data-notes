@@ -1,4 +1,4 @@
-// 구매 화면의 계산. 산 상품 한 줄에서 인식(줄마다), 구분(프로덕트마다), 소유(내구재의 물건마다)를 답한다.
+// 구매 화면의 계산. 산 상품 한 줄에서 인식(줄마다), 구분(프로덕트마다), 받음(상자마다), 소유(물건마다)를 답한다.
 import {matchesWords, searchWords} from '../../search.js';
 
 // DB에 적는 값과 화면의 말
@@ -23,6 +23,8 @@ export function connect({products, lines, things}) {
   return {lines:all, lineById, productById};
 }
 
+// 내구재, 소모품, 아직 구분이 없는 것. 서비스는 받거나 가질 것이 없다
+export const isGoods = product => product.kind !== 'service';
 export const isOpen = line => line.recognized && !line.product?.kind;
 export const pieces = line => (line.quantity ?? 1) * (line.item_count ?? 1);
 export const ownedCount = line => line.things.filter(thing => thing.owned).length;
@@ -63,16 +65,24 @@ export function pages(groups, size) {
 }
 
 // ── 누른 것을 화면에 먼저 보인다. 물건 수처럼 다시 계산해야 하는 것은 창구의 답을 기다린다 ──
-// 직접 답한 소유가 먼저이고, 없으면 도착한 내구재는 소유(DB의 규칙과 같다)
+// 직접 답한 소유가 먼저이고, 없으면 도착한 내구재는 소유, 소모품은 무소유(DB의 규칙과 같다)
 function settle(line) {
   for (const thing of line.things) if (thing.owned_by !== 'input') {
-    const owned = line.product?.kind === DURABLE && line.delivered ? true : null;
-    Object.assign(thing, {owned, owned_by:owned && 'rule'});
+    const kind = line.product?.kind, owned = kind === DURABLE && line.delivered ? true : kind === 'consumable' ? false : null;
+    Object.assign(thing, {owned, owned_by:owned === null ? null : 'rule'});
   }
 }
 export function setKind(product, kind) {
   product.kind = kind;
   product.lines.forEach(settle);
+}
+
+// 받음 표시가 있는 줄: 아직 안 온 것과 직접 받았다고 누른 것. 가게 기록으로 도착한 것에는 없다
+export const hasParcel = line => Boolean(line.product) && isGoods(line.product) && (!line.delivered || Boolean(line.received));
+export function setReceived(line, received) {
+  line.received = received || null;
+  line.delivered = received;
+  settle(line);
 }
 
 // 이름과 옵션이 같은 줄끼리는 늘 한 프로덕트라서, 다른 것이 섞여 있을 때만 나눌 수 있다. 뺀 줄은 프로덕트에 들지 않는다
@@ -84,4 +94,24 @@ export function otherProducts(data, product, typed) {
   const found = searchWords(typed);
   return [...data.productById.values()].filter(p => p !== product && p.lines.some(line => line.recognized) && matchesWords([p.name], found))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+}
+
+// ── 바꾼 기록 ──
+const onOff = value => value === 'true' ? '켬' : '끔';
+const FIELDS = {
+  name:['이름', value => value], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff],
+  item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
+  parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
+};
+// 한 번에 바꾼 것(주문 통째로 끄기)은 한 줄로 모은다. 비어 있는 뒤의 값은 규칙이 정한 처음 값으로 돌아간 것
+export function changeRows(changes) {
+  const rows = [];
+  for (const change of changes) {
+    const last = rows.at(-1), mark = JSON.stringify([change.at, change.field, change.before, change.after]);
+    if (last?.mark === mark && change.field !== 'name') { last.count += change.count ?? 1; continue; }
+    const [label, text] = FIELDS[change.field];
+    rows.push({mark, at:change.at, name:change.name ?? '등록했던 물건', count:change.count ?? 1, label,
+      before:change.before === null ? '' : text(change.before), after:change.after === null ? '처음 값' : text(change.after) + (change.compared ? ' · ' + change.compared : '')});
+  }
+  return rows;
 }

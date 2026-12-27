@@ -1,5 +1,6 @@
 // 기록 DB의 창구(edge function data-fill). 작업공간 로그인으로 부른다.
 //   read → {lines, products, things}
+//   changes {before} → {changes, more}: 바꾼 기록. 최근 것부터, before는 이어 읽을 번호
 //   save {answers} / split {order_id, line_no} / same {a, b, answer} / undo {change} → {change, state}
 const FILL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/data-fill';
 
