@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countNotes, isStale, notesLine, publicLabel, publicState } from '../admin/features/editor/public-logic.js';
+import { countNotes, notesLine, publicLabel, publicState, saveLabel } from '../admin/features/editor/public-logic.js';
 import { publishedBody, publishedPicture, publishedPost } from '../lib/published.js';
 
 test('공개 상태 이름', () => {
@@ -9,33 +9,23 @@ test('공개 상태 이름', () => {
 });
 
 const ask = '```ask 표본\n어떻게 생각하세요?\n```';
-const draft = () => ({title:'제목', category:'통계',
-  blog_draft_paragraphs:[
-    {position:2, content:ask, blog_comments:[{id:'b'}]},
-    {position:1, content:'첫 문단', blog_comments:[{id:'a'}, {id:'c'}]},
-    {position:null, content:'지운 문단', blog_comments:[{id:'z'}]}],
-  blog_publications:{title:'제목', category:'통계', paragraphs:['첫 문단', ask], comments_public:true,
-    blog_publication_comments:[{comment_id:'c'}, {comment_id:'a'}, {comment_id:'b'}]}});
+const paragraphs = [
+  {position:2, content:ask, blog_comments:[{id:'b'}]},
+  {position:1, content:'첫 문단', blog_comments:[{id:'a'}, {id:'c'}]},
+  {position:null, content:'지운 문단', blog_comments:[{id:'z'}]}];
 
 test('함께 보일 코멘트와 답을 센다. 지운 문단의 것은 빼고', () => {
-  const count = countNotes(draft().blog_draft_paragraphs);
+  const count = countNotes(paragraphs);
   assert.deepEqual(count, {comments:2, answers:1});
   assert.equal(notesLine(count), '코멘트 2개와 답 1개도 함께 보여요');
   assert.equal(notesLine({comments:0, answers:1}), '답 1개도 함께 보여요');
   assert.equal(notesLine({comments:0, answers:0}), '아직 남긴 코멘트나 답이 없어요');
 });
 
-test('공개한 뒤에 바뀌었는지 안다', () => {
-  assert.equal(isStale(draft()), false);
-  assert.equal(isStale({...draft(), blog_publications:null}), false);
-  assert.equal(isStale({...draft(), title:'새 제목'}), true);
-  assert.equal(isStale({...draft(), cover_image_id:'표지'}), true);
-  const edited = draft(); edited.blog_draft_paragraphs[1].content = '고친 문단';
-  assert.equal(isStale(edited), true);
-  const noted = draft(); noted.blog_draft_paragraphs[1].blog_comments.push({id:'d'});
-  assert.equal(isStale(noted), true);
-  noted.blog_publications.comments_public = false; noted.blog_publications.blog_publication_comments = [];
-  assert.equal(isStale(noted), false);
+test('바뀐 글을 계속 공개하면 버튼이 다시 공개다', () => {
+  assert.equal(saveLabel('post_and_comments', true), '다시 공개');
+  assert.equal(saveLabel('private', true), '저장');
+  assert.equal(saveLabel('post', false), '저장');
 });
 
 test('공개한 글의 날짜는 한국 날짜다', () => {
