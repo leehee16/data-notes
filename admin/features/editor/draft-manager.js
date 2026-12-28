@@ -1,5 +1,5 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
-import { button, chips, controls, el, empty as emptyText, field, filter, icon, iconButton, searchBox, sorter, summary as keptSummary, addButton } from '../../design/ui.js';
+import { button, chips, controls, el, empty as emptyText, field, filter, icon, iconButton, searchBox, sorter, tileDrawer, summary as keptSummary, addButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { matchesWords, searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
@@ -9,6 +9,7 @@ import { changedPosts, publicStatus } from './public-picker.js';
 import { mountPostGroups } from './post-groups.js';
 import { postCard } from '../../design/glass-card.js';
 import { cardOf, summaryOf, summaryPart } from './post-summary.js';
+import { settled } from '../../back.js';
 
 const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
@@ -45,6 +46,11 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
   // +는 글을 보는 동안 새 글, 묶음을 보는 동안 새 묶음
   const addPost = addButton('새 글', {href:'/admin/?view=new'}), addGroup = addButton('새 묶음');
   addGroup.addEventListener('click', () => groups.make());
+  // 새 글을 이 창에서 열면, 새 글에서 뒤로 갈 때 이 목록으로 돌아온다(compose.js)
+  addPost.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    try { sessionStorage.setItem('data-notes-new-from-list', '1'); } catch {}
+  });
   head.actions.prepend(addPost, addGroup);
   const setLoading = busy => head.setBusy(busy);
   toolbar.append(tabs);
@@ -194,10 +200,10 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     render();
     return true;
   }
-  // 편집을 연다. 열었으면 true
+  // 편집을 연다. 열었으면 true. control: 누른 버튼
   async function open(row, control) {
     const token = ++opening;
-    control.disabled = true;
+    if (control) control.disabled = true;
     loadNotice.busy('불러오는 중…');
     try {
       const {data,error} = await client.schema('blog').from('drafts').select('id,title,category,body,topics,revision')
@@ -205,11 +211,12 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       if (disposed || token !== opening) return;
       loadNotice.clear();
       if (error || !data) throw error ?? new Error();
-      openDraft(data);
-      return true;
+      await settled();
+      if (disposed || token !== opening) return;
+      return openDraft(data);
     } catch {
       if (!disposed && token === opening) { loadNotice.clear(); notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.'); }
-    } finally { control.disabled = false; }
+    } finally { if (control) control.disabled = false; }
   }
   // 글 하나: 홈과 같은 유리 카드. 어디를 눌러도 읽기로 열린다. 오른쪽 위에 ⋯, 공개한 글은 왼쪽 위에 상태.
   function cardElement(row) {
@@ -228,6 +235,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     }
     return li;
   }
+  const drawCards = tileDrawer(rows, cardElement);
   // 휴지통의 글 하나: [제목 되살리기] / 주제·태그 / 쓴 사람 · 휴지통으로 보낸 날
   function rowElement(row) {
     const li = el('li',null,'draft-row');
@@ -297,7 +305,8 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     page = Math.min(page, pages - 1);
     const offset = page * size;
     rows.className = trash ? 'draft-rows' : 'tile-grid draft-cards';
-    rows.replaceChildren(...above, ...filtered.slice(offset, offset + size).map(trash ? rowElement : cardElement));
+    const onPage = filtered.slice(offset, offset + size);
+    if (trash) rows.replaceChildren(...above, ...onPage.map(rowElement)); else drawCards(onPage);
     if (!trash) void showImages?.(rows, {small:true});
     pager.update(page, page + 1 < pages, pages);
   }
@@ -370,5 +379,6 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     moreOf(id)?.focus();
   }
   return {element:root, refresh, setPublic, edit:(id, control) => open({id}, control),
+    stopOpening() { opening++; loadNotice.clear(); },
     leave() { opening++; endUndo(); menu.close(); box.close(); groups.leave(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); menu.close(); box.close(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
 }

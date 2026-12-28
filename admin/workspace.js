@@ -5,6 +5,8 @@ import { accessTo, authOptions, isOneTime, workspaceOf } from './auth-session.js
 import { createClient } from './vendor/editor-deps.js';
 import allFeatures from './features/registry.js';
 import {createNotice, clearNotice} from './design/notice.js';
+import {announcePopup} from './design/ui.js';
+import {goTo, settled, stopBack, takeSeat} from './back.js';
 
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
@@ -108,6 +110,7 @@ function buildDrawer(side) {
 }
 
 function clear() {
+  stopBack();
   navigation++;
   closeDrawer = () => {};
   dispose(current);
@@ -251,6 +254,9 @@ async function showWorkspace() {
 
   viewRoot = el('div', null, 'workspace-view');
   drawer = buildDrawer(side);
+  // 휴대폰에서 연 메뉴도 팝업처럼 뒤로 가면 닫힌다.
+  const opener = drawer.opener, open = {get isOpen() { return opener.getAttribute('aria-expanded') === 'true'; }, requestClose:() => closeDrawer()};
+  new MutationObserver(() => announcePopup(open)).observe(opener, {attributeFilter:['aria-expanded']});
   const shell = el('div', null, 'workspace-shell');
   const main = el('div', null, 'workspace-main');
   main.append(note, viewRoot, drawer.opener);
@@ -259,7 +265,7 @@ async function showWorkspace() {
   access.replaceChildren();
   access.hidden = true;
   root.hidden = false;
-  navHandler = event => {
+  navHandler = async event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target.closest('a[href]');
     if (!anchor || anchor.target || anchor.hasAttribute('download')) return;
@@ -268,12 +274,15 @@ async function showWorkspace() {
     event.preventDefault();
     const target = anchor.pathname + anchor.search;
     if (view === activeView && !queryChanged(view, target) && !current?.instance?.broken) return;
-    history.pushState(null, '', target);
+    await settled(); // 메뉴나 팝업이 닫히는 중이면 그 기록부터 지운다
+    if (!owner) return;
+    goTo(target);
     showView(view, true);
   };
   historyHandler = () => {
-    const view = locationView();
-    if (view) showView(view, queryChanged(view, location.pathname + location.search));
+    const view = locationView(), again = queryChanged(view, location.pathname + location.search);
+    const moved = again || view !== activeView;
+    if (view) void showView(view, again).then(() => { if (moved) takeSeat(); });
   };
   root.addEventListener('click', navHandler);
   window.addEventListener('popstate', historyHandler);

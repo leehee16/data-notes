@@ -1,8 +1,9 @@
 // 공통 팝업. 브라우저 기본 dialog에 우리 모양을 입힌다. 모양은 parts.css의 .ui-popup.
 //   제목과 X / 내용(body) / 버튼 줄(foot: 지우기는 왼쪽 끝, 취소, 저장은 오른쪽 끝)
 // X·Esc·바깥 누르기·휴대폰 뒤로 가기로 닫힌다. 쓰던 내용이 있으면(changed) 닫기 전에 같은 창의 버튼 줄에서 한 번 묻는다.
+// 열리고 닫힐 때마다 'ui-popup'으로 알린다. 작업공간은 이것을 받아 뒤로 가기로 닫히게 한다(admin/back.js).
 // 저장 실패 같은 안내는 창 안에 적지 않고 말풍선(notice.js)에 띄운다. 창이 열려 있으면 말풍선이 창 위로 올라온다.
-import { button, el, iconButton } from './ui.js';
+import { announcePopup, button, el, iconButton } from './ui.js';
 
 let count = 0;
 const BUSY_MS = 10000; // 저장이 이보다 오래 걸리면 닫을 수 있게 풀어 준다.
@@ -55,7 +56,11 @@ export function popup({title = '', wide = false, className = '', changed, onSubm
     if (busy()) return;
     if (answer) { answer(false); return; }
     if (changed?.() && !await ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기')) return;
-    element.close();
+    close();
+  }
+  function close() {
+    if (element.open) element.close();
+    announcePopup(box);
   }
 
   form.addEventListener('submit', event => {
@@ -83,14 +88,15 @@ export function popup({title = '', wide = false, className = '', changed, onSubm
     if (event.target !== element) return;
     answer?.(false);
     setBusy(false);
+    announcePopup(box);
     onClose?.();
   });
 
-  return {
+  const box = {
     element, form, heading, body, foot, ask, setBusy,
     requestClose:() => void requestClose(),
-    close() { if (element.open) element.close(); },
-    get isOpen() { return element.open; },
+    close,
+    get isOpen() { return element.open && element.isConnected; },
     // focus: 처음 초점을 둘 칸. 없으면 창 자체. 휴대폰에서는 자판이 바로 올라오지 않게 늘 창에 둔다.
     open(focus) {
       if (!element.isConnected) document.body.append(element);
@@ -98,8 +104,10 @@ export function popup({title = '', wide = false, className = '', changed, onSubm
       body.scrollTop = 0;
       const touch = window.matchMedia?.('(pointer:coarse)').matches;
       (focus && !touch ? focus : element).focus();
+      announcePopup(box);
     },
   };
+  return box;
 }
 
 // 열린 창이 없을 때 묻기(브라우저 confirm 대신). true / false

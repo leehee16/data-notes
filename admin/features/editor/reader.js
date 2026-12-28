@@ -10,6 +10,7 @@ import { wrapText } from './mark-text.js';
 import { mountRoad } from './post-road.js';
 import { roadFor } from './road-logic.js';
 import { changedPosts, publicStatus } from './public-picker.js';
+import { settled } from '../../back.js';
 import { anchorAt, askBlock, findQuote, brief, isAgent, stackCards, stamp } from './comment-logic.js';
 
 const fields = 'id,quote,before_text,after_text,content,created_at,writer,writers(name)';
@@ -58,8 +59,9 @@ function commentCard(comment, {withQuote}) {
   return card;
 }
 
+// onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
-export function mountReader(client, owner, {onBack, onEdit, onPublic}) {
+export function mountReader(client, owner, {onShow, onBack, onEdit, onPublic}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
@@ -387,7 +389,10 @@ export function mountReader(client, owner, {onBack, onEdit, onPublic}) {
       notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.');
       return false;
     }
+    await settled();
+    if (disposed || token !== request) return false;
     notice.clear();
+    if (!onShow(draftId)) return false;
     compose = null;
     post = {id:draftId, title:draft.data.title, publications:draft.data.publications, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
@@ -412,8 +417,7 @@ export function mountReader(client, owner, {onBack, onEdit, onPublic}) {
   }
   async function leave() {
     if (dirty() && !await ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기')) return;
-    close();
-    onBack();
+    await onBack();
   }
   async function openEditor() {
     if (dirty() && !await ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기')) return;
@@ -424,6 +428,6 @@ export function mountReader(client, owner, {onBack, onEdit, onPublic}) {
     post = {...post, publications:publication, changed:false};
     drawStatus();
   }
-  return {element, open, dirty, setPublic, leave() { sheet?.close(); hidePicker(); },
+  return {element, open, close, dirty, setPublic, back:leave, leave() { request++; sheet?.close(); hidePicker(); },
     dispose() { disposed = true; document.removeEventListener('selectionchange', onSelect); sheet?.close(); close(); road.dispose(); }};
 }

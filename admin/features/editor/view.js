@@ -25,7 +25,7 @@ export function mountEditor({client, owner, label}) {
     createNotice(element).bad('편집기를 열지 못했어요. 메뉴를 다시 눌러 주세요.');
     view.broken = true;
   });
-  view.show = () => { if (listDirty && controller) refresh(); };
+  view.show = () => { controller?.show(); if (listDirty && controller) refresh(); };
   view.leave = () => controller?.leave();
   view.dispose = () => { disposed = true; controller?.dispose(); };
   return view;
