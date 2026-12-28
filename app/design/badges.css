@@ -1,0 +1,2 @@
+/* 사용자 배지(badges.js). 옆 이름의 글자 크기를 따라간다. theme.css가 불러온다. */
+.writer-badge { display:inline-block; width:1.28em; height:1.28em; margin-inline-end:.32em; vertical-align:-.27em; }

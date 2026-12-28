@@ -35,14 +35,14 @@ test('공개한 글의 날짜는 한국 날짜다', () => {
   assert.equal(post.date, '2026-12-25');
   assert.equal(post.slug, 'published-x');
   assert.equal(post.cover, '');
-  const more = publishedPost({draft_id:'x', published_at:'2026-12-24T16:00:00Z', cover_image_id:'y', cover:{file_type:'image/png'}, writers:{name:'호진'}});
-  assert.deepEqual([more.cover, more.coverType, more.writer], ['/images/y/', 'image/png', '호진']);
+  const more = publishedPost({draft_id:'x', published_at:'2026-12-24T16:00:00Z', cover_image_id:'y', cover:{file_type:'image/png'}, writers:{name:'호진', badge:'toby'}});
+  assert.deepEqual([more.cover, more.coverType, more.writer, more.badge], ['/images/y/', 'image/png', '호진', 'toby']);
 });
 
 test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 붙인다', () => {
   const note = (comment_id, n, created_at, more = {}) => ({comment_id, n, quote:null, before_text:'', after_text:'', content:comment_id, created_at, ...more});
   const row = {paragraphs:['<b>x</b> [링크][a] ![그림](https://i.test/x.png) [나쁨](javascript:alert(1))', ask, '[a]: https://e.test'], comments_public:true, writers:{name:'Claude'},
-    publication_comments:[note('늦은 답', 2, '2026-12-24T02:00:00Z', {writer:'claude', writers:{name:'Claude'}}), note('답', 2, '2026-12-24T01:00:00Z', {writer:'hojin', writers:{name:'호진'}}), note('코멘트', 1, '2026-12-24T01:00:00Z', {quote:'링크'})]};
+    publication_comments:[note('늦은 답', 2, '2026-12-24T02:00:00Z', {writer:'claude', writers:{name:'Claude', badge:'wave'}}), note('답', 2, '2026-12-24T01:00:00Z', {writer:'hojin', writers:{name:'호진'}}), note('코멘트', 1, '2026-12-24T01:00:00Z', {quote:'링크'})]};
   const body = publishedBody(row);
   assert.equal(body.writer, 'Claude');
   assert.equal(body.withNotes, true);
@@ -52,6 +52,7 @@ test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 �
   assert.equal(body.paragraphs[1].question, '어떻게 생각하세요?');
   assert.deepEqual(body.paragraphs[1].notes.map(n => n.id), ['답', '늦은 답']);
   assert.deepEqual(body.paragraphs[1].notes.map(n => n.writer), ['호진', 'Claude']);
+  assert.deepEqual(body.paragraphs[1].notes.map(n => n.badge), [undefined, 'wave']);
   assert.deepEqual(body.paragraphs[1].notes.map(n => n.agent), [false, true]);
   assert.deepEqual(body.paragraphs[0].notes.map(n => n.quote), ['링크']);
   assert.equal(publishedBody({...row, comments_public:false, publication_comments:[]}).withNotes, false);

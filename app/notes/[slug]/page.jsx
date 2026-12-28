@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {getPosts,articleBody} from '../../../lib/posts';
 import {Shell} from '../../Shell';
+import WriterName from '../../WriterName';
 import {articlePublicUrl} from '../../../lib/public-url';
 import ArticleNotes from './ArticleNotes';
 import ArticleBlocks from './ArticleBlocks';
@@ -28,7 +29,7 @@ export default async function Article({params}){
       <article className={shape} data-road={body.road?.kind || undefined}>
         {p.cover && <div className="cover-band" aria-hidden="true"><img src={p.cover} alt=""/></div>}
         <p className={styles.meta}>
-          <small>{p.category && p.category + ' · '}<time dateTime={p.date}>{p.date}</time>{body.writer && ' · ' + body.writer}</small>
+          <small>{p.category && p.category + ' · '}<time dateTime={p.date}>{p.date}</time>{body.writer && <> · <WriterName name={body.writer} badge={body.badge}/></>}</small>
           <CopyArticleLink url={articlePublicUrl(p.slug)}/>
         </p>
         <h1>{p.title}</h1>
