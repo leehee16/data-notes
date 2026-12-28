@@ -1,7 +1,20 @@
-/* 한 달 흔적 카드: 지도가 네모 칸을 끝까지 채운다. 색은 무채색 토큰에서 만들어 밝은 화면에도 맞는다. */
+/* 한 달 흔적 카드: 지도와 날짜 띠가 네모 칸을 끝까지 채운다. 색은 무채색 토큰에서 만들어 밝은 화면에도 맞는다. */
 .location-card {
   --map-land:color-mix(in srgb, var(--panel), var(--field) 65%);
   --map-line:color-mix(in srgb, var(--map-land), var(--quiet) 22%);
+  --map-rest:color-mix(in srgb, var(--map-land), var(--ink) 28%);
   position:relative;
 }
-.location-map { position:absolute; inset:0; display:block; width:100%; height:100%; border-radius:inherit; }
+.location-view { position:absolute; inset:0; display:flex; flex-direction:column; overflow:hidden; border-radius:inherit; background:var(--panel); }
+.location-map { display:block; flex:1 1 0; min-height:0; width:100%; }
+/* 옆으로 끌면 날짜를 고르고, 위아래로 밀면 화면이 움직인다. */
+.location-days { --at:0; position:relative; flex:none; height:3.9rem; padding:.65rem .9rem 0; cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
+.location-days:focus-visible { outline-offset:-3px; border-radius:var(--radius-control); }
+.location-bars { display:flex; align-items:flex-end; height:1.7rem; }
+.location-bars > i { --far:0; flex:1 1 0; height:2px; margin-inline:1.5px; border-radius:1.5px; background:var(--map-line); }
+.location-bars > .moved { height:calc(4px + (100% - 4px) * var(--far)); background:color-mix(in srgb, var(--quiet), var(--map-land) 35%); }
+.location-bars > .picked { background:var(--ink); }
+.location-days > b {
+  position:absolute; inset-block-end:.4rem; left:clamp(2.6rem, .9rem + (100% - 1.8rem) * var(--at), 100% - 2.6rem); translate:-50%;
+  font-size:var(--type-label); font-weight:650; line-height:1.2; white-space:nowrap; color:var(--ink); pointer-events:none;
+}
