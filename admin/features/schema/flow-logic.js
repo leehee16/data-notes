@@ -67,7 +67,7 @@ export function flowSteps(flow, name) {
   const outside = before.filter(other => !flow.isTable(other) && !flow.back.has(other));
   return [
     {label:'원천', names:outside},
-    {label:'거치는 표', names:before.filter(other => !outside.includes(other))},
+    {label:'거치는 테이블', names:before.filter(other => !outside.includes(other))},
     {label:'재료', names:made},
     {label:'', names:[name], self:true},
     {label:'쓰는 곳', names:used},

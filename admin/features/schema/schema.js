@@ -1,4 +1,5 @@
-// DB 구조: 프로젝트와 스키마를 하나씩 골라, 그 스키마의 이어짐(ERD), 무엇이 무엇으로 만들어지는지(흐름), 표 목록을 본다.
+// DB 구조: 맨 위에서 칼럼을 찾아 쿼리를 쓰고(finder.js), 그 아래에서 프로젝트와 스키마를 하나씩 골라
+// 그 스키마의 이어짐(ERD), 무엇이 무엇으로 만들어지는지(흐름), 표 목록을 본다.
 // 누르면 칼럼과 앞뒤 표가 팝업으로 열린다. 다른 스키마의 표는 이름만 보이고, 누르면 그 스키마로 넘어간다.
 // 구조는 열 때마다 DB 목록에서 읽는다. 여기에는 표 이름도 스키마 이름도 적지 않는다.
 import {button, card, chips, el, empty, page} from '../../design/ui.js';
@@ -6,6 +7,7 @@ import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {goTo, takeSeat} from '../../back.js';
 import {layoutFlow} from './flow-layout.js';
+import {createFinder} from './finder.js';
 import {downstream, flowGraph, flowSteps, readFlow, scopeFlow, upstream} from './flow-logic.js';
 import {createPicture, svg} from './picture.js';
 import {planErd, schemaOrder, scopeLinks} from './scope.js';
@@ -114,7 +116,7 @@ function flowView({tables}, flow, onOpen) {
 }
 
 function tableList(tables, onOpen) {
-  const element = card('표', {className:'schema-list'});
+  const element = card('테이블', {className:'schema-list'});
   const list = el('ul');
   for (const table of tables) {
     const item = el('li');
@@ -179,34 +181,28 @@ function nearSection(near, table, onOpen) {
     item.append(row);
     list.append(item);
   }
-  section.append(el('h3', '이어진 표'), list);
+  section.append(el('h3', '이어진 테이블'), list);
   return section;
 }
 
-function details(box, {links}, flow, table, onOpen) {
+// row(칼럼, 꼬리표들): 칼럼 한 줄. 누르면 실제 값이 보이고, 넣기로 쿼리에 들어간다. columnsFirst: 찾아서 열었으면 칼럼부터 보인다.
+function details(box, {links}, flow, table, onOpen, {row, columnsFirst}) {
   box.heading.textContent = table.id;
   if (table.view) box.heading.append(' ', el('span', '뷰', 'ui-tag'));
   const near = links.filter(link => link.from === table.id || link.to === table.id);
   const steps = flowSteps(flow, table.id);
   const section = el('section', null, 'schema-columns');
-  const list = el('ul');
+  const list = el('ul', null, 'schema-find-list');
   const foreign = new Set(near.filter(link => !link.rule && link.from === table.id).flatMap(link => link.fromColumns));
   for (const column of table.columns) {
-    const item = el('li');
-    const name = el('span', null, 'schema-column-name');
-    name.append(el('span', column.name));
-    if (table.key.includes(column.name)) name.append(el('span', 'PK', 'ui-tag'));
-    if (foreign.has(column.name)) name.append(el('span', 'FK', 'ui-tag'));
-    item.append(name, el('span', typeText(column.type), 'schema-column-type'));
-    if (column.note) item.append(el('span', column.note, 'schema-column-note'));
-    list.append(item);
+    const tags = [table.key.includes(column.name) && 'PK', foreign.has(column.name) && 'FK', typeText(column.type)].filter(Boolean);
+    list.append(row(column, tags));
   }
   section.append(el('h3', '칼럼'), list);
+  const around = [steps.length && flowSection(steps, flow.isTable, onOpen), near.length && nearSection(near, table, onOpen)];
   box.body.replaceChildren(...[
     table.note && el('p', table.note, 'schema-note'),
-    steps.length && flowSection(steps, flow.isTable, onOpen),
-    near.length && nearSection(near, table, onOpen),
-    section,
+    ...(columnsFirst ? [section, ...around] : [...around, section]),
   ].filter(Boolean));
 }
 
@@ -217,6 +213,7 @@ export function mountSchema({client, label, params}) {
   const notice = createNotice(element);
   const request = new AbortController();
   const box = popup({wide:true, className:'schema-popup'});
+  const finder = createFinder({client, notice, openTable, onChange:() => finder.refresh(box.body)});
   const loaded = new Map(), ready = new Map(); // 프로젝트마다: 읽는 중인 약속, 다 읽은 구조
   let now = {project:projects[0].key, schema:null}, picture = null, view;
 
@@ -225,13 +222,14 @@ export function mountSchema({client, label, params}) {
   const schemaBox = el('div');
   let schemaChips = null; // {project, element, set}
   where.append(projectTabs.element, schemaBox);
-  element.append(where, body);
+  element.append(finder.element, where, body);
 
   function read(key) {
     if (!loaded.has(key)) {
       const reading = projects.find(project => project.key === key).read(client, AbortSignal.any([request.signal, AbortSignal.timeout(15000)])).then(data => {
         const flow = readFlow(data.tables, data.flows ?? []);
         ready.set(key, {...data, flow, schemas:schemaOrder(data.tables, flow), views:new Map()});
+        finder.set(projects.filter(project => ready.has(project.key)).map(project => ({key:project.key, ...ready.get(project.key)})));
       });
       loaded.set(key, reading);
       reading.catch(() => loaded.delete(key));
@@ -281,7 +279,7 @@ export function mountSchema({client, label, params}) {
     const tables = data.tables.filter(table => table.schema === now.schema);
     if (!tables.length) {
       const none = card();
-      none.append(empty('표가 없어요.'));
+      none.append(empty('테이블이 없어요.'));
       body.replaceChildren(none);
       return;
     }
@@ -308,8 +306,15 @@ export function mountSchema({client, label, params}) {
     const table = tableOf(id);
     if (table.schema !== now.schema) go({schema:table.schema, pick:id});
     else picture?.pick(id);
-    const data = ready.get(now.project);
-    details(box, data, data.flow, table, open);
+    fill(now.project, table, open);
+  }
+  // 찾은 테이블의 팝업. 아래 그림은 그대로 두고, 팝업 안에서 다른 테이블로 넘어가도 팝업만 바뀐다.
+  function openTable(project, id) {
+    fill(project, ready.get(project).tables.find(table => table.id === id), next => openTable(project, next), true);
+  }
+  function fill(project, table, onOpen, columnsFirst = false) {
+    const data = ready.get(project);
+    details(box, data, data.flow, table, onOpen, {columnsFirst, row:(column, tags) => finder.row(project, table, column, tags)});
     box.open();
   }
 
@@ -318,5 +323,5 @@ export function mountSchema({client, label, params}) {
   window.addEventListener('popstate', back);
   show(fromAddress(params));
   for (const {key} of projects) read(key).catch(() => {}); // 프로젝트를 바꿀 때 바로 보이게 미리 읽는다.
-  return {element, dispose() { window.removeEventListener('popstate', back); request.abort(); picture?.dispose(); box.close(); box.element.remove(); }};
+  return {element, dispose() { window.removeEventListener('popstate', back); request.abort(); picture?.dispose(); finder.dispose(); box.close(); box.element.remove(); }};
 }

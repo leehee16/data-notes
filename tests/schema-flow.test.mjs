@@ -29,7 +29,7 @@ test('순환이 있어도 원천과 끝까지 따라간다', () => {
 
 test('표 하나의 흐름은 원천부터 쓰는 곳까지, 먼 곳의 중간 뷰는 뺀다', () => {
   assert.deepEqual(flowSteps(flow, 'top.cake').map(step => [step.label, [...step.names].sort()]), [
-    ['원천', ['농장']], ['거치는 표', ['raw.egg']], ['재료', ['mid.batter', 'mid.oven', 'raw.milk']], ['', ['top.cake']], ['쓰는 곳', ['top.left', 'top.slice']]]);
+    ['원천', ['농장']], ['거치는 테이블', ['raw.egg']], ['재료', ['mid.batter', 'mid.oven', 'raw.milk']], ['', ['top.cake']], ['쓰는 곳', ['top.left', 'top.slice']]]);
   assert.ok(flowSteps(flow, 'mid.batter').find(step => step.label === '재료').names.includes('mid.mixed'), '바로 앞은 뷰도 보인다');
   assert.deepEqual(flowSteps(flow, 'top.lonely'), []);
 });
