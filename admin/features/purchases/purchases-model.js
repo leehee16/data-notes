@@ -95,7 +95,7 @@ export function orderLines(data, lines) {
 }
 
 // ── 태그 ── tags: [{name, numbers}]. numbers는 붙일 때의 번호이고, 프로덕트를 묶거나 나누면 그 번호가 든 프로덕트를 따라간다
-const holderOf = ({lineById, productById}, number) => lineById.get(number)?.product ?? productById.get(number) ?? null;
+export const holderOf = ({lineById, productById}, number) => lineById.get(number)?.product ?? productById.get(number) ?? null;
 export const sameTag = (one, other) => normalizeSearch(one) === normalizeSearch(other);
 export const tagNumbers = (data, product, tag) => tag.numbers.filter(number => holderOf(data, number) === product);
 // 새로 붙일 번호. 프로덕트의 번호가 취소된 주문이면 화면에 있는 가장 오래된 줄의 번호
@@ -195,11 +195,11 @@ export function setCategory(product, category) {
 // ── 바꾼 기록 ──
 const onOff = value => value === 'true' ? '켬' : '끔';
 const FIELDS = {
-  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value)], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'],
+  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value)], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['상세정보', value => value, '비움'],
   item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
   parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
 };
-// 한 번에 바꾼 것(주문 통째로 끄기)은 한 줄로 모은다. 비어 있는 뒤의 값은 규칙이 정한 처음 값으로 돌아간 것(별칭과 태그는 처음 값이 없다)
+// 한 번에 바꾼 것(주문 통째로 끄기)은 한 줄로 모은다. 비어 있는 뒤의 값은 규칙이 정한 처음 값으로 돌아간 것(별칭, 태그, 상세정보는 처음 값이 없다)
 // categoryText(값): 카테고리의 이름(product-categories.js)
 export function changeRows(changes, categoryText) {
   const rows = [];

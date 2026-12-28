@@ -60,6 +60,23 @@
 
 '계정 관리'는 계정마다의 권한을 보이고 비밀번호를 정한다. 비밀번호는 엣지 함수 `account-password`가 정하고, 어디에도 남기지 않는다. 이메일과 비밀번호로는 `/admin/?method=email`에서 들어온다.
 
+## 물건과 상세정보
+
+'물건'은 가진 물건 하나에서 출발하는 화면이다. 산 기록과 소유는 구매 화면의 창구(`purchases/purchases-api.js`)로 읽고 적는다. 구매 화면은 `/purchases/?order=<주문>`으로 열면 그 주문을 바로 보여 준다.
+
+상세정보는 정해지지 않은 키와 값이다. hojin-apps의 `purchase` 스키마에 있다.
+
+| 표 | 한 줄 |
+|---|---|
+| `attributes` | 키 하나. 이름, 값의 종류(`text`·`number`·`date`), 단위, 같은 뜻의 다른 이름 |
+| `product_attribute_values` | 프로덕트 하나의 키 하나에 한 사람이 적은 값. 같은 프로덕트의 물건에 모두 비춰 보인다 |
+| `thing_attribute_values` | 물건 하나의 키 하나에 한 사람이 적은 값. 같은 키가 프로덕트에도 있으면 이것이 먼저다 |
+
+- 화면은 `attribute_rows()`로 읽고 `set_attribute_value(표, 번호들, 키, 값)`으로 적는다. 없던 키는 처음 적는 값이 종류를 정한다(날짜, 아는 단위가 붙은 숫자, 나머지는 글).
+- 단위는 값이 아니라 키에 적는다. 종류에 맞지 않는 값은 DB가 `PT422`로 거절한다.
+- 주인의 값이 먼저 보이고, 지우면 에이전트의 값이 다시 보인다. 에이전트의 값에는 `source_url`이 꼭 있어야 한다.
+- 바꾼 기록은 `change_log`에 `attribute_id`와 함께 남는다. 구매의 '기록' 창에는 `data-fill`이 이 칸을 읽을 수 있을 때까지 나오지 않는다(정책 `change_log_attributes_later`).
+
 ## 공통 부품
 
 토큰과 부품은 `app/design/parts.css`, 만드는 함수는 `app/design/ui.js`에 있다(`admin/workspace.css`가 parts.css를 불러온다). 값의 바탕은 `app/design/tokens.css`의 무채색 토큰이다.
