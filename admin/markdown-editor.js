@@ -118,6 +118,7 @@ export function mountMarkdownEditor(form, images, titles) {
     void putImages(at, images.add(files));
     return true;
   }
+  const lists = [{autocomplete:linkList(titles)}]; // 편집기는 목록을 주는 함수가 같은 것인지로 찾으므로 한 번만 만든다
   const extensions = [
     basicSetup, markdown({extensions: GFM}), theme.of(themeNow()), EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'마크다운 본문',autocapitalize:'sentences',spellcheck:'true'}),
@@ -126,7 +127,7 @@ export function mountMarkdownEditor(form, images, titles) {
       paste:event => takeImages(event, event.clipboardData, view.state.selection.main.to),
       drop:event => takeImages(event, event.dataTransfer, view.posAtCoords({x:event.clientX, y:event.clientY}) ?? view.state.selection.main.to),
     }),
-    linkChips(titles), EditorState.languageData.of(() => [{autocomplete:linkList(titles)}]),
+    linkChips(titles), EditorState.languageData.of(() => lists),
     EditorView.updateListener.of(update => {
       if (update.docChanged || update.selectionSet) queueMicrotask(() => { if (view.dom.isConnected && !view.composing) titlesToLinks(view, titles); });
       if (!update.docChanged) return;
