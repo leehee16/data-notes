@@ -5,6 +5,10 @@
   justify-content: space-between;
   gap: var(--space-xs) var(--space-md);
 }
+.meta > small {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .copy {
   flex: none;
   margin-inline-start: auto;
