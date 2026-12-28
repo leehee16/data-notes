@@ -2,10 +2,10 @@
 import { button, el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { postCard } from '../../design/glass-card.js';
-import { summaryOf } from './post-summary.js';
+import { cardOf, summaryOf } from './post-summary.js';
 import { countNotes, notesLine, publicLabel, publicState, saveLabel, shows } from './public-logic.js';
 
-const columns = 'id,title,revision,cover_image_id,writers!blog_drafts_writer_fkey(name),draft_paragraphs(position,content,comments(id)),publications(comments_public)';
+const columns = 'id,title,category,revision,cover_image_id,writers!blog_drafts_writer_fkey(name),draft_paragraphs(position,content,comments(id)),publications(comments_public,published_at)';
 
 // 공개 상태와 '바뀜'. 목록과 읽기 화면이 같이 쓴다. post: {id, title, publications, changed}, onChanged(): '바뀜'을 눌렀을 때
 export function publicStatus(post, onChanged) {
@@ -58,10 +58,10 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
   const name = () => { submit.textContent = saveLabel(picked(), changed); };
   group.addEventListener('change', name);
 
-  // 홈에 보일 카드. 표지가 없는 글은 도형이 들어간다.
-  function drawCard({id, title, cover_image_id:image, draft_paragraphs:parts, writers}) {
+  // 홈에 보일 카드. 표지가 없는 글은 도형이 들어가고, 아직 공개하지 않은 글의 날짜는 오늘이다.
+  function drawCard({draft_paragraphs:parts, ...row}) {
     const words = parts.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content);
-    card.replaceChildren(postCard({id, image, summary:summaryOf(words), writer:writers?.name}, el('p', title)));
+    card.replaceChildren(postCard(cardOf({...row, summary:summaryOf(words), created_at:Date.now()}), el('p', row.title)));
   }
 
   async function open(row) {
@@ -96,7 +96,7 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
     if (error) { notice.bad('저장하지 못했어요. 다시 눌러 주세요.'); return; }
     box.close();
     notice.ok(show === 'private' ? '이제 나만 볼 수 있어요.' : '공개했어요.');
-    onSaved(draft.id, show === 'private' ? null : {comments_public:show === 'post_and_comments'});
+    onSaved(draft.id, show === 'private' ? null : {comments_public:show === 'post_and_comments', published_at:draft.publications?.published_at ?? new Date().toISOString()});
   }
   return {element:box.element, open, close() { request++; box.close(); }, dispose() { disposed = true; box.close(); }};
 }

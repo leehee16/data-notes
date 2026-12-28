@@ -8,9 +8,9 @@ import { mountKeptList } from './kept-list.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { mountPostGroups } from './post-groups.js';
 import { postCard } from '../../design/glass-card.js';
-import { summaryOf, summaryPart } from './post-summary.js';
+import { cardOf, summaryOf, summaryPart } from './post-summary.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public),draft_paragraphs(position,content)';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
 // 글의 앞부분은 요약만 뽑고 버린다
 const withSummary = ({draft_paragraphs, ...row}) => ({...row, summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
@@ -42,7 +42,10 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
   const groupTab = tabs.querySelector('[data-value="groups"]');
   const trashTab = tabs.querySelector('[data-value="trash"]');
   const keptTab = tabs.querySelector('[data-value="kept"]');
-  head.actions.prepend(addButton('새 글', {href:'/admin/?view=new'}));
+  // +는 글을 보는 동안 새 글, 묶음을 보는 동안 새 묶음
+  const addPost = addButton('새 글', {href:'/admin/?view=new'}), addGroup = addButton('새 묶음');
+  addGroup.addEventListener('click', () => groups.make());
+  head.actions.prepend(addPost, addGroup);
   const setLoading = busy => head.setBusy(busy);
   toolbar.append(tabs);
 
@@ -174,6 +177,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       // 제목이나 주제를 고치면 공개본과 달라질 수 있어 다시 묻는다. 태그와 휴지통은 공개본과 상관없다.
       items = items.map(item => item.id === row.id ? {...withSummary(data), changed:item.changed} : item);
       if (data.publications && 'category' in fields) void markChanged();
+      if ('category' in fields) void groups.refresh(); // 주제로 드는 묶음이 달라진다
       render();
       if (success) notice.ok(success); else notice.clear();
       return withSummary(data);
@@ -213,10 +217,10 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     li.dataset.id = row.id;
     title.type = 'button';
     title.onclick = () => readDraft(row.id);
-    const more = iconButton(row.title + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기'});
+    const more = iconButton(row.title + ' 더 보기', shapes.more, {className:'ui-row-action draft-more glass-button', hint:'더 보기'});
     more.setAttribute('aria-haspopup', 'dialog');
     more.onclick = () => openMenu(row, more);
-    li.append(postCard({id:row.id, image:row.cover_image_id, summary:row.summary, writer:row.writers?.name}, title), more);
+    li.append(postCard(cardOf(row), title), more);
     if (row.publications) {
       const state = el('p',null,'draft-card-state');
       state.append(...publicStatus(row, () => openPublic(row)));
@@ -263,7 +267,8 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     list.hidden = view === 'kept' || view === 'groups';
     keptCount.hidden = !list.hidden;
     kept.element.hidden = view !== 'kept';
-    groups.element.hidden = view !== 'groups';
+    groups.element.hidden = addGroup.hidden = view !== 'groups';
+    addPost.hidden = view === 'groups';
     count();
     search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
     const group = items.filter(item => Boolean(item.trashed_at) === trash);

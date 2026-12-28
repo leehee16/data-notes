@@ -1,16 +1,16 @@
-// 글묶음. 한 글이 여러 묶음에 들 수 있다. '묶음' 탭의 카드, 글 하나를 묶음에 넣고 빼는 팝업, 새 묶음과 이름 고치기.
-// 표 post_groups(묶음)와 post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
+// 글묶음. 한 글이 여러 묶음에 들 수 있다. '묶음' 탭의 카드, 글 하나를 묶음에 넣고 빼는 팝업, 새 묶음과 고치기.
+// 표 post_groups(묶음), post_group_categories(묶음이 저절로 받는 주제), post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
 import { button, el, field, icon, iconButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { groupCard, postCard } from '../../design/glass-card.js';
-import { groupPosts } from './group-logic.js';
+import { countCategories, groupPosts } from './group-logic.js';
+import { cardOf } from './post-summary.js';
 
 const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name)';
-const cardOf = ({id, cover_image_id, summary, writers}) => ({id, image:cover_image_id, summary, writer:writers?.name});
 
 // drafts(): 지금 읽어 둔 글. showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
 export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onChange, shapes}) {
-  let groups = [], links = [], disposed = false, target = null, busy = false, renamed = null, undoTimer;
+  let groups = [], links = [], categories = [], disposed = false, target = null, busy = false, undoTimer;
   const element = el('div');
   const rows = el('ul', null, 'tile-grid draft-cards'), frame = el('div', null, 'tile-frame');
   frame.append(rows);
@@ -51,7 +51,7 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     if (await save(picker, () => decide(list))) { picker.close(); notice.ok('저장했어요.'); }
   }});
   picker.body.append(context, choices);
-  picker.foot.append(button('새 묶음', {className:'ui-popup-start', onClick:() => openMaker()}), button('취소', {onClick:picker.requestClose}), button('저장', {primary:true, submit:true}));
+  picker.foot.append(button('새 묶음', {className:'ui-popup-start', onClick:makeWithPost}), button('취소', {onClick:picker.requestClose}), button('저장', {primary:true, submit:true}));
   function choice(value, label, line, checked) {
     const row = el('label', null, 'public-choice'), input = el('input');
     Object.assign(input, {type:'checkbox', name:'group', value, checked});
@@ -64,43 +64,79 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     context.textContent = draft.title;
     before = new Set(links.filter(link => link.draft_id === draft.id).map(link => link.group_id));
     choices.replaceChildren(...live().map(group => choice(group.id, group.name, `${postsOf(group).length}편`, before.has(group.id))));
-    if (live().length) picker.open(); else openMaker();
+    if (live().length) picker.open(); else makeWithPost();
   }
 
-  // ---- 새 묶음: 만들면서 이 글을 넣는다. 앞 팝업에서 바꾼 것도 함께 저장한다.
+  // ---- 새 묶음과 고치기: 이름과 저절로 넣을 주제. 글의 ⋯에서 왔으면 그 글을 넣고, 앞 팝업에서 바꾼 것도 함께 저장한다.
   const nameInput = el('input', null, 'control');
   nameInput.maxLength = 60;
-  let list = [];
-  const maker = popup({title:'새 묶음', changed:() => Boolean(nameInput.value.trim()), onClose:() => notice.clear('bad'), onSubmit:async () => {
-    const name = nameInput.value.trim();
+  const topics = el('div', null, 'ui-chips'), topicField = el('div', null, 'ui-field');
+  topics.setAttribute('role', 'group');
+  topics.setAttribute('aria-label', '저절로 넣을 주제');
+  topicField.append(el('span', '저절로 넣을 주제'), topics);
+  const categoriesOf = group => categories.filter(row => row.group_id === group?.id).map(row => row.category);
+  const pickedTopics = () => [...topics.querySelectorAll('[aria-pressed="true"]')].map(node => node.dataset.value);
+  let editing = null, list = [];
+  const renamed = () => nameInput.value.trim() !== (editing?.name ?? '');
+  const topicChanges = () => {
+    const old = categoriesOf(editing), now = pickedTopics();
+    return {added:now.filter(category => !old.includes(category)), removed:old.filter(category => !now.includes(category))};
+  };
+  const edited = () => { const {added, removed} = topicChanges(); return renamed() || added.length + removed.length > 0; };
+  const table = () => client.schema('blog').from('post_group_categories');
+  async function saveTopics(id, {added, removed}) {
+    if (added.length) must(await table().upsert(added.map(category => ({group_id:id, category})), {onConflict:'group_id,category', ignoreDuplicates:true}));
+    if (removed.length) must(await table().delete().eq('group_id', id).in('category', removed));
+  }
+  const editor = popup({changed:edited, onClose:() => notice.clear('bad'), onSubmit:async () => {
+    const name = nameInput.value.trim(), group = editing;
     if (!name) { notice.bad('묶음 이름을 적어 주세요.'); nameInput.focus(); return; }
-    const saved = await save(maker, async () => {
+    if (group && !edited()) { editor.close(); return; }
+    const changed = topicChanges();
+    const saved = await save(editor, async () => {
+      if (group) {
+        if (renamed()) await update(group, {name, name_writer:'hojin'});
+        await saveTopics(group.id, changed);
+        return;
+      }
       // 종류는 이제 쓰지 않는다. 표에서 type 칸을 지울 때 같이 뺀다.
       const {id} = must(await client.schema('blog').from('post_groups').insert({name, type:'series'}).select('id').single());
-      await decide([...list, {id, included:true}]);
+      await saveTopics(id, changed);
+      if (target) await decide([...list, {id, included:true}]);
     });
-    if (saved) { maker.close(); notice.ok('묶음을 만들었어요.'); }
+    if (saved) { editor.close(); notice.ok(group ? '저장했어요.' : '묶음을 만들었어요.'); }
   }});
-  maker.body.append(field('이름', nameInput));
-  maker.foot.append(button('취소', {onClick:maker.requestClose}), button('저장', {primary:true, submit:true}));
-  function openMaker() {
+  editor.body.append(field('이름', nameInput), topicField);
+  editor.foot.append(button('취소', {onClick:editor.requestClose}), button('저장', {primary:true, submit:true}));
+  // 고를 수 있는 주제: 지금 글에 있는 주제(글이 많은 것부터)와 이 묶음에 이미 고른 주제
+  function drawTopics() {
+    const chosen = categoriesOf(editing);
+    const names = countCategories(drafts());
+    topics.replaceChildren(...[...names, ...chosen.filter(name => !names.includes(name))].map(name => {
+      const node = el('button', name, 'ui-chip');
+      node.type = 'button';
+      node.dataset.value = name;
+      node.setAttribute('aria-pressed', String(chosen.includes(name)));
+      node.addEventListener('click', () => node.setAttribute('aria-pressed', String(node.getAttribute('aria-pressed') !== 'true')));
+      return node;
+    }));
+    topicField.hidden = !topics.children.length;
+  }
+  function openEditor(group) {
+    editing = group;
+    editor.heading.textContent = group ? '고치기' : '새 묶음';
+    nameInput.value = group?.name ?? '';
+    drawTopics();
+    editor.open(group ? undefined : nameInput);
+  }
+  // 글의 ⋯에서 새 묶음
+  function makeWithPost() {
     list = picker.isOpen ? changes() : [];
     picker.close();
-    nameInput.value = '';
-    maker.open(nameInput);
+    openEditor(null);
   }
 
-  // ---- 묶음 하나의 ⋯: 이름 고치기, 휴지통으로
-  const renameInput = el('input', null, 'control');
-  renameInput.maxLength = 60;
-  const renamer = popup({title:'이름 고치기', changed:() => renameInput.value.trim() !== renamed?.name, onClose:() => notice.clear('bad'), onSubmit:async () => {
-    const name = renameInput.value.trim();
-    if (!name) { notice.bad('묶음 이름을 적어 주세요.'); renameInput.focus(); return; }
-    if (name === renamed.name) { renamer.close(); return; }
-    if (await save(renamer, () => update(renamed, {name, name_writer:'hojin'}))) { renamed = {...renamed, name}; renamer.close(); notice.ok('저장했어요.'); }
-  }});
-  renamer.body.append(field('이름', renameInput));
-  renamer.foot.append(button('취소', {onClick:renamer.requestClose}), button('저장', {primary:true, submit:true}));
+  // ---- 묶음 하나의 ⋯: 고치기, 휴지통으로
   const menu = popup();
   menu.body.classList.add('draft-menu');
   const update = (group, fields) => client.schema('blog').from('post_groups').update(fields).eq('id', group.id).select('id').single().then(must);
@@ -112,7 +148,7 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     };
     menu.heading.textContent = group.name;
     menu.body.replaceChildren(
-      item('이름 고치기', shapes.edit, () => { renamed = group; renameInput.value = group.name; renamer.open(renameInput); }),
+      item('고치기', shapes.edit, () => openEditor(group)),
       item('휴지통으로', 'trash', () => void setTrashed(group, true)));
     menu.open();
   }
@@ -148,7 +184,7 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     title.type = 'button';
     title.setAttribute('aria-haspopup', 'dialog');
     title.addEventListener('click', () => show(group));
-    const more = iconButton(group.name + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기', onClick:() => openMenu(group)});
+    const more = iconButton(group.name + ' 더 보기', shapes.more, {className:'ui-row-action draft-more glass-button', hint:'더 보기', onClick:() => openMenu(group)});
     more.setAttribute('aria-haspopup', 'dialog');
     row.append(groupCard(postsOf(group).map(cardOf), title), more);
     return row;
@@ -169,21 +205,25 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
   }
 
   async function read() {
-    const [found, inside] = await Promise.all([
+    const [found, inside, picked] = await Promise.all([
       client.schema('blog').from('post_groups').select(columns).order('created_at', {ascending:false}).order('id').then(must),
-      client.schema('blog').from('post_group_posts').select('group_id,draft_id').then(must)]);
+      client.schema('blog').from('post_group_posts').select('group_id,draft_id').then(must),
+      client.schema('blog').from('post_group_categories').select('group_id,category').order('category').then(must)]);
     if (disposed) return;
     groups = found;
     links = inside;
+    categories = picked;
     render();
     onChange();
   }
   return {
-    element, choose, render, popups:[picker.element, maker.element, renamer.element, menu.element],
+    element, choose, render, popups:[picker.element, editor.element, menu.element],
+    // 묶음 탭의 +
+    make() { target = null; list = []; openEditor(null); },
     get total() { return live().length; },
     trashed:() => groups.filter(group => group.trashed_at).map(rowElement),
     async refresh() { try { await read(); return true; } catch { return false; } },
-    leave() { endUndo(); for (const box of [picker, maker, renamer, menu]) box.close(); },
-    dispose() { disposed = true; endUndo(); for (const box of [picker, maker, renamer, menu]) box.close(); rows.replaceChildren(); },
+    leave() { endUndo(); for (const box of [picker, editor, menu]) box.close(); },
+    dispose() { disposed = true; endUndo(); for (const box of [picker, editor, menu]) box.close(); rows.replaceChildren(); },
   };
 }

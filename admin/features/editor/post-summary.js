@@ -7,6 +7,10 @@ const isKey = text => /^\s*```key/.test(text);
 const passed = /^\s*(#{1,6}\s|```|~~~|\||[-*+]\s|\d+\.\s|>|!\[|\**(쓴 사람|글쓴이)\**\s*:|\*\*(쓴 사람|글쓴이):|\d{4}년[^\n]{0,14} 쓴 글)/;
 const hasSentence = /[.?!]["”’)\]*]*(\s|$)/;
 
+// 글 관리의 글 한 줄 → 유리 카드(app/design/glass-card.js)에 넣을 것
+export const cardOf = ({id, category, cover_image_id, summary, writers, publications, created_at}) =>
+  ({id, category, image:cover_image_id, summary, writer:writers?.name, at:publications?.published_at ?? created_at});
+
 export function summaryOf(paragraphs) {
   const front = paragraphs.slice(0, summaryPart), words = front.filter(text => !passed.test(text));
   const line = front.find(isKey)?.split('\n').slice(1).find(text => text.trim() && !text.startsWith('```')) ?? words.find(text => hasSentence.test(text)) ?? words[0] ?? '';

@@ -91,7 +91,7 @@ export default async function Home() {
       {cards.length > 0 && <>
         <hr className="home-divider"/>
         <section className="tile-grid" aria-label="글">{cards.map(({post, group, posts}) => post ? card(post) : <GroupTile key={group.id} group={group}
-          posts={posts.map(({slug, title, summary, writer, cover, coverType}) => ({slug, title, summary, writer, cover, coverType}))}/>)}</section>
+          posts={posts.map(({slug, title, category, summary, writer, at, cover, coverType}) => ({slug, title, category, summary, writer, at, cover, coverType}))}/>)}</section>
       </>}
       <hr className="home-divider"/>
       <section className="tile-grid" aria-label="기능">

@@ -52,6 +52,7 @@
 /* 카드 첫 줄 오른쪽 끝의 동작(새로고침·+): 화면은 head.actions를 카드의 첫 줄에 붙인다. 따로 한 줄을 쓰지 않는다. */
 .ui-card .ui-page-head-actions { flex:none; flex-wrap:nowrap; }
 .ui-add { display:inline-grid; place-items:center; }
+.ui-add[hidden] { display:none; }
 /* 첫 줄이 보기 탭뿐인 화면: [탭 …] [동작] */
 .ui-card-tabs { display:flex; align-items:flex-end; gap:.6rem; margin-bottom:.6rem; border-bottom:1px solid var(--line); }
 .ui-card-tabs > .ui-tabs { flex:1 1 0; min-width:0; margin:0; border:0; }

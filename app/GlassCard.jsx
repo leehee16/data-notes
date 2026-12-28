@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {cardDay} from './design/card-day.js';
 import {shapeOf, shapeType} from './design/post-shape.js';
 
 // 그림 자리. 표지가 없는 글은 글마다 정해진 도형이 들어간다. 모양은 design/glass.css.
@@ -10,14 +11,15 @@ export function GlassArt({post}) {
   </span>;
 }
 
-// 홈의 글 카드: 그림 위 유리에 제목, 짧은 요약, 쓴 사람. 카드 전체가 그 글로 가는 링크다.
+// 홈의 글 카드: 그림 위 유리에 제목, 짧은 요약, 쓴 사람과 날짜, 왼쪽 위 유리에 주제. 카드 전체가 그 글로 가는 링크다.
 export function GlassPost({post, wide}) {
   return <Link href={'/notes/' + post.slug + '/'} className={'glass-card' + (wide ? ' tile-wide' : '')}>
     <GlassArt post={post}/>
+    {post.category && <span className="glass-tag">{post.category}</span>}
     <span className="glass-pane">
       <h2 className="glass-title">{post.title}</h2>
       {post.summary && <span className="glass-summary">{post.summary}</span>}
-      {post.writer && <span className="glass-by">{post.writer}</span>}
+      <span className="glass-by">{post.writer && <b>{post.writer}</b>}<span>{cardDay(post.at)}</span></span>
     </span>
   </Link>;
 }
