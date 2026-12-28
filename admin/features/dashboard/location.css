@@ -1,4 +1,4 @@
-/* 한 달 흔적 카드: 지도와 날짜 띠가 네모 칸을 끝까지 채운다. 색은 무채색 토큰에서 만들어 밝은 화면에도 맞는다. */
+/* 발자취 카드: 지도와 날짜 띠가 네모 칸을 끝까지 채운다. 색은 무채색 토큰에서 만들어 밝은 화면에도 맞는다. */
 .location-card {
   --map-land:color-mix(in srgb, var(--panel), var(--field) 65%);
   --map-line:color-mix(in srgb, var(--map-land), var(--quiet) 22%);
@@ -6,7 +6,10 @@
   position:relative;
 }
 .location-view { position:absolute; inset:0; display:flex; flex-direction:column; overflow:hidden; border-radius:inherit; background:var(--panel); }
-.location-map { display:block; flex:1 1 0; min-height:0; width:100%; }
+.location-stage { position:relative; flex:1 1 0; min-height:0; }
+.location-map { position:absolute; inset:0; display:block; width:100%; height:100%; }
+.location-stage > .button { position:absolute; inset-block-start:.25rem; inset-inline-end:.25rem; background:transparent; color:var(--quiet); }
+.location-stage > .button:hover { color:var(--ink); }
 /* 옆으로 끌면 날짜를 고르고, 위아래로 밀면 화면이 움직인다. */
 .location-days { --at:0; position:relative; flex:none; height:3.9rem; padding:.65rem .9rem 0; cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
 .location-days:focus-visible { outline-offset:-3px; border-radius:var(--radius-control); }
