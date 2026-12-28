@@ -346,7 +346,7 @@ export function mountReader(client, owner, {onShow, onBack, onEdit, onPublic}) {
     drawStatus();
     meta.append(status, ' · ');
     if (draft.writers) meta.append(writerName(draft.writers.name, draft.writers.badge), ' · ');
-    meta.append([day.format(new Date(written)), draft.category].filter(Boolean).join(' · '));
+    meta.append([day.format(new Date(written)), draft.categories?.name].filter(Boolean).join(' · '));
     text = el('div', null, 'reader-text');
     side = el('aside', null, 'reader-side');
     side.setAttribute('aria-label', '코멘트');
@@ -379,7 +379,7 @@ export function mountReader(client, owner, {onShow, onBack, onEdit, onPublic}) {
     const token = ++request;
     notice.busy('불러오는 중…');
     const [draft, rows, changed] = await Promise.all([
-      client.schema('blog').from('drafts').select('id,title,category,body,created_at,updated_at,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,comments(${fields})`).eq('draft_id', draftId).order('position'),
       changedPosts(client, draftId),
     ]);

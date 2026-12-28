@@ -27,6 +27,9 @@
 .ui-sheet-body { padding:1rem 1.1rem 1.1rem; }
 .ui-sheet section + section { margin-top:.9rem; }
 .ui-sheet h3 { margin:0 0 .45rem; color:var(--quiet); font-size:.75rem; font-weight:600; letter-spacing:0; }
+/* 이름 오른쪽에 버튼이 있는 칸 */
+.ui-sheet-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.45rem; }
+.ui-sheet-head h3 { margin:0; }
 .ui-sheet-options { display:flex; flex-wrap:wrap; gap:.4rem; }
 .ui-sheet input.control { width:auto; max-width:100%; }
 .ui-option { min-height:40px; padding:0 .85rem; border:1px solid var(--hover); border-radius:999px; background:transparent; color:var(--ink); font:inherit; font-size:.85rem; cursor:pointer; }
@@ -46,3 +49,29 @@
   .ui-page .ui-sort { position:relative; justify-content:center; width:var(--control-height); padding:0; }
   .ui-page .ui-sort select { position:absolute; inset:0; width:100%; opacity:0; field-sizing:fixed; }
 }
+
+/* 이름 목록 관리 창(name-list.js)의 한 줄: [손잡이] [이름(누르면 고침)] [몇 편] [지우기] */
+.name-list-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; }
+.name-list-add[hidden] { display:none; }
+.name-list { list-style:none; padding:0; }
+.name-list:empty { display:none; }
+.name-list li { display:flex; align-items:center; gap:.25rem; min-height:52px; background:var(--panel); }
+.name-list li + li { border-top:1px solid var(--line); }
+.name-list li[data-dragging] { background:var(--active-surface); }
+.name-list-name {
+  flex:1 1 0; min-width:0; height:var(--control-height); padding:0 .5rem; border:0; border-radius:var(--radius-control);
+  background:transparent; color:var(--ink); font:inherit; font-size:var(--type-body); text-overflow:ellipsis;
+}
+.name-list-name:hover { background:var(--field); }
+.name-list-name:focus { background:var(--field); outline:1px solid var(--quiet); }
+.name-list-grip {
+  display:grid; place-items:center; flex:none; width:32px; height:var(--control-height); padding:0;
+  border:0; border-radius:var(--radius-control); background:transparent; color:var(--quiet); cursor:grab; touch-action:none;
+}
+.name-list li[data-dragging] .name-list-grip { cursor:grabbing; }
+.name-list-grip:hover { color:var(--ink); }
+.name-list-count { flex:none; color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
+.name-list-count:empty { display:none; }
+/* 탭을 바꿔도 창의 높이와 탭 자리가 그대로이고, 긴 목록은 탭 아래에서 넘어간다 */
+.ui-popup-body:has(> .name-list-tabs) { align-content:start; height:30rem; padding-top:0; }
+.name-list-tabs { position:sticky; top:-1px; z-index:1; min-height:45px; background:var(--panel); }

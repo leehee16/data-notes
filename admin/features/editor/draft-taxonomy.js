@@ -1,6 +1,5 @@
 import { normalizeSearch } from '../../search.js';
 
-// Keep the existing storage fields: category = one topic, topics = multiple tags.
 export { normalizeSearch };
 export const tagLimitMessage = '태그는 10개까지, 태그 하나는 40자까지예요.';
 

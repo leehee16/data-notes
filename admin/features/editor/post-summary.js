@@ -8,8 +8,8 @@ const passed = /^\s*(#{1,6}\s|```|~~~|\||[-*+]\s|\d+\.\s|>|!\[|\**(쓴 사람|�
 const hasSentence = /[.?!]["”’)\]*]*(\s|$)/;
 
 // 글 관리의 글 한 줄 → 유리 카드(app/design/glass-card.js)에 넣을 것
-export const cardOf = ({id, category, cover_image_id, summary, writers, publications, created_at}) =>
-  ({id, category, image:cover_image_id, summary, writer:writers?.name, badge:writers?.badge, at:publications?.published_at ?? created_at});
+export const cardOf = ({id, categories, cover_image_id, summary, writers, publications, created_at}) =>
+  ({id, category:categories?.name ?? '', image:cover_image_id, summary, writer:writers?.name, badge:writers?.badge, at:publications?.published_at ?? created_at});
 
 export function summaryOf(paragraphs) {
   const front = paragraphs.slice(0, summaryPart), words = front.filter(text => !passed.test(text));

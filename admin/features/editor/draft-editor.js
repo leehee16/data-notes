@@ -2,6 +2,7 @@ import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import { mountDraftManager } from './draft-manager.js';
 import { mountReader } from './reader.js';
 import { mountPublicPicker } from './public-picker.js';
+import { mountCategories } from './categories.js';
 import { createMarkdown } from './markdown.js';
 import { mountBlocks, useImages } from './blocks-view.js';
 import { createImagePicker } from './image-picker.js';
@@ -12,7 +13,7 @@ import {button, el} from '../../design/ui.js';
 import {autosave} from './autosave.js';
 import {postSteps} from './post-steps.js';
 
-const columns = 'id,title,category,body,topics,revision';
+const columns = 'id,title,category_id,body,topics,revision';
 
 // head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다.
 export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
@@ -33,6 +34,12 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   useImages(images.show);
   let current, manager, back, reader, picker, steps;
   let dirty = false;
+  // 합치거나 지운 카테고리의 글은 DB에서 이미 옮겨졌다. 쓰고 있는 글도 그것을 저장된 값으로 본다.
+  const categories = mountCategories(client, {notice, onChange:() => void manager?.refresh(), onMoved(id, into) {
+    if (current?.category_id === id) current.category_id = into;
+  }});
+  const categoryPick = categories.categoryPick({control:editor.elements.category, onPick:() => editor.oninput()});
+  panel.append(categories.element);
   const markdown = createMarkdown();
   function preview(body) {
     element('preview').innerHTML = markdown.render(body);
@@ -76,7 +83,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     stopped = failing = false;
     say(row.revision ? '저장됨' : '');
     bar.hidden = false;
-    for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
+    for (const field of ['title', 'body']) editor.elements[field].value = row[field];
+    categoryPick.value = row.category_id;
     editor.elements.tags.value = (row.topics ?? []).join(', ');
     preview(row.body);
     setDirty(false);
@@ -95,8 +103,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   }
   // 지금 칸에 적힌 것. 저장할 모양 그대로
   function written() {
-    const {title, category, body, tags} = editor.elements;
-    return {title:title.value.trim(), category:category.value.trim(), body:body.value, topics:parseTags(tags.value)};
+    const {title, body, tags} = editor.elements;
+    return {title:title.value.trim(), category_id:categoryPick.value, body:body.value, topics:parseTags(tags.value)};
   }
   // 아직 저장할 수 없으면 그 까닭
   function blocked() {
@@ -121,7 +129,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     return true;
   }
   element('fresh').onclick = async () => {
-    if (await canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category: '', body: '', revision: 0 });
+    if (await canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category_id: null, body: '', revision: 0 });
   };
   if (view === 'editor') {
     element('draft-list-title').hidden = true;
@@ -140,7 +148,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       if (head) head.actions.hidden = true;
       showDraft(row);
       return true;
-    }, head, (draftId, commentId) => reader.open(draftId, commentId), images.show, picker.open);
+    }, head, {categories, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
     reader = mountReader(client, owner, {onShow:id => {
       if (!enter('read', id)) return false;
       manager.element.hidden = true;
@@ -169,7 +177,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   }
   // ---- 저장. 손을 멈추면 저절로, 떠날 때와 Ctrl+S·'다시 저장'은 바로. 방문자에게는 다시 공개할 때만 나간다.
   const tableOf = () => client.schema('blog').from('drafts');
-  const same = (one, other) => one.title === other.title && one.category === other.category && one.body === other.body &&
+  const same = (one, other) => one.title === other.title && one.category_id === other.category_id && one.body === other.body &&
     JSON.stringify(one.topics ?? []) === JSON.stringify(other.topics ?? []);
   let sent = []; // 보냈지만 답을 못 받은 것. 끊긴 사이에 저장되었으면 이어서 쓴다.
   let stopped = false; // 다른 곳에서 바뀐 글이라 더 저장하지 않는다
@@ -235,11 +243,11 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     if (reason) { notice.bad(reason); return; }
     void saver.now();
   };
-  if (view === 'new') element('fresh').click();
+  if (view === 'new') { void categories.read(); element('fresh').click(); }
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),
     show: () => steps?.show(),
-    leave: () => { void flush(); picker?.close(); manager?.leave(); reader?.leave(); },
+    leave: () => { void flush(); categories.close(); picker?.close(); manager?.leave(); reader?.leave(); },
     async confirmExit() {
       if (!await canLeave()) return false;
       window.removeEventListener('beforeunload',beforeUnload);
@@ -251,6 +259,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       document.removeEventListener('visibilitychange', keep);
       window.removeEventListener('online', again);
       clearEditor();
+      categories.dispose();
       steps?.dispose();
       picker?.dispose();
       manager?.dispose();

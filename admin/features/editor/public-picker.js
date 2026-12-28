@@ -5,7 +5,7 @@ import { postCard } from '../../design/glass-card.js';
 import { cardOf, summaryOf } from './post-summary.js';
 import { countNotes, notesLine, publicLabel, publicState, saveLabel, sharedState, shows, toSave } from './public-logic.js';
 
-const columns = 'id,title,category,revision,created_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),draft_paragraphs(position,content,comments(id)),publications(comments_public,published_at)';
+const columns = 'id,title,categories(name),revision,created_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),draft_paragraphs(position,content,comments(id)),publications(comments_public,published_at)';
 
 // 공개 상태와 '바뀜'. 목록과 읽기 화면이 같이 쓴다. post: {id, title, publications, changed}, onChanged(): '바뀜'을 눌렀을 때
 export function publicStatus(post, onChanged) {

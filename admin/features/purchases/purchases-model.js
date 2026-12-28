@@ -5,13 +5,6 @@ import {matchesWords, searchWords} from '../../search.js';
 export const DURABLE = 'durable', SAME = 'same';
 export const KINDS = [[DURABLE, '내구재'], ['consumable', '소모품'], ['service', '서비스']];
 export const kindText = kind => KINDS.find(([value]) => value === kind)?.[1] ?? '';
-export const CATEGORIES = [
-  ['appliance', '가전'], ['electronics', '전자기기'], ['computer', '컴퓨터·주변기기'], ['kitchen', '주방'], ['furniture', '가구·인테리어'], ['tool', '공구'],
-  ['household', '생활용품'], ['cleaning', '청소·세탁'], ['bathroom', '욕실·위생'], ['stationery', '문구·사무'], ['food', '식품'], ['health', '건강·의약'],
-  ['beauty', '뷰티'], ['clothing', '의류'], ['accessory', '신발·가방·잡화'], ['book', '도서·음반'], ['hobby', '취미·운동'], ['vehicle', '자동차·오토바이'],
-  ['pet', '반려동물'], ['tobacco', '담배'],
-];
-export const categoryText = category => CATEGORIES.find(([value]) => value === category)?.[1] ?? '';
 export const PLATFORM_LABEL = new Map([
   ['coupang', '쿠팡'], ['naverpay', '네이버페이'], ['aladin', '알라딘'], ['taobao', '타오바오'], ['aliexpress', '알리익스프레스'], ['ssg', 'SSG'],
   ['applestore', 'Apple Store'], ['apple', 'App Store'], ['cafe24', '카페24'], ['shopify', 'Shopify'], ['cgv', 'CGV'], ['fastcampus', '패스트캠퍼스'],
@@ -59,6 +52,12 @@ export const pieces = line => (line.quantity ?? 1) * (line.item_count ?? 1);
 export const ordersOf = product => product.lines.filter(line => line.recognized);
 export const thingsOf = product => product.kind && isGoods(product)
   ? [...ordersOf(product).flatMap(line => line.things.map((thing, i) => ({thing, line, number:line.things.length > 1 ? i + 1 : null}))), ...product.things.map(thing => ({thing, line:null, number:null}))] : [];
+// 카테고리마다 인식한 프로덕트가 몇 개인지
+export function countByCategory({productById}) {
+  const counts = new Map();
+  for (const product of productById.values()) if (product.category && isGoods(product) && ordersOf(product).length) counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
+  return counts;
+}
 export const ownedCount = line => line.things.filter(thing => thing.owned).length;
 
 // 화면에 남겨 둘 자리: 답한 줄이 누르자마자 다른 곳으로 옮겨 가지 않게, 새로 읽을 때만 다시 나눈다.
@@ -149,19 +148,20 @@ export function setCategory(product, category) {
 // ── 바꾼 기록 ──
 const onOff = value => value === 'true' ? '켬' : '끔';
 const FIELDS = {
-  name:['이름', value => value], category:['카테고리', categoryText], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff],
+  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value)], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff],
   item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
   parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
 };
 // 한 번에 바꾼 것(주문 통째로 끄기)은 한 줄로 모은다. 비어 있는 뒤의 값은 규칙이 정한 처음 값으로 돌아간 것
-export function changeRows(changes) {
+// categoryText(값): 카테고리의 이름(product-categories.js)
+export function changeRows(changes, categoryText) {
   const rows = [];
   for (const change of changes) {
     const last = rows.at(-1), mark = JSON.stringify([change.at, change.field, change.before, change.after]);
     if (last?.mark === mark && change.field !== 'name') { last.count += change.count ?? 1; continue; }
     const [label, text] = FIELDS[change.field];
     rows.push({mark, at:change.at, name:change.name ?? '등록했던 물건', count:change.count ?? 1, label,
-      before:change.before === null ? '' : text(change.before), after:change.after === null ? '처음 값' : text(change.after) + (change.compared ? ' · ' + change.compared : '')});
+      before:change.before === null ? '' : text(change.before, categoryText), after:change.after === null ? '처음 값' : text(change.after, categoryText) + (change.compared ? ' · ' + change.compared : '')});
   }
   return rows;
 }

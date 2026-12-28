@@ -1,17 +1,17 @@
 // 글묶음. 한 글이 여러 묶음에 들 수 있다. '묶음' 탭의 카드, 글 하나를 묶음에 넣고 빼는 팝업, 새 묶음과 고치기.
-// 표 post_groups(묶음), post_group_categories(묶음이 저절로 받는 주제), post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
+// 표 post_groups(묶음), post_group_categories(묶음이 저절로 받는 카테고리), post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
 import { button, el, field, icon, iconButton, tileDrawer } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { groupCard, postCard } from '../../design/glass-card.js';
 import { writerName } from '../../design/badges.js';
-import { countCategories, groupPosts } from './group-logic.js';
+import { groupPosts } from './group-logic.js';
 import { cardOf } from './post-summary.js';
 
 const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name,badge)';
 
-// drafts(): 지금 읽어 둔 글. showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
-export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onChange, shapes}) {
-  let groups = [], links = [], categories = [], disposed = false, target = null, busy = false, undoTimer;
+// drafts(): 지금 읽어 둔 글. categories: 글 카테고리(categories.js). showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
+export function mountPostGroups(client, {notice, drafts, categories, showImages, onOpen, onChange, shapes}) {
+  let groups = [], links = [], rules = [], disposed = false, target = null, busy = false, undoTimer;
   const element = el('div');
   const rows = el('ul', null, 'tile-grid draft-cards'), frame = el('div', null, 'tile-frame');
   frame.append(rows);
@@ -68,26 +68,27 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     if (live().length) picker.open(); else makeWithPost();
   }
 
-  // ---- 새 묶음과 고치기: 이름과 저절로 넣을 주제. 글의 ⋯에서 왔으면 그 글을 넣고, 앞 팝업에서 바꾼 것도 함께 저장한다.
+  // ---- 새 묶음과 고치기: 이름과 저절로 넣을 카테고리. 글의 ⋯에서 왔으면 그 글을 넣고, 앞 팝업에서 바꾼 것도 함께 저장한다.
   const nameInput = el('input', null, 'control');
   nameInput.maxLength = 60;
   const topics = el('div', null, 'ui-chips'), topicField = el('div', null, 'ui-field');
   topics.setAttribute('role', 'group');
-  topics.setAttribute('aria-label', '저절로 넣을 주제');
-  topicField.append(el('span', '저절로 넣을 주제'), topics);
-  const categoriesOf = group => categories.filter(row => row.group_id === group?.id).map(row => row.category);
+  topics.setAttribute('aria-label', '저절로 넣을 카테고리');
+  topicField.append(el('span', '저절로 넣을 카테고리'), topics);
+  const categoriesOf = group => rules.filter(row => row.group_id === group?.id).map(row => row.category_id);
   const pickedTopics = () => [...topics.querySelectorAll('[aria-pressed="true"]')].map(node => node.dataset.value);
   let editing = null, list = [];
   const renamed = () => nameInput.value.trim() !== (editing?.name ?? '');
   const topicChanges = () => {
-    const old = categoriesOf(editing), now = pickedTopics();
-    return {added:now.filter(category => !old.includes(category)), removed:old.filter(category => !now.includes(category))};
+    const seen = [...topics.children].map(node => node.dataset.value); // 목록을 못 읽어 안 보이는 것은 그대로 둔다
+    const old = categoriesOf(editing).filter(id => seen.includes(id)), now = pickedTopics();
+    return {added:now.filter(id => !old.includes(id)), removed:old.filter(id => !now.includes(id))};
   };
   const edited = () => { const {added, removed} = topicChanges(); return renamed() || added.length + removed.length > 0; };
   const table = () => client.schema('blog').from('post_group_categories');
   async function saveTopics(id, {added, removed}) {
-    if (added.length) must(await table().upsert(added.map(category => ({group_id:id, category})), {onConflict:'group_id,category', ignoreDuplicates:true}));
-    if (removed.length) must(await table().delete().eq('group_id', id).in('category', removed));
+    if (added.length) must(await table().upsert(added.map(category_id => ({group_id:id, category_id})), {onConflict:'group_id,category_id', ignoreDuplicates:true}));
+    if (removed.length) must(await table().delete().eq('group_id', id).in('category_id', removed));
   }
   const editor = popup({changed:edited, onClose:() => notice.clear('bad'), onSubmit:async () => {
     const name = nameInput.value.trim(), group = editing;
@@ -109,15 +110,13 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
   }});
   editor.body.append(field('이름', nameInput), topicField);
   editor.foot.append(button('취소', {onClick:editor.requestClose}), button('저장', {primary:true, submit:true}));
-  // 고를 수 있는 주제: 지금 글에 있는 주제(글이 많은 것부터)와 이 묶음에 이미 고른 주제
   function drawTopics() {
     const chosen = categoriesOf(editing);
-    const names = countCategories(drafts());
-    topics.replaceChildren(...[...names, ...chosen.filter(name => !names.includes(name))].map(name => {
+    topics.replaceChildren(...categories.list.map(({id, name}) => {
       const node = el('button', name, 'ui-chip');
       node.type = 'button';
-      node.dataset.value = name;
-      node.setAttribute('aria-pressed', String(chosen.includes(name)));
+      node.dataset.value = id;
+      node.setAttribute('aria-pressed', String(chosen.includes(id)));
       node.addEventListener('click', () => node.setAttribute('aria-pressed', String(node.getAttribute('aria-pressed') !== 'true')));
       return node;
     }));
@@ -212,11 +211,11 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     const [found, inside, picked] = await Promise.all([
       client.schema('blog').from('post_groups').select(columns).order('created_at', {ascending:false}).order('id').then(must),
       client.schema('blog').from('post_group_posts').select('group_id,draft_id').then(must),
-      client.schema('blog').from('post_group_categories').select('group_id,category').order('category').then(must)]);
+      client.schema('blog').from('post_group_categories').select('group_id,category_id').then(must)]);
     if (disposed) return;
     groups = found;
     links = inside;
-    categories = picked;
+    rules = picked;
     render();
     onChange();
   }
