@@ -24,6 +24,7 @@ const shapes = {
   more:'M5 12h.01M12 12h.01M19 12h.01',
   edit:'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   show:'M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  lock:'M5.5 11h13v9h-13zM8 11V8a4 4 0 0 1 8 0v3',
   group:'M12 4 21 8.5 12 13 3 8.5zM3.5 13 12 17.2 20.5 13M3.5 17 12 21.2 20.5 17',
   tag:'M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-9 9zM8 8h.01',
 };
@@ -238,7 +239,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       if (!disposed && token === opening) { loadNotice.clear(); notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.'); }
     } finally { if (control) control.disabled = false; }
   }
-  // 글 하나: 홈과 같은 유리 카드. 어디를 눌러도 읽기로 열린다. 오른쪽 위에 ⋯, 공개한 글은 왼쪽 위에 상태.
+  // 글 하나: 홈과 같은 유리 카드. 어디를 눌러도 읽기로 열린다. 오른쪽 위에 ⋯, 왼쪽 위에 공개 상태(자물쇠는 나만 보기, 지구는 공개).
   function cardElement(row) {
     const li = el('li',null,'draft-card'), title = el('button',row.title);
     li.dataset.id = row.id;
@@ -250,11 +251,9 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     const tick = el('span', null, 'draft-tick');
     tick.append(icon('check'));
     li.append(postCard(cardOf(row), title), more, tick);
-    if (row.publications) {
-      const state = el('p',null,'draft-card-state');
-      state.append(...publicStatus(row, () => openPublic(row)));
-      li.append(state);
-    }
+    const state = el('p',null,'draft-card-state');
+    state.append(icon(row.publications ? shapes.show : shapes.lock), ...publicStatus(row, () => openPublic(row)));
+    li.append(state);
     return li;
   }
   const drawCards = tileDrawer(rows, cardElement);
@@ -278,8 +277,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       li.toggleAttribute('data-picked', picked);
       li.querySelector('.draft-more').hidden = on;
       li.querySelector('.draft-tick').hidden = !on;
-      const state = li.querySelector('.draft-card-state');
-      if (state) state.inert = on;
+      li.querySelector('.draft-card-state').inert = on;
       if (on) title.setAttribute('aria-pressed', String(picked)); else title.removeAttribute('aria-pressed');
     }
   }

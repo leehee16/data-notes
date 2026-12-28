@@ -33,7 +33,10 @@
 .draft-more::before { content:""; position:absolute; top:8px; right:8px; width:28px; height:28px; z-index:-1; border-radius:50%; }
 .draft-more > .ui-icon { position:absolute; top:13px; right:13px; width:18px; height:18px; stroke-width:3; }
 /* 공개 상태는 주제 유리 바로 아래. 주제가 없으면 그 자리에 놓인다. */
-.draft-card-state { position:absolute; z-index:1; top:8px; left:8px; margin:0; padding:.2rem .6rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); color:var(--quiet); font-size:var(--type-label); line-height:1.45; }
+.draft-card-state { position:absolute; z-index:1; top:8px; left:8px; max-width:calc(100% - 16px); box-sizing:border-box; display:flex; align-items:center; gap:.3rem; white-space:nowrap; pointer-events:none; margin:0; padding:.2rem .6rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); color:var(--quiet); font-size:var(--type-label); line-height:1.45; }
+.draft-card-state > .ui-icon { flex:none; width:13px; height:13px; }
+.draft-card-state > .draft-row-public { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.draft-card-state > :is(a, button) { pointer-events:auto; }
 .glass-card:has(> .glass-tag) ~ .draft-card-state { top:calc(12px + 1.55rem); }
 .draft-row-title:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
 .draft-row-labels { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-top:.25rem; }

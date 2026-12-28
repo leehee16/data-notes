@@ -16,17 +16,38 @@ export const PLATFORM_LABEL = new Map([
   ['coupang', '쿠팡'], ['naverpay', '네이버페이'], ['aladin', '알라딘'], ['taobao', '타오바오'], ['aliexpress', '알리익스프레스'], ['ssg', 'SSG'],
   ['applestore', 'Apple Store'], ['apple', 'App Store'], ['cafe24', '카페24'], ['shopify', 'Shopify'], ['cgv', 'CGV'], ['fastcampus', '패스트캠퍼스'],
 ]);
+// 주문 기록이 온 곳
+const ORIGIN_LABEL = new Map([
+  ['naver_mail', '네이버 메일'], ['gmail', 'Gmail'], ['coupang_export', '쿠팡 주문내역 파일'], ['naverpay_export', '네이버페이 주문내역 파일'], ['taobao_export', '타오바오 주문내역 파일'],
+]);
+export const platformText = line => PLATFORM_LABEL.get(line.platform) ?? line.platform;
+export const paymentText = line => (line.payments ?? []).join(' + ');
+export const originText = line => (line.origins ?? []).map(origin => ORIGIN_LABEL.get(origin) ?? origin).join(', ');
+// 판매자. 산 곳과 같은 이름(쿠팡의 '쿠팡(주)')이면 새로 알려 주는 것이 없어 비운다
+const bare = name => name.replace(/\(주\)|㈜|주식회사|\s/g, '').toLowerCase();
+export const sellerText = line => line.seller && bare(line.seller) !== bare(platformText(line)) ? line.seller : '';
+
+// 주문서에 적힌 이름 가운데 프로덕트 이름에 없는 것(용량, 개수, 색). 이름을 직접 바꾼 것처럼 앞머리부터 다르면 적힌 그대로
+const parts = text => text.split(/, | \/ /).map(part => part.trim()).filter(Boolean);
+export const orderedText = line => [line.name, line.option].filter(Boolean).join(' / ');
+export function extraText(line) {
+  const ordered = parts(orderedText(line)), known = parts(line.product.name);
+  return ordered[0] === known[0] ? ordered.filter(part => !known.includes(part)).join(', ') : orderedText(line);
+}
 
 const time = at => Date.parse(at) || 0;
 
 // 창구가 보낸 것을 줄에 붙인다. 최근에 산 것부터
 export function connect({products, lines, things}) {
-  const productById = new Map(products.map(p => [p.id, {...p, lines:[]}]));
+  const productById = new Map(products.map(p => [p.id, {...p, lines:[], things:[]}]));
   const all = lines.map(line => ({...line, id:line.order_id + '-' + line.line_no, product:productById.get(line.product) ?? null, things:[]}))
     .sort((a, b) => time(b.at) - time(a.at) || a.order_id.localeCompare(b.order_id) || a.line_no - b.line_no);
   const lineById = new Map(all.map(line => [line.id, line]));
   for (const line of all) line.product?.lines.push(line);
-  for (const thing of [...things].sort((a, b) => a.unit - b.unit)) lineById.get(thing.order_id + '-' + thing.line_no)?.things.push({...thing});
+  for (const sent of [...things].sort((a, b) => a.unit - b.unit)) {
+    const thing = {...sent}, line = lineById.get(thing.order_id + '-' + thing.line_no);
+    if (line) line.things.push(thing); else productById.get(thing.product)?.things.push(thing); // 산 기록 없이 직접 등록한 물건
+  }
   return {lines:all, lineById, productById};
 }
 
@@ -34,10 +55,14 @@ export function connect({products, lines, things}) {
 export const isGoods = product => product.kind !== 'service';
 export const isOpen = line => line.recognized && !line.product?.kind;
 export const pieces = line => (line.quantity ?? 1) * (line.item_count ?? 1);
+// 프로덕트에 이어진 주문(인식한 줄)과 물건. 물건은 산 순서대로이고 직접 등록한 것이 뒤에 온다. 소유는 구분을 정한 뒤에 묻는다
+export const ordersOf = product => product.lines.filter(line => line.recognized);
+export const thingsOf = product => product.kind && isGoods(product)
+  ? [...ordersOf(product).flatMap(line => line.things.map((thing, i) => ({thing, line, number:line.things.length > 1 ? i + 1 : null}))), ...product.things.map(thing => ({thing, line:null, number:null}))] : [];
 export const ownedCount = line => line.things.filter(thing => thing.owned).length;
 
 // 화면에 남겨 둘 자리: 답한 줄이 누르자마자 다른 곳으로 옮겨 가지 않게, 새로 읽을 때만 다시 나눈다.
-// todo: 고를 것에 있던 줄. out: 뺀 것에만 있는 줄
+// todo: 분류 전에 있던 줄. out: 제외에만 있는 줄
 export function place(data, before) {
   const todo = new Set(before?.todo), out = new Set(before?.out);
   for (const line of data.lines) {
@@ -46,11 +71,21 @@ export function place(data, before) {
   }
   return {todo, out};
 }
-// 같은 주문끼리 묶는다. 고를 것이 하나라도 있는 주문은 통째로 위에 둔다
+// 같은 주문끼리 묶는다. 분류 전이 하나라도 있는 주문은 통째로 위에 둔다
 export function byOrder(lines) {
   const groups = new Map();
   for (const line of lines) { if (!groups.has(line.order_id)) groups.set(line.order_id, []); groups.get(line.order_id).push(line); }
   return [...groups.values()];
+}
+// 이어진 주문을 산 날끼리 묶는다. 날짜는 한 번만 보인다
+const koreanDay = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul'});
+export function byDay(groups) {
+  const days = [];
+  for (const lines of groups) {
+    const day = lines[0].at ? koreanDay.format(new Date(lines[0].at)) : null;
+    if (days.at(-1)?.day === day) days.at(-1).orders.push(lines); else days.push({day, orders:[lines]});
+  }
+  return days;
 }
 export function sections(data, {todo, out}) {
   const shown = byOrder(data.lines.filter(line => !out.has(line.id))), asking = lines => lines.some(line => todo.has(line.id));
@@ -92,7 +127,7 @@ export function setReceived(line, received) {
   settle(line);
 }
 
-// 이름과 옵션이 같은 줄끼리는 늘 한 프로덕트라서, 다른 것이 섞여 있을 때만 나눌 수 있다. 뺀 줄은 프로덕트에 들지 않는다
+// 이름과 옵션이 같은 줄끼리는 늘 한 프로덕트라서, 다른 것이 섞여 있을 때만 나눌 수 있다. 제외한 줄은 프로덕트에 들지 않는다
 const words = line => JSON.stringify([line.platform, line.name, line.option || null]);
 export const canSplit = line => line.product.lines.some(other => other.recognized && words(other) !== words(line));
 
