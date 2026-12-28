@@ -2,6 +2,7 @@
 // 왼쪽 위 작은 유리에 글은 주제, 묶음은 '묶음'.
 // 작업공간의 글 관리와 홈의 팝업이 쓴다. 홈의 카드(app/GlassCard.jsx)도 같은 모양을 쓴다.
 import { el } from './ui.js';
+import { writerName } from './badges.js';
 import { cardDay } from './card-day.js';
 import { shapeOf, shapeType } from './post-shape.js';
 
@@ -27,7 +28,7 @@ export function postCard(post, title, tag = 'div') {
   pane.append(title);
   if (post.summary) pane.append(el('span', post.summary, 'glass-summary'));
   const by = el('span', null, 'glass-by');
-  if (post.writer) by.append(el('b', post.writer));
+  if (post.writer) by.append(writerName(post.writer, post.badge, 'b'));
   by.append(el('span', cardDay(post.at)));
   pane.append(by);
   card.append(glassArt(post), ...(post.category ? [el('span', post.category, 'glass-tag')] : []), pane);
