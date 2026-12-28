@@ -9,6 +9,8 @@ import { mountBlocks, useImages, useQueries } from './blocks-view.js';
 import { createQueries, queryProblem } from './query-run.js';
 import { createImagePicker } from './image-picker.js';
 import { createImages } from '../../images.js';
+import { createPostTitles } from './post-titles.js';
+import { drawLinks } from './post-link.js';
 import {createNotice} from '../../design/notice.js';
 import {ask, popup} from '../../design/popup.js';
 import {button, el} from '../../design/ui.js';
@@ -51,8 +53,15 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
   function preview(body) {
     element('preview').innerHTML = markdown.render(body);
     mountBlocks(element('preview'), popup);
+    drawLinks(element('preview'), titles.get, titles.problem);
+    for (const link of element('preview').querySelectorAll('a[data-post][href]')) link.target = '_blank'; // 쓰던 글은 그대로 둔다
   }
   let markdownControl, markdownLoading;
+  const titles = createPostTitles(client, owner, () => {
+    if (!current) return;
+    preview(editor.elements.body.value);
+    markdownControl?.titlesRead();
+  });
   async function enhanceMarkdown() {
     if (!owner || !current) return;
     if (markdownControl) {
@@ -66,7 +75,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     try {
       const { mountMarkdownEditor } = await pending;
       if (owner === account && current && markdownLoading === pending) {
-        markdownControl = mountMarkdownEditor(editor, createImagePicker(images, notice));
+        markdownControl = mountMarkdownEditor(editor, createImagePicker(images, notice), titles);
       }
     } catch { /* The existing textarea and preview remain usable. */ }
     finally { if (markdownLoading === pending) markdownLoading = null; }
@@ -94,6 +103,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     categoryPick.value = row.category_id;
     tagField.value = row.topics;
     queries.write();
+    titles.writing(row.id);
     preview(row.body);
     setDirty(false);
     editor.hidden = false;

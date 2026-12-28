@@ -13,7 +13,8 @@ import { mountRoad } from './post-road.js';
 import { roadFor } from './road-logic.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { settled } from '../../back.js';
-import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
+import { anchorAt, askBlock, findQuote, brief, plain, stackCards, stamp } from './comment-logic.js';
+import { drawLinks, linkingSentence, postAddress } from './post-link.js';
 
 const fields = 'id,quote,before_text,after_text,content,created_at,writers(name,badge)';
 
@@ -76,6 +77,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
   let post = null, status = null, when = null; // 지금 읽는 글과, 그 글의 공개 상태와 날짜가 놓인 자리
   let request = 0, disposed = false, places = [], text = null, side = null, compose = null, picked = null, sheet = null;
   let env = {};
+  let linked = new Map(), backlinks = []; // 이 글이 이은 글들(번호 → {title, trashed}), 이 글을 이은 글들 [{id, title, sentence}]
   const narrow = () => !side || getComputedStyle(side).display === 'none';
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => layout()) : null;
   // 글 옆 길: 목차와 코멘트가 몰린 곳
@@ -109,7 +111,8 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
   function paint(place) {
     place.text.innerHTML = markdown.render(place.content, env);
     mountBlocks(place.text, popup);
-    for (const link of place.text.querySelectorAll('a')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+    drawLinks(place.text, id => linked.get(id));
+    for (const link of place.text.querySelectorAll('a:not([data-post])')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
     const words = place.text.textContent;
     const mark = (anchor, id) => {
       const at = findQuote(words, anchor);
@@ -304,6 +307,31 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     if (narrow()) openSheet(place, null); else point(mark.dataset.comment);
   });
 
+  // ---- 글 링크와 백링크: 그 글을 이 자리에 연다. 뒤로 가면 보던 글의 보던 자리다. 새 창으로 여는 누르기는 브라우저에 맡긴다.
+  element.addEventListener('click', event => {
+    const link = event.target.closest('a[data-post][href]');
+    if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.dataset.post !== post?.id) void follow(link.dataset.post);
+  });
+  async function follow(id) {
+    if (dirty() && !await ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기')) return;
+    await open(id);
+  }
+  function backlinkList() {
+    const box = el('section', null, 'reader-links'), list = el('ul');
+    box.append(el('h3', '백링크 ' + backlinks.length), list);
+    list.append(...backlinks.map(({id, title, sentence}) => {
+      const row = el('li'), link = el('a');
+      link.dataset.post = id;
+      link.href = postAddress(id);
+      link.append(el('b', title), el('span', sentence));
+      row.append(link);
+      return row;
+    }));
+    return box;
+  }
+
   // ---- 글자 고르기 → '코멘트' 버튼
   function hidePicker() { picker.hidden = true; picked = null; }
   function onSelect() {
@@ -355,6 +383,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     side.dataset.ready = '';
     const live = places.filter(place => place.position !== null), gone = places.filter(place => place.position === null && place.comments.length);
     text.append(title, meta, ...live.map(paragraph));
+    if (backlinks.length) text.append(backlinkList());
     // 문단이 통째로 지워진 코멘트와 답은 글 아래에 그 문단과 함께 남긴다.
     if (gone.length) {
       const box = el('section', null, 'reader-gone');
@@ -381,17 +410,33 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     const at = post.publications?.published_at;
     when.textContent = at ? cardDay(at) + ' ' + postTime(at) : cardDay(post.written);
   }
+  // 이 글이 이은 글의 제목과, 이 글을 이은 글의 문장. 못 읽으면 null
+  async function readLinks(draftId) {
+    const blog = client.schema('blog');
+    const found = await blog.from('draft_links').select('from_draft_id,to_draft_id').or(`from_draft_id.eq.${draftId},to_draft_id.eq.${draftId}`);
+    if (found.error) return null;
+    const from = new Set(found.data.map(row => row.from_draft_id)), ids = [...new Set(found.data.flatMap(row => [row.from_draft_id, row.to_draft_id]))];
+    from.delete(draftId);
+    if (!ids.length) return {linked:new Map(), backlinks:[]};
+    const {data, error} = await blog.from('drafts').select('id,title,trashed_at,created_at,draft_paragraphs(position,content)').in('id', ids)
+      .like('draft_paragraphs.content', `%[[${draftId} %`).not('draft_paragraphs.position', 'is', null).order('created_at', {ascending:false}).order('id');
+    if (error) return null;
+    return {linked:new Map(data.map(row => [row.id, {title:row.title, trashed:Boolean(row.trashed_at)}])),
+      backlinks:data.filter(row => from.has(row.id) && !row.trashed_at).map(row => ({id:row.id, title:row.title,
+        sentence:plain(linkingSentence([...row.draft_paragraphs].sort((a, b) => a.position - b.position)[0]?.content ?? '', draftId))}))};
+  }
   // 못 열면 false
   async function open(draftId, commentId) {
     const token = ++request;
     notice.busy('불러오는 중…');
-    const [draft, rows, changed] = await Promise.all([
+    const [draft, rows, changed, links] = await Promise.all([
       client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
       changedPosts(client, draftId),
+      readLinks(draftId),
     ]);
     if (disposed || token !== request) return false;
-    if (draft.error || rows.error || !changed || !draft.data) {
+    if (draft.error || rows.error || !changed || !links || !draft.data) {
       notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.');
       return false;
     }
@@ -401,6 +446,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     if (!onShow(draftId)) return false;
     compose = null;
     queries.open(rows.data);
+    ({linked, backlinks} = links);
     edit.hidden = !rights.edits(draft.data.writer);
     post = {id:draftId, title:draft.data.title, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
