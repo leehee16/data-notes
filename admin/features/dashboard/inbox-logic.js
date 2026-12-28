@@ -17,12 +17,19 @@ export const orderTitle = order => order.items.length === 1 ? order.items[0].nam
 export const orderFrom = order => order.items.length === 1 ? shopOf(order) : '';
 export const itemNote = (item, currency) => [item.option, item.quantity > 1 && `${item.quantity.toLocaleString('ko-KR')}개`, amountLabel(item.amount, currency)].filter(Boolean).join(' · ');
 
-// 글과 주문을 새로 온 것부터 한 줄로 세운다. seen: 이미 연 주문 번호
-export function inboxRows(posts, orders, seen) {
-  return [
-    ...posts.map(post => ({kind:'post', id:post.id, at:post.created_at, title:post.title, from:post.writer_name, badge:post.writer_badge})),
-    ...orders.filter(order => !seen.has(order.id)).map(order => ({kind:'order', id:order.id, at:order.at, title:orderTitle(order), from:orderFrom(order), order})),
-  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+export const rowKey = row => row.kind + ' ' + row.id;
+// 글과 주문을 한 모양의 줄로 바꿔 수신함(안 연 것)과 보관됨(연 것)으로 나눈다. 수신함은 새로 온 것부터, 보관됨은 나중에 연 것부터.
+// viewed_at: 연 때, 안 열었으면 null. moves: 방금 옮겨서 아직 다시 읽지 않은 것(rowKey → {at}), DB의 답보다 앞선다
+export function splitInbox(posts, orders, moves = new Map()) {
+  const rows = [
+    ...posts.map(post => ({kind:'post', id:post.id, at:post.created_at, viewed:post.viewed_at, title:post.title, from:post.writer_name, badge:post.writer_badge})),
+    ...orders.map(order => ({kind:'order', id:order.id, at:order.at, viewed:order.viewed_at, title:orderTitle(order), from:orderFrom(order), order})),
+  ].map(row => moves.has(rowKey(row)) ? {...row, viewed:moves.get(rowKey(row)).at} : row);
+  const newest = (a, b) => Date.parse(b.at) - Date.parse(a.at);
+  return {
+    inbox:rows.filter(row => !row.viewed).sort(newest),
+    archived:rows.filter(row => row.viewed).sort((a, b) => Date.parse(b.viewed) - Date.parse(a.viewed) || newest(a, b)),
+  };
 }
 
 // ── 주문 팝업에서 정하는 것 ──
