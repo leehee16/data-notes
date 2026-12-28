@@ -1,4 +1,5 @@
 import { createClient, MarkdownIt } from './vendor/editor-deps.js';
+import { setOneTime, workspaceOf } from './auth-session.js';
 
 const element = id => document.getElementById(id);
 const editor = element('editor');
@@ -102,7 +103,7 @@ async function loadList() {
 }
 async function sessionChanged(session) {
   const user = session?.user;
-  const next = user?.app_metadata?.blog_admin === true ? user.id : null;
+  const next = workspaceOf(user);
   if (next && isNext && !stayInEditor) {
     location.replace('/workspace/');
     return;
@@ -113,7 +114,7 @@ async function sessionChanged(session) {
   element('list').replaceChildren();
   element('workspace').hidden = !owner;
   login.hidden = Boolean(owner);
-  status(user && !owner ? '관리자 권한이 필요합니다.' : '');
+  status(user && !owner ? '이 계정은 작업공간을 쓸 수 없어요.' : '');
   if (owner) {
     if (isNext && destination === 'new') element('fresh').click();
     try { await loadList(); }
@@ -145,6 +146,7 @@ login.onsubmit = async event => {
   event.preventDefault();
   if (!lockLogin(element('email-login'), '로그인 중…')) return;
   try {
+    setOneTime(false);
     const {error} = await client.auth.signInWithPassword({email: login.email.value.trim(), password: login.password.value});
     if (error) throw error;
     login.reset();

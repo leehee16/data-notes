@@ -57,8 +57,8 @@ function commentCard(comment, {withQuote}) {
 }
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
-// onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
-export function mountReader(client, owner, {queries, onShow, onBack, onEdit, onPublic}) {
+// rights: 이 계정이 할 수 있는 것(rights.js). onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
+export function mountReader(client, owner, {rights, queries, onShow, onBack, onEdit, onPublic}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
@@ -66,7 +66,8 @@ export function mountReader(client, owner, {queries, onShow, onBack, onEdit, onP
   const markdown = createMarkdown();
   const top = el('div', null, 'reader-top');
   const edit = button('편집', {onClick:() => void openEditor()});
-  top.append(button('목록으로', {onClick:() => void leave()}), edit, button('공개', {primary:true, onClick:() => onPublic(post)}));
+  top.append(button('목록으로', {onClick:() => void leave()}), edit);
+  if (rights.manage) top.append(button('공개', {primary:true, onClick:() => onPublic(post)}));
   const card = el('div', null, 'ui-card reader-card');
   const picker = button('코멘트', {small:true, className:'reader-pick'});
   picker.hidden = true;
@@ -373,13 +374,13 @@ export function mountReader(client, owner, {queries, onShow, onBack, onEdit, onP
     drawSide();
     return title;
   }
-  const drawStatus = () => status.replaceChildren(...publicStatus(post, () => onPublic(post)));
+  const drawStatus = () => status.replaceChildren(...publicStatus(post, rights.manage && (() => onPublic(post))));
   // 못 열면 false
   async function open(draftId, commentId) {
     const token = ++request;
     notice.busy('불러오는 중…');
     const [draft, rows, changed] = await Promise.all([
-      client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
       changedPosts(client, draftId),
     ]);
@@ -394,6 +395,7 @@ export function mountReader(client, owner, {queries, onShow, onBack, onEdit, onP
     if (!onShow(draftId)) return false;
     compose = null;
     queries.open(rows.data);
+    edit.hidden = !rights.edits(draft.data.writer);
     post = {id:draftId, title:draft.data.title, publications:draft.data.publications, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
       comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));

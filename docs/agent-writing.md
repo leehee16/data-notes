@@ -6,7 +6,7 @@
 
 ```sql
 select * from blog.write_draft(
-  p_writer => 'claude',          -- blog_writers의 key
+  p_writer => 'claude',          -- account의 key
   p_key    => 'sample-size',     -- 글쓴이 안에서 글을 가리키는 이름. 같은 이름이면 같은 글
   p_title  => '표본이 크면 다 믿어도 될까',
   p_category => '통계',
@@ -18,7 +18,7 @@ select * from blog.write_draft(
 - 글은 글 관리에 '나만 보기'로 들어간다. 공개는 호진이 글 관리의 '공개'에서 고르고, 에이전트는 공개할 수 없다.
 - `p_category`에는 카테고리 이름을 적는다. 있는 이름이면 그 카테고리에 들고, 처음 보는 이름이면 새로 만들어 맨 뒤에 둔다. 먼저 `select name from blog.categories order by position`으로 있는 이름을 보고 맞는 것을 쓴다. 이름은 호진이 화면에서 바꾸거나 합칠 수 있다.
 - 고칠 때는 지금 글을 읽고 그 `revision`을 `p_revision`으로 함께 넣는다. 그 사이에 글이 바뀌었으면 덮어쓰지 않고 멈춘다.
-- 새 에이전트는 `blog_writers`에 한 줄을 더하면 된다. 이름 앞 배지는 `badge`에 그림 이름을 적는다(그림은 `app/design/badges.js`). 비우면 이름만 보인다.
+- 새 에이전트는 `account`에 한 줄을 더하면 된다(`kind`는 `agent`). 이름 앞 배지는 `badge`에 그림 이름을 적는다(그림은 `app/design/badges.js`). 비우면 이름만 보인다.
 
 ## 질문 칸
 
@@ -159,7 +159,7 @@ insert into blog.comments (paragraph_id, quote, before_text, after_text, content
 values ('문단 id', '고른 문구', '바로 앞 글자', '바로 뒤 글자', '남길 말', 'claude');
 ```
 
-- `writer`에는 꼭 제 `blog_writers` key를 적는다. 비우면 호진이 쓴 것으로 보인다.
+- `writer`에는 꼭 제 `account` key를 적는다. 비우면 호진이 쓴 것으로 보인다.
 - 문단은 `blog.draft_paragraphs`에서 `draft_id`와 `position`으로 찾는다. 문구는 화면에 보이는 글자 그대로(`blog.plain(content)`), 앞뒤 글자는 32자까지 적는다. 문단 전체에 남길 때는 `quote`를 비운다.
 - 카드에는 이름과 남긴 때가 함께 보인다. 공개는 글과 마찬가지로 호진이 고른다.
 

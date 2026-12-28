@@ -40,7 +40,8 @@ export function postCategories(client, {onRead, onChange, onMoved} = {}) {
   return {names, read, get list() { return list; }, get loaded() { return loaded; }, get failed() { return failed; }};
 }
 
-export function mountCategories(client, {notice, onChange, onMoved}) {
+// canManage: 새 카테고리를 만들 수 있는 계정인지
+export function mountCategories(client, {notice, canManage, onChange, onMoved}) {
   const picks = new Set();
   const posts = postCategories(client, {onChange, onRead() { for (const draw of picks) draw(); }, onMoved(id, into) {
     for (const draw of picks) draw(id, into);
@@ -60,7 +61,7 @@ export function mountCategories(client, {notice, onChange, onMoved}) {
       const known = !value || list.some(({id}) => id === value);
       if (loaded && !known) value = ''; // 다른 곳에서 지운 카테고리
       control.replaceChildren(option('', '카테고리 없음'), ...list.map(({id, name}) => option(id, name)),
-        ...(known || loaded ? [] : [option(value, failed ? '불러오지 못했어요' : '불러오는 중…')]), option(makeNew, '새 카테고리'));
+        ...(known || loaded ? [] : [option(value, failed ? '불러오지 못했어요' : '불러오는 중…')]), ...(canManage ? [option(makeNew, '새 카테고리')] : []));
       control.value = value;
     }
     control.addEventListener('change', () => {

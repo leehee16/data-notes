@@ -12,7 +12,7 @@
 
 `index.js`는 다른 파일을 바로 불러오지 않는다(`module`이 함수). 그래서 빌드와 테스트가 Node에서 등록 정보만 읽을 수 있다.
 
-`ctx`에는 `client`, `owner`(보고 있는 작업공간의 주인. 에이전트로 들어와도 주인의 id), `params`(지금 주소의 쿼리), `hrefOf(key)`(다른 화면 주소), `features`(이 계정이 볼 수 있는 기능 목록), `label`이 들어 있다.
+`ctx`에는 `client`, `owner`(보고 있는 작업공간의 주인. 에이전트로 들어와도 주인의 id), `access`(이 화면의 권한: `read` 보기, `write` 제가 만든 것을 더하고 고치기, `manage` 전부. 못 하는 버튼은 감춘다), `params`(지금 주소의 쿼리), `hrefOf(key)`(다른 화면 주소), `features`(이 계정이 볼 수 있는 기능 목록), `label`이 들어 있다.
 
 ## 메뉴
 
@@ -47,9 +47,17 @@
 1. `admin/features/<기능>/index.js`와 화면 코드, CSS를 만든다.
 2. 주소가 새로 생기면 `app/<주소>/route.js`를 만든다(다른 화면 라우트처럼 `renderWorkspace('<이름>')`).
 3. `npm test`가 key·주소·순서 겹침과 라우트를 확인한다.
-4. 에이전트도 볼 화면이면 `agent_permissions.area`의 목록에 key를 더하고, 읽는 표마다 주인 정책 옆에 `readable_workspace('<key>')`로 `workspace_reader` 정책을 둔다.
+4. `account_access.area`의 목록에 key를 더하고 주인의 줄(`manage`)을 넣는다. 다른 계정도 볼 화면이면 그 계정의 줄을 더하고, 읽는 표마다 `workspace_owner('<key>')`가 주인 칸과 같은지 보는 정책을 둔다(고치기는 `workspace_owner('<key>', 'manage')`).
 
 `admin/workspace.js`, `admin/workspace.css`, `scripts/admin-assets.mjs`는 고치지 않는다. 이 세 파일을 고쳐야 한다면 틀을 바꾸는 일이라 따로 한 작업으로 한다.
+
+## 계정과 권한
+
+계정은 표 `account`(한 줄 = 이름이 있는 계정 하나), 권한은 `account_access`(한 줄 = 한 계정이 한 메뉴에서 누구의 자료를 어디까지 다루는지)에 있다. 줄이 없는 메뉴는 보이지 않는다. 권한이 바뀌면 그 계정의 토큰(`app_metadata.access`)도 저절로 바뀐다. 정책과 함수는 `workspace_owner(메뉴, 권한)`으로 묻는다: 이 로그인이 그 메뉴에서 다루는 자료의 주인을 돌려주고, 권한이 모자라면 null이다.
+
+옛 방식(`blog_admin`, `readable_workspace`, 이름 `blog_writers`)도 아직 통한다. 새로 쓰지는 않는다.
+
+'계정 관리'는 계정마다의 권한을 보이고 비밀번호를 정한다. 비밀번호는 엣지 함수 `account-password`가 정하고, 어디에도 남기지 않는다. 이메일과 비밀번호로는 `/admin/?method=email`에서 들어온다.
 
 ## 공통 부품
 

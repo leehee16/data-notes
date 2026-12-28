@@ -16,8 +16,8 @@ import {postSteps} from './post-steps.js';
 
 const columns = 'id,title,category_id,body,topics,revision';
 
-// head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다.
-export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
+// head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다. rights: 이 계정이 할 수 있는 것(rights.js)
+export function mountDraftEditor(panel, client, owner, view, onSaved, head, rights) {
   const element = id => panel.querySelector('#' + id);
   const editor = element('editor');
   const saveButton = element('save');
@@ -38,7 +38,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   let current, manager, back, reader, picker, steps;
   let dirty = false;
   // 합치거나 지운 카테고리의 글은 DB에서 이미 옮겨졌다. 쓰고 있는 글도 그것을 저장된 값으로 본다.
-  const categories = mountCategories(client, {notice, onChange:() => void manager?.refresh(), onMoved(id, into) {
+  const categories = mountCategories(client, {notice, canManage:rights.manage, onChange:() => void manager?.refresh(), onMoved(id, into) {
     if (current?.category_id === id) current.category_id = into;
   }});
   const categoryPick = categories.categoryPick({control:editor.elements.category, onPick:() => editor.oninput()});
@@ -129,6 +129,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   // 글을 연 자리마다 처음 연 때를 적는다(대시보드의 수신함에서 빠진다). 못 적으면 다음에 열 때 적힌다.
   function enter(mode, id) {
     if (!steps.enter(mode, id)) return false;
+    if (!rights.manage) return true; // 수신함은 주인 것이라 주인이 열 때만 빠진다
     client.schema('blog').from('inbox_views').upsert({kind:'post', item_id:id}, {onConflict:'kind,item_id', ignoreDuplicates:true}).then(() => {}, () => {});
     return true;
   }
@@ -152,8 +153,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       if (head) head.actions.hidden = true;
       showDraft(row);
       return true;
-    }, head, {categories, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
-    reader = mountReader(client, owner, {queries, onShow:id => {
+    }, head, {rights, categories, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
+    reader = mountReader(client, owner, {rights, queries, onShow:id => {
       if (!enter('read', id)) return false;
       manager.element.hidden = true;
       return true;

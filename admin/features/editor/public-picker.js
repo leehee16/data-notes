@@ -8,7 +8,7 @@ import { countNotes, notesLine, publicLabel, publicState, saveLabel, sharedState
 
 const columns = 'id,title,categories(name),revision,created_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),draft_paragraphs(position,content,saved_by,comments(id)),publications(comments_public,published_at,publication_query_results(n,columns,rows))';
 
-// 공개 상태와 '바뀜'. 목록과 읽기 화면이 같이 쓴다. post: {id, title, publications, changed}, onChanged(): '바뀜'을 눌렀을 때
+// 공개 상태와 '바뀜'. 목록과 읽기 화면이 같이 쓴다. post: {id, title, publications, changed}, onChanged(): '바뀜'을 눌렀을 때. 없으면 글자로만 보인다
 export function publicStatus(post, onChanged) {
   const live = post.publications, name = publicLabel(live);
   const state = el(live ? 'a' : 'span', name, 'draft-row-public');
@@ -19,6 +19,7 @@ export function publicStatus(post, onChanged) {
   state.rel = 'noopener';
   state.setAttribute('aria-label', `${post.title} ${name}, 공개된 글 열기`);
   if (!post.changed) return [state];
+  if (!onChanged) return [state, ' · 바뀜'];
   const changed = el('button', '바뀜', 'draft-row-changed');
   changed.type = 'button';
   changed.setAttribute('aria-label', post.title + ' 바뀜, 다시 공개하기');

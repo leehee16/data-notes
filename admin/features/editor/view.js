@@ -1,8 +1,9 @@
 // 글 관리: 작업공간을 떠나기 전까지 화면을 그대로 두고(쓰던 글 유지), 다시 열면 목록만 새로 읽는다.
 import { page, pageHead } from '../../design/ui.js';
 import { createNotice } from '../../design/notice.js';
+import { editorRights } from './rights.js';
 
-export function mountEditor({client, owner, label}) {
+export function mountEditor({client, owner, access, label}) {
   const element = page({className:'workspace-draft'});
   element.dataset.editorView = 'editor';
   let controller = null, listDirty = true, disposed = false;
@@ -16,9 +17,9 @@ export function mountEditor({client, owner, label}) {
   // 쓰는 칸도 다른 화면 카드와 같은 틀(ui-card). 템플릿은 새 글·/admin과 같이 쓰므로 여기서만 바꾼다.
   element.querySelector('#editor')?.classList.replace('surface', 'ui-card');
   const view = {element, broken:false};
-  import('./draft-editor.js').then(({mountDraftEditor}) => {
+  Promise.all([import('./draft-editor.js'), editorRights(client, access)]).then(([{mountDraftEditor}, rights]) => {
     if (disposed) return;
-    controller = mountDraftEditor(element, client, owner, 'editor', () => { listDirty = true; }, head);
+    controller = mountDraftEditor(element, client, owner, 'editor', () => { listDirty = true; }, head, rights);
     refresh();
   }).catch(() => {
     if (disposed) return;

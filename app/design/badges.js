@@ -1,4 +1,4 @@
-// 사용자 배지: 이름 앞에 붙는 작은 그림. 누구의 것인지는 blog_writers.badge에 그림 이름으로 적고, 빈칸이면 이름만 보인다.
+// 사용자 배지: 이름 앞에 붙는 작은 그림. 누구의 것인지는 account.badge에 그림 이름으로 적고, 빈칸이면 이름만 보인다.
 // 새 배지는 여기에 그림을 하나 더하고 그 이름을 표에 적는다. 두 화면에서 색이 같다. 모양은 badges.css.
 import { brandStrokes } from './brand-symbol.js';
 

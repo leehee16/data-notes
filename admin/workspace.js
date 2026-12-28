@@ -31,8 +31,8 @@ function locationView(target = new URL(location.href)) {
   return null;
 }
 
-// owner: 보고 있는 작업공간의 주인. account: 지금 로그인한 계정(에이전트면 owner와 다르다).
-let client, owner, account, activeView, activeLocation = null, closed = false;
+// owner: 보고 있는 작업공간의 주인. account: 지금 로그인한 계정(에이전트면 owner와 다르다). user: 그 계정의 정보와 권한.
+let client, owner, account, user, activeView, activeLocation = null, closed = false;
 let viewRoot, menu, drawer, navHandler, historyHandler, navigation = 0;
 // current: 지금 보이는 화면. persistentViews: 한 번 연 persistent 화면(글 관리).
 // behind: persistent 화면을 보는 동안 세워 둔 keepBehindPersistent 화면 하나(대시보드·클립보드).
@@ -201,6 +201,7 @@ async function showWorkspace() {
   }
   owner = workspaceOf(auth.user);
   account = auth.user.id;
+  user = auth.user;
   const home = features[0].key;
   let initial = locationView() || home;
   try {
@@ -339,7 +340,7 @@ async function showView(view, force = false) {
     try {
       const mod = await loadModule(feature);
       if (ticket !== navigation) return;
-      const ctx = {client, owner, hrefOf, features, label:feature.label, params:new URL(location.href).searchParams};
+      const ctx = {client, owner, access:accessTo(user, view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams};
       const instance = await feature.mount(mod, ctx);
       if (ticket !== navigation || current !== placeholder) { try { instance?.dispose?.(); } catch {} return; }
       placeholder.instance = instance;
