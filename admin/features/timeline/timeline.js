@@ -143,7 +143,7 @@ export function mountTimeline(client) {
         .gte('created_at', lo).lt('created_at', hi).order('created_at').limit(1000).abortSignal(signal).then(check),
       client.schema('clipboard').from('archive').select('id,clipboard_item_id,content,created_at')
         .gte('created_at', lo).lt('created_at', hi).order('created_at').limit(1000).abortSignal(signal).then(check),
-      client.schema('blog').from('drafts').select('id,title,category,created_at,trashed_at').is('trashed_at', null)
+      client.schema('blog').from('drafts').select('id,title,category,created_at,trashed_at').is('trashed_at', null).eq('is_planned', false)
         .gte('created_at', lo).lt('created_at', hi).limit(500).abortSignal(signal).then(check),
       client.schema('tracker').from('entries').select('id,tracker_id,category_id,record_date,occurred_at')
         .gte('record_date', f).lt('record_date', t).limit(2000).abortSignal(signal).then(check),

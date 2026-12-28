@@ -21,6 +21,8 @@ export { default as MarkdownIt } from 'markdown-it';
 
 글 관리에서는 소유자의 목록 정보만 먼저 읽고, 본문은 제목으로 글을 열 때 읽습니다. 휴지통은 복원 가능한 상태 변경입니다. 이 목록은 기존 정적 블로그 글이 아니라 `blog.drafts`를 관리합니다.
 
+**예약글**은 쓸 글의 제목과 메모를 먼저 적어 둔 글입니다. `blog.drafts.is_planned`가 `true`이고 메모는 `body`에 있습니다(`20261228224506_planned_posts.sql`). '글쓰기'를 누르면 `false`가 되어 글 목록으로 옮겨집니다.
+
 '공개'에서 고른 순간의 글은 `blog.publications`에, 함께 공개한 코멘트와 답은 `blog.publication_comments`에 담깁니다(`20261224073532_post_publications.sql`). 그 뒤에 고친 글은 '공개'에서 다시 저장해야 나갑니다. 휴지통에 있는 동안에는 공개한 글도 보이지 않고, 되살리면 다시 보입니다.
 
 글과 물건의 이미지는 비공개 버킷 `images`와 표 `images`에 있습니다(`20261226084748_images.sql`). 물건에 붙인 것은 `thing_images`, 공개된 글이 쓰는 것은 `blog.publication_images`이고, 방문자는 뒤의 것만 `/images/<번호>/`로 봅니다. `functions/images`는 에이전트가 주소로 넣은 이미지를 받아 둡니다.

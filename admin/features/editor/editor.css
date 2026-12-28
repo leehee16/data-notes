@@ -121,6 +121,17 @@ a.draft-row-public:hover { text-decoration:underline; text-underline-offset:3px;
 .kept-source[data-gone] { text-decoration:line-through; }
 .kept-text { -webkit-line-clamp:3; line-height:1.55; white-space:pre-line; }
 
+/* 예약글: 제목 적기와 목록. 줄의 모양은 코멘트와 같다 */
+.planned-add { display:flex; gap:.5rem; margin:.4rem 0 .6rem; }
+.planned-add[hidden] { display:none; }
+.planned-add > .control { flex:1 1 0; min-width:0; max-width:none; }
+.planned-add > .button { flex:none; }
+div.planned-row { cursor:default; }
+.planned-title { font-weight:650; line-height:1.45; overflow-wrap:anywhere; }
+.planned-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--quiet); font-size:var(--type-small); line-height:1.5; overflow-wrap:anywhere; }
+.planned-day { color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.planned-memo { resize:vertical; line-height:1.6; }
+
 /* 공개 고르기: 셋 중 하나. 고른 것은 밝게 */
 .public-choices { display:grid; gap:.5rem; }
 .public-choice { position:relative; display:grid; gap:.1rem; padding:.75rem .95rem .85rem; border:1px solid var(--edge); border-radius:var(--radius-control); font-weight:650; line-height:1.5; cursor:pointer; }
