@@ -351,8 +351,8 @@ export function mountPurchases({client, label}) {
         product:() => productPanel(line),
         orders:() => orders.map(x => entry(nameOf(x), whenWhere(x), orders.length > 1 && canSplit(x) && press('나누기', 'buy-link', 'split ' + x.id, () => void split(x)))),
         things:() => [el('p', '소유', 'buy-own-head'), ...things.map(({thing, line:from, number}) => {
-          const name = from ? whenWhere(from) : '직접 등록', small = number ? number + '번' : '';
-          return entry(name, small, ownSwitch(thing, [name, small, '소유'].filter(Boolean).join(' ')));
+          const name = from ? nameOf(from) : product.name, small = from ? [whenWhere(from), number && number + '번'].filter(Boolean).join(' · ') : '직접 등록';
+          return entry(name, small, ownSwitch(thing, `${name} ${small} 소유`));
         })],
       };
       const panel = el('div', null, 'buy-panel');
