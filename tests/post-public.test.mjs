@@ -6,7 +6,7 @@ import { bodyPattern, isFound, isPicked } from '../admin/features/editor/find-lo
 import { searchWords } from '../admin/search.js';
 import { publishedBody, publishedPost } from '../lib/published.js';
 import { cardOf, summaryOf } from '../admin/features/editor/post-summary.js';
-import { cardDay } from '../app/design/card-day.js';
+import { cardDay, postTime } from '../app/design/card-day.js';
 
 test('공개 상태 이름', () => {
   assert.deepEqual([null, {comments_public:false}, {comments_public:true}].map(publicState), ['private', 'post', 'post_and_comments']);
@@ -69,6 +69,8 @@ test('바뀐 글을 계속 공개하면 버튼이 다시 공개다', () => {
 test('공개한 글의 날짜는 한국 날짜다', () => {
   const post = publishedPost({draft_id:'x', title:'t', categories:null, description:'d', published_at:'2026-12-24T16:00:00Z'});
   assert.equal(post.date, '2026-12-25');
+  assert.equal(post.time, '01:00');
+  assert.equal(postTime('2026-12-24T15:05:00Z'), '00:05');
   assert.equal(post.slug, 'published-x');
   assert.equal(post.cover, '');
   const more = publishedPost({draft_id:'x', published_at:'2026-12-24T16:00:00Z', cover_image_id:'y', cover:{file_type:'image/png'}, writers:{name:'호진', badge:'toby'}});

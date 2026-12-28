@@ -29,7 +29,7 @@ export default async function Article({params}){
       <article className={shape} data-road={body.road?.kind || undefined}>
         {p.cover && <div className="cover-band" aria-hidden="true"><img src={p.cover} alt=""/></div>}
         <p className={styles.meta}>
-          <small>{p.category && p.category + ' · '}<time dateTime={p.date}>{p.date}</time>{body.writer && <> · <WriterName name={body.writer} badge={body.badge}/></>}</small>
+          <small>{p.category && p.category + ' · '}<time dateTime={p.time ? new Date(p.at).toISOString() : p.date}>{p.date}{p.time && ' ' + p.time}</time>{body.writer && <> · <WriterName name={body.writer} badge={body.badge}/></>}</small>
           <CopyArticleLink url={articlePublicUrl(p.slug)}/>
         </p>
         <h1>{p.title}</h1>
