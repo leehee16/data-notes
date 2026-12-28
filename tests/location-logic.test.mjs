@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {dayOf, dayStart, dayStrip, firstDay, fitView, movedDay, project, trace} from '../admin/features/dashboard/location-logic.js';
-import {drawMap, unpackMap} from '../admin/features/dashboard/location-map.js';
+import {dayOf, dayPlaces, dayStart, dayStrip, firstDay, fitView, movedDay, project, trace, viewBetween} from '../admin/features/dashboard/location-logic.js';
+import {drawMap, unpackMap, unpackNear} from '../admin/features/dashboard/location-map.js';
 
 // 지어낸 기록. 시각은 한국 시각으로 적는다.
 const points = list => list.map(([at, latitude, longitude, accuracy = 10]) => ({at:at + ':00+09:00', latitude, longitude, accuracy}));
@@ -72,4 +72,45 @@ test('지도 파일을 풀어 그리고, 도시 이름은 길과 서로를 비�
   for (const {text, x, y} of texts) assert.ok(Math.abs(x - dot.x) > text.length * 6 || Math.abs(y - dot.y) > 6, text);
   assert.ok(widths.includes(2) && texts.some(({text}) => text === '부산'));
   for (const a of texts) for (const b of texts) if (a !== b) assert.ok(Math.abs(a.x - b.x) > 24 || Math.abs(a.y - b.y) > 14, a.text + b.text);
+});
+
+test('오차가 겹치는 두 위치는 움직인 것으로 보지 않는다', () => {
+  const at = accuracy => trace(points([['2026-01-01T06:00', 35, 129, 10], ['2026-01-01T06:05', 35.0018, 129, accuracy]])).legs.length;
+  assert.equal(at(10), 1); // 200m 떨어짐
+  assert.equal(at(195), 0);
+});
+
+test('고른 날만 크게 보면 그날 다닌 곳이 다 들어오고, 거의 안 움직인 날도 길이 커진다', () => {
+  const route = trace(points([['2026-01-01T06:00', 35, 129], ['2026-01-01T09:00', 37, 127], ['2026-01-02T09:00', 37, 127], ['2026-01-02T09:05', 37.005, 127]]));
+  const short = dayPlaces(route.legs, route.legs[1].day);
+  assert.equal(short.length, 2);
+  const whole = fitView(route.places, 300, 240, 22), close = fitView(short, 300, 240, 30, 3);
+  const px = view => Math.abs(short[0][1] - short[1][1]) / view.unit;
+  assert.ok(px(whole) < 1 && px(close) > 25);
+  assert.ok(px(close) <= 180);
+});
+
+test('다가가는 동안 배율이 고르게 변하고, 처음과 끝이 맞는다', () => {
+  const a = {x:0, y:0, unit:1}, b = {x:10, y:-4, unit:.01};
+  assert.deepEqual(viewBetween(a, b, 0), a);
+  const end = viewBetween(a, b, 1), half = viewBetween(a, b, .5);
+  assert.ok(Math.abs(end.x - 10) < 1e-9 && Math.abs(end.unit - .01) < 1e-9);
+  assert.ok(Math.abs(half.unit - .1) < 1e-9);
+  assert.deepEqual(viewBetween(a, {x:2, y:0, unit:1}, .5), {x:1, y:0, unit:1});
+});
+
+test('동네를 크게 보면 고른 날 길과 동 이름만 남는다', async () => {
+  const read = async name => JSON.parse(await readFile('admin/features/dashboard/' + name, 'utf8'));
+  const map = unpackMap(await read('location-map.json')), near = unpackNear(await read('location-near.json'));
+  const route = trace(points([['2026-01-01T06:00', 35.5, 128.9], ['2026-01-01T09:00', 35.1577, 129.0592], ['2026-01-02T09:00', 35.1577, 129.0592], ['2026-01-02T09:05', 35.1650, 129.0650]]));
+  const texts = [], colors = [];
+  const ctx = new Proxy({measureText:text => ({width:text.length * 12}), fillText:text => texts.push(text), stroke() { colors.push(this.strokeStyle); }},
+    {get:(target, key) => target[key] ?? (() => {}), set:(target, key, value) => { target[key] = value; return true; }});
+  const day = route.legs[1].day, view = fitView(dayPlaces(route.legs, day), 300, 240, 30, 3);
+  const draw = close => drawMap(ctx, {width:300, height:240, ratio:1, map, near, legs:route.legs, day, last:route.last, view, close, look:{route:'picked', rest:'rest', last:'red'}});
+  draw(1);
+  assert.ok(colors.includes('picked') && !colors.includes('rest'));
+  assert.ok(texts.length && texts.every(name => /[동읍면가]$/.test(name)), texts.join());
+  texts.length = 0; draw(.5);
+  assert.deepEqual(texts, []);
 });

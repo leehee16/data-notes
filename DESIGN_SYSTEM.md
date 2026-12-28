@@ -6,7 +6,8 @@
 
 - [토큰](app/design/tokens.css)에서 값을 정한다. 캔버스·표면·입력은 `--bg / --panel / --field`, 본문·보조 글자는 `--ink / --quiet`, 강조·오류·포커스는 `--accent / --bad / --focus`를 쓴다.
 - 화면은 어두운 화면과 밝은 화면 둘이다. 처음은 어두운 화면이고 헤더의 해·달 버튼을 누르면 [theme.js](public/theme.js)가 `<html data-theme="light">`를 적고 기억한다. 밝은 값은 토큰 파일의 `:root[data-theme="light"]` 한 곳에 있다(분류색은 [parts.css](app/design/parts.css)). 새 화면은 토큰 이름만 쓰면 두 화면에 다 맞는다. 새 색 토큰을 만들면 밝은 값도 함께 적는다.
-- 코멘트 상자는 누가 썼든 같은 손그림 테두리([hand-card](app/design/hand-card.js))를 두르고, 글보다 눈에 띄지 않게 가늘고 옅은 선을 쓴다. AI가 쓴 것인지는 상자 모양이 아니라 이름 옆 배지로 알린다. 배지는 아직 없고, 에이전트의 이름에 `data-agent`만 붙어 있다([isAgent](admin/features/editor/comment-logic.js)).
+- 코멘트 상자는 누가 썼든 같은 손그림 테두리([hand-card](app/design/hand-card.js))를 두르고, 글보다 눈에 띄지 않게 가늘고 옅은 선을 쓴다. 누가 쓴 것인지는 상자 모양이 아니라 이름 앞 배지로 알린다.
+- 이름이 보이는 곳에는 사용자 배지([badges](app/design/badges.js))를 이름 앞에 붙인다. 작업공간은 `writerName(이름, 배지)`, 공개 화면은 [WriterName](app/WriterName.jsx)을 쓴다. 누구의 배지인지는 `blog_writers.badge`에 있고, 빈칸이면 이름만 보인다. 색은 두 화면에서 같다.
 - 글꼴은 UI·한글 본문 `--sans`, 제목 `--display`, 코드 `--mono`다. 본문·메타·읽기·섹션·표제에 대응하는 `--type-*`를 선택한다. 간격은 `--space-xs`에서 `--space-xl`, 카드 안쪽은 `--pad`, 모서리는 `--radius-control / --radius / --radius-pill`이다.
 - [프리미티브](app/design/primitives.css)는 공통 동작과 상태를, [화면 스타일](app/theme.css)은 배치와 홈 일러스트를 담당한다. Next가 공개 CSS를 묶고, [관리자 에셋 준비](scripts/admin-assets.mjs)가 동일한 파일을 로그인·복구·콜백에 제공한다. 생성 디렉터리의 파일을 직접 편집하지 않는다.
 
@@ -21,7 +22,7 @@
 
 ## 배치·키보드·상태
 
-- 홈은 맨 윗줄(에이전트 칸, 포트폴리오·소개·기타 세 칸 카드, 홈 관리에서 고정한 글) → 구분선 → 나머지 글 → 구분선 → 기능 카드 순서다. 격자는 3열(54rem 미만 2열)이고 고정한 글은 두 칸, 나머지 글은 한 칸, 모두 최신순이다. 글 카드([GlassCard](app/GlassCard.jsx), 모양은 [glass.css](app/design/glass.css))는 그림 위 유리에 제목, 짧은 요약, 쓴 사람과 날짜(공개한 날, 공개 전이면 만든 날)만 두고, 왼쪽 위 작은 유리에 주제를 둔다. 유리는 카드의 폭과 바닥까지 채우고, 선 없이 그림자와 비침만으로 떠 보이게 한다. 표지가 없으면 글마다 정해진 [도형](app/design/post-shape.js)이 들어간다. 묶음은 옆으로 두 칸이고 든 글의 그림이 바닥까지 이어지며, 유리에 이름과 편수가 한 줄, 왼쪽 위에 '묶음'이 놓인다. 글 관리의 카드도 같은 모양([glass-card](app/design/glass-card.js))이다. 새 종류의 카드는 같은 `.tile-grid` 안에 `.tile`로 놓는다. 기능 카드에는 이름만 두고 하는 일은 커서를 올릴 때 움직이는 그림으로 보여 준다. 목록은 [home-tiles](admin/home-tiles.js)에 있다. 넓은 화면에서는 검색과 탐색을 가로로, 전체 글의 필터는 결과 옆에 둔다. 54rem 미만에서는 검색과 필터를 순차 배치하고 긴 제목은 줄바꿈한다.
+- 홈은 맨 윗줄(에이전트 칸, 포트폴리오·소개·기타 세 칸 카드, 홈 관리에서 고정한 글) → 구분선 → 나머지 글 → 구분선 → 기능 카드 순서다. 격자는 3열(54rem 미만 2열)이고 고정한 글은 두 칸, 나머지 글은 한 칸, 모두 최신순이다. 글 카드([GlassCard](app/GlassCard.jsx), 모양은 [glass.css](app/design/glass.css))는 그림 위 유리에 제목, 짧은 요약, 쓴 사람과 날짜(공개한 날, 공개 전이면 만든 날)만 두고, 왼쪽 위 작은 유리에 카테고리를 둔다. 유리는 카드의 폭과 바닥까지 채우고, 선 없이 그림자와 비침만으로 떠 보이게 한다. 표지가 없으면 글마다 정해진 [도형](app/design/post-shape.js)이 들어간다. 묶음은 옆으로 두 칸이고 든 글의 그림이 바닥까지 이어지며, 유리에 이름과 편수가 한 줄, 왼쪽 위에 '묶음'이 놓인다. 글 관리의 카드도 같은 모양([glass-card](app/design/glass-card.js))이다. 새 종류의 카드는 같은 `.tile-grid` 안에 `.tile`로 놓는다. 기능 카드에는 이름만 두고 하는 일은 커서를 올릴 때 움직이는 그림으로 보여 준다. 목록은 [home-tiles](admin/home-tiles.js)에 있다. 넓은 화면에서는 검색과 탐색을 가로로, 전체 글의 필터는 결과 옆에 둔다. 54rem 미만에서는 검색과 필터를 순차 배치하고 긴 제목은 줄바꿈한다.
 - 조작 영역은 기본 44px 이상, 모바일 로그인 입력은 48px 이상이다. Tab 순서는 읽는 순서를 따르고 `:focus-visible`의 2px 외곽선과 3px 간격을 유지한다.
 - hover는 명도 또는 밑줄로 표시한다. 네이티브 disabled는 조작을 막는다. 저장처럼 포커스를 보존해야 할 때는 aria-disabled와 이벤트 중복 방지 검사를 함께 쓴다.
 - 작업 중 버튼에는 aria-busy, 옆의 상태 영역에는 진행 문구를 준다. 실패하면 입력을 유지하고 오류 문구를 읽어 준다. 오류 필드는 필요할 때 aria-invalid와 aria-describedby로 메시지를 연결한다. 상태를 색만으로 전달하지 않는다.

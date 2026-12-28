@@ -64,7 +64,7 @@ permalink: /admin/
 <form class="surface" id="editor" hidden><fieldset><legend{% if site.workspace_panel %} class="quota-sr-only"{% endif %}>글 편집</legend>
 <label class="field">제목<input class="control" name="title" maxlength="200" required></label>{% if site.workspace_panel %}
 <div class="draft-taxonomy-fields">
-  <label class="field">주제<input class="control" name="category" placeholder="예: 홈서버"></label>
+  <label class="field">카테고리<select class="control ui-pick" name="category"></select></label>
   <label class="field">태그 (쉼표로 구분)<input class="control" name="tags" maxlength="600" placeholder="예: 서피스, Ubuntu, Docker"></label>
 </div>
 {% else %}<label class="field">분류<input class="control" name="category"></label>{% endif %}

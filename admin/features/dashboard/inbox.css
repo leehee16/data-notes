@@ -1,0 +1,31 @@
+/* 대시보드 맨 위 '수신함' */
+.inbox { margin-top:clamp(.75rem,2vw,1.25rem); }
+.inbox[hidden] { display:none; }
+.inbox-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.45rem; }
+.inbox-head > .workspace-tile-label { margin-bottom:0; }
+.inbox-open-archive.button { margin-block:-.6rem; color:var(--quiet); font-weight:500; background:none; }
+.inbox-open-archive.button:hover { color:var(--ink); }
+.inbox-count { color:var(--quiet); font-weight:500; font-variant-numeric:tabular-nums; }
+.inbox-box { padding:.25rem .4rem; background:var(--panel); border-radius:var(--radius-card); }
+.inbox-box[hidden] { display:none; }
+.inbox-box > .button { margin:.5rem; }
+.inbox-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.75rem; width:100%; min-height:3.75rem; padding:.6rem .7rem; color:var(--ink); font:inherit; text-align:start; text-decoration:none; background:none; border:0; border-radius:var(--radius-control); cursor:pointer; }
+.inbox-row + .inbox-row { border-top:1px solid var(--line); border-radius:0 0 var(--radius-control) var(--radius-control); }
+.inbox-row:hover { background:var(--field); }
+.inbox-row b, .inbox-item b { display:block; font-size:var(--type-body); font-weight:600; line-height:1.4; word-break:keep-all; overflow-wrap:anywhere; }
+.inbox-row small, .inbox-item small, .inbox-kind, .inbox-when { color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.inbox-kind { min-width:2em; }
+.inbox-row .ui-icon { width:1.1rem; height:1.1rem; color:var(--quiet); }
+/* '보관됨' 팝업: 한 줄을 누르면 다시 열고, 오른쪽 버튼은 수신함으로 되돌린다 */
+.inbox-archived { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.25rem; }
+.inbox-archived + .inbox-archived { margin-top:-.75rem; border-top:1px solid var(--line); }
+.inbox-archived > .inbox-row { grid-template-columns:auto minmax(0,1fr); margin-inline-start:-.7rem; width:auto; }
+.inbox-archived > .inbox-row > .ui-icon { display:none; }
+/* 주문 팝업: 물건 이름, 인식, 소유. 스위치와 상자는 구매 화면의 것(purchases.css) */
+.inbox-when { display:flex; align-items:center; gap:.5rem; min-height:44px; }
+.inbox-item { display:grid; grid-template-columns:minmax(0,1fr) 50px 50px; align-items:center; column-gap:.35rem; min-height:56px; padding:.5rem 0; }
+.inbox-item + .inbox-item { margin-top:-.75rem; border-top:1px solid var(--line); }
+.inbox-item[data-off] b { color:var(--quiet); }
+.inbox-item-head { min-height:0; padding:0 0 .35rem; color:var(--quiet); font-size:var(--type-small); text-align:center; }
+.inbox-item-head > :first-child { grid-column:2; }
+.inbox-item-head:empty { display:none; }

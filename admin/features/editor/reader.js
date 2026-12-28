@@ -3,6 +3,7 @@
 import { button, el } from '../../design/ui.js';
 import { ask, popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
+import { writerName } from '../../design/badges.js';
 import { handBox, handCard } from '../../design/hand-card.js';
 import { createMarkdown } from './markdown.js';
 import { mountBlocks } from './blocks-view.js';
@@ -11,9 +12,9 @@ import { mountRoad } from './post-road.js';
 import { roadFor } from './road-logic.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { settled } from '../../back.js';
-import { anchorAt, askBlock, findQuote, brief, isAgent, stackCards, stamp } from './comment-logic.js';
+import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
 
-const fields = 'id,quote,before_text,after_text,content,created_at,writer,writers(name)';
+const fields = 'id,quote,before_text,after_text,content,created_at,writers(name,badge)';
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
 const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
@@ -35,11 +36,7 @@ function byline(comment) {
   const line = el('p', null, 'note-by');
   const time = el('time', stamp(comment.created_at));
   time.dateTime = comment.created_at;
-  if (comment.writers) {
-    const name = el('span', comment.writers.name);
-    if (isAgent(comment.writer)) name.dataset.agent = '';
-    line.append(name);
-  }
+  if (comment.writers) line.append(writerName(comment.writers.name, comment.writers.badge));
   line.append(time);
   return line;
 }
@@ -61,7 +58,7 @@ function commentCard(comment, {withQuote}) {
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
-export function mountReader(client, owner, {onShow, onBack, onEdit, onPublic}) {
+export function mountReader(client, owner, {queries, onShow, onBack, onEdit, onPublic}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
@@ -347,7 +344,9 @@ export function mountReader(client, owner, {onShow, onBack, onEdit, onPublic}) {
     const meta = el('p', null, 'reader-meta');
     status = el('span');
     drawStatus();
-    meta.append(status, ' · ' + [draft.writers?.name, day.format(new Date(written)), draft.category].filter(Boolean).join(' · '));
+    meta.append(status, ' · ');
+    if (draft.writers) meta.append(writerName(draft.writers.name, draft.writers.badge), ' · ');
+    meta.append([day.format(new Date(written)), draft.categories?.name].filter(Boolean).join(' · '));
     text = el('div', null, 'reader-text');
     side = el('aside', null, 'reader-side');
     side.setAttribute('aria-label', '코멘트');
@@ -380,8 +379,8 @@ export function mountReader(client, owner, {onShow, onBack, onEdit, onPublic}) {
     const token = ++request;
     notice.busy('불러오는 중…');
     const [draft, rows, changed] = await Promise.all([
-      client.schema('blog').from('drafts').select('id,title,category,body,created_at,updated_at,writers!blog_drafts_writer_fkey(name),publications(comments_public)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
-      client.schema('blog').from('draft_paragraphs').select(`id,position,content,comments(${fields})`).eq('draft_id', draftId).order('position'),
+      client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
       changedPosts(client, draftId),
     ]);
     if (disposed || token !== request) return false;
@@ -394,6 +393,7 @@ export function mountReader(client, owner, {onShow, onBack, onEdit, onPublic}) {
     notice.clear();
     if (!onShow(draftId)) return false;
     compose = null;
+    queries.open(rows.data);
     post = {id:draftId, title:draft.data.title, publications:draft.data.publications, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
       comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));

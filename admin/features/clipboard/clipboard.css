@@ -111,25 +111,6 @@
 .workspace-tile .clipboard-title { display:none; }
 .workspace-tile .clipboard-title + .clipboard-text { color:inherit; }
 
-/* 분류 관리 창의 한 줄: [손잡이] [이름(누르면 고침)] [지우기] */
-.clipboard-category-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; }
-.clipboard-category-list { list-style:none; padding:0; }
-.clipboard-category-list:empty { display:none; }
-.clipboard-category-list li { display:flex; align-items:center; gap:.25rem; min-height:52px; background:var(--panel); }
-.clipboard-category-list li + li { border-top:1px solid var(--line); }
-.clipboard-category-list li[data-dragging] { background:var(--active-surface); }
-.clipboard-category-name {
-  flex:1 1 0; min-width:0; height:var(--control-height); padding:0 .5rem; border:0; border-radius:var(--radius-control);
-  background:transparent; color:var(--ink); font:inherit; font-size:var(--type-body); text-overflow:ellipsis;
-}
-.clipboard-category-name:hover { background:var(--field); }
-.clipboard-category-name:focus { background:var(--field); outline:1px solid var(--quiet); }
-.clipboard-category-grip {
-  display:grid; place-items:center; flex:none; width:32px; height:var(--control-height); padding:0;
-  border:0; border-radius:var(--radius-control); background:transparent; color:var(--quiet); cursor:grab; touch-action:none;
-}
-.clipboard-category-list li[data-dragging] .clipboard-category-grip { cursor:grabbing; }
-.clipboard-category-grip:hover { color:var(--ink); }
 .clipboard-edit-input { min-height:7rem; overflow-wrap:anywhere; }
 /* 필터 옆 분류 버튼 */
 .clipboard-quick .ui-controls > .ui-tool[hidden] { display:none; }

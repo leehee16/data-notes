@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canSplit, changeRows, connect, hasParcel, otherProducts, ownedCount, pages, pickedBy, place, sections, setCategory, setKind, setReceived} from '../admin/features/purchases/purchases-model.js';
+import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf, moneyText, orderMoney, sameTag, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -10,7 +10,7 @@ const state = () => ({
 });
 const ids = groups => groups.flat().map(l => l.id);
 
-test('구분을 모르는 것이 있는 주문만 고를 것에 있고, 뺀 것은 목록에 없다', () => {
+test('구분을 모르는 것이 있는 주문만 분류 전에 있고, 제외한 것은 목록에 없다', () => {
   const data = connect(state()), shown = sections(data, place(data));
   assert.deepEqual([ids(shown.todo), ids(shown.rest), shown.count, ids([shown.out])], [['2-1', '2-2'], ['1-1'], 1, ['3-1']]);
   assert.deepEqual(data.lineById.get('2-2').things.map(t => t.unit), [1, 2]);
@@ -33,7 +33,7 @@ test('내구재로 고르면 도착한 것은 소유가 켜지고, 직접 답한
   assert.deepEqual([ids(after.todo), after.count], [['2-1', '2-2'], 0]);
 });
 
-test('화면에서 뺀 줄은 제자리에 남고, 되돌린 줄은 목록에 돌아온다', () => {
+test('화면에서 제외한 줄은 제자리에 남고, 되돌린 줄은 목록에 돌아온다', () => {
   const data = connect(state()), kept = place(data), next = state();
   next.lines[0].recognized = false; next.lines[3].recognized = true;
   const now = connect(next), shown = sections(now, place(now, kept));
@@ -42,7 +42,7 @@ test('화면에서 뺀 줄은 제자리에 남고, 되돌린 줄은 목록에 �
 
 test('인식한 줄에 이름과 옵션이 다른 것이 섞였을 때만 나눌 수 있고, 바꿀 프로덕트는 인식한 것에서 찾는다', () => {
   const data = connect(state());
-  assert.equal(canSplit(data.lineById.get('2-2')), false); // 다른 이름은 뺀 줄뿐
+  assert.equal(canSplit(data.lineById.get('2-2')), false); // 다른 이름은 제외한 줄뿐
   data.lineById.get('3-1').recognized = true;
   assert.equal(canSplit(data.lineById.get('2-2')), true);
   assert.equal(canSplit(data.lineById.get('1-1')), false);
@@ -69,7 +69,7 @@ test('직접 고른 카테고리가 먼저이고, 지우면 에이전트의 것�
 test('바꾼 기록은 화면의 말로 보이고, 한 번에 끈 주문은 한 줄이다', () => {
   const at = '2026-12-27T01:00:00Z', off = {at, field:'recognized', before:'true', after:'false'};
   const rows = changeRows([{...off, name:'컵'}, {...off, name:'식빵'}, {at, name:'책상', field:'name', before:'원목 책상 1200', after:'책상'},
-    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}]);
+    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}], key => ({furniture:'가구·인테리어'})[key] ?? '');
   assert.deepEqual(rows.map(r => [r.name, r.count, r.label, r.before, r.after]), [
     ['컵', 2, '인식', '켬', '끔'], ['책상', 1, '이름', '원목 책상 1200', '책상'], ['책상', 1, '카테고리', '', '가구·인테리어'], ['등록했던 물건', 1, '남은 것', '', '3개'],
     ['컵', 1, '구분', '소모품', '처음 값'], ['컵', 1, '묶음', '', '같은 프로덕트 · 머그컵'],
@@ -89,4 +89,80 @@ test('받으면 내구재는 소유가 켜지고 소모품은 무소유다. 돌�
   assert.equal(bread.things[0].owned, false);
   setKind(desk.product, 'service');
   assert.equal(hasParcel(desk), false);
+});
+
+test('프로덕트에 이어진 주문은 인식한 줄이고, 물건은 구분을 정한 뒤에 산 순서대로 모인다', () => {
+  const sent = state();
+  sent.things.push({id:'input-1', order_id:null, line_no:null, unit:null, product:'c', owned:true, owned_by:'input'});
+  const data = connect(sent), cup = data.productById.get('c'), desk = data.productById.get('a');
+  assert.deepEqual(ids([ordersOf(cup)]), ['2-2']);
+  assert.deepEqual(thingsOf(cup).map(x => [x.thing.id, x.line?.id ?? null, x.number]), [['2-2#1', '2-2', 1], ['2-2#2', '2-2', 2], ['input-1', null, null]]);
+  assert.deepEqual(thingsOf(desk), []);
+  setKind(desk, 'durable');
+  assert.deepEqual(thingsOf(desk).map(x => [x.thing.id, x.number]), [['2-1#1', null]]);
+  setKind(desk, 'service');
+  assert.deepEqual([ordersOf(desk).length, thingsOf(desk).length], [1, 0]);
+});
+
+test('줄마다 결제수단, 기록이 온 곳, 판매자를 아는 것만 보인다', () => {
+  const movie = {platform:'cgv', seller:'CGV 천안펜타포트', payments:null, origins:['naver_mail']};
+  assert.deepEqual([paymentText(movie), originText(movie), sellerText(movie)], ['', '네이버 메일', 'CGV 천안펜타포트']);
+  const box = {platform:'coupang', seller:'쿠팡(주)', payments:['삼성카드', '쿠팡캐시'], origins:['coupang_export', 'naver_mail']};
+  assert.deepEqual([paymentText(box), originText(box), sellerText(box)], ['삼성카드 + 쿠팡캐시', '쿠팡 주문내역 파일, 네이버 메일', '']);
+  assert.deepEqual([paymentText({}), originText({}), sellerText({platform:'aliexpress', seller:null})], ['', '', '']);
+});
+
+test('산 날이 같은 주문은 한 날짜 아래에 모은다(한국 시간)', () => {
+  const at = value => [{at:value}];
+  const days = byDay([at('2026-12-06T14:59:00Z'), at('2026-12-05T15:00:00Z'), at('2026-12-05T14:59:00Z')]);
+  assert.deepEqual(days.map(({day, orders}) => [day, orders.length]), [['2026-12-06', 2], ['2026-12-05', 1]]);
+});
+
+test('프로덕트 이름 아래에는 이름에 없는 것만 보인다', () => {
+  const extra = (product, name, option = null) => extraText({name, option, product:{name:product}});
+  assert.equal(extra('원두커피', '원두커피, 홀빈, 500g, 1개'), '홀빈, 500g, 1개');
+  assert.equal(extra('매트 / 회색', '매트, 회색, 110x200cm'), '110x200cm');
+  assert.equal(extra('의자', '의자', '검정'), '검정');
+  assert.equal(extra('의자 / 검정', '의자', '검정'), '');
+  assert.equal(extra('내가 바꾼 이름', '의자, 1개', '검정'), '의자, 1개 / 검정');
+});
+
+test('카테고리마다 세기: 인식한 줄이 있는 프로덕트만, 서비스와 카테고리가 빈 것은 뺀다', () => {
+  const product = (id, category, kind = 'consumable') => ({id, name:id, category, kind}), line = (id, on = true) => ({order_id:id, line_no:1, product:id, recognized:on});
+  const data = connect({products:[product('컵', 'kitchen'), product('접시', 'kitchen'), product('식빵', 'food'), product('구독', 'food', 'service'), product('새것', null)],
+    lines:[line('컵'), line('접시'), line('식빵', false), line('구독'), line('새것')], things:[]});
+  assert.deepEqual([...countByCategory(data)], [['kitchen', 2]]);
+});
+
+test('물건은 프로덕트명을 따라가고 별칭만 따로 가진다', () => {
+  const data = connect({products:[{id:'p', name:'잔', kind:'durable'}], lines:[{order_id:'o', line_no:1, product:'p', name:'잔', at:null, recognized:true}],
+    things:[{id:'o-1#1', order_id:'o', line_no:1, unit:1}, {id:'o-1#2', order_id:'o', line_no:1, unit:2}, {id:'input-1', order_id:null, product:'p', unit:1}]}, new Map([['o-1#2', '손님용'], ['input-1', '선물']]));
+  assert.deepEqual(['o-1#1', 'o-1#2', 'input-1'].map(id => data.thingById.get(id).alias), [null, '손님용', '선물']);
+  assert.equal(changeRows([{at:'2026-12-28T10:00:00Z', name:'잔', field:'alias', before:null, after:'손님용'}])[0].label, '별칭');
+});
+
+const bought = (order_id, line_no, product, more) => ({order_id, line_no, product, name:product + line_no, at:'2026-12-0' + order_id + 'T01:00:00Z', recognized:true, quantity:1, ...more});
+test('주문 탭은 프로덕트가 든 주문의 모든 줄과 금액을 준다', () => {
+  const data = connect({products:['a', 'b'].map(id => ({id, name:id, kind:'durable'})), things:[],
+    lines:[bought('1', 1, 'a'), bought('2', 2, 'b', {recognized:false}), bought('2', 1, 'a', {amount:14990}), bought('3', 1, 'b')],
+    orders:[{order_id:'2', total:36660, discount:3810, shipping_fee:0, currency:'KRW'}]});
+  const orders = wholeOrders(data, data.productById.get('a').lines);
+  assert.deepEqual(orders.map(lines => lines.map(line => line.id)), [['2-1', '2-2'], ['1-1']]);
+  assert.deepEqual(orderMoney(orders[0][0].order), ['36,660원', '할인 3,810원']);
+  assert.deepEqual(orderMoney(orders[1][0].order), []);
+  assert.equal(moneyText(orders[0][0].amount), '14,990원');
+  assert.equal(moneyText(orders[1][0].amount), '');
+});
+test('태그는 붙인 번호가 지금 든 프로덕트를 따라간다', () => {
+  const lines = [bought('1', 1, 'x'), bought('2', 1, 'x')], tags = [{name:'커피', numbers:['1-1']}, {name:'선물', numbers:['2-1']}];
+  const at = products => connect({products:[...new Set(products)].map(id => ({id, name:id, kind:'durable'})), things:[], lines:lines.map((line, i) => ({...line, product:products[i]}))});
+  const on = (data, id) => tags.filter(tag => tagNumbers(data, data.productById.get(id), tag).length).map(tag => tag.name);
+  const apart = at(['1-1', '2-1']), together = at(['1-1', '1-1']);
+  assert.deepEqual([on(apart, '1-1'), on(apart, '2-1'), on(together, '1-1')], [['커피'], ['선물'], ['커피', '선물']]);
+  assert.deepEqual(tagOrder(apart, apart.productById.get('2-1'), [...tags, {name:'자전거', numbers:['1-1', '2-1']}]), ['자전거', '선물', '커피']);
+  assert.equal(tagNumber(together, together.productById.get('1-1')), '1-1');
+  const cancelled = at(['0-1', '0-1']); // 프로덕트의 번호가 취소된 주문
+  assert.equal(tagNumber(cancelled, cancelled.productById.get('0-1')), '1-1');
+  assert.equal(sameTag('Coffee', ' ｃｏｆｆｅｅ'), true);
+  assert.deepEqual(changeRows([{at:'2026-12-28T10:00:00Z', name:'잔', field:'tag', before:'커피', after:null}]).map(row => [row.label, row.before, row.after]), [['태그', '커피', '뺌']]);
 });

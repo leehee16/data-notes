@@ -6,22 +6,34 @@
 .buy-out { display:flex; flex-wrap:wrap; column-gap:1rem; margin-right:48px; grid-column:1; grid-row:1; }
 .buy-col { grid-row:1; text-align:center; }
 .buy-body { padding:1rem 1.1rem 1.1rem; font-size:1.05rem; }
-.buy-title { margin:1.6rem 0 0; font-size:1.25rem; font-weight:700; letter-spacing:0; }
+.buy-title { margin:2.6rem 0 0; font-size:var(--type-section); font-weight:700; letter-spacing:0; }
 .buy-body > :first-child > .buy-title:first-child { margin-top:0; }
 .buy-rest { scroll-margin-top:var(--header-offset, 5rem); }
-.buy-row { align-items:start; padding:.45rem 0; border-bottom:1px solid var(--line); }
+.buy-row { align-items:start; padding:.35rem 0; }
+/* 날짜는 굵은 줄로 가르고, 그날의 주문은 가는 줄로 가른다. 가장 진한 글자는 프로덕트 이름 */
+.buy-day { margin:2rem 0 0; padding-bottom:.5rem; border-bottom:2px solid var(--ink); font-size:1.25rem; font-weight:700; letter-spacing:0; }
+.buy-title + .buy-day { margin-top:1.1rem; }
+.buy-day:first-child { margin-top:0; }
+.buy-order { padding:.35rem 0 .5rem; }
+.buy-order:not(:has(+ .buy-order)) { padding-bottom:0; }
+.buy-order + .buy-order { border-top:1px solid var(--line); }
+.buy-from { align-items:center; padding:.5rem 0 0; color:var(--quiet); font-size:var(--type-small); }
+.buy-from > .buy-main { line-height:1.5; word-break:keep-all; }
+.buy-from > .buy-main:only-child { grid-column:1 / -1; }
+.buy-from:has(> .buy-switch) { padding:0; }
 .buy-main { grid-column:1; grid-row:1; min-width:0; }
 .buy-name { display:block; padding-top:.55rem; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
-.buy-link.buy-name { padding:.6rem 0 .25rem; color:var(--ink); font-size:inherit; }
+.buy-link.buy-name { padding:.55rem 0 .15rem; color:var(--ink); font-size:1.1rem; font-weight:650; text-decoration:none; }
+.buy-link.buy-name:hover { text-decoration:underline; }
 .buy-ordered { margin:0; color:var(--quiet); font-size:var(--type-small); line-height:1.5; overflow-wrap:anywhere; }
-.buy-main > .buy-ordered { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.buy-day { padding:.75rem 0 .25rem; color:var(--quiet); font-size:var(--type-body); }
-.buy-day > .buy-main { padding:.6rem 0; line-height:1.5; }
+.buy-main > .buy-ordered { display:block; }
 .buy-row[data-off] .buy-name { padding-bottom:.55rem; color:var(--quiet); }
 .buy-row > .buy-switch { grid-column:2; grid-row:1; }
 .buy-row > .buy-own, .buy-row > .buy-some { grid-column:3; grid-row:1; }
 
-.buy-links { display:flex; flex-wrap:wrap; column-gap:1rem; }
+.buy-links { display:flex; flex-wrap:wrap; align-items:center; column-gap:1rem; }
+.buy-row > .buy-links { grid-column:1 / -1; grid-row:2; }
+.buy-row > .buy-links > .buy-link { font-size:var(--type-small); }
 .buy-link { min-height:44px; max-width:100%; padding:0; border:0; background:transparent; color:var(--quiet); font:inherit; font-size:var(--type-body); text-align:start; text-decoration:underline; text-decoration-color:var(--edge); text-underline-offset:4px; cursor:pointer; }
 .buy-link:hover { color:var(--ink); }
 .buy-some { width:var(--col); text-align:center; white-space:nowrap; }
@@ -34,11 +46,21 @@
 @media (prefers-reduced-motion:reduce) { .buy-switch::after { transition:none; } }
 
 .buy-kinds { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.4rem; }
-.buy-row > .buy-kinds { grid-column:1 / 4; grid-row:2; padding:.25rem 0 .5rem; }
+.buy-row > .buy-kinds { grid-column:1 / 4; grid-row:3; padding:.25rem 0 .5rem; }
 .buy-kind { width:100%; min-width:0; padding-inline:.25rem; border:1px solid var(--edge); background:transparent; color:var(--ink); }
 .buy-kind[aria-pressed="true"] { border-color:var(--ink); background:var(--ink); color:var(--panel); font-weight:650; }
 
 .buy-entry, .buy-fact { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.75rem; min-height:56px; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+/* 프로덕트 팝업의 탭. 탭을 바꿔도 창의 높이와 탭 자리가 그대로이고, 긴 목록은 탭 아래에서 넘어간다 */
+.buy-sheet .ui-popup-body:has(> .buy-tabs) { align-content:start; gap:.4rem; height:25rem; padding-top:0; }
+.buy-tabs { position:sticky; top:-1px; z-index:1; min-height:45px; gap:clamp(1.15rem, 5vw, 1.6rem); background:var(--panel); }
+.buy-tabs > .ui-tab { font-size:var(--type-body); }
+.buy-tabs > .ui-tab[aria-pressed="true"] { box-shadow:inset 0 -3px var(--ink); }
+.buy-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+.buy-panel:has(> .buy-entry) { gap:0; }
+.buy-panel > :first-child, .buy-heads + .buy-entry { border-top:0; }
+.buy-heads { display:flex; justify-content:space-between; color:var(--quiet); font-size:var(--type-small); }
+.buy-heads > :last-child { width:50px; text-align:center; }
 .buy-parcel { display:grid; place-items:center; width:28px; height:44px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer; }
 .buy-parcel[aria-pressed="true"] { color:var(--ok); }
 .buy-parcel > svg { width:26px; height:26px; }
@@ -51,13 +73,34 @@
 .buy-change p { grid-column:1 / 3; margin:.2rem 0 0; }
 .buy-change p, .buy-change span { color:var(--quiet); }
 .buy-change b { color:var(--ink); font-weight:500; }
-.buy-entry small { display:block; color:var(--quiet); font-size:var(--type-small); }
+.buy-entry[data-off] > div { color:var(--quiet); }
+.buy-entry small { display:block; word-break:keep-all; color:var(--quiet); font-size:var(--type-small); }
+.buy-alias { margin-top:.6rem; font-weight:600; }
+.buy-alias::placeholder { font-weight:400; }
+.buy-entry > div > .buy-alias + small { padding:.3rem 0 .6rem; }
 .buy-other { justify-self:start; }
+.buy-title-fact { display:grid; justify-items:start; padding-top:.3rem; }
+.buy-title-fact > span { color:var(--quiet); font-size:var(--type-small); }
+.buy-title-fact > .buy-link { padding:.35rem 0; color:var(--ink); font-size:1.1rem; font-weight:650; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
+/* 주문 탭: 굵은 줄 하나가 주문 하나. 이 프로덕트의 줄만 진하고, 같이 산 것은 흐린 링크 */
+.buy-panel:has(> .buy-whole) { gap:1.6rem; }
+.buy-whole-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.75rem; padding:.3rem 0 .5rem; border-bottom:2px solid var(--ink); }
+.buy-whole-head h3 { margin:0; font-size:1.05rem; font-weight:700; letter-spacing:0; }
+.buy-whole-head small { display:block; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
+.buy-whole-head > span { width:50px; color:var(--quiet); font-size:var(--type-small); text-align:center; }
+.buy-whole-head + .buy-entry { border-top:0; }
+.buy-whole .buy-entry { padding:.5rem 0; }
+.buy-other-line .buy-link { min-height:0; overflow-wrap:anywhere; }
+.buy-other-line[data-off] .buy-link { opacity:.6; }
+.buy-tags { display:flex; flex-wrap:wrap; gap:.4rem; }
+.buy-tags > .ui-option { max-width:100%; overflow-wrap:anywhere; }
 .buy-step { display:grid; grid-template-columns:44px 3.5rem 44px; align-items:center; text-align:center; }
 .buy-step > .button { padding:0; }
 .buy-pick { display:block; width:100%; min-height:48px; padding:.4rem 0; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
 .buy-pick:hover { background:var(--hover); }
 
+.buy-sheet .buy-entry > div > span:first-child { font-weight:600; }
+@media (min-width:40rem) { .buy-categories { grid-template-columns:repeat(3, minmax(0,1fr)); } }
 @media (min-width:52rem) {
   .buy-card { --col:60px; }
   .buy-head, .buy-row { grid-template-columns:minmax(0,1fr) 17rem var(--col) var(--col); }
@@ -66,6 +109,6 @@
   .buy-head > .buy-own { grid-column:4; }
   .buy-row > .buy-switch { grid-column:3; }
   .buy-row > .buy-own, .buy-row > .buy-some { grid-column:4; }
-  .buy-row > .buy-kinds { grid-column:2; grid-row:1; padding:0; }
+  .buy-row > .buy-kinds, .buy-row > .buy-links:not(:has(~ .buy-kinds)) { grid-column:2; grid-row:1; padding:0; }
   .buy-row > .buy-switch { margin-inline:auto; }
 }

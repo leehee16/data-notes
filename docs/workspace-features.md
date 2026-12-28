@@ -20,7 +20,8 @@
 
 ## 고르는 동작
 
-- `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다. 새 카드의 key는 `dashboard-layout.js`의 `valid`에도 적는다. 따로 화면이 없는 카드(Claude 사용량, 한 달 흔적)는 대시보드 폴더에 둔다.
+- `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다. 새 카드의 key는 `dashboard-layout.js`의 `valid`에도 적는다. 따로 화면이 없는 카드(Claude 사용량, 발자취)는 대시보드 폴더에 둔다.
+- 대시보드 맨 위의 '수신함'(`dashboard/inbox-card.js`)은 카드 배치와 따로다. 저절로 들어왔고 아직 열지 않은 것(다른 이가 쓴 글, 최근 30일의 주문)을 새것부터 세 줄 보여 준다. 열면 `blog.inbox_views`에 종류(`kind`)와 번호로 한 줄이 생기고, 제목 옆 '보관됨' 팝업으로 옮겨 간다. 거기서 '수신함으로'를 누르면 그 줄이 지워지고 되돌아온다. 둘 다 비어 있으면 자리도 없다. 새 종류는 `kind`의 목록과 `inbox-logic.js`에 더한다. 주문은 hojin-dw의 함수 `recent-orders`가 읽어 준다. 주문을 열면 뜨는 팝업(`dashboard/inbox-order.js`)에서 인식·소유·받음을 정하고, 구매 화면과 같은 창구(`purchases/purchases-api.js`)로 적는다.
 - `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
 - `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다(기록 잔디 ↔ 연동 설정).
@@ -34,6 +35,7 @@
 | 여는 것 | 뒤로 가면 | 붙이는 법 |
 |---|---|---|
 | 팝업, 필터 창, 휴대폰 메뉴 | 닫힌다. 쓰던 것이 있으면 X처럼 묻는다 | `design/popup.js`를 쓰면 저절로. 직접 만든 창은 열고 닫을 때 `announcePopup({isOpen, requestClose})` |
+| 글 관리의 고르기 | 고르기가 끝난다 | `announcePopup`을 팝업처럼 부른다(`editor/draft-manager.js`) |
 | 글 읽기·편집(`&read=`, `&edit=`) | 목록의 보던 탭·쪽·자리 | `editor/post-steps.js` |
 | 화면 안에서 주소가 바뀌는 보기(DB 구조) | 앞의 보기 | `goTo(주소)`와 `popstate` |
 | 다른 화면 | 앞의 화면 | 메뉴와 링크는 저절로 |
@@ -82,6 +84,7 @@
 | 이름표 | `design/tip.js` `tip(버튼, 글)`. `iconButton`·`addButton`·새로고침에는 저절로 붙는다 |
 | 꼬리표·빈 목록·묶음 접기 | `.ui-tag`, `empty(글)`, `fold(제목)`. 접기는 묶음에만 쓰고 자세히 보기는 팝업으로 연다 |
 | 이미지 | `admin/images.js` `createImages(client, owner)`: `add(파일)`(줄여서 올리기), `list()`, `show(그린 곳, {small})`(`<img data-image="번호">`에 주소 넣기). 고르는 칸은 `filePick(글, onFiles)`. 저장소와 표는 글과 물건이 같이 쓴다 |
+| 이름 목록 관리 창 | `design/name-list.js` `nameList({title, notice, lists:[{value, label, word, unit, items, read, reload, add, rename, order, remove, merge, …}]})`. 목록이 둘 이상이면 탭으로 나뉜다. 만들기, 이름을 눌러 고치기, 끌어서 순서, 지우기. `merge`를 주면 있는 이름으로 고칠 때 합칠지 묻는다. 클립보드의 분류와, 글·프로덕트의 카테고리와 글의 태그(한 창, 세 탭)가 쓴다 |
 | 밀어서 옮기는 줄 | `design/swipe-row.js` `swipeRow(줄, 내용, {left, right, onSwipe})`, 줄 끝 아이콘 버튼 `.ui-row-action` |
 
 검색·필터·정렬은 모든 화면에서 **[검색] [필터] [정렬] 한 줄**이다. 검색이 없는 화면은 그 자리에 '○건 · 전체'를 둔다. 필터는 줄에 늘어놓지 않고 필터 판 안에 둔다. 검색칸 안내 글은 '○○ 검색'이고, 띄어 쓴 단어가 모두 있으면 찾는다(`admin/search.js`). 정렬은 고르기 하나이고 '최신순'·'오래된순'으로 쓴다. 목록을 바꾸는 보기(휴지통·보관함·분류 탭)는 그 위의 탭 줄에 둔다.
