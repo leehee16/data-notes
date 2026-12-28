@@ -1,7 +1,7 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
 import { announcePopup, button, chips, controls, el, empty as emptyText, field, filter, icon, iconButton, searchBox, sorter, tileDrawer, summary as keptSummary, addButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
-import { matchesWords, searchWords } from '../../search.js';
+import { searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
 import {createNotice} from '../../design/notice.js';
 import { mountKeptList } from './kept-list.js';
@@ -11,10 +11,15 @@ import { postCard } from '../../design/glass-card.js';
 import { writerName } from '../../design/badges.js';
 import { cardOf, summaryOf, summaryPart } from './post-summary.js';
 import { keepShown, pickAll } from './pick-logic.js';
+import { bodyPattern, isFound, isPicked } from './find-logic.js';
+import { shows } from './public-logic.js';
+import { cardDay } from '../../design/card-day.js';
 import { settled } from '../../back.js';
 
 const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
+const linePage = 20; // 리스트로 볼 때 한 쪽에 놓는 줄 수
+const layoutKey = 'data-notes-posts-layout'; // 이 기기에서 마지막으로 고른 보기: cards / list
 // 글의 앞부분은 요약만 뽑고 버린다
 const withSummary = ({draft_paragraphs, ...row}) => ({...row, summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
 
@@ -24,6 +29,8 @@ const shapes = {
   more:'M5 12h.01M12 12h.01M19 12h.01',
   edit:'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   show:'M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  list:'M8.5 6H20M8.5 12H20M8.5 18H20M4 6h.01M4 12h.01M4 18h.01',
+  cards:'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
   lock:'M5.5 11h13v9h-13zM8 11V8a4 4 0 0 1 8 0v3',
   group:'M12 4 21 8.5 12 13 3 8.5zM3.5 13 12 17.2 20.5 13M3.5 17 12 21.2 20.5 17',
   tag:'M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-9 9zM8 8h.01',
@@ -74,11 +81,23 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     render();
   }};
   pickBar.append(stopPick, pickCount, pickEvery, pickPublic);
-  toolbar.append(tabs, startPick, pickBar);
+  // 글을 카드나 리스트로. 버튼에는 누르면 바뀔 보기의 그림이 보인다.
+  let layout = 'cards';
+  try { if (localStorage.getItem(layoutKey) === 'list') layout = 'list'; } catch {}
+  const toLayout = (next, label) => iconButton(label, shapes[next], {className:'ui-row-action draft-layout', onClick:() => {
+    layout = next;
+    try { localStorage.setItem(layoutKey, next); } catch {}
+    reset();
+    (next === 'list' ? asCards : asList).focus();
+  }});
+  const asList = toLayout('list', '리스트로 보기'), asCards = toLayout('cards', '카드로 보기');
+  toolbar.append(tabs, asList, asCards, startPick, pickBar);
 
   const search = searchBox('글');
-  let category = '', topic = '';
-  const picks = filter({onReset:() => { category = topic = ''; reset(); }});
+  let bodies = new Map(); // 찾은 낱말 → 본문에 그 낱말이 있는 글의 번호들
+  let show = '', category = '', topic = '', writer = '';
+  const clearPicks = () => { show = category = topic = writer = ''; };
+  const picks = filter({onReset:() => { clearPicks(); reset(); }});
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
   const keptCount = keptSummary(); // 묶음과 코멘트에는 검색이 없어 그 자리에 건수를 둔다
   const filters = controls(search, keptCount, picks.element, sort.element);
@@ -243,20 +262,36 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
   function cardElement(row) {
     const li = el('li',null,'draft-card'), title = el('button',row.title);
     li.dataset.id = row.id;
-    title.type = 'button';
-    title.onclick = () => { if (picking.isOpen) toggle(row.id); else readDraft(row.id); };
-    const more = iconButton(row.title + ' 더 보기', shapes.more, {className:'ui-row-action draft-more glass-button', hint:'더 보기'});
-    more.setAttribute('aria-haspopup', 'dialog');
-    more.onclick = () => openMenu(row, more);
-    const tick = el('span', null, 'draft-tick');
-    tick.append(icon('check'));
-    li.append(postCard(cardOf(row), title), more, tick);
-    const state = el('p',null,'draft-card-state');
-    state.append(icon(row.publications ? shapes.show : shapes.lock), ...publicStatus(row, () => openPublic(row)));
-    li.append(state);
+    const {more, tick, state} = partsOf(row, title);
+    more.classList.add('glass-button');
+    state.classList.add('draft-card-state');
+    li.append(postCard(cardOf(row), title), more, tick, state);
     return li;
   }
-  const drawCards = tileDrawer(rows, cardElement);
+  // 카드와 리스트의 줄이 같이 쓰는 것: 제목 누르기, ⋯, 고르기 체크, 공개 상태
+  function partsOf(row, title) {
+    title.type = 'button';
+    title.classList.add('draft-open');
+    title.onclick = () => { if (picking.isOpen) toggle(row.id); else readDraft(row.id); };
+    const more = iconButton(row.title + ' 더 보기', shapes.more, {className:'ui-row-action draft-more', hint:'더 보기'});
+    more.setAttribute('aria-haspopup', 'dialog');
+    more.onclick = () => openMenu(row, more);
+    const tick = el('span', null, 'draft-tick'), state = el('p', null, 'draft-state');
+    tick.append(icon('check'));
+    state.append(icon(row.publications ? shapes.show : shapes.lock), ...publicStatus(row, () => openPublic(row)));
+    return {more, tick, state};
+  }
+  // 리스트의 글 하나: 제목 / 주제와 태그 / 공개 상태 / 쓴 사람과 날짜 / ⋯. 넓으면 한 줄, 좁으면 세 줄
+  function lineElement(row) {
+    const li = el('li', null, 'draft-line'), title = el('button', row.title, 'draft-line-title');
+    li.dataset.id = row.id;
+    const {more, tick, state} = partsOf(row, title), by = el('p', null, 'draft-line-by'), post = cardOf(row);
+    if (post.writer) by.append(writerName(post.writer, post.badge));
+    by.append(el('span', cardDay(post.at)));
+    li.append(title, el('p', [row.category, ...(row.topics ?? [])].filter(Boolean).join(' · '), 'draft-line-labels'), state, by, more, tick);
+    return li;
+  }
+  const drawCards = tileDrawer(rows, cardElement), drawLines = tileDrawer(rows, lineElement);
   function toggle(id) {
     if (!chosen.delete(id)) chosen.add(id);
     showPicked();
@@ -268,16 +303,18 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     tabs.hidden = on;
     pickBar.hidden = !on;
     startPick.hidden = on || view !== 'active' || !shown.length;
+    asList.hidden = on || view !== 'active' || layout === 'list';
+    asCards.hidden = on || view !== 'active' || layout === 'cards';
     pickCount.textContent = chosen.size + '편';
     pickPublic.disabled = !chosen.size;
     pickEvery.setAttribute('aria-pressed', String(shown.length > 0 && chosen.size === shown.length));
     if (view !== 'active') return;
     for (const li of rows.children) {
-      const picked = on && chosen.has(li.dataset.id), title = li.querySelector('.glass-title');
+      const picked = on && chosen.has(li.dataset.id), title = li.querySelector('.draft-open');
       li.toggleAttribute('data-picked', picked);
       li.querySelector('.draft-more').hidden = on;
       li.querySelector('.draft-tick').hidden = !on;
-      li.querySelector('.draft-card-state').inert = on;
+      li.querySelector('.draft-state').inert = on;
       if (on) title.setAttribute('aria-pressed', String(picked)); else title.removeAttribute('aria-pressed');
     }
   }
@@ -325,34 +362,36 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     count();
     search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
     const group = items.filter(item => Boolean(item.trashed_at) === trash);
-    const categories = unique(group.map(item=>item.category)), topics = unique(group.flatMap(item=>item.topics ?? []));
+    const categories = unique(group.map(item=>item.category)), topics = unique(group.flatMap(item=>item.topics ?? [])), names = unique(group.map(item => item.writers?.name));
     // 고치거나 옮겨서 없어진 주제·태그를 고른 채로 두지 않는다
     if (loaded && !categories.includes(category)) category = '';
     if (loaded && !topics.includes(topic)) topic = '';
+    if (loaded && !names.includes(writer)) writer = '';
     const options = (values, chosen) => ['', ...values].map(value => ({value, label:value || '전체', pressed:value === chosen}));
     picks.set([
+      ...(trash ? [] : [{label:'공개', active:Boolean(show), options:[['', '전체'], ...shows].map(([value, label]) => ({value, label, pressed:value === show})), onPick:value => { show = value; reset(); }}]),
       {label:'주제', active:Boolean(category), options:options(categories, category), onPick:value => { category = value; reset(); }},
       {label:'태그', active:Boolean(topic), options:options(topics, topic), onPick:value => { topic = value; reset(); }},
+      {label:'쓴 사람', active:Boolean(writer), options:options(names, writer), onPick:value => { writer = value; reset(); }},
     ]);
     const words = searchWords(search.value);
-    const filtered = group.filter(item => matchesWords([item.title,item.category,...(item.topics ?? [])], words) &&
-      (!category || item.category === category) && (!topic || item.topics?.includes(topic)));
+    const filtered = group.filter(item => isPicked(item, {show, category, topic, writer}) && isFound(item, words, bodies));
     const byDate = row => sort.select.value === 'created' ? row.created_at :
       (trash && row.trashed_at) || row.updated_at || row.created_at;
     filtered.sort((a,b) => sort.select.value === 'title' ? a.title.localeCompare(b.title,'ko') :
       new Date(byDate(b)) - new Date(byDate(a)) || a.id.localeCompare(b.id));
     // 휴지통의 묶음은 첫 쪽 맨 위에. 글을 찾거나 고르는 동안에는 글만 보인다.
-    const above = trash && !page && !words.length && !category && !topic ? oldGroups : [];
+    const above = trash && !page && !words.length && !category && !topic && !writer ? oldGroups : [];
     summary.textContent = loaded ? filtered.length + above.length + '개' : '';
-    empty.hidden = !loaded || filtered.length + above.length > 0;
+    empty.hidden = !loaded || filtered.length + above.length > 0 || words.some(word => !bodies.has(word)); // 본문을 찾는 동안에는 없다고 하지 않는다
     empty.textContent = group.length ? '고른 조건에 맞는 글이 없어요.' : trash ? '휴지통이 비어 있어요.' : '아직 저장한 글이 없어요.';
-    const size = trash ? listPageSize : cardPage, pages = Math.max(1, Math.ceil(filtered.length / size));
+    const asLines = !trash && layout === 'list', size = trash ? listPageSize : asLines ? linePage : cardPage, pages = Math.max(1, Math.ceil(filtered.length / size));
     page = Math.min(page, pages - 1);
     const offset = page * size;
-    rows.className = trash ? 'draft-rows' : 'tile-grid draft-cards';
+    rows.className = trash ? 'draft-rows' : asLines ? 'draft-lines' : 'tile-grid draft-cards';
     const onPage = filtered.slice(offset, offset + size);
-    if (trash) rows.replaceChildren(...above, ...onPage.map(rowElement)); else drawCards(onPage);
-    if (!trash) void showImages?.(rows, {small:true});
+    if (trash) rows.replaceChildren(...above, ...onPage.map(rowElement)); else if (asLines) drawLines(onPage); else drawCards(onPage);
+    if (!trash && !asLines) void showImages?.(rows, {small:true});
     pager.update(page, page + 1 < pages, pages);
     // 찾거나 걸러서 안 보이게 된 글은 고른 것에서 뺀다. 다른 쪽에 있는 글은 그대로다.
     shown = view === 'active' ? filtered : [];
@@ -369,10 +408,25 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     trash = view === 'trash';
     // 휴지통에서는 첫 정렬이 실제로 휴지통으로 옮긴 순서라 이름도 그렇게 보인다.
     sort.select.options[0].textContent = trash ? '최근 휴지통 이동순' : '최근 수정순';
-    category = topic = '';
+    clearPicks();
     reset();
   }
-  search.oninput = reset;
+  // 본문은 낱말마다 DB에서 찾아 두고 쓴다. 제목·주제·태그로 찾은 글이 먼저 보이고, 본문에서 찾은 글이 뒤따른다.
+  let findTimer;
+  async function findInBodies() {
+    const into = bodies, words = searchWords(search.value).filter(word => !into.has(word));
+    if (!words.length) return;
+    const found = await Promise.all(words.map(word => client.schema('blog').from('drafts').select('id').eq('author_id', owner).ilike('body', bodyPattern(word))));
+    if (disposed || into !== bodies) return;
+    if (found.some(({error}) => error)) { loadNotice.bad('본문까지 찾지 못했어요. 새로고침을 눌러 주세요.'); return; }
+    words.forEach((word, i) => into.set(word, new Set(found[i].data.map(({id}) => id))));
+    render();
+  }
+  search.oninput = () => {
+    reset();
+    clearTimeout(findTimer);
+    findTimer = setTimeout(findInBodies, 250);
+  };
   sort.select.onchange = reset;
 
   async function refresh() {
@@ -402,6 +456,8 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       const before = new Set(items.filter(item => item.changed).map(item => item.id));
       items = found.map(item => ({...withSummary(item), changed:before.has(item.id)}));
       loaded = true;
+      bodies = new Map();
+      void findInBodies();
       loadNotice.clear();
       groups.render();
       render();
@@ -436,5 +492,5 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
   }
   return {element:root, refresh, setPublic, edit:(id, control) => open({id}, control),
     stopOpening() { opening++; loadNotice.clear(); },
-    leave() { opening++; endUndo(); picking.requestClose(); menu.close(); box.close(); groups.leave(); }, dispose() {disposed = true; opening++; endUndo(); controller?.abort(); menu.close(); box.close(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
+    leave() { opening++; endUndo(); picking.requestClose(); menu.close(); box.close(); groups.leave(); }, dispose() {disposed = true; clearTimeout(findTimer); opening++; endUndo(); controller?.abort(); menu.close(); box.close(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
 }

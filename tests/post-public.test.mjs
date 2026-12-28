@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countNotes, notesLine, publicLabel, publicState, saveLabel, sharedState, toSave } from '../admin/features/editor/public-logic.js';
 import { keepShown, pickAll } from '../admin/features/editor/pick-logic.js';
+import { bodyPattern, isFound, isPicked } from '../admin/features/editor/find-logic.js';
+import { searchWords } from '../admin/search.js';
 import { publishedBody, publishedPost } from '../lib/published.js';
 import { cardOf, summaryOf } from '../admin/features/editor/post-summary.js';
 import { cardDay } from '../app/design/card-day.js';
@@ -28,6 +30,20 @@ test('글 고르기: 모두 고르기와 비우기, 안 보이게 된 글은 뺀
   assert.deepEqual([...pickAll(new Set(['b']), shown)], ['a', 'b', 'c']);
   assert.deepEqual([...pickAll(new Set(['a', 'b', 'c']), shown)], []);
   assert.deepEqual([...keepShown(new Set(['a', 'x']), shown)], ['a']);
+});
+
+test('글 찾기: 낱말마다 제목·주제·태그나 본문 어디에 있든 찾는다', () => {
+  const post = {id:'a', title:'물 가설과 검증', category:'통계', topics:['PostgreSQL']};
+  const bodies = new Map([['중앙값', new Set(['a'])], ['평균', new Set(['b'])]]);
+  const found = text => isFound(post, searchWords(text), bodies);
+  assert.deepEqual(['', '물', 'postgresql 가설', '중앙값', '중앙값 물', '평균', '아직'].map(found), [true, true, true, true, true, false, false]);
+  assert.equal(bodyPattern('50%_a\\b'), '%50\\%\\_a\\\\b%');
+});
+
+test('글 거르기: 공개 상태, 주제, 태그, 쓴 사람', () => {
+  const post = {category:'통계', topics:['p값'], writers:{name:'Claude'}, publications:{comments_public:false}};
+  const picked = more => isPicked(post, {show:'', category:'', topic:'', writer:'', ...more});
+  assert.deepEqual([{}, {show:'post'}, {show:'private'}, {category:'통계', topic:'p값'}, {topic:'집계'}, {writer:'Claude'}, {writer:'호진'}].map(picked), [true, true, false, true, false, true, false]);
 });
 
 const ask = '```ask 표본\n어떻게 생각하세요?\n```';

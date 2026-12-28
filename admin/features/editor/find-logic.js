@@ -1,0 +1,14 @@
+// 글 관리에서 찾기와 거르기의 셈. 화면 없이 Node 테스트로 확인한다.
+import { normalizeSearch } from '../../search.js';
+import { publicState } from './public-logic.js';
+
+// 본문은 DB에서 찾는다. 낱말의 %와 _는 글자 그대로 찾게 한다.
+export const bodyPattern = word => '%' + word.replace(/[\\%_]/g, '\\$&') + '%';
+// 낱말마다 제목·주제·태그나 본문 어디에 있든 된다. bodies: 낱말 → 본문에 그 낱말이 있는 글 번호들(아직 못 읽은 낱말은 없다)
+export function isFound(post, words, bodies) {
+  const texts = [post.title, post.category, ...(post.topics ?? [])].map(normalizeSearch);
+  return words.every(word => texts.some(text => text.includes(word)) || Boolean(bodies.get(word)?.has(post.id)));
+}
+// 고른 것만. 빈 값은 '전체'
+export const isPicked = (post, {show, category, topic, writer}) => (!show || publicState(post.publications) === show) &&
+  (!category || post.category === category) && (!topic || Boolean(post.topics?.includes(topic))) && (!writer || post.writers?.name === writer);
