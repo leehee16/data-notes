@@ -1,4 +1,4 @@
-// 이름 목록을 관리하는 창(클립보드의 분류, 글과 프로덕트의 카테고리): 만들기, 이름 바꾸기(이름을 눌러 고침), 순서(손잡이를 끌거나 ↑↓), 합치기, 지우기.
+// 이름 목록을 관리하는 창(클립보드의 분류, 글과 프로덕트의 카테고리, 글의 태그): 만들기, 이름 바꾸기(이름을 눌러 고침), 순서(손잡이를 끌거나 ↑↓), 합치기, 지우기.
 import { button, chips, el, empty, iconButton } from './ui.js';
 import { popup } from './popup.js';
 
@@ -7,7 +7,7 @@ const gripIcon = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
 // lists: 창에서 고칠 목록들. 둘 이상이면 탭으로 나눈다. 목록 하나는
 // value · label: 탭의 값과 이름. word: 이름의 종류(받침 없는 말). items(): 지금 목록 [{id, name, count}] — count가 있으면 unit(편, 개)을 붙여 보인다.
 // read(다시 그리기): 창이나 탭을 열 때 목록을 새로 읽는다(없어도 된다). reload(): 저장한 뒤 목록을 다시 읽는다.
-// add(이름) · rename(id, 이름) · order([id]) · remove(id) · merge(id, 받을 id): 저장할 요청을 돌려준다. add나 remove가 없으면 만들기나 지우기가 보이지 않는다. merge가 있으면 있는 이름으로 고칠 때 합칠지 묻는다.
+// add(이름) · rename(id, 이름) · order([id]) · remove(id) · merge(id, 받을 id): 저장할 요청을 돌려준다. add, order, remove가 없으면 만들기, 손잡이, 지우기가 보이지 않는다. merge가 있으면 있는 이름으로 고칠 때 합칠지 묻는다. same(이름, 이름): 같은 이름으로 볼지(없으면 글자가 똑같을 때만)
 // askRemove(항목) · askMerge(항목, 받을 항목): 지우거나 합치기 전에 물을 말
 export function nameList({title, notice, lists}) {
   let now = lists[0];
@@ -70,13 +70,13 @@ export function nameList({title, notice, lists}) {
       if (await box.ask(from.askRemove(item), '지우기')) void save(from, () => from.remove(id));
     }});
     let item = {}, current = '';
-    element.append(grip, name, total, ...from.remove ? [remove] : []);
+    element.append(...from.order ? [grip] : [], name, total, ...from.remove ? [remove] : []);
 
     const commit = async () => {
       const next = name.value.trim();
       if (!next || next === current) { name.value = current; return; }
       name.value = next;
-      const other = from.merge && from.items().find(one => one.id !== id && one.name === next);
+      const other = from.merge && from.items().find(one => one.id !== id && (from.same ? from.same(one.name, next) : one.name === next));
       if (other) {
         if (!await box.ask(from.askMerge(item, other), '합치기') || !await save(from, () => from.merge(id, other.id))) name.value = current;
         return;

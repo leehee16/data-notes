@@ -3,9 +3,10 @@ import { button, el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { postCard } from '../../design/glass-card.js';
 import { cardOf, summaryOf } from './post-summary.js';
+import { queriesIn, queryProblem, sameResults } from './query-run.js';
 import { countNotes, notesLine, publicLabel, publicState, saveLabel, sharedState, shows, toSave } from './public-logic.js';
 
-const columns = 'id,title,categories(name),revision,created_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),draft_paragraphs(position,content,comments(id)),publications(comments_public,published_at)';
+const columns = 'id,title,categories(name),revision,created_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),draft_paragraphs(position,content,saved_by,comments(id)),publications(comments_public,published_at,publication_query_results(n,columns,rows))';
 
 // 공개 상태와 '바뀜'. 목록과 읽기 화면이 같이 쓴다. post: {id, title, publications, changed}, onChanged(): '바뀜'을 눌렀을 때
 export function publicStatus(post, onChanged) {
@@ -35,8 +36,9 @@ const readAtOnce = 50; // 글 번호는 주소에 실리므로 나눠서 읽는�
 
 // showImages: 표지 주소를 넣는 함수(admin/images.js).
 // onSaved([{id, publication}]): 저장한 글들. publication은 {comments_public, published_at} 또는 null(나만 보기)
+// queries: 글에 든 쿼리를 실행하는 것(query-run.js의 createQueries)
 // onGone([글 id]): 그 사이에 바뀌어 저장하지 않은 글들
-export function mountPublicPicker(client, owner, {notice, showImages, onSaved, onGone}) {
+export function mountPublicPicker(client, owner, {notice, showImages, queries, onSaved, onGone}) {
   let drafts = [], changed = new Set(), disposed = false, saving = false, request = 0;
   const box = popup({title:'공개', changed:() => false, onSubmit:() => void save(), onClose:() => notice.clear('bad')});
   const group = el('div', null, 'public-choices');
@@ -91,6 +93,22 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
     const byId = new Map(found.flatMap(({data}) => data).map(row => [row.id, row]));
     return ids.map(id => byId.get(id)).filter(Boolean);
   }
+  // 글에 든 쿼리를 지금 실행해 둔다. 공개하면 이 결과가 저장된다. 앞서 저장한 결과와 다르면 '바뀜'이다.
+  async function fill(draft, changed) {
+    queries.hold(draft.draft_paragraphs);
+    const found = queriesIn(draft.draft_paragraphs);
+    if (!found.length) return draft;
+    try {
+      const results = await Promise.all(found.map(async ({n, query}) => {
+        const {columns, rows, fetched_at} = await queries.run(query);
+        return {n, query, columns, rows, fetched_at};
+      }));
+      if (draft.publications && !sameResults(draft.publications.publication_query_results, results)) changed.add(draft.id);
+      return {...draft, results};
+    } catch (error) {
+      return {...draft, problem:error.code === 'held' ? '아직 실행하지 않은 쿼리가 있어요. 글에서 실행한 뒤 공개해 주세요.' : queryProblem(error)};
+    }
+  }
   // rows: 글 하나 또는 여러 글 [{id}]
   async function open(rows) {
     if (saving) return;
@@ -99,8 +117,10 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
     const [data, found] = await Promise.all([read(ids), changedPosts(client, ids.length === 1 ? ids[0] : undefined)]);
     if (disposed || token !== request) return;
     if (!data?.length || !found) { notice.bad('글을 불러오지 못했어요. 새로고침을 눌러 주세요.'); return; }
+    const filled = await Promise.all(data.map(draft => fill(draft, found)));
+    if (disposed || token !== request) return;
     notice.clear();
-    drafts = data;
+    drafts = filled;
     changed = found;
     const now = sharedState(drafts);
     for (const input of inputs) input.checked = input.value === now;
@@ -113,12 +133,17 @@ export function mountPublicPicker(client, owner, {notice, showImages, onSaved, o
     if (!show || saving) return;
     const targets = toSave(drafts, show, changed), saved = [], gone = [];
     if (!targets.length) { box.close(); onSaved(drafts.map(({id, publications}) => ({id, publication:publications}))); return; }
+    const stuck = show !== 'private' && targets.find(draft => draft.problem);
+    if (stuck) { notice.bad((many ? stuck.title + ': ' : '') + stuck.problem); return; }
     saving = true;
     let failed = false;
     for (const draft of targets) {
       box.setBusy(true); // 한 편마다 다시: 오래 걸려도 저장하는 동안에는 닫히지 않는다
       notice.busy(many ? `저장 중… ${saved.length + gone.length + 1}/${targets.length}` : '저장 중…');
-      const {error} = await client.schema('blog').rpc('set_public', {p_draft:draft.id, p_revision:draft.revision, p_show:show});
+      const row = {p_draft:draft.id, p_revision:draft.revision, p_show:show};
+      const {error} = await (show !== 'private' && draft.results
+        ? client.schema('blog').rpc('set_public_with_results', {...row, p_results:draft.results})
+        : client.schema('blog').rpc('set_public', row));
       if (disposed) return;
       if (error?.code === 'PT409' || error?.code === 'PT404') { gone.push(draft.id); continue; }
       if (error) { failed = true; break; }

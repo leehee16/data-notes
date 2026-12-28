@@ -6,6 +6,7 @@ import {createNotice} from '../../design/notice.js';
 import {nameList} from '../../design/name-list.js';
 import {popup} from '../../design/popup.js';
 import {postCategories} from '../editor/categories.js';
+import {postTags} from '../editor/tags.js';
 import {productCategories} from './product-categories.js';
 import {createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
@@ -45,7 +46,7 @@ export function mountPurchases({client, label}) {
   const aliases = thingAliases(client);
   // 카테고리의 이름. 관리 창은 글 관리와 같은 창이고 프로덕트 탭으로 열린다
   const categories = productCategories(client, {count:() => countByCategory(data), onChange:() => redraw()});
-  const manager = nameList({title:'카테고리', notice, lists:[postCategories(client).names, categories.names]});
+  const manager = nameList({title:'카테고리·태그', notice, lists:[postCategories(client).names, categories.names, postTags(client).names]});
   element.append(manager.element);
   const categoryText = categories.text;
 
