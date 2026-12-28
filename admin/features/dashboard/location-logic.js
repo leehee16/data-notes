@@ -12,7 +12,7 @@ function kmBetween(a, b) {
   return Math.hypot(across, (b.latitude - a.latitude) * rad) * earth;
 }
 
-// points: [{at, latitude, longitude, accuracy}]. legs는 오래된 것부터, age는 가장 새 길 0, days일 전 1.
+// points: [{at, latitude, longitude, accuracy}]. legs는 오래된 것부터, age는 가장 새 길 0, days일 전 1. last는 기록된 가장 새 위치.
 export function trace(points, days = 30) {
   const rows = points.map(point => ({...point, at:Date.parse(point.at)}))
     .filter(({at, latitude, longitude, accuracy}) => Number.isFinite(at) && Number.isFinite(latitude) && Number.isFinite(longitude) && !(accuracy > poor))
@@ -27,7 +27,8 @@ export function trace(points, days = 30) {
     legs.push({from:place(here), to:place(row), age:Math.min(1, (to - row.at) / (days * 86400000)), unsure:row.at - seen > silent});
     here = row; seen = row.at;
   }
-  return {from, to, legs, places:rows.map(place)};
+  const places = rows.map(place);
+  return {from, to, legs, places, last:places[places.length - 1]};
 }
 
 // 다닌 곳이 모두 들어오는 자리. 한 동네에만 있었어도 어디인지 알게 leastKm은 보인다. unit = 1px이 몇 투영 단위인지.

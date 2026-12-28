@@ -20,8 +20,8 @@ export function unpackMap(raw) {
     cities:raw.cities.map(([name, longitude, latitude]) => ({name, at:project(longitude / 1e4, latitude / 1e4)}))};
 }
 
-// look: {sea, land, line, name, font, route(age)}. 색은 카드 CSS에서 읽어 온다.
-export function drawMap(ctx, {width, height, ratio, map, legs, view, look}) {
+// look: {sea, land, line, name, last, font, route(age)}. last는 기록된 가장 새 위치. 색은 카드 CSS에서 읽어 온다.
+export function drawMap(ctx, {width, height, ratio, map, legs, last, view, look}) {
   const X = x => width / 2 + (x - view.x) / view.unit, Y = y => height / 2 - (y - view.y) / view.unit;
   const left = view.x - width / 2 * view.unit, right = view.x + width / 2 * view.unit;
   const low = view.y - height / 2 * view.unit, high = view.y + height / 2 * view.unit;
@@ -63,6 +63,13 @@ export function drawMap(ctx, {width, height, ratio, map, legs, view, look}) {
     for (let i = 0; i <= steps; i += 1) covered.push([ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps]);
   }
   ctx.setLineDash([]);
+
+  // 기록된 가장 새 위치. 길과 섞이지 않게 땅 색 테두리를 두른다.
+  const lastX = X(last[0]), lastY = Y(last[1]), dot = 5;
+  for (const [radius, color] of [[dot + 2, look.land], [dot, look.last]]) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(lastX, lastY, radius, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const dx of [-dot, 0, dot]) for (const dy of [-dot, 0, dot]) covered.push([lastX + dx, lastY + dy]);
 
   // 도시 이름은 큰 도시부터. 길이나 다른 이름과 겹치면 옆자리를 찾고, 없으면 뺀다.
   const size = 12, names = [];

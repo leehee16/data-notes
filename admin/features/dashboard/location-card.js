@@ -1,4 +1,4 @@
-// 대시보드 카드 '한 달 흔적': 휴대폰이 보낸 최근 30일의 위치를 옅은 지도 위에 길로 잇는다. 오래된 길일수록 옅다.
+// 대시보드 카드 '한 달 흔적': 휴대폰이 보낸 최근 30일의 위치를 옅은 지도 위에 길로 잇는다. 오래된 길일수록 옅고, 빨간 점은 기록된 가장 새 위치다.
 import {button, el, empty} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {fitView, trace} from './location-logic.js';
@@ -33,7 +33,7 @@ function readLook(canvas) {
   };
   const text = color => `rgb(${color.map(Math.round).join(' ')})`;
   const land = rgb('--map-land'), ink = rgb('--ink');
-  const look = {sea:text(rgb('--panel')), land:text(land), line:text(rgb('--map-line')), name:text(rgb('--quiet')), font:getComputedStyle(canvas).fontFamily,
+  const look = {sea:text(rgb('--panel')), land:text(land), line:text(rgb('--map-line')), name:text(rgb('--quiet')), last:text(rgb('--bad-mark')), font:getComputedStyle(canvas).fontFamily,
     route:age => text(ink.map((value, i) => value + (land[i] - value) * age * .72))};
   canvas.style.removeProperty('color');
   return look;
@@ -42,13 +42,13 @@ function readLook(canvas) {
 function traceMap(map, route) {
   const canvas = el('canvas', null, 'location-map');
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', `${date.format(route.from)}부터 ${date.format(route.to)}까지 다닌 길`);
+  canvas.setAttribute('aria-label', `${date.format(route.from)}부터 ${date.format(route.to)}까지 다닌 길과 마지막으로 기록된 위치`);
   const draw = () => {
     const {clientWidth:width, clientHeight:height} = canvas;
     if (!width || !height) return;
     const ratio = Math.min(3, devicePixelRatio || 1);
     canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
-    drawMap(canvas.getContext('2d'), {width, height, ratio, map, legs:route.legs, look:readLook(canvas), view:fitView(route.places, width, height, width * .1)});
+    drawMap(canvas.getContext('2d'), {width, height, ratio, map, legs:route.legs, last:route.last, look:readLook(canvas), view:fitView(route.places, width, height, width * .1)});
   };
   // 칸 크기나 밝기가 바뀌면 다시 그린다.
   const resized = new ResizeObserver(draw), themed = new MutationObserver(draw);
