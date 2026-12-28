@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canSplit, changeRows, connect, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf} from '../admin/features/purchases/purchases-model.js';
+import {byDay, canSplit, changeRows, connect, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -110,4 +110,19 @@ test('줄마다 결제수단, 기록이 온 곳, 판매자를 아는 것만 보�
   const box = {platform:'coupang', seller:'쿠팡(주)', payments:['삼성카드', '쿠팡캐시'], origins:['coupang_export', 'naver_mail']};
   assert.deepEqual([paymentText(box), originText(box), sellerText(box)], ['삼성카드 + 쿠팡캐시', '쿠팡 주문내역 파일, 네이버 메일', '']);
   assert.deepEqual([paymentText({}), originText({}), sellerText({platform:'aliexpress', seller:null})], ['', '', '']);
+});
+
+test('산 날이 같은 주문은 한 날짜 아래에 모은다(한국 시간)', () => {
+  const at = value => [{at:value}];
+  const days = byDay([at('2026-12-06T14:59:00Z'), at('2026-12-05T15:00:00Z'), at('2026-12-05T14:59:00Z')]);
+  assert.deepEqual(days.map(({day, orders}) => [day, orders.length]), [['2026-12-06', 2], ['2026-12-05', 1]]);
+});
+
+test('프로덕트 이름 아래에는 이름에 없는 것만 보인다', () => {
+  const extra = (product, name, option = null) => extraText({name, option, product:{name:product}});
+  assert.equal(extra('원두커피', '원두커피, 홀빈, 500g, 1개'), '홀빈, 500g, 1개');
+  assert.equal(extra('매트 / 회색', '매트, 회색, 110x200cm'), '110x200cm');
+  assert.equal(extra('의자', '의자', '검정'), '검정');
+  assert.equal(extra('의자 / 검정', '의자', '검정'), '');
+  assert.equal(extra('내가 바꾼 이름', '의자, 1개', '검정'), '의자, 1개 / 검정');
 });

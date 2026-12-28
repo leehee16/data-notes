@@ -27,6 +27,14 @@ export const originText = line => (line.origins ?? []).map(origin => ORIGIN_LABE
 const bare = name => name.replace(/\(주\)|㈜|주식회사|\s/g, '').toLowerCase();
 export const sellerText = line => line.seller && bare(line.seller) !== bare(platformText(line)) ? line.seller : '';
 
+// 주문서에 적힌 이름 가운데 프로덕트 이름에 없는 것(용량, 개수, 색). 이름을 직접 바꾼 것처럼 앞머리부터 다르면 적힌 그대로
+const parts = text => text.split(/, | \/ /).map(part => part.trim()).filter(Boolean);
+export const orderedText = line => [line.name, line.option].filter(Boolean).join(' / ');
+export function extraText(line) {
+  const ordered = parts(orderedText(line)), known = parts(line.product.name);
+  return ordered[0] === known[0] ? ordered.filter(part => !known.includes(part)).join(', ') : orderedText(line);
+}
+
 const time = at => Date.parse(at) || 0;
 
 // 창구가 보낸 것을 줄에 붙인다. 최근에 산 것부터
@@ -68,6 +76,16 @@ export function byOrder(lines) {
   const groups = new Map();
   for (const line of lines) { if (!groups.has(line.order_id)) groups.set(line.order_id, []); groups.get(line.order_id).push(line); }
   return [...groups.values()];
+}
+// 이어진 주문을 산 날끼리 묶는다. 날짜는 한 번만 보인다
+const koreanDay = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul'});
+export function byDay(groups) {
+  const days = [];
+  for (const lines of groups) {
+    const day = lines[0].at ? koreanDay.format(new Date(lines[0].at)) : null;
+    if (days.at(-1)?.day === day) days.at(-1).orders.push(lines); else days.push({day, orders:[lines]});
+  }
+  return days;
 }
 export function sections(data, {todo, out}) {
   const shown = byOrder(data.lines.filter(line => !out.has(line.id))), asking = lines => lines.some(line => todo.has(line.id));
