@@ -68,7 +68,7 @@ function dispose(view) {
   try { view?.instance?.dispose?.(); } catch {}
 }
 
-// 좁은 화면에서는 사이드바가 버튼으로 여는 서랍이 된다. 화면 폭이 넓어지면 서랍 상태를 없앤다.
+// 좁은 화면에서는 메뉴가 아래에 떠 있는 버튼으로 열린다. 버튼은 열린 메뉴 위에도 남아 같은 자리를 누르면 닫힌다. 화면 폭이 넓어지면 열린 상태를 없앤다.
 let closeDrawer = () => {};
 window.matchMedia?.('(max-width: 53.75rem)').addEventListener('change', () => closeDrawer());
 
@@ -85,7 +85,7 @@ function buildDrawer(side) {
   const opener = button('');
   opener.className = 'button workspace-menu-button';
   const label = el('span');
-  opener.append(icon('M4 4h16v16H4z M9.5 4v16'), label);
+  opener.append(label, icon('m6 15 6-6 6 6'));
   opener.setAttribute('aria-controls', 'workspace-side');
   opener.setAttribute('aria-expanded', 'false');
   const scrim = el('div', null, 'workspace-scrim');
@@ -99,11 +99,12 @@ function buildDrawer(side) {
   closeDrawer = () => set(false);
   const dismiss = () => { set(false); opener.focus({preventScroll:true}); };
   opener.addEventListener('click', () => {
+    if (opener.getAttribute('aria-expanded') === 'true') { dismiss(); return; }
     set(true);
     (side.querySelector('[aria-current="page"]') ?? side.querySelector('a'))?.focus();
   });
   scrim.addEventListener('click', dismiss);
-  side.addEventListener('keydown', event => { if (event.key === 'Escape') dismiss(); });
+  for (const part of [side, opener]) part.addEventListener('keydown', event => { if (event.key === 'Escape') dismiss(); });
   side.addEventListener('click', event => { if (event.target.closest('a[data-workspace-view]')) dismiss(); });
   return {opener, scrim, setLabel:text => { label.textContent = text; }};
 }
@@ -258,7 +259,7 @@ async function showWorkspace() {
   new MutationObserver(() => announcePopup(open)).observe(opener, {attributeFilter:['aria-expanded']});
   const shell = el('div', null, 'workspace-shell');
   const main = el('div', null, 'workspace-main');
-  main.append(drawer.opener, note, viewRoot);
+  main.append(note, viewRoot, drawer.opener);
   shell.append(side, drawer.scrim, main);
   root.replaceChildren(shell);
   access.replaceChildren();

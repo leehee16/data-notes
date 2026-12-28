@@ -45,12 +45,35 @@
 .workspace-menu-button,.workspace-scrim { display:none; }
 @media (pointer:coarse) { .workspace-side .button { min-height:44px; } }
 
-/* 좁은 화면: 사이드바는 버튼으로 여는 서랍 */
+/* 좁은 화면: 메뉴는 아래에 떠 있는 버튼으로 열고 아래에서 올라온다. 버튼은 열린 메뉴 위에도 남아 같은 자리를 누르면 닫힌다. */
 @media (max-width: 53.75rem) {
-  .workspace-shell { display:block; }
-  .workspace-menu-button { display:inline-flex; gap:.5rem; margin-bottom:.75rem; }
-  .workspace-side { display:none; position:fixed; inset:0 auto 0 0; z-index:31; width:min(16rem,82vw); max-height:none; padding:.75rem .6rem 1.5rem; background:var(--panel); overscroll-behavior:contain; }
-  .workspace-side .button { min-height:44px; }
-  [data-menu-open] > .workspace-side { display:block; }
-  [data-menu-open] > .workspace-scrim { display:block; position:fixed; inset:0; z-index:30; background:var(--scrim); }
+  .workspace-shell { --menu-gap:max(1rem, env(safe-area-inset-bottom)); display:block; }
+  .workspace-main { padding-bottom:1rem; }
+  .workspace-menu-button {
+    display:inline-flex; gap:.4rem; position:fixed; z-index:9; bottom:var(--menu-gap); left:50%; translate:-50% 0;
+    padding-inline:1.15rem .9rem; border:1px solid var(--edge); border-radius:var(--radius-pill); box-shadow:var(--shadow-pop); white-space:nowrap; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  }
+  [data-menu-open] .workspace-menu-button { z-index:32; box-shadow:none; }
+  [data-menu-open] .workspace-menu-button > svg { rotate:180deg; }
+  /* 글자를 넣는 동안에는 키보드 위로 떠오르지 않게 숨긴다. */
+  .workspace-view:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"])):focus) ~ .workspace-menu-button { visibility:hidden; }
+
+  .workspace-side {
+    position:fixed; inset:auto 0 0; z-index:31; visibility:hidden; translate:0 100%; width:min(30rem,100%); max-height:calc(100dvh - 4.5rem); margin-inline:auto;
+    padding:1rem .75rem calc(var(--menu-gap) + var(--control-height) + .75rem);
+    border:1px solid var(--edge); border-width:1px 0 0; border-radius:var(--radius-card) var(--radius-card) 0 0; background:var(--panel); overscroll-behavior:contain;
+  }
+  .workspace-nav,.workspace-nav-group,.workspace-account { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem; }
+  .workspace-nav-group,.workspace-nav-label { grid-column:1 / -1; }
+  .workspace-nav-line { display:none; }
+  .workspace-side .button { min-height:var(--touch-height); font-size:var(--type-body); }
+  .workspace-scrim { display:block; position:fixed; inset:0; z-index:30; visibility:hidden; opacity:0; background:var(--scrim); touch-action:none; }
+  [data-menu-open] > .workspace-side { visibility:visible; translate:none; }
+  [data-menu-open] > .workspace-scrim { visibility:visible; opacity:1; }
+}
+@media (max-width: 53.75rem) and (prefers-reduced-motion: no-preference) {
+  .workspace-side { transition:translate .22s ease-out, visibility 0s .22s; }
+  .workspace-scrim { transition:opacity .22s ease-out, visibility 0s .22s; }
+  .workspace-menu-button > svg { transition:rotate .22s ease-out; }
+  [data-menu-open] > :is(.workspace-side, .workspace-scrim) { transition-delay:0s; }
 }
