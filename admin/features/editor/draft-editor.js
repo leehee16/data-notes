@@ -8,7 +8,10 @@ import { createImagePicker } from './image-picker.js';
 import { createImages } from '../../images.js';
 import {createNotice} from '../../design/notice.js';
 import {ask, popup} from '../../design/popup.js';
-import {button} from '../../design/ui.js';
+import {button, el} from '../../design/ui.js';
+import {autosave} from './autosave.js';
+
+const columns = 'id,title,category,body,topics,revision';
 
 // head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다.
 export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
@@ -16,6 +19,15 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   const editor = element('editor');
   const saveButton = element('save');
   const notice = createNotice(panel);
+  // 쓰는 칸 위 한 줄: [목록으로] 저장 상태 [다시 저장]. 다시 저장은 저장하지 못했을 때만 보인다.
+  const bar = el('div', null, 'edit-bar'), state = el('span', null, 'edit-state');
+  state.setAttribute('role', 'status');
+  saveButton.textContent = '다시 저장';
+  saveButton.setAttribute('form', editor.id);
+  bar.hidden = true;
+  bar.append(state, saveButton);
+  editor.before(bar);
+  function say(text, failed = false) { state.textContent = text; saveButton.hidden = !failed; }
   const images = createImages(client, owner);
   useImages(images.show);
   let current, manager, back, reader, picker;
@@ -47,7 +59,9 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
 
   function clearEditor() {
     current = null;
+    saver.stop();
     setDirty(false);
+    bar.hidden = true;
     markdownControl?.destroy();
     markdownControl = null;
     markdownLoading = null;
@@ -57,6 +71,10 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   }
   function showDraft(row) {
     current = row;
+    sent = [];
+    stopped = failing = false;
+    say(row.revision ? '저장됨' : '');
+    bar.hidden = false;
     for (const field of ['title', 'category', 'body']) editor.elements[field].value = row[field];
     editor.elements.tags.value = (row.topics ?? []).join(', ');
     preview(row.body);
@@ -65,7 +83,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     if (editor.isConnected) editor.elements.title.focus();
     void enhanceMarkdown();
   }
-  const canLeave = async () => !dirty || ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기');
+  const canLeave = async () => { await flush(); return !dirty || ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기'); };
   function beforeUnload(event) {
     if (dirty) { event.preventDefault(); event.returnValue = ''; }
   }
@@ -74,17 +92,26 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     if (value) window.addEventListener('beforeunload',beforeUnload);
     else window.removeEventListener('beforeunload',beforeUnload);
   }
+  // 지금 칸에 적힌 것. 저장할 모양 그대로
+  function written() {
+    const {title, category, body, tags} = editor.elements;
+    return {title:title.value.trim(), category:category.value.trim(), body:body.value, topics:parseTags(tags.value)};
+  }
+  // 아직 저장할 수 없으면 그 까닭
+  function blocked() {
+    const {title, topics} = written();
+    return !title ? '제목을 적으면 저장돼요' : !validTags(topics) ? tagLimitMessage : '';
+  }
   editor.oninput = () => {
     if (!current) return;
-    const inputs = editor.elements;
-    const nextDirty = inputs.title.value !== current.title || inputs.category.value !== current.category ||
-      inputs.body.value !== current.body ||
-      JSON.stringify(parseTags(inputs.tags.value)) !== JSON.stringify(current.topics ?? []);
-    if (nextDirty !== dirty && saveButton.getAttribute('aria-busy') !== 'true') {
-      if (nextDirty) notice.info('저장하지 않은 내용이 있어요.'); else notice.clear('info');
-    }
-    setDirty(nextDirty);
-    preview(inputs.body.value);
+    setDirty(!same(written(), current));
+    preview(editor.elements.body.value);
+    if (stopped) return;
+    if (!dirty) { saver.stop(); say(current.revision ? '저장됨' : ''); return; }
+    const reason = blocked();
+    if (reason) { saver.stop(); say(reason); return; }
+    say('저장 중…');
+    saver.changed();
   };
   element('fresh').onclick = async () => {
     if (await canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category: '', body: '', revision: 0 });
@@ -103,7 +130,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     manager = mountDraftManager(client, owner, row => {
       manager.element.hidden = true;
       if (head) head.actions.hidden = true;
-      back.hidden = false;
       showDraft(row);
     }, head, async (draftId, commentId) => {
       if (!await reader.open(draftId, commentId)) return;
@@ -112,69 +138,89 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     // 글 읽기에서 목록으로 돌아오면 보던 탭과 쪽이 그대로다.
     reader = mountReader(client, owner, {onBack:() => { manager.element.hidden = false; void manager.refresh(); }, onEdit:manager.edit, onPublic:picker.open});
     back = button('목록으로', {className:'draft-back'});
-    back.hidden = true;
     back.onclick = async () => {
-      if (saveButton.getAttribute('aria-busy') === 'true' || !await canLeave()) return;
+      if (!await canLeave()) return;
       clearEditor();
-      back.hidden = true;
       manager.element.hidden = false;
       if (head) head.actions.hidden = false;
       manager.element.querySelector('input[type="search"]').focus();
       void manager.refresh();
     };
-    editor.before(manager.element, back, reader.element, picker.element);
+    bar.prepend(back);
+    bar.before(manager.element, reader.element, picker.element);
   }
-  editor.onsubmit = async event => {
-    event.preventDefault();
-    const row = current;
-    const account = owner;
-    if (!row || !account || saveButton.getAttribute('aria-disabled') === 'true') return;
-    const submittedTags = editor.elements.tags.value;
-    const submittedCategory = editor.elements.category.value;
-    const topics = parseTags(submittedTags);
-    const fields = {title: editor.elements.title.value.trim(), category: submittedCategory.trim(),
-      body: editor.elements.body.value, topics};
-    if (!fields.title) { notice.bad('제목을 적어 주세요.'); return; }
-    if (!validTags(topics)) { notice.bad(tagLimitMessage); return; }
-    saveButton.setAttribute('aria-disabled', 'true');
-    saveButton.setAttribute('aria-busy', 'true');
-    notice.busy('저장 중…');
-    const submittedTitle = editor.elements.title.value;
+  // ---- 저장. 손을 멈추면 저절로, 떠날 때와 Ctrl+S·'다시 저장'은 바로. 방문자에게는 다시 공개할 때만 나간다.
+  const tableOf = () => client.schema('blog').from('drafts');
+  const same = (one, other) => one.title === other.title && one.category === other.category && one.body === other.body &&
+    JSON.stringify(one.topics ?? []) === JSON.stringify(other.topics ?? []);
+  let sent = []; // 보냈지만 답을 못 받은 것. 끊긴 사이에 저장되었으면 이어서 쓴다.
+  let stopped = false; // 다른 곳에서 바뀐 글이라 더 저장하지 않는다
+  let failing = false; // 못 저장했다는 말풍선은 다시 될 때까지 한 번만
+  async function send(row, fields) {
+    sent.push(fields);
+    const query = row.revision
+      ? tableOf().update({...fields, revision: row.revision + 1}).eq('author_id', owner).eq('id', row.id).eq('revision', row.revision)
+      : tableOf().insert({...fields, id: row.id});
+    const {data, error} = await query.select(columns).maybeSingle();
+    if (data) return data;
+    if (error && error.code !== '23505') throw error;
+    // 판이 다르다: 내가 보낸 것이 이미 들어가 있으면 그 판부터 이어 쓴다
+    const found = await tableOf().select(columns).eq('author_id', owner).eq('id', row.id).maybeSingle();
+    if (found.error) throw found.error;
+    if (!found.data || !sent.some(one => same(one, found.data))) return null;
+    return same(fields, found.data) ? found.data : send(found.data, fields);
+  }
+  async function save() {
+    const row = current, account = owner;
+    if (!row || !account || stopped || !dirty || blocked()) return;
+    const fields = written();
+    say('저장 중…');
     try {
-      const drafts = client.schema('blog').from('drafts');
-      const query = row.revision
-        ? drafts.update({...fields, revision: row.revision + 1}).eq('author_id', account).eq('id', row.id).eq('revision', row.revision)
-        : drafts.insert({...fields, id: row.id});
-      const {data, error} = await query.select('id,title,category,body,topics,revision').maybeSingle();
-      if (owner !== account) return;
-      if (error) throw error;
+      const data = await send(row, fields);
+      if (owner !== account || current !== row) return;
       if (!data) {
+        stopped = true;
+        say('다른 곳에서 바뀌었어요');
         notice.bad('다른 곳에서 바뀐 글이에요. 쓰던 글은 그대로 있어요.');
         return;
       }
-      if (current === row) {
-        current = data;
-        setDirty(editor.elements.title.value !== submittedTitle ||
-          editor.elements.category.value !== submittedCategory || editor.elements.tags.value !== submittedTags ||
-          editor.elements.body.value !== fields.body);
-        if (!dirty) {
-          editor.elements.title.value = data.title;
-          editor.elements.category.value = data.category;
-          editor.elements.tags.value = (data.topics ?? []).join(', ');
-        }
-        notice.ok(dirty ? '저장했어요. 그 뒤에 쓴 글은 한 번 더 저장해 주세요.' : '저장했어요.');
-      }
+      sent = [];
+      current = data;
+      setDirty(!same(written(), data));
+      if (!dirty) say('저장됨');
+      else if (!blocked()) saver.changed(); // 저장하는 동안 더 고쳤다
+      if (failing) notice.clear('bad');
+      failing = false;
       onSaved();
     } catch {
-      if (owner === account && current === row) {
-        notice.bad('저장하지 못했어요. 쓰던 글은 그대로 있어요.');
-      }
-    } finally { if (owner === account) { saveButton.removeAttribute('aria-disabled'); saveButton.removeAttribute('aria-busy'); } }
+      if (owner !== account || current !== row) return;
+      say('', true);
+      if (!failing) notice.bad('저장하지 못했어요. 쓰던 글은 그대로 있어요.');
+      failing = true;
+    }
+  }
+  const saver = autosave(save);
+  // 떠나기 전에 남은 것을 저장한다. 연결이 느리면 기다리다 묻는다.
+  async function flush() {
+    if (!dirty || stopped || blocked()) return;
+    const late = new Promise(resolve => setTimeout(resolve, 5000));
+    await Promise.race([saver.now().then(() => dirty && !stopped && saveButton.hidden ? saver.now() : null), late]);
+  }
+  const keep = () => { if (document.visibilityState === 'hidden') void flush(); };
+  const again = () => { if (dirty) void saver.now(); };
+  document.addEventListener('visibilitychange', keep);
+  window.addEventListener('online', again);
+  editor.onsubmit = event => {
+    event.preventDefault();
+    if (!current) return;
+    const reason = blocked();
+    if (reason) { notice.bad(reason); return; }
+    void saver.now();
   };
   if (view === 'new') element('fresh').click();
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),
-    leave: () => { picker?.close(); manager?.leave(); reader?.leave(); },
+    leave: () => { void flush(); picker?.close(); manager?.leave(); reader?.leave(); },
     async confirmExit() {
       if (!await canLeave()) return false;
       window.removeEventListener('beforeunload',beforeUnload);
@@ -183,6 +229,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     dispose() {
       owner = null;
       window.removeEventListener('beforeunload', beforeUnload);
+      document.removeEventListener('visibilitychange', keep);
+      window.removeEventListener('online', again);
       clearEditor();
       picker?.dispose();
       manager?.dispose();
