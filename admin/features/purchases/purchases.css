@@ -17,10 +17,9 @@
 .buy-order { padding:.35rem 0 .5rem; }
 .buy-order:not(:has(+ .buy-order)) { padding-bottom:0; }
 .buy-order + .buy-order { border-top:1px solid var(--line); }
-.buy-from { align-items:center; padding:.5rem 0 0; color:var(--quiet); font-size:var(--type-small); }
-.buy-from > .buy-main { line-height:1.5; word-break:keep-all; }
+.buy-from { align-items:center; padding:0; color:var(--quiet); font-size:var(--type-small); }
+.buy-from > .buy-main { justify-self:start; font-size:var(--type-small); line-height:1.5; word-break:keep-all; }
 .buy-from > .buy-main:only-child { grid-column:1 / -1; }
-.buy-from:has(> .buy-switch) { padding:0; }
 .buy-main { grid-column:1; grid-row:1; min-width:0; }
 .buy-name { display:block; padding-top:.55rem; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
 .buy-link.buy-name { padding:.55rem 0 .15rem; color:var(--ink); font-size:1.1rem; font-weight:650; text-decoration:none; }
@@ -82,16 +81,20 @@
 .buy-title-fact { display:grid; justify-items:start; padding-top:.3rem; }
 .buy-title-fact > span { color:var(--quiet); font-size:var(--type-small); }
 .buy-title-fact > .buy-link { padding:.35rem 0; color:var(--ink); font-size:1.1rem; font-weight:650; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
-/* 주문 탭: 굵은 줄 하나가 주문 하나. 이 프로덕트의 줄만 진하고, 같이 산 것은 흐린 링크 */
-.buy-panel:has(> .buy-whole) { gap:1.6rem; }
-.buy-whole-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.75rem; padding:.3rem 0 .5rem; border-bottom:2px solid var(--ink); }
-.buy-whole-head h3 { margin:0; font-size:1.05rem; font-weight:700; letter-spacing:0; }
-.buy-whole-head small { display:block; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
-.buy-whole-head > span { width:50px; color:var(--quiet); font-size:var(--type-small); text-align:center; }
-.buy-whole-head + .buy-entry { border-top:0; }
+/* 주문 하나: 굵은 줄 아래에 상품, 금액, 결제, 배송을 차례로 */
+.buy-panel:has(> .buy-whole) { gap:2.2rem; }
+.buy-whole-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.75rem; min-height:52px; padding-bottom:.5rem; border-bottom:2px solid var(--ink); }
+.buy-whole-head h3 { margin:0; font-size:1.15rem; font-weight:700; letter-spacing:0; }
+.buy-whole-head small { display:block; color:var(--quiet); font-size:var(--type-small); line-height:1.5; overflow-wrap:anywhere; }
+.buy-whole > .buy-heads { padding-top:.8rem; }
 .buy-whole .buy-entry { padding:.5rem 0; }
-.buy-other-line .buy-link { min-height:0; overflow-wrap:anywhere; }
-.buy-other-line[data-off] .buy-link { opacity:.6; }
+.buy-sold { min-height:0; color:var(--ink); font-weight:600; overflow-wrap:anywhere; }
+.buy-facts { margin-top:1.3rem; }
+.buy-facts > h4 { margin:0 0 .15rem; color:var(--quiet); font-size:var(--type-small); font-weight:400; }
+.buy-facts > .buy-fact { min-height:0; padding:.3rem 0; border-top:0; }
+.buy-facts > .buy-entry { min-height:0; }
+.buy-facts > h4 + .buy-entry { border-top:0; }
+.buy-facts b { font-weight:600; text-align:end; word-break:keep-all; }
 .buy-tags { display:flex; flex-wrap:wrap; gap:.4rem; }
 .buy-tags > .ui-option { max-width:100%; overflow-wrap:anywhere; }
 .buy-step { display:grid; grid-template-columns:44px 3.5rem 44px; align-items:center; text-align:center; }

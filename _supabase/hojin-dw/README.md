@@ -15,5 +15,6 @@
 | `functions/location-distance/index.ts` | 2026-12-24 배포. 대시보드의 옛 '집에서 떨어진 거리' 카드가 읽던 창구. connector-dates와 같은 확인 방식. 읽는 뷰 `silver.location_home_distance`는 비공개 레포 hojin-dw에 있다 |
 | `functions/location-path/index.ts` | 2026-12-28 배포. 대시보드 '발자취' 카드의 읽기 창구. location-distance와 같은 확인 방식. `bronze.homeassistant_location`을 바로 읽고, 표나 뷰는 새로 만들지 않았다 |
 | `functions/run-query/index.ts`, `run.js` | 2026-12-28 배포. 글의 데이터 상자에 적은 쿼리를 주인 로그인으로만, 읽기 전용으로 실행하는 창구. 표나 뷰는 새로 만들지 않았다 |
+| `functions/purchase-orders/index.ts` | 2026-12-28 배포. 구매 화면이 주문 하나하나를 통째로(번호, 금액, 모든 줄, 결제, 배송, 기록이 온 곳) 읽는 창구. data-fill과 같은 확인 방식이고, 표나 뷰는 새로 만들지 않았다 |
 
 적용하면 파일 이름의 버전이 hojin-dw `supabase_migrations.schema_migrations`에 남는다.

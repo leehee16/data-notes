@@ -1,8 +1,11 @@
 // 기록 DB의 창구(edge function data-fill). 작업공간 로그인으로 부른다.
-//   read → {lines, products, things}. 줄마다 payments(결제수단 이름, 많이 낸 것부터)와 origins(주문 기록이 온 곳). 모르면 null
+//   read → {lines, products, things}
 //   changes {before} → {changes, more}: 바꾼 기록. 최근 것부터, before는 이어 읽을 번호
 //   save {answers} / split {order_id, line_no} / same {a, b, answer} / undo {change} → {change, state}
-const FILL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/data-fill';
+// 주문의 값은 edge function purchase-orders가 준다: 번호, 금액, 모든 줄, 결제, 배송, 기록이 온 곳
+const FUNCTIONS = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/';
+const FILL = FUNCTIONS + 'data-fill';
+export const ORDERS = FUNCTIONS + 'purchase-orders';
 
 export function createApi(client, signal, url = FILL) {
   return async function call(op, body = {}) {
