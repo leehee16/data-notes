@@ -12,7 +12,7 @@ export function productCategories(client, {count = () => null, onChange} = {}) {
     list = data;
   }
   const names = {
-    value:'product', label:'프로덕트', word:'카테고리', unit:'개', maxLength:40,
+    value:'product', label:'프로덕트 카테고리', word:'카테고리', unit:'개', maxLength:40,
     items:() => list.map(({key, name}) => ({id:key, name, count:counts ? counts.get(key) ?? 0 : undefined})),
     async read(draw) {
       await read();
