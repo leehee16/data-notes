@@ -34,6 +34,7 @@
 | 여는 것 | 뒤로 가면 | 붙이는 법 |
 |---|---|---|
 | 팝업, 필터 창, 휴대폰 메뉴 | 닫힌다. 쓰던 것이 있으면 X처럼 묻는다 | `design/popup.js`를 쓰면 저절로. 직접 만든 창은 열고 닫을 때 `announcePopup({isOpen, requestClose})` |
+| 글 관리의 고르기 | 고르기가 끝난다 | `announcePopup`을 팝업처럼 부른다(`editor/draft-manager.js`) |
 | 글 읽기·편집(`&read=`, `&edit=`) | 목록의 보던 탭·쪽·자리 | `editor/post-steps.js` |
 | 화면 안에서 주소가 바뀌는 보기(DB 구조) | 앞의 보기 | `goTo(주소)`와 `popstate` |
 | 다른 화면 | 앞의 화면 | 메뉴와 링크는 저절로 |

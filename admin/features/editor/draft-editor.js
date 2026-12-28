@@ -120,13 +120,13 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   if (view === 'editor') {
     element('draft-list-title').hidden = true;
     element('list').hidden = true;
-    picker = mountPublicPicker(client, owner, {notice, showImages:images.show, onSaved:(id, publication) => {
-      reader.setPublic(id, publication);
-      manager.setPublic(id, publication);
-    }, onGone:async id => {
+    picker = mountPublicPicker(client, owner, {notice, showImages:images.show, onSaved:posts => {
+      for (const {id, publication} of posts) reader.setPublic(id, publication);
+      manager.setPublic(posts);
+    }, onGone:async ids => {
       if (reader.element.hidden) await manager.refresh();
-      else if (!reader.dirty()) await reader.open(id); // 쓰던 코멘트가 있으면 화면을 그대로 둔다
-      notice.bad('다른 곳에서 글이 바뀌었어요. 다시 골라 주세요.');
+      else if (!reader.dirty()) await reader.open(ids[0]); // 쓰던 코멘트가 있으면 화면을 그대로 둔다
+      notice.bad(`다른 곳에서 글${ids.length > 1 ? ' ' + ids.length + '편' : ''}이 바뀌었어요. 다시 골라 주세요.`);
     }});
     manager = mountDraftManager(client, owner, row => {
       if (!steps.enter('edit', row.id)) return false;

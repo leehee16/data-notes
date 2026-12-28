@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countNotes, notesLine, publicLabel, publicState, saveLabel } from '../admin/features/editor/public-logic.js';
+import { countNotes, notesLine, publicLabel, publicState, saveLabel, sharedState, toSave } from '../admin/features/editor/public-logic.js';
+import { keepShown, pickAll } from '../admin/features/editor/pick-logic.js';
 import { publishedBody, publishedPost } from '../lib/published.js';
 import { cardOf, summaryOf } from '../admin/features/editor/post-summary.js';
 import { cardDay } from '../app/design/card-day.js';
@@ -8,6 +9,25 @@ import { cardDay } from '../app/design/card-day.js';
 test('공개 상태 이름', () => {
   assert.deepEqual([null, {comments_public:false}, {comments_public:true}].map(publicState), ['private', 'post', 'post_and_comments']);
   assert.deepEqual([null, {comments_public:false}, {comments_public:true}].map(publicLabel), ['나만 보기', '글만 공개', '글과 코멘트 공개']);
+});
+
+test('여러 글 공개: 상태가 다르거나 바뀐 글만, 먼저 쓴 글부터 저장한다', () => {
+  const post = (id, day, publications = null) => ({id, created_at:`2026-12-${day}T00:00:00Z`, publications});
+  const drafts = [post('새 글', 28), post('옛 글', 20), post('공개한 글', 21, {comments_public:false}), post('바뀐 글', 22, {comments_public:false})];
+  const ids = (show, changed = new Set(['바뀐 글'])) => toSave(drafts, show, changed).map(({id}) => id);
+  assert.deepEqual(ids('post'), ['옛 글', '바뀐 글', '새 글']);
+  assert.deepEqual(ids('post_and_comments'), ['옛 글', '공개한 글', '바뀐 글', '새 글']);
+  assert.deepEqual(ids('private'), ['공개한 글', '바뀐 글']);
+  assert.equal(sharedState(drafts), null);
+  assert.equal(sharedState(drafts.slice(0, 2)), 'private');
+  assert.equal(sharedState(drafts.slice(2)), 'post');
+});
+
+test('글 고르기: 모두 고르기와 비우기, 안 보이게 된 글은 뺀다', () => {
+  const shown = [{id:'a'}, {id:'b'}, {id:'c'}];
+  assert.deepEqual([...pickAll(new Set(['b']), shown)], ['a', 'b', 'c']);
+  assert.deepEqual([...pickAll(new Set(['a', 'b', 'c']), shown)], []);
+  assert.deepEqual([...keepShown(new Set(['a', 'x']), shown)], ['a']);
 });
 
 const ask = '```ask 표본\n어떻게 생각하세요?\n```';
