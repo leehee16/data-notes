@@ -94,7 +94,7 @@ const schema = readLinks(migrations);
 
 test('글 관리의 요청마다 표를 잇는 길이 하나씩이다', () => {
   const all = readdirSync(new URL(folder, root)).filter(name => name.endsWith('.js')).flatMap(name => requests(folder + name));
-  for (const table of ['drafts', 'draft_paragraphs', 'comments', 'post_groups', 'categories'])
+  for (const table of ['drafts', 'draft_paragraphs', 'comments', 'post_groups', 'categories', 'tags'])
     assert.ok(all.some(one => one.table === table && one.select.includes('(')), table + ' 요청을 읽지 못했어요');
   assert.deepEqual(all.flatMap(({table, select, where}) => check(schema, table, select, where)), []);
 });
