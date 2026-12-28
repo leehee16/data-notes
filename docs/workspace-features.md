@@ -21,6 +21,7 @@
 ## 고르는 동작
 
 - `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다. 새 카드의 key는 `dashboard-layout.js`의 `valid`에도 적는다. 따로 화면이 없는 카드(Claude 사용량, 한 달 흔적)는 대시보드 폴더에 둔다.
+- 대시보드 맨 위의 '새로 온 것'(`dashboard/new-card.js`)은 카드 배치와 따로다. 호진이 쓰지 않았고(`writer`) 아직 열지 않은 글(`blog.draft_views`에 줄이 없음)을 새 글부터 세 편 보여 주고, 없으면 자리도 없다. 글 관리에서 글을 읽거나 편집하려고 열면 그때 줄이 생긴다.
 - `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
 - `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다(기록 잔디 ↔ 연동 설정).

@@ -1,0 +1,12 @@
+/* 대시보드 맨 위 '새로 온 것' */
+.new-card { margin-top:clamp(.75rem,2vw,1.25rem); }
+.new-card[hidden] { display:none; }
+.new-card-count { color:var(--quiet); font-weight:500; font-variant-numeric:tabular-nums; }
+.new-card-box { padding:.25rem .4rem; background:var(--panel); border-radius:var(--radius-card); }
+.new-card-box > .button { margin:.5rem; }
+.new-card-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.75rem; min-height:3.75rem; padding:.6rem .7rem; color:var(--ink); text-decoration:none; border-radius:var(--radius-control); }
+.new-card-row + .new-card-row { border-top:1px solid var(--line); border-radius:0 0 var(--radius-control) var(--radius-control); }
+.new-card-row:hover { background:var(--field); }
+.new-card-row b { display:block; font-size:var(--type-body); font-weight:600; line-height:1.4; word-break:keep-all; overflow-wrap:anywhere; }
+.new-card-row small { color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.new-card-row .ui-icon { width:1.1rem; height:1.1rem; color:var(--quiet); }
