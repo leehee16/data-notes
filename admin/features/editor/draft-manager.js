@@ -8,11 +8,12 @@ import { mountKeptList } from './kept-list.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { mountPostGroups } from './post-groups.js';
 import { postCard } from '../../design/glass-card.js';
+import { writerName } from '../../design/badges.js';
 import { cardOf, summaryOf, summaryPart } from './post-summary.js';
 import { keepShown, pickAll } from './pick-logic.js';
 import { settled } from '../../back.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name),publications(comments_public,published_at),draft_paragraphs(position,content)';
+const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
 // 글의 앞부분은 요약만 뽑고 버린다
 const withSummary = ({draft_paragraphs, ...row}) => ({...row, summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
@@ -305,7 +306,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     const time = el('time',date.format(new Date(row.trashed_at)));
     time.dateTime = row.trashed_at;
     time.title = '휴지통으로 보낸 날';
-    if (row.writers) meta.append(row.writers.name + ' · ');
+    if (row.writers) meta.append(writerName(row.writers.name, row.writers.badge), ' · ');
     meta.append(time);
     li.append(top,labels,meta);
     return li;

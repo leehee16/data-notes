@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import WriterName from './WriterName';
 import {cardDay} from './design/card-day.js';
 import {shapeOf, shapeType} from './design/post-shape.js';
 
@@ -19,7 +20,7 @@ export function GlassPost({post, wide}) {
     <span className="glass-pane">
       <h2 className="glass-title">{post.title}</h2>
       {post.summary && <span className="glass-summary">{post.summary}</span>}
-      <span className="glass-by">{post.writer && <b>{post.writer}</b>}<span>{cardDay(post.at)}</span></span>
+      <span className="glass-by">{post.writer && <b><WriterName name={post.writer} badge={post.badge}/></b>}<span>{cardDay(post.at)}</span></span>
     </span>
   </Link>;
 }

@@ -6,11 +6,12 @@ import {findQuote,stackCards,stamp} from '../../../admin/features/editor/comment
 import {wrapText} from '../../../admin/features/editor/mark-text.js';
 import {mountBlocks} from '../../../admin/features/editor/blocks-view.js';
 import {mountRoad} from '../../../admin/features/editor/post-road.js';
+import WriterName from '../../WriterName';
 import {popup} from '../../design/popup.js';
 import {handBox,handCard} from '../../design/hand-card.js';
 
 function By({note}) {
-  return <p className="note-by">{note.writer && <span data-agent={note.agent?'':undefined}>{note.writer}</span>}<time dateTime={note.created_at} suppressHydrationWarning>{stamp(note.created_at)}</time></p>;
+  return <p className="note-by">{note.writer && <span><WriterName name={note.writer} badge={note.badge}/></span>}<time dateTime={note.created_at} suppressHydrationWarning>{stamp(note.created_at)}</time></p>;
 }
 function Note({note,quote=false}) {
   return <article className="note-card" data-comment={note.id}>
