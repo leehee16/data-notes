@@ -182,13 +182,24 @@ export function sorter(choices, {value} = {}) {
   return {element, select};
 }
 
-// 카드 격자(.tile-frame 안의 .tile-grid)를 다시 그린다. 사파리는 카드를 모두 바꾸는 동안 격자가 납작해져서 화면이 맨 위로 올라간다. 그동안 높이를 붙잡아 둔다.
-export function redrawTiles(tiles, cards) {
-  const frame = tiles.parentNode;
-  frame.style.minHeight = frame.offsetHeight + 'px';
-  tiles.replaceChildren(...cards);
-  void frame.offsetHeight;
-  frame.style.minHeight = '';
+// 카드 격자(.tile-frame 안의 .tile-grid)를 그리는 함수를 만든다. 다시 읽어도 바뀌지 않은 카드는 그대로 두어 깜박이지 않는다.
+// makeCard(item): 카드 하나. shows(item): 그 카드에 보이는 것. 이것이 같으면 카드를 새로 만들지 않는다.
+export function tileDrawer(tiles, makeCard, shows = item => item) {
+  let drawn = new Map();
+  return items => {
+    drawn = new Map(items.map(item => {
+      const kept = drawn.get(item.id), sign = JSON.stringify(shows(item));
+      return [item.id, kept?.sign === sign ? kept : {sign, node:makeCard(item)}];
+    }));
+    const cards = [...drawn.values()].map(({node}) => node);
+    if (cards.length === tiles.children.length && cards.every((node, i) => node === tiles.children[i])) return;
+    // 사파리는 카드를 바꾸는 동안 격자가 납작해져서 화면이 맨 위로 올라간다. 그동안 높이를 붙잡아 둔다.
+    const frame = tiles.parentNode;
+    frame.style.minHeight = frame.offsetHeight + 'px';
+    tiles.replaceChildren(...cards);
+    void frame.offsetHeight;
+    frame.style.minHeight = '';
+  };
 }
 
 // 창이 열리고 닫힌 것을 알린다. box: {isOpen, requestClose()}

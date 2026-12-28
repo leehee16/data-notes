@@ -1,5 +1,5 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
-import { button, chips, controls, el, empty as emptyText, field, filter, icon, iconButton, redrawTiles, searchBox, sorter, summary as keptSummary, addButton } from '../../design/ui.js';
+import { button, chips, controls, el, empty as emptyText, field, filter, icon, iconButton, searchBox, sorter, tileDrawer, summary as keptSummary, addButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { matchesWords, searchWords } from '../../search.js';
 import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
@@ -235,6 +235,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     }
     return li;
   }
+  const drawCards = tileDrawer(rows, cardElement);
   // 휴지통의 글 하나: [제목 되살리기] / 주제·태그 / 쓴 사람 · 휴지통으로 보낸 날
   function rowElement(row) {
     const li = el('li',null,'draft-row');
@@ -304,7 +305,8 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     page = Math.min(page, pages - 1);
     const offset = page * size;
     rows.className = trash ? 'draft-rows' : 'tile-grid draft-cards';
-    redrawTiles(rows, [...above, ...filtered.slice(offset, offset + size).map(trash ? rowElement : cardElement)]);
+    const onPage = filtered.slice(offset, offset + size);
+    if (trash) rows.replaceChildren(...above, ...onPage.map(rowElement)); else drawCards(onPage);
     if (!trash) void showImages?.(rows, {small:true});
     pager.update(page, page + 1 < pages, pages);
   }
