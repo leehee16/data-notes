@@ -7,6 +7,7 @@ import {createNotice} from '../../design/notice.js';
 import { mountKeptList } from './kept-list.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { mountPostGroups } from './post-groups.js';
+import { mountPlannedPosts } from './planned-posts.js';
 import { postCard } from '../../design/glass-card.js';
 import { writerName } from '../../design/badges.js';
 import { cardOf, summaryOf, summaryPart } from './post-summary.js';
@@ -16,7 +17,7 @@ import { shows } from './public-logic.js';
 import { cardDay } from '../../design/card-day.js';
 import { settled } from '../../back.js';
 
-const columns = 'id,title,category_id,categories(name),topics,revision,created_at,updated_at,trashed_at,cover_image_id,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
+const columns = 'id,title,category_id,categories(name),topics,revision,created_at,updated_at,trashed_at,is_planned,cover_image_id,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
 const linePage = 20; // 리스트로 볼 때 한 쪽에 놓는 줄 수
 const layoutKey = 'data-notes-posts-layout'; // 이 기기에서 마지막으로 고른 보기: cards / list
@@ -46,10 +47,11 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
-  const views = chips([{value:'active', label:'글'}, {value:'groups', label:'묶음'}, {value:'kept', label:'코멘트'}, {value:'trash', label:'휴지통'}],
+  const views = chips([{value:'active', label:'글'}, {value:'planned', label:'예약글'}, {value:'groups', label:'묶음'}, {value:'kept', label:'코멘트'}, {value:'trash', label:'휴지통'}],
     {label:'글 상태', tabs:true, onChange:switchTo});
   const tabs = views.element;
   const activeTab = tabs.querySelector('[data-value="active"]');
+  const plannedTab = tabs.querySelector('[data-value="planned"]');
   const groupTab = tabs.querySelector('[data-value="groups"]');
   const trashTab = tabs.querySelector('[data-value="trash"]');
   const keptTab = tabs.querySelector('[data-value="kept"]');
@@ -99,7 +101,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   const clearPicks = () => { show = category = topic = writer = ''; };
   const picks = filter({onReset:() => { clearPicks(); reset(); }});
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
-  const keptCount = keptSummary(); // 묶음과 코멘트에는 검색이 없어 그 자리에 건수를 둔다
+  const keptCount = keptSummary(); // 예약글, 묶음, 코멘트에는 검색이 없어 그 자리에 건수를 둔다
   const filters = controls(search, keptCount, picks.element, sort.element);
   // 카드 첫 줄: 검색·필터·정렬·새 글·새로고침. 보기 탭은 그 아래.
   filters.classList.add('ui-card-top');
@@ -125,8 +127,19 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     count();
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
 
-  const groups = mountPostGroups(client, {notice, canManage:rights.manage, drafts:() => items, categories, showImages, onOpen:id => readDraft(id), shapes, onChange:() => render()});
-  const count = () => { keptCount.textContent = view === 'groups' ? groups.total + '개' : view === 'kept' && kept.total !== null ? kept.total + '개' : ''; };
+  const groups = mountPostGroups(client, {notice, canManage:rights.manage, drafts:() => items.filter(item => !item.is_planned), categories, showImages, onOpen:id => readDraft(id), shapes, onChange:() => render()});
+  const plans = () => items.filter(item => item.is_planned && !item.trashed_at);
+  const planned = mountPlannedPosts({rights, notice, add:addPlan, read:readPlan, trash:row => void setTrashed(row, true),
+    save:async (row, fields) => Boolean(await update(row, fields, '저장했어요.')),
+    async write(row, fields, close) {
+      const saved = await update(row, {...fields, is_planned:false}, '');
+      if (!saved || disposed) return Boolean(saved);
+      close();
+      switchTo('active');
+      void open(saved);
+      return true;
+    }});
+  const count = () => { keptCount.textContent = view === 'planned' ? (loaded ? plans().length + '개' : '') : view === 'groups' ? groups.total + '개' : view === 'kept' && kept.total !== null ? kept.total + '개' : ''; };
 
   const categoryPick = categories.categoryPick();
   const topicsInput = el('input',null,'control');
@@ -160,7 +173,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       all && item('휴지통으로', 'trash', () => void setTrashed(row, true))].filter(Boolean));
     menu.open();
   }
-  root.append(filters,toolbar,list,groups.element,kept.element,box.element,menu.element,...groups.popups);
+  root.append(filters,toolbar,list,planned.element,groups.element,kept.element,box.element,menu.element,planned.popup,...groups.popups);
 
   function editMeta(row) {
     if (mutation) return;
@@ -192,13 +205,37 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   async function setTrashed(row, trashed) {
     const saved = await update(row, {trashed_at:trashed ? new Date().toISOString() : null}, trashed ? '' : '되살렸어요.');
     if (!saved || disposed) return;
-    (trash ? trashTab : activeTab).focus();
+    (trash ? trashTab : view === 'planned' ? plannedTab : activeTab).focus();
     if (!trashed) return;
     endUndo();
     notice.undo('휴지통으로 옮겼어요.', () => { endUndo(); void setTrashed(saved, false); });
     undoTimer = setTimeout(endUndo, 5000);
   }
 
+  // 예약글 하나를 더한다. 답을 못 받고 다시 눌러도 하나만 생기게 번호를 먼저 정한다.
+  let making = null;
+  async function addPlan(title) {
+    if (making?.title !== title) making = {id:crypto.randomUUID(), title};
+    notice.busy('저장 중…');
+    const drafts = client.schema('blog').from('drafts');
+    let {data, error} = await drafts.insert({...making, is_planned:true}).select(columns).single();
+    if (error?.code === '23505') ({data, error} = await client.schema('blog').from('drafts').select(columns).eq('id', making.id).single());
+    if (disposed) return false;
+    if (error) { notice.bad('저장하지 못했어요. 다시 눌러 주세요.'); return false; }
+    making = null;
+    items = [...items.filter(({id}) => id !== data.id), withSummary(data)];
+    notice.clear();
+    render();
+    return true;
+  }
+  async function readPlan(row) {
+    notice.busy('불러오는 중…');
+    const {data, error} = await client.schema('blog').from('drafts').select('title,body,revision').eq('author_id', owner).eq('id', row.id).is('trashed_at', null).maybeSingle();
+    if (disposed) return null;
+    if (error || !data) { notice.bad('예약글을 열지 못했어요. 새로고침을 눌러 주세요.'); return null; }
+    notice.clear();
+    return data;
+  }
   // 저장한 뒤의 글을 돌려준다. 못 했으면 null.
   async function update(row, fields, success) {
     if (mutation || disposed) return null;
@@ -350,21 +387,24 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   }
 
   function render() {
-    const activeCount = items.filter(item => !item.trashed_at).length;
+    const activeCount = items.filter(item => !item.trashed_at && !item.is_planned).length, trashCount = items.filter(item => item.trashed_at).length;
     activeTab.textContent = '글 ' + (loaded ? activeCount : '');
+    plannedTab.textContent = '예약글 ' + (loaded ? plans().length : '');
     const oldGroups = groups.trashed();
-    trashTab.textContent = '휴지통 ' + (loaded ? items.length-activeCount+oldGroups.length : '');
+    trashTab.textContent = '휴지통 ' + (loaded ? trashCount+oldGroups.length : '');
     groupTab.textContent = '묶음 ' + (loaded ? groups.total : '');
     views.set(view);
-    list.hidden = view === 'kept' || view === 'groups';
+    list.hidden = view === 'kept' || view === 'groups' || view === 'planned';
     keptCount.hidden = !list.hidden;
     kept.element.hidden = view !== 'kept';
     groups.element.hidden = view !== 'groups';
+    planned.element.hidden = view !== 'planned';
+    planned.render(plans(), loaded);
     addGroup.hidden = !rights.manage || view !== 'groups';
-    addPost.hidden = !rights.create || view === 'groups';
+    addPost.hidden = !rights.create || view === 'groups' || view === 'planned';
     count();
     search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
-    const group = items.filter(item => Boolean(item.trashed_at) === trash);
+    const group = items.filter(item => Boolean(item.trashed_at) === trash && (trash || !item.is_planned));
     const used = new Set(group.map(item => item.category)), names = categories.list.map(({name}) => name).filter(name => used.has(name)), topics = unique(group.flatMap(item=>item.topics ?? [])), writers = unique(group.map(item => item.writers?.name));
     // 고치거나 옮겨서 없어진 카테고리·태그를 고른 채로 두지 않는다
     if (loaded && !used.has(category)) category = '';
@@ -498,5 +538,5 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   }
   return {element:root, refresh, setPublic, edit:(id, control) => open({id}, control),
     stopOpening() { opening++; loadNotice.clear(); },
-    leave() { opening++; endUndo(); picking.requestClose(); menu.close(); box.close(); groups.leave(); }, dispose() {disposed = true; clearTimeout(findTimer); opening++; endUndo(); controller?.abort(); menu.close(); box.close(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
+    leave() { opening++; endUndo(); picking.requestClose(); menu.close(); box.close(); planned.leave(); groups.leave(); }, dispose() {disposed = true; clearTimeout(findTimer); opening++; endUndo(); controller?.abort(); menu.close(); box.close(); planned.leave(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
 }
