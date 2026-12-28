@@ -34,7 +34,10 @@
 .draft-menu > .button { justify-content:flex-start; gap:.7rem; min-height:48px; padding-inline:.6rem; margin-inline:-.6rem; background:transparent; font-weight:500; }
 @media (hover:hover) { .draft-menu > .button:hover { background:var(--field); } }
 .draft-meta-context { color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
-.draft-back { margin-bottom:.75rem; }
+/* 쓰는 칸 위 한 줄: [목록으로] 저장 상태 [다시 저장] */
+.edit-bar { display:flex; align-items:center; gap:.6rem; min-height:44px; margin-bottom:.75rem; }
+.edit-bar[hidden], .edit-bar > [hidden] { display:none; }
+.edit-state { flex:1; min-width:0; color:var(--quiet); font-size:var(--type-small); text-align:end; }
 .reader-top { display:flex; gap:.5rem; margin-bottom:.75rem; }
 .reader-top > :first-child { margin-inline-end:auto; }
 /* 작업공간 글 관리: 쓰는 칸은 ui-card라 위 여백·미리보기 제목만 맞춘다 */
