@@ -114,29 +114,35 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     say('저장 중…');
     saver.changed();
   };
+  // 글을 연 자리마다 처음 연 때를 적는다(대시보드의 수신함에서 빠진다). 못 적으면 다음에 열 때 적힌다.
+  function enter(mode, id) {
+    if (!steps.enter(mode, id)) return false;
+    client.schema('blog').from('inbox_views').upsert({kind:'post', item_id:id}, {onConflict:'kind,item_id', ignoreDuplicates:true}).then(() => {}, () => {});
+    return true;
+  }
   element('fresh').onclick = async () => {
     if (await canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category: '', body: '', revision: 0 });
   };
   if (view === 'editor') {
     element('draft-list-title').hidden = true;
     element('list').hidden = true;
-    picker = mountPublicPicker(client, owner, {notice, showImages:images.show, onSaved:(id, publication) => {
-      reader.setPublic(id, publication);
-      manager.setPublic(id, publication);
-    }, onGone:async id => {
+    picker = mountPublicPicker(client, owner, {notice, showImages:images.show, onSaved:posts => {
+      for (const {id, publication} of posts) reader.setPublic(id, publication);
+      manager.setPublic(posts);
+    }, onGone:async ids => {
       if (reader.element.hidden) await manager.refresh();
-      else if (!reader.dirty()) await reader.open(id); // 쓰던 코멘트가 있으면 화면을 그대로 둔다
-      notice.bad('다른 곳에서 글이 바뀌었어요. 다시 골라 주세요.');
+      else if (!reader.dirty()) await reader.open(ids[0]); // 쓰던 코멘트가 있으면 화면을 그대로 둔다
+      notice.bad(`다른 곳에서 글${ids.length > 1 ? ' ' + ids.length + '편' : ''}이 바뀌었어요. 다시 골라 주세요.`);
     }});
     manager = mountDraftManager(client, owner, row => {
-      if (!steps.enter('edit', row.id)) return false;
+      if (!enter('edit', row.id)) return false;
       manager.element.hidden = true;
       if (head) head.actions.hidden = true;
       showDraft(row);
       return true;
     }, head, (draftId, commentId) => reader.open(draftId, commentId), images.show, picker.open);
     reader = mountReader(client, owner, {onShow:id => {
-      if (!steps.enter('read', id)) return false;
+      if (!enter('read', id)) return false;
       manager.element.hidden = true;
       return true;
     }, onBack:() => steps.exit(), onEdit:manager.edit, onPublic:picker.open});

@@ -2,6 +2,7 @@
 // 새 카드는 그 기능 폴더의 index.js에 widgets를 적으면 된다. 화면이 따로 없는 카드는 아래 dashboardWidgets에 둔다.
 import { mountDashboardLayout } from './dashboard-layout.js';
 import { createLocationCard } from './location-card.js';
+import { createInbox } from './inbox-card.js';
 import { createQuota } from './quota.js';
 import { page } from '../../design/ui.js';
 
@@ -19,7 +20,7 @@ export function dashboardWidgets(ctx) {
   return {
     widgets:[
       {key:'quota', order:10, name:'Claude 사용량', element:quota.element, tile:true},
-      {key:'location', order:40, name:'한 달 흔적', element:location.element, tile:true},
+      {key:'location', order:40, name:'발자취', element:location.element, tile:true},
     ],
     dispose() { quota.dispose(); location.dispose(); },
   };
@@ -28,8 +29,10 @@ export function dashboardWidgets(ctx) {
 export async function mountDashboard(ctx) {
   const providers = [];
   const request = new AbortController();
+  const inbox = createInbox(ctx);
   const dispose = () => {
     request.abort();
+    inbox.dispose();
     for (const provider of providers) provider.dispose?.();
   };
   try {
@@ -45,6 +48,9 @@ export async function mountDashboard(ctx) {
     .map(widget => [widget.key, {name:widget.name, element:widget.tile ? tile(widget.element) : widget.element, wide:widget.wide}]);
   // 공통 화면 틀: 다른 화면과 같은 폭(메뉴 줄과 같은 폭)
   const element = page({className:'dashboard-view'});
-  element.append(mountDashboardLayout({client:ctx.client, owner:ctx.owner, trackerUrl:ctx.hrefOf('tracker'), signal:request.signal, widgets}));
-  return {element, dispose};
+  // 맨 위 카드가 나중에 끼어들며 다른 카드를 밀지 않게 먼저 읽는다. 늦으면 기다리지 않는다.
+  await Promise.race([inbox.load(), new Promise(resolve => setTimeout(resolve, 1000))]);
+  element.append(inbox.element, mountDashboardLayout({client:ctx.client, owner:ctx.owner, trackerUrl:ctx.hrefOf('tracker'), signal:request.signal, widgets}));
+  // 글을 읽고 돌아오면 그 글이 빠진다
+  return {element, show:() => void inbox.load(), dispose};
 }

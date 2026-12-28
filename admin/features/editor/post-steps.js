@@ -37,6 +37,7 @@ export function postSteps(panel, {open, showList, unsaved, leave}) {
     if (here()) closeStep(address(null));
   }
   async function openHere() {
+    if (opening && same(opening, here())) return;
     const want = opening = here();
     const opened = await open(want);
     if (opening !== want) return;
@@ -68,7 +69,15 @@ export function postSteps(panel, {open, showList, unsaved, leave}) {
     // 주소가 글이면 그 글부터 연다(새로고침)
     start() { if (!here()) return false; void openHere(); return true; },
     // 메뉴로 다시 오면 보던 글이 그대로 있고, 뒤로 가면 목록이다.
-    show() { if (shown && !same(here(), shown)) openStep(address(shown)); },
+    // 다른 화면이 글 하나를 골라 보냈으면(대시보드) 그 글을 연다. 쓰던 것이 있으면 쓰던 글이 먼저다.
+    show() {
+      const now = here();
+      if (same(now, shown)) return;
+      if (now && !(shown && unsaved())) {
+        if (shown) back();
+        void openHere();
+      } else if (shown) openStep(address(shown));
+    },
     dispose() { window.removeEventListener('popstate', follow, {capture:true}); },
   };
 }

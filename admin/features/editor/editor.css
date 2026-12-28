@@ -1,4 +1,12 @@
-.draft-manager-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem; }
+.draft-manager-toolbar { display:flex; align-items:center; gap:.6rem; margin-bottom:.6rem; border-bottom:1px solid var(--line); }
+.draft-manager-toolbar > .ui-tabs { flex:1 1 0; min-width:0; margin:0; border:0; }
+/* 고르는 동안 탭 줄이 [취소] 몇 편 [모두] [공개]로 바뀌고, 내려가도 헤더 아래에 남는다. */
+.draft-manager-toolbar[data-picking] { position:sticky; top:var(--header-offset, 5rem); z-index:3; background:var(--panel); }
+.draft-pick-bar { flex:1 1 0; min-width:0; display:flex; align-items:center; gap:.9rem; min-height:44px; }
+.draft-pick-count { flex:1 1 0; min-width:0; margin:0; font-weight:650; font-variant-numeric:tabular-nums; }
+.draft-manager-toolbar .ui-text { flex:none; font-weight:650; }
+.draft-pick-bar > .ui-text[aria-pressed="true"] { color:var(--ink); }
+:is(.draft-pick-bar, .draft-manager-toolbar .ui-text, .draft-more, .draft-tick)[hidden] { display:none; }
 .draft-count { font-size:var(--type-small); color:var(--quiet); }
 .draft-count { margin:.25rem 0; }
 .draft-count:empty { display:none; }
@@ -16,6 +24,11 @@
 .draft-cards { list-style:none; margin:.6rem 0 0; padding:0; }
 .draft-card { position:relative; min-width:0; }
 .draft-card-wide { grid-column:span 2; }
+/* 고르기: ⋯ 자리에 동그란 체크. 고른 카드는 둘레가 또렷하다. */
+.draft-tick { position:absolute; z-index:1; top:8px; right:8px; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--bg); color:transparent; opacity:.8; pointer-events:none; }
+.draft-tick > .ui-icon { width:17px; height:17px; stroke-width:3; }
+[data-picked] > .draft-tick { background:var(--ink); color:var(--bg); opacity:1; }
+[data-picked] > .glass-card { outline:3px solid var(--ink); outline-offset:2px; }
 .draft-more { position:absolute; z-index:1; top:0; right:0; }
 .draft-more::before { content:""; position:absolute; top:8px; right:8px; width:28px; height:28px; z-index:-1; border-radius:50%; }
 .draft-more > .ui-icon { position:absolute; top:13px; right:13px; width:18px; height:18px; stroke-width:3; }
@@ -93,3 +106,7 @@ a.draft-row-public:hover { text-decoration:underline; text-underline-offset:3px;
 .public-choice:has(input:focus-visible) { outline:2px solid var(--focus); outline-offset:3px; }
 /* 홈에 보일 카드. 모양은 design/glass.css */
 .public-card { width:11rem; height:11rem; justify-self:center; }
+:is(.public-card, .public-titles)[hidden] { display:none; }
+.public-titles { max-height:9.5rem; margin:0; padding:0; overflow-y:auto; list-style:none; font-size:var(--type-small); }
+.public-titles > li { padding:.35rem 0; border-top:1px solid var(--line); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.public-titles > li:first-child { border-top:0; }
