@@ -1,6 +1,6 @@
 // 계정 관리의 셈. 화면 없이 Node 테스트로 확인한다. 표에는 영어로 적힌 값을 화면의 말로 바꾼다.
 const kinds = {person:'사람', agent:'에이전트'};
-const levels = {read:'보기', write:'쓰기', manage:'관리'};
+export const levels = {read:'보기', write:'쓰기', manage:'관리'};
 export const kindName = kind => kinds[kind] ?? '';
 // 권한 줄들을 메뉴 순서대로 [메뉴 이름, 누구 자료, 권한]
 export function accessRows(access, features) {

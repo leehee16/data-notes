@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { askBlock } from '../admin/features/editor/comment-logic.js';
+import { guideFile } from '../scripts/mcp-guide.mjs';
+import { createPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../_supabase/functions/mcp/posts.ts';
+
+// 부른 순서를 적고, 준비한 답을 차례로 돌려주는 DB
+function fakeDb(...answers) {
+  const calls = [];
+  const chain = () => new Proxy({}, {get:(_, name) => name === 'then'
+    ? (done, fail) => Promise.resolve(answers.shift()).then(done, fail)
+    : (...args) => { calls.push([name, ...args]); return chain(); }});
+  return {db:chain(), calls, has:(...call) => calls.some(made => JSON.stringify(made) === JSON.stringify(call))};
+}
+const row = {id:'p1', title:'제목', category:'통계', topics:['표본'], writer:'claude', revision:2, created_at:'2026-12-28T15:30:00Z', updated_at:'2026-12-28T15:30:00Z', publications:null};
+
+test('같은 key는 SQL로 쓴 글과 같은 번호다', async () => {
+  assert.equal(await postId('claude', 'post-2026-12-28-apps-input'), '1130ab3c-b71c-5a9b-9942-9f5d1eb6588f');
+});
+test('때는 한국 시간으로 주고받는다', () => {
+  assert.equal(korean('2026-12-28T15:30:00.123+00:00'), '2026-12-29T00:30:00+09:00');
+  assert.equal(moment('2026-12-28'), '2026-12-27T15:00:00.000Z');
+  assert.equal(moment('2026-12-28T09:00:00'), '2026-12-28T00:00:00.000Z');
+  assert.equal(moment('2026-12-28T09:00:00Z'), '2026-12-28T09:00:00.000Z');
+  assert.throws(() => moment('어제'), Refusal);
+});
+test('찾는 낱말의 특별한 글자는 글자 그대로 찾는다', () => {
+  assert.equal(like('100%'), '"%100\\\\%%"');
+  assert.equal(like('a"b,c)'), '"%a\\"b,c)%"');
+});
+test('질문 칸은 화면과 같은 규칙으로 읽는다', () => {
+  for (const text of ['```ask 표본\n어느 쪽을 믿으시겠어요?\n```', '```ask 표본\n첫 줄\n둘째 줄', '```sql\nselect 1\n```', '```ask\n이름 없음\n```', '보통 문단']) {
+    assert.equal(question(text), askBlock(text)?.question ?? null);
+  }
+});
+test('글 쓰는 법은 문서와 같다', async () => {
+  assert.equal(await readFile(new URL('../_supabase/functions/mcp/guide.ts', import.meta.url), 'utf8'), await guideFile(), 'node scripts/mcp-guide.mjs를 돌리고 함수 mcp를 다시 올린다');
+});
+test('목록은 휴지통을 빼고, 낱말이 모두 든 글만 찾는다', async () => {
+  const {db, calls, has} = fakeDb({data:'claude'}, {data:[row, {...row, publications:{comments_public:true, revision:1, published_at:'2026-12-28T16:00:00Z'}}], count:2});
+  const {total, posts} = await listPosts(db, {query:'표본 크기', limit:20});
+  assert.equal(total, 2);
+  assert.deepEqual(posts.map(post => [post.state, post.published_revision]), [['private', undefined], ['post_and_comments', 1]]);
+  assert.ok(has('is', 'trashed_at', null));
+  assert.equal(calls.filter(([name]) => name === 'or').length, 2);
+});
+test('코멘트와 답을 가른다', async () => {
+  const place = {position:3, draft_id:'p1', drafts:{title:'제목'}}, at = {created_at:'2026-12-28T08:30:00Z', writer:'hojin', content:'이거는 다른게 좋을듯'};
+  const {db} = fakeDb({data:'claude'}, {count:2, data:[{...at, quote:'문구', draft_paragraphs:{...place, content:'문단'}}, {...at, quote:null, draft_paragraphs:{...place, position:null, content:'```ask 표본\n어느 쪽?\n```'}}]});
+  const {comments} = await listComments(db, {limit:50});
+  assert.deepEqual(comments[0], {post_id:'p1', post_title:'제목', writer:'hojin', created_at:'2026-12-28T17:30:00+09:00', in_post:true, kind:'comment', paragraph:'문단', quote:'문구', content:at.content});
+  assert.deepEqual([comments[1].kind, comments[1].question, comments[1].in_post], ['answer', '어느 쪽?', false]);
+});
+test('같은 key로 다시 부르면 이미 있는 글을 알려 준다', async () => {
+  const again = fakeDb({data:'claude'}, {error:{code:'23505'}}, {data:{...row, trashed_at:null}});
+  assert.equal((await createPost(again.db, {key:'sample-size', title:'제목', body:'본문', category:'통계', tags:[]})).created, false);
+  const trashed = fakeDb({data:'claude'}, {error:{code:'23505'}}, {data:{...row, trashed_at:'2026-12-28T00:00:00Z'}});
+  await assert.rejects(createPost(trashed.db, {key:'sample-size', title:'제목', body:'본문', category:'통계', tags:[]}), /휴지통/);
+  const reader = fakeDb({data:'claude'}, {error:{code:'42501'}});
+  await assert.rejects(createPost(reader.db, {key:'sample-size', title:'제목', body:'본문', category:'통계', tags:[]}), /권한/);
+});
+test('고칠 때는 적은 칸만 보내고, 읽은 뒤에 바뀐 글은 덮어쓰지 않는다', async () => {
+  const {db, has} = fakeDb({data:'claude'}, {data:{...row, revision:3}});
+  assert.equal((await updatePost(db, {id:'p1', revision:2, tags:['표본', '추정']})).revision, 3);
+  assert.ok(has('update', {topics:['표본', '추정']}) && has('eq', 'revision', 2) && has('eq', 'writer', 'claude'));
+  const refused = (now, why) => assert.rejects(updatePost(fakeDb({data:'claude'}, {data:null}, {data:now}).db, {id:'p1', revision:2, title:'새 제목'}), why);
+  await refused({writer:'claude', revision:5, trashed_at:null}, /revision 5/);
+  await refused({writer:'hojin', revision:2, trashed_at:null}, /쓴 계정\(hojin\)/);
+  await refused(null, /없어요/);
+  await assert.rejects(updatePost(fakeDb().db, {id:'p1', revision:2}), /하나는/);
+});
+test('작업공간에 없는 계정은 아무것도 읽지 못한다', async () => {
+  await assert.rejects(listPosts(fakeDb({data:null}).db, {limit:20}), /쓸 수 없어요/);
+});
