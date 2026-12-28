@@ -114,10 +114,10 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     say('저장 중…');
     saver.changed();
   };
-  // 글을 연 자리마다 처음 연 때를 적는다(대시보드의 '새로 온 것'에서 빠진다). 못 적으면 다음에 열 때 적힌다.
+  // 글을 연 자리마다 처음 연 때를 적는다(대시보드의 수신함에서 빠진다). 못 적으면 다음에 열 때 적힌다.
   function enter(mode, id) {
     if (!steps.enter(mode, id)) return false;
-    client.schema('blog').from('draft_views').upsert({draft_id:id}, {onConflict:'draft_id', ignoreDuplicates:true}).then(() => {}, () => {});
+    client.schema('blog').from('inbox_views').upsert({kind:'post', item_id:id}, {onConflict:'kind,item_id', ignoreDuplicates:true}).then(() => {}, () => {});
     return true;
   }
   element('fresh').onclick = async () => {
