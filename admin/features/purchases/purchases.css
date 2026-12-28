@@ -75,6 +75,9 @@
 .buy-change b { color:var(--ink); font-weight:500; }
 .buy-entry[data-off] > div { color:var(--quiet); }
 .buy-entry small { display:block; word-break:keep-all; color:var(--quiet); font-size:var(--type-small); }
+.buy-alias { margin-top:.6rem; font-weight:600; }
+.buy-alias::placeholder { font-weight:400; }
+.buy-entry > div > .buy-alias + small { padding:.3rem 0 .6rem; }
 .buy-other { justify-self:start; }
 .buy-step { display:grid; grid-template-columns:44px 3.5rem 44px; align-items:center; text-align:center; }
 .buy-step > .button { padding:0; }
