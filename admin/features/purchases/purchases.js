@@ -468,10 +468,13 @@ export function mountPurchases({client, label}) {
     }));
     return [node, press('관리', 'buy-link buy-other', 'manage', () => manager.open('product'))];
   }
-  // 직접 쓴 이름에는 표시가 붙는다. 없으면 규칙이 만든 이름
+  // 이름을 누르면 고친다. 직접 쓴 이름에는 표시가 붙고, 없으면 규칙이 만든 이름
   const nameFact = line => {
-    const node = fact('프로덕트명', press('바꾸기', 'buy-link', 'rename', () => open({view:'name', line:line.id, typed:line.product.name})));
-    if (line.product.name_by === 'input') node.firstChild.append(el('span', '직접 입력', 'buy-by'));
+    const {product} = line, node = el('div', null, 'buy-title-fact'), label = el('span', '프로덕트명');
+    const name = press(product.name, 'buy-link', 'rename', () => open({view:'name', line:line.id, typed:product.name}));
+    name.setAttribute('aria-label', product.name + ' 이름 바꾸기');
+    if (product.name_by === 'input') label.append(el('span', '직접 입력', 'buy-by'));
+    node.append(label, name);
     return node;
   };
   // 목록 위의 칸 이름: 왼쪽은 그 탭의 이름이 무엇인지, 오른쪽은 스위치

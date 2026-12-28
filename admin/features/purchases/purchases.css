@@ -79,6 +79,9 @@
 .buy-alias::placeholder { font-weight:400; }
 .buy-entry > div > .buy-alias + small { padding:.3rem 0 .6rem; }
 .buy-other { justify-self:start; }
+.buy-title-fact { display:grid; justify-items:start; padding-top:.3rem; }
+.buy-title-fact > span { color:var(--quiet); font-size:var(--type-small); }
+.buy-title-fact > .buy-link { padding:.35rem 0; color:var(--ink); font-size:1.1rem; font-weight:650; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
 /* 주문 탭: 굵은 줄 하나가 주문 하나. 이 프로덕트의 줄만 진하고, 같이 산 것은 흐린 링크 */
 .buy-panel:has(> .buy-whole) { gap:1.6rem; }
 .buy-whole-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.75rem; padding:.3rem 0 .5rem; border-bottom:2px solid var(--ink); }
