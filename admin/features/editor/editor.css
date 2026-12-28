@@ -16,10 +16,12 @@
 .draft-cards { list-style:none; margin:.6rem 0 0; padding:0; }
 .draft-card { position:relative; min-width:0; }
 .draft-card-wide { grid-column:span 2; }
-.draft-more { position:absolute; z-index:1; top:0; right:0; color:var(--ink); }
-.draft-more::before { content:""; position:absolute; inset:7px; z-index:-1; border-radius:50%; background:color-mix(in srgb, var(--bg) 78%, transparent); }
-.draft-more > .ui-icon { width:18px; height:18px; stroke-width:3; }
-.draft-card-state { position:absolute; z-index:1; top:7px; left:7px; margin:0; padding:.2rem .6rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); color:var(--quiet); font-size:var(--type-label); line-height:1.45; }
+.draft-more { position:absolute; z-index:1; top:0; right:0; }
+.draft-more::before { content:""; position:absolute; top:8px; right:8px; width:28px; height:28px; z-index:-1; border-radius:50%; }
+.draft-more > .ui-icon { position:absolute; top:13px; right:13px; width:18px; height:18px; stroke-width:3; }
+/* 공개 상태는 주제 유리 바로 아래. 주제가 없으면 그 자리에 놓인다. */
+.draft-card-state { position:absolute; z-index:1; top:8px; left:8px; margin:0; padding:.2rem .6rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); color:var(--quiet); font-size:var(--type-label); line-height:1.45; }
+.glass-card:has(> .glass-tag) ~ .draft-card-state { top:calc(12px + 1.55rem); }
 .draft-row-title:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
 .draft-row-labels { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-top:.25rem; }
 /* 주제·태그 칩은 공통 ui-chip. 여기서는 작게(손가락 화면도), 누르는 자리만 위아래로 조금 넓게 */

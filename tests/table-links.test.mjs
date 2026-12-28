@@ -28,12 +28,12 @@ const split = text => { // 괄호 밖의 쉼표로 나눈다
 function readLinks(sql) {
   const links = [], keys = new Map();
   const add = (table, column, line) => {
-    const to = /\breferences\s+(?:public\.)?(\w+)\s*(?:\(|\s|$|,)/i.exec(line);
+    const to = /\breferences\s+(?:(?:public|blog)\.)?(\w+)\s*(?:\(|\s|$|,)/i.exec(line);
     if (to && !/\breferences\s+auth\./i.test(line)) links.push({table, column, to:to[1], name:`${table}_${column}_fkey`});
     if (/\bprimary key\b/i.test(line)) keys.set(table, [column]);
   };
   const plain = sql.replace(/--.*$/gm, '');
-  for (const made of plain.matchAll(/create table (?:if not exists )?(?:public\.)?(\w+)\s*(?=\()/gi)) {
+  for (const made of plain.matchAll(/create table (?:if not exists )?(?:(?:public|blog)\.)?(\w+)\s*(?=\()/gi)) {
     for (const line of split(inside(plain, made.index + made[0].length))) {
       const whole = /^primary key\s*\(([^)]*)\)/i.exec(line);
       if (whole) keys.set(made[1], whole[1].split(',').map(name => name.trim()));
@@ -109,4 +109,5 @@ test('연결 표가 생기면 이름을 안 적은 요청을 잡아낸다', () =
   const found = check(schema, 'drafts', 'id,writers(name)', '예');
   assert.equal(found.length, 1);
   assert.match(found[0], /blog_drafts_writer_fkey, post_group_decisions/);
+  assert.ok(schema.links.some(link => link.table === 'post_group_categories' && link.to === 'post_groups'), 'blog 스키마에 바로 만든 표도 읽는다');
 });

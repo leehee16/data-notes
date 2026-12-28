@@ -119,14 +119,14 @@ update blog.drafts set cover_image_id = '이미지 번호' where id = '글 번�
 ```
 
 - 정사각형 SVG(`viewBox="0 0 100 100"`)로 그린다. 첫 도형은 바탕색을 채운 네모고, 바탕은 검은 글자가 잘 읽히는 밝은 색이다. 글마다 바탕색을 다르게 한다.
-- 위쪽 절반은 바탕색만 두고, 아래쪽 절반에 글의 핵심을 도형 몇 개로 그린다. 카드에서는 그 절반이 위에 보이고 유리에 제목, 짧은 요약, 쓴 사람, 날짜가 놓인다. 글자는 넣지 않는다.
+- 위쪽 절반은 바탕색만 두고, 아래쪽 절반에 글의 핵심을 도형 몇 개로 그린다. 카드에서는 그 절반이 위에 보이고 유리에 제목, 짧은 요약, 쓴 사람, 날짜가 놓인다. 왼쪽 위 작은 유리에는 글의 `category`가 보인다. 글자는 넣지 않는다.
 - 요약은 따로 쓰지 않는다. 요점(`key`)의 첫 줄, 없으면 첫 문단에서 뽑는다. 첫 줄만 읽어도 무슨 글인지 알게 쓴다.
 - 표지를 바꾸면 호진이 다시 공개할 때 방문자에게 나간다.
 - 저장소의 `_posts` 글은 앞머리에 `cover: /covers/이름.svg`를 적고 파일을 `public/covers/`에 둔다.
 
 ## 글묶음
 
-묶음은 한 종류이고 한 글이 여러 묶음에 들 수 있다. 묶음은 `blog.post_groups`에 한 줄씩 있고, 글을 넣고 빼는 것은 `blog.post_group_decisions`에 정한 사람마다 한 줄로 적는다.
+묶음은 한 종류이고 한 글이 여러 묶음에 들 수 있다. 묶음은 `blog.post_groups`에 한 줄씩 있고, 글을 넣고 빼는 것은 `blog.post_group_decisions`에 정한 사람마다 한 줄로 적는다. 묶음이 저절로 받는 주제는 `blog.post_group_categories`에 한 줄씩 있고, 글의 `category`가 그 주제와 글자까지 같으면 묶음에 든다.
 
 ```sql
 insert into blog.post_groups (type, name, name_writer, writer) values ('series', '묶음 이름', 'claude', 'claude') returning id;  -- type은 이제 쓰지 않는 칸이라 늘 series
@@ -136,7 +136,8 @@ select * from blog.post_group_posts;  -- 지금 묶음에 든 글
 ```
 
 - `writer`와 `name_writer`에는 꼭 제 key를 적는다. 비우면 호진이 정한 것으로 남는다.
-- 호진이 정한 줄이 늘 앞선다. `name_writer`가 `hojin`인 이름은 바꾸지 않고, `trashed_at`이 있는 묶음은 되살리거나 같은 것으로 새로 만들지 않는다.
+- 묶음이 저절로 받는 주제는 호진이 화면에서 고른다. 새 글은 `category`만 맞게 쓰면 되고, 주제로 드는 글을 `post_group_decisions`에 또 적지 않는다.
+- 호진이 정한 줄이 늘 앞서고, 그다음이 에이전트가 정한 줄, 그다음이 주제다. `name_writer`가 `hojin`인 이름은 바꾸지 않고, `trashed_at`이 있는 묶음은 되살리거나 같은 것으로 새로 만들지 않는다.
 - 홈에서는 공개한 글이 두 편 이상 든 묶음만 카드가 된다. 카드에는 새 글 네 편의 그림이 이어지고, 든 글은 먼저 쓴 글부터 놓인다.
 
 ## 말할 때 채우기
