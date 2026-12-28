@@ -5,6 +5,8 @@ const strokes = [
   ['upper', 'M145.1,522.04c1,.64,1.58,2.71,2.1,3.77.13.26.74,1.43.89,1.54.31.22,1.03-.02,1.46,0,1.52.05,3.79.76,4.2,2.41.58,2.3-1.06,3.78-3.32,3.32-3.26-.67-4.97-1.34-8.46-1.06-1.36.11-3.38.73-4.46-.49-2.09-2.37,1.37-4.98,3.73-4.56-.46-1.27-.15-2.96.59-4.19.02-.03.38-.52.41-.54.46-.44,1.19-.59,1.38-.59.4,0,1.13.19,1.47.4Z'],
   ['eye', 'M147.33,533.21c2.72,1.17,4.42,4.75,3.31,7.65-1.89,4.92-10.62,2.93-11.2-2.15-.31-2.72.77-5.07,3.55-5.79,1.68-.43,2.74-.4,4.34.29Z']
 ];
+// 로고 획만. 배지(badges.js)와 파비콘이 쓴다. 자리는 viewBox 106 520 49 38 안.
+export const brandStrokes = strokes.map(([, d]) => `<path d="${d}"/>`).join('');
 const paths = strokes.map(([part, d]) => {
   const path = `<path data-part="${part}" d="${d}"/>`;
   return part === 'eye' ? `<g class="brand-eye-position">${path}</g>` : path;
@@ -21,12 +23,11 @@ export function brandSymbol({size = 32, motion = 'static', trackPointer = false,
 }
 
 export function brandFavicon() {
-  const drawing = strokes.map(([, d]) => `<path d="${d}"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="104 513 53 53" width="32" height="32">
     <style>
       path { fill: #10100f; }
       @media (prefers-color-scheme: dark) { path { fill: #fff; } }
     </style>
-    ${drawing}
+    ${brandStrokes}
   </svg>`;
 }

@@ -44,7 +44,6 @@
 .note-card { position:relative; isolation:isolate; box-sizing:border-box; padding:.65rem .85rem .75rem; overflow-wrap:anywhere; }
 .hand-shape.note-shape { z-index:-1; inset:0 -.2rem; width:calc(100% + .4rem); }
 .hand-shape.note-shape > path { fill:var(--panel); stroke:color-mix(in srgb, var(--quiet) 50%, var(--panel)); stroke-width:1.4px; transition:stroke .15s ease; }
-/* 이름 span의 data-agent는 에이전트가 썼다는 표시다. AI 배지가 생기면 여기에 단다. 지금은 아무것도 보이지 않는다 */
 .note-by { display:flex; flex-wrap:wrap; gap:0 .45rem; margin:0; color:var(--quiet); font-size:var(--type-label); line-height:1.5; font-variant-numeric:tabular-nums; }
 .note-by > span { color:var(--ink); font-weight:600; }
 .note-text { margin:.15rem 0 0; font-size:.95rem; line-height:1.6; white-space:pre-wrap; }
