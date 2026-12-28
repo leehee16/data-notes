@@ -50,10 +50,11 @@ function showEditor(client) {
   heading.className = 'quota-sr-only';
   heading.textContent = '새 글';
   panel.append(heading,document.querySelector('#draft-panel-template').content.cloneNode(true));
-  root.replaceChildren(back,panel);
+  root.replaceChildren(panel);
   root.hidden = false;
   access.hidden = true;
   editor = mountDraftEditor(panel,client,owner,'new',() => {});
+  panel.querySelector('.edit-bar').prepend(back);
 }
 async function start() {
   if (!url || !key?.startsWith('sb_publishable_')) {
