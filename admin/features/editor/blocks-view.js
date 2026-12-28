@@ -21,7 +21,6 @@ export const useImages = show => { showImages = show; };
 // 작업공간에서 데이터 상자의 쿼리를 실행하는 것(query-run.js의 createQueries). 공개 글은 서버가 이미 결과를 그렸다.
 let queries = null, problemOf = null;
 export const useQueries = (runner, problem) => { queries = runner; problemOf = problem; };
-const PAUSE = 700; // 쿼리를 고치다 손을 멈추고 실행할 때까지
 const missing = node => {
   const hint = document.createElement('p');
   hint.className = 'blk-hint blk-image-missing';
@@ -122,34 +121,36 @@ export function mountBlocks(root, popup) {
   }
 
   // 데이터 상자: 실행한 결과로 바꾼다. 아는 결과는 바로 넣어서 다른 글을 쓰는 동안 깜빡이지 않는다.
-  function fillData(block, place) {
-    const {title, text:sql} = block.dataset, kept = queries?.kept(root);
+  function fillData(block, place, all) {
+    const {title, text:sql} = block.dataset, kept = queries.kept(root), old = kept[place];
     const put = result => {
       if (!block.isConnected) return;
-      kept[place] = dataTable(title, result);
-      block.outerHTML = kept[place];
+      kept[place] = {sql, html:dataTable(title, result)};
+      block.outerHTML = kept[place].html;
       mountBlocks(root, popup);
     };
-    const say = html => { block.removeAttribute('data-old'); block.innerHTML = (title ? `<figcaption>${inline(title)}</figcaption>` : '') + html; };
-    const fail = error => { if (block.isConnected) say(`<p class="blk-hint blk-data-hint">${esc(problemOf(error))}</p>`); };
-    const start = () => queries.run(sql).then(put, fail);
-    if (!queries?.ready()) return;
-    if (queries.held(sql)) {
-      say(paintSql(sql) + '<div class="blk-foot"><button class="button button-small" type="button">실행</button></div>');
-      block.querySelector('button').addEventListener('click', () => { queries.allow(sql); say('<p class="blk-none">불러오는 중…</p>'); void start(); });
-      return;
-    }
-    const known = queries.known(sql);
-    if (known) { put(known); return; }
-    const wrong = queries.wrong(sql);
-    if (wrong) { fail(wrong); return; }
-    if (kept[place]) { block.innerHTML = kept[place].replace(/^<figure[^>]*>|<\/figure>\s*$/g, ''); block.toggleAttribute('data-old', true); }
-    setTimeout(() => { if (block.isConnected) void start(); }, kept.drawn ? PAUSE : 0);
+    // 앞의 결과(없으면 쿼리)와 '실행'. 다른 상자의 결과가 이 자리에 남아 있으면 쓰지 않는다.
+    const ask = (error, busy = false) => {
+      const before = old && !all.some(other => other !== block && other.dataset.text === old.sql);
+      block.innerHTML = before ? old.html.replace(/^<figure[^>]*>|<\/figure>\s*$/g, '') : (title ? `<figcaption>${inline(title)}</figcaption>` : '') + paintSql(sql);
+      block.toggleAttribute('data-old', Boolean(before));
+      if (error) block.insertAdjacentHTML('beforeend', `<p class="blk-hint blk-data-hint">${esc(problemOf(error))}</p>`);
+      block.insertAdjacentHTML('beforeend', `<div class="blk-foot"><button class="button button-small" type="button">${busy ? '실행 중…' : '실행'}</button></div>`);
+      const button = block.lastElementChild.firstElementChild;
+      button.disabled = busy;
+      button.addEventListener('click', () => { ask(null, true); wait(queries.press(sql)); });
+    };
+    const wait = answer => answer.then(put, error => { if (block.isConnected) ask(error); });
+    const known = queries.known(sql), wrong = queries.wrong(sql);
+    if (known) put(known);
+    else if (queries.running(sql)) { ask(null, true); wait(queries.press(sql)); }
+    else if (wrong) ask(wrong);
+    else if (queries.waits(sql)) ask();
+    else wait(queries.run(sql));
   }
-  const fresh = [...root.querySelectorAll('.blk[data-blk="data"]')].filter(block => !mounted.has(block));
+  const fresh = queries ? [...root.querySelectorAll('.blk[data-blk="data"]')].filter(block => !mounted.has(block)) : [];
   fresh.forEach(block => mounted.add(block));
   fresh.forEach(fillData);
-  if (queries?.ready()) queries.kept(root).drawn = true;
 
   const waiting = [...root.querySelectorAll('.blk[data-wait]')];
   if (waiting.length) loadTex().then(() => {

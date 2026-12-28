@@ -31,23 +31,25 @@ test('주인이 저장하지 않은 쿼리는 실행을 누르기 전에는 나�
   const parts = [{position:2, content:box('select 2'), saved_by:null}, {position:1, content:box('select 1'), saved_by:'me'}, {position:3, content:box('select 3'), saved_by:'claude'}, {position:null, content:box('select 4'), saved_by:'me'}];
   assert.deepEqual(queriesIn(parts).map(({n, query}) => [n, query]), [[1, 'select 1'], [2, 'select 2'], [3, 'select 3']]);
   queries.open(parts);
-  assert.deepEqual(['select 1', 'select 2', 'select\n  3', 'select 5'].map(queries.held), [false, true, true, false]);
+  assert.deepEqual(['select 1', 'select 2', 'select\n  3', 'select 5'].map(queries.waits), [false, true, true, false]);
   await queries.run('select 1');
   await assert.rejects(queries.run('select 2'), {code:'held'});
   assert.deepEqual(asked, ['select 1']);
-  queries.allow('select 2');
-  await queries.run('select 2');
+  await queries.press('select 2');
   queries.open(parts); // 글을 다시 열어도 누른 것은 그대로다
-  assert.equal(queries.held('select 2'), false);
-  assert.equal(queries.held('select 3'), true);
+  assert.equal(queries.waits('select 2'), false);
+  assert.equal(queries.waits('select 3'), true);
 });
 
-test('누가 저장했는지 모르면 모든 쿼리를 세워 둔다', () => {
-  const queries = createQueries(client('t'), 'me');
-  queries.open(null);
-  assert.equal(queries.ready(), false);
-  queries.unsure();
-  assert.equal(queries.ready() && queries.held('select 1'), true);
+test('글을 쓰는 동안에는 내 쿼리도 실행을 눌러야 나간다', async t => {
+  const asked = listen(t), queries = createQueries(client('t'), 'me');
+  queries.open([{position:1, content:box('select 1'), saved_by:'me'}]);
+  assert.equal(queries.waits('select 1'), false);
+  queries.write();
+  assert.equal(queries.waits('select 1') && queries.waits('select 2'), true);
+  assert.deepEqual(asked, []);
+  await queries.press('select 1');
+  assert.deepEqual([asked, queries.known('select 1')], [['select 1'], answer]);
 });
 
 test('같은 쿼리가 도는 중이면 한 번만 보내고, 거절은 까닭과 함께 온다', async t => {

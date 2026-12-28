@@ -89,21 +89,12 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     for (const field of ['title', 'body']) editor.elements[field].value = row[field];
     categoryPick.value = row.category_id;
     editor.elements.tags.value = (row.topics ?? []).join(', ');
-    void openQueries(row);
+    queries.write();
     preview(row.body);
     setDirty(false);
     editor.hidden = false;
     if (editor.isConnected) editor.elements.title.focus();
     void enhanceMarkdown();
-  }
-  // 저장된 글의 쿼리는 누가 저장했는지 안 뒤에 실행한다. 새 글은 바로 실행해도 된다.
-  async function openQueries(row) {
-    queries.open(row.revision ? null : []);
-    if (!row.revision) return;
-    const {data, error} = await client.schema('blog').from('draft_paragraphs').select('position,content,saved_by').eq('draft_id', row.id);
-    if (current?.id !== row.id) return;
-    if (error) queries.unsure(); else queries.open(data);
-    preview(editor.elements.body.value);
   }
   const canLeave = async () => { await flush(); return !dirty || ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기'); };
   function beforeUnload(event) {

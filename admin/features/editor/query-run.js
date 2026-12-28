@@ -1,5 +1,5 @@
 // 글의 데이터 상자에 적은 쿼리를 실행한다. 실행은 hojin-dw의 함수 run-query가 주인 로그인으로만 한다.
-// 주인이 저장하지 않은 쿼리(에이전트가 쓴 것)는 저절로 실행하지 않고, '실행'을 눌러야 한다.
+// 글을 쓰는 동안에는 '실행'을 눌러야 실행한다. 읽기와 공개에서는 주인이 저장한 쿼리만 저절로 실행하고, 에이전트가 쓴 것은 '실행'을 눌러야 한다.
 import { dataQuery } from './blocks.js';
 
 const RUN = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/run-query';
@@ -24,9 +24,9 @@ export function sameResults(stored, now) {
 export function createQueries(client, owner, {url = RUN} = {}) {
   const held = new Set(), allowed = new Set(); // allowed: 이 화면에서 '실행'을 누른 쿼리
   const known = new Map(), wrong = new Map(), running = new Map(); // wrong: 고쳐야 되는 쿼리와 그 까닭
-  let ready = true, doubt = false, kept = new WeakMap();
+  let writing = false, kept = new WeakMap(); // writing: 글을 쓰는 화면
   const key = sql => sql.replace(/\s+/g, ' ').trim(); // 들여쓰기나 줄바꿈이 달라도 같은 쿼리로 본다
-  const isHeld = sql => !allowed.has(key(sql)) && (doubt || held.has(key(sql)));
+  const isHeld = sql => !allowed.has(key(sql)) && held.has(key(sql));
   async function ask(sql) {
     const {data} = await client.auth.getSession(), token = data?.session?.access_token;
     if (!token) throw Object.assign(new Error('no session'), {code:'auth'});
@@ -47,22 +47,22 @@ export function createQueries(client, owner, {url = RUN} = {}) {
     run,
     known:sql => known.get(sql),
     wrong:sql => wrong.get(sql),
-    held:isHeld,
-    ready:() => ready,
-    allow(sql) { allowed.add(key(sql)); },
-    // 그린 곳마다 데이터 상자들이 마지막으로 보인 모양. 쿼리를 고치는 동안 그대로 둔다.
+    // '실행'을 눌러야 하는지
+    waits:sql => writing || isHeld(sql),
+    running:sql => running.has(sql),
+    press(sql) { allowed.add(key(sql)); return run(sql); },
+    // 그린 곳마다 데이터 상자들이 마지막으로 보인 결과 [{sql, html}]. 쿼리를 고치는 동안 흐리게 둔다.
     kept(root) { if (!kept.has(root)) kept.set(root, []); return kept.get(root); },
-    // 글을 새로 열 때: 앞서 읽은 값은 버리고, 주인이 저장하지 않은 쿼리를 세워 둔다.
-    // paragraphs가 null이면 아직 모르는 것이라 아무것도 실행하지 않고, 끝내 못 읽었으면(unsure) 모두 '실행'을 눌러야 한다.
+    // 읽을 글을 열 때: 앞서 읽은 값은 버리고, 주인이 저장하지 않은 쿼리를 세워 둔다.
     open(paragraphs) {
       known.clear();
       wrong.clear();
       kept = new WeakMap();
-      ready = paragraphs !== null;
-      doubt = false;
-      if (ready) this.hold(paragraphs);
+      writing = false;
+      this.hold(paragraphs);
     },
-    unsure() { ready = doubt = true; },
+    // 쓸 글을 열 때: 이 화면에서 이미 실행한 결과는 그대로 보인다.
+    write() { wrong.clear(); kept = new WeakMap(); writing = true; },
     hold(paragraphs) {
       for (const {query, saved_by} of queriesIn(paragraphs)) if (saved_by === owner) held.delete(key(query)); else held.add(key(query));
     },
