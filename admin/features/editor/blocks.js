@@ -1,6 +1,6 @@
 // 글에 넣는 요소: 본문 글자 → HTML. DOM을 쓰지 않아 편집 미리보기·글 읽기(브라우저)와 공개 글(서버)이 같이 쓴다.
 // 어떤 데이터인지는 모르고 열·줄·종류만 본다. 모양은 app/design/blocks.css, 누르는 동작은 blocks-view.js.
-//   ```종류 제목          종류: key·note·warn(콜아웃), schema·query(DB), table·chart·number(데이터), math(수식), image(이미지)
+//   ```종류 제목          종류: key·note·warn(콜아웃), schema·query(DB), data(DB에서 읽은 값), table·chart·number(데이터), math(수식), image(이미지)
 //   내용
 //   ```
 // 이미 공개한 글도 글자로 저장돼 있다. 문법은 더하기만 하고 뜻을 바꾸지 않는다.
@@ -90,6 +90,27 @@ function query(title, text) {
   return {bad:[...(sql ? [] : ['SQL이 비어 있어요.']), ...(table?.bad ?? [])],
     html:figure('query', title, text, (hidden || !sql ? '' : paintSql(sql)) + (table ? tableBody(table, hidden ? more('sql', `SQL ${lines}줄 보기`) : '') : ''))};
 }
+
+// ---- 데이터: 쿼리만 적고, 보이는 것은 그 결과다. 글 관리에서는 blocks-view.js가 실행한 결과를 넣고, 공개한 글에서는 공개할 때 저장한 결과(result)를 그린다.
+// 글 맨 바깥에 혼자 한 문단으로 둔다. 공개본에서 쿼리를 빼는 일(blog.split_query)이 문단마다 이루어지기 때문이다.
+export const isData = info => /^data(\s|$)/.test(info.trim());
+// 문단 하나의 쿼리. 데이터 상자로 시작하지 않으면 null. DB의 blog.split_query와 같은 규칙이다.
+export function dataQuery(content) {
+  const lines = content.replaceAll('\r\n', '\n').trimEnd().split('\n'), mark = /^ {0,3}(`{3,}|~{3,})[ \t]*data(?:[ \t]|$)/.exec(lines[0])?.[1];
+  if (!mark) return null;
+  const end = lines.findIndex((line, i) => i && line.trim().length >= mark.length && [...line.trim()].every(letter => letter === mark[0]));
+  if (end > 0 && end < lines.length - 1) return null; // 상자 밖에 다른 글이 붙어 있으면 보통 코드로 보인다
+  return lines.slice(1, end < 0 ? undefined : end).join('\n').trim();
+}
+const cellText = value => value === null ? 'null' : String(value).replace(/\s*\n\s*/g, ' ').replaceAll('|', '\\|');
+const tableText = ({columns, rows}) => [columns, columns.map(() => '---'), ...rows].map(row => `| ${row.map(cellText).join(' | ')} |`).join('\n');
+export const dataTable = (title, result) => table(title, tableText(result)).html;
+const data = (title, text, md, edit, images, tones, result) => {
+  const sql = text.trim();
+  if (result) return {html:dataTable(title, result), bad:[]};
+  if (!edit) return {html:'', bad:[]};
+  return sql ? {html:figure('data', title, sql, '<p class="blk-none">불러오는 중…</p>'), bad:[]} : {html:'', bad:['쿼리가 비어 있어요.']};
+};
 
 // ---- 구조
 //   표이름: 뜻
@@ -369,8 +390,8 @@ function image(title, text, md, edit, images) {
 }
 
 const table = (title, text) => { const read = readTable(text); return {html:figure('table', title, text, tableBody(read)), bad:read.bad}; };
-const kinds = {key:callout('key'), note:callout('note', '참고'), warn:callout('warn', '주의'), schema, query, table, chart, number, math, image};
-const words = {key:'요점', note:'참고', warn:'주의', schema:'구조', query:'쿼리', table:'표', chart:'그래프', number:'숫자', math:'수식', image:'이미지'};
+const kinds = {key:callout('key'), note:callout('note', '참고'), warn:callout('warn', '주의'), schema, query, data, table, chart, number, math, image};
+const words = {key:'요점', note:'참고', warn:'주의', schema:'구조', query:'쿼리', data:'데이터', table:'표', chart:'그래프', number:'숫자', math:'수식', image:'이미지'};
 
 // 한 글자 다르거나 이웃한 두 글자가 바뀐 이름
 function almost(a, b) {
@@ -385,13 +406,13 @@ const hint = bad => bad.length ? `<p class="blk-hint">${esc(bad.slice(0, 3).join
 
 export const plainTable = (text, {edit = false} = {}) => { const {html, bad} = table('', text); return html + (edit ? hint(bad) : ''); };
 // 요소가 아니면 null. edit이면 무엇이 틀렸는지 아래에 적는다(글 관리에서만). md: 콜아웃 안의 글을 그리는 함수
-export function renderBlock(info, text, {edit = false, md = inline, images, tones} = {}) {
+export function renderBlock(info, text, {edit = false, md = inline, images, tones, result} = {}) {
   const [, name, title] = /^(\S*)\s*(.*)$/.exec(info.trim());
   if (!Object.hasOwn(kinds, name)) {
     const known = edit && name.length > 2 && Object.keys(kinds).find(kind => almost(name, kind));
     return known ? {code:true, hint:hint([`모르는 이름이에요: ${name}. ${known}를 쓰려던 건가요?`])} : null;
   }
-  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit, images, tones);
+  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit, images, tones, result);
   return {html:html + (edit ? hint(bad) : '')};
 }
 // 코멘트 목록처럼 한 줄로 부를 때: '표 · 제목'

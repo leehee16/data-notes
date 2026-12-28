@@ -16,6 +16,8 @@ export const blockList = [
     art:box(8, 8, 30, 14) + box(8, 32, 30, 14) + box(62, 20, 30, 14) + '<path class="edge" d="M38 15H50V27H62M38 39H50V27"/>'},
   {kind:'query', name:'쿼리', when:'SQL과 나온 결과', title:true, text:'select title, count(*) as loans\nfrom loan\ngroup by title;\n---\n| title | loans |\n| 바다의 지도 | 12 |\n| 혼자 굽는 빵 | 9 |',
     art:box(8, 7, 84, 17) + bar(13, 11, 20, 3, 'ink') + bar(36, 11, 30, 3, 'dim') + bar(13, 17, 44, 3, 'dim') + bar(8, 30, 84, 1, 'dim') + bar(8, 35, 24, 3, 'dim') + bar(78, 35, 14, 3, 'ink') + bar(8, 43, 30, 3, 'dim') + bar(74, 43, 18, 3, 'ink')},
+  {kind:'data', name:'데이터', when:'내 DB에서 읽은 값', title:true, text:'select ordered_at, platform, total_amount\nfrom silver.orders\norder by ordered_at desc\nlimit 5',
+    art:'<ellipse class="edge" cx="20" cy="15" rx="12" ry="5"/><path class="edge" d="M8 15V39C8 46 32 46 32 39V15M8 27C8 34 32 34 32 27"/>' + bar(46, 11, 46, 1, 'dim') + [17, 27, 37].map((y, i) => bar(46, y, [20, 26, 18][i], 3, 'dim') + bar(80, y, 12, 3, 'ink')).join('')},
   {kind:'table', name:'표', when:'값을 찾아볼 때', title:true, text:'| 이름 | 수 |\n| 하나 | 10 |\n| 둘 | 20 |',
     art:bar(8, 9, 84, 1, 'dim') + [14, 24, 34, 43].map((y, i) => bar(8, y, [18, 30, 22, 27][i], 3, i ? 'ink' : 'dim') + bar(76 - i * 2, y, 16 + i * 2, 3, i ? 'ink' : 'dim')).join('')},
   {kind:'chart', name:'그래프', when:'크기나 흐름', title:true, text:'| 이름 | 수 |\n| 하나 | 10 |\n| **둘** | 20 |',
