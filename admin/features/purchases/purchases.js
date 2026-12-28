@@ -3,10 +3,13 @@
 import {button, card, chips, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
 import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
+import {nameList} from '../../design/name-list.js';
 import {popup} from '../../design/popup.js';
+import {postCategories} from '../editor/categories.js';
+import {productCategories} from './product-categories.js';
 import {createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
-import {CATEGORIES, DURABLE, KINDS, SAME, byDay, byOrder, canSplit, categoryText, changeRows, connect, extraText, hasParcel, isGoods, kindText, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, pieces, place, platformText, sections, sellerText, setCategory, setKind, setReceived, thingsOf} from './purchases-model.js';
+import {DURABLE, KINDS, SAME, byDay, byOrder, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, pieces, place, platformText, sections, sellerText, setCategory, setKind, setReceived, thingsOf} from './purchases-model.js';
 
 const PAGE = 20;  // 분류 완료 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
@@ -38,6 +41,11 @@ export function mountPurchases({client, label}) {
   body.append(todoBox, restBox, pager.element);
 
   let data = null, kept = null;
+  // 카테고리의 이름. 관리 창은 글 관리와 같은 창이고 프로덕트 탭으로 열린다
+  const categories = productCategories(client, {count:() => countByCategory(data), onChange:() => redraw()});
+  const manager = nameList({title:'카테고리', notice, lists:[postCategories(client).names, categories.names]});
+  element.append(manager.element);
+  const categoryText = categories.text;
 
   // ── 읽기 ──
   async function load() {
@@ -45,7 +53,7 @@ export function mountPurchases({client, label}) {
     notice.busy('불러오는 중…');
     try {
       await saving;
-      const state = await call('read');
+      const [state] = await Promise.all([call('read'), categories.read()]);
       kept = null;
       take(state);
       notice.clear('busy');
@@ -388,18 +396,18 @@ export function mountPurchases({client, label}) {
     },
     category(line) {
       const node = el('div', null, 'buy-categories'), {product} = line;
-      node.append(...CATEGORIES.map(([category, text]) => {
+      node.append(...categories.list.map(({key:category, name:text}) => {
         const one = press(text, 'button buy-kind', 'category ' + category, () => chooseCategory(product, category));
         one.setAttribute('aria-pressed', String(product.category === category));
         if (product.base_by && product.base_category === category) one.append(el('span', product.base_by, 'buy-by'));
         return one;
       }));
-      return {title:'카테고리', nodes:[node]};
+      return {title:'카테고리', nodes:[node], foot:[button('관리', {className:'ui-popup-start', onClick:() => manager.open('product')})]};
     },
     log() {
       const {changes, more} = shown, nodes = [];
       let date = '';
-      for (const row of changeRows(changes ?? [])) {
+      for (const row of changeRows(changes ?? [], categoryText)) {
         const at = new Date(row.at), on = dayText(at);
         if (on !== date) nodes.push(el('h3', date = on, 'buy-date'));
         const node = el('div', null, 'buy-change'), text = el('p');
@@ -436,5 +444,5 @@ export function mountPurchases({client, label}) {
   };
 
   void load();
-  return {element, dispose() { stop.abort(); notice.endUndo(); sheet.close(); sheet.element.remove(); }};
+  return {element, dispose() { stop.abort(); notice.endUndo(); manager.close(); sheet.close(); sheet.element.remove(); }};
 }

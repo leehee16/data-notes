@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {byDay, canSplit, changeRows, connect, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf} from '../admin/features/purchases/purchases-model.js';
+import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -69,7 +69,7 @@ test('직접 고른 카테고리가 먼저이고, 지우면 에이전트의 것�
 test('바꾼 기록은 화면의 말로 보이고, 한 번에 끈 주문은 한 줄이다', () => {
   const at = '2026-12-27T01:00:00Z', off = {at, field:'recognized', before:'true', after:'false'};
   const rows = changeRows([{...off, name:'컵'}, {...off, name:'식빵'}, {at, name:'책상', field:'name', before:'원목 책상 1200', after:'책상'},
-    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}]);
+    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}], key => ({furniture:'가구·인테리어'})[key] ?? '');
   assert.deepEqual(rows.map(r => [r.name, r.count, r.label, r.before, r.after]), [
     ['컵', 2, '인식', '켬', '끔'], ['책상', 1, '이름', '원목 책상 1200', '책상'], ['책상', 1, '카테고리', '', '가구·인테리어'], ['등록했던 물건', 1, '남은 것', '', '3개'],
     ['컵', 1, '구분', '소모품', '처음 값'], ['컵', 1, '묶음', '', '같은 프로덕트 · 머그컵'],
@@ -125,4 +125,11 @@ test('프로덕트 이름 아래에는 이름에 없는 것만 보인다', () =>
   assert.equal(extra('의자', '의자', '검정'), '검정');
   assert.equal(extra('의자 / 검정', '의자', '검정'), '');
   assert.equal(extra('내가 바꾼 이름', '의자, 1개', '검정'), '의자, 1개 / 검정');
+});
+
+test('카테고리마다 세기: 인식한 줄이 있는 프로덕트만, 서비스와 카테고리가 빈 것은 뺀다', () => {
+  const product = (id, category, kind = 'consumable') => ({id, name:id, category, kind}), line = (id, on = true) => ({order_id:id, line_no:1, product:id, recognized:on});
+  const data = connect({products:[product('컵', 'kitchen'), product('접시', 'kitchen'), product('식빵', 'food'), product('구독', 'food', 'service'), product('새것', null)],
+    lines:[line('컵'), line('접시'), line('식빵', false), line('구독'), line('새것')], things:[]});
+  assert.deepEqual([...countByCategory(data)], [['kitchen', 2]]);
 });

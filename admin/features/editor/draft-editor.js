@@ -259,7 +259,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       document.removeEventListener('visibilitychange', keep);
       window.removeEventListener('online', again);
       clearEditor();
-      categories.close();
+      categories.dispose();
       steps?.dispose();
       picker?.dispose();
       manager?.dispose();

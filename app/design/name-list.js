@@ -1,34 +1,39 @@
-// 이름 목록을 관리하는 창(클립보드의 분류, 글의 카테고리): 만들기, 이름 바꾸기(이름을 눌러 고침), 순서(손잡이를 끌거나 ↑↓), 합치기, 지우기.
-import { button, el, empty, iconButton } from './ui.js';
+// 이름 목록을 관리하는 창(클립보드의 분류, 글과 프로덕트의 카테고리): 만들기, 이름 바꾸기(이름을 눌러 고침), 순서(손잡이를 끌거나 ↑↓), 합치기, 지우기.
+import { button, chips, el, empty, iconButton } from './ui.js';
 import { popup } from './popup.js';
 
 const gripIcon = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
 
-// word: 이름의 종류(받침 없는 말). items(): 지금 목록 [{id, name, count}] — count가 있으면 몇 편인지 보인다. reload(): 저장한 뒤 목록을 다시 읽는다.
-// add(이름) · rename(id, 이름) · order([id]) · remove(id) · merge(id, 받을 id): 저장할 요청을 돌려준다. merge가 있으면 있는 이름으로 고칠 때 합칠지 묻는다.
+// lists: 창에서 고칠 목록들. 둘 이상이면 탭으로 나눈다. 목록 하나는
+// value · label: 탭의 값과 이름. word: 이름의 종류(받침 없는 말). items(): 지금 목록 [{id, name, count}] — count가 있으면 unit(편, 개)을 붙여 보인다.
+// read(다시 그리기): 창이나 탭을 열 때 목록을 새로 읽는다(없어도 된다). reload(): 저장한 뒤 목록을 다시 읽는다.
+// add(이름) · rename(id, 이름) · order([id]) · remove(id) · merge(id, 받을 id): 저장할 요청을 돌려준다. add나 remove가 없으면 만들기나 지우기가 보이지 않는다. merge가 있으면 있는 이름으로 고칠 때 합칠지 묻는다.
 // askRemove(항목) · askMerge(항목, 받을 항목): 지우거나 합치기 전에 물을 말
-export function nameList({word, maxLength, notice, items, reload, add:insert, rename, order, remove:erase, merge, askRemove, askMerge}) {
+export function nameList({title, notice, lists}) {
+  let now = lists[0];
   const list = el('ul', null, 'name-list');
-  const none = empty(`아직 ${word}가 없어요.`);
+  const none = empty('');
   const input = el('input', null, 'control');
-  input.maxLength = maxLength;
-  input.placeholder = `새 ${word} 이름`;
-  input.setAttribute('aria-label', input.placeholder);
   const add = button('추가', {primary:true, submit:true});
   const line = el('div', null, 'name-list-add');
   line.append(input, add);
   let added = '', closed;
-  const box = popup({title:word, changed:() => Boolean(input.value.trim()), onSubmit:create, onClose() {
+  const box = popup({title, changed:() => Boolean(input.value.trim()), onSubmit:create, onClose() {
     notice.clear('bad');
     closed?.(added);
   }});
+  const tabs = lists.length > 1 ? chips(lists, {label:title, tabs:true, onChange:value => show(value)}) : null;
+  if (tabs) {
+    tabs.element.classList.add('name-list-tabs');
+    box.body.append(tabs.element);
+  }
   box.body.append(line, list, none);
 
-  const entries = new Map(); // id → 줄. 다시 그려도 쓰던 이름칸과 초점이 남게 줄을 다시 쓴다.
+  const entries = new Map(lists.map(one => [one, new Map()])); // 목록마다 id → 줄. 다시 그려도 쓰던 이름칸과 초점이 남게 줄을 다시 쓴다.
   let queue = Promise.resolve();
 
   // 저장은 온 순서대로 하나씩. 바뀐 결과는 목록에 바로 보이므로 실패만 알린다.
-  function save(query) {
+  function save(from, query) {
     const result = queue.then(async () => {
       notice.clear('bad');
       let saved = false;
@@ -38,9 +43,9 @@ export function nameList({word, maxLength, notice, items, reload, add:insert, re
         if (Array.isArray(data) && !data.length) throw new Error('nothing changed');
         saved = true;
       } catch (error) {
-        notice.bad(error?.code === '23505' ? `이미 있는 ${word}예요.` : '저장하지 못했어요. 다시 해 주세요.');
+        notice.bad(error?.code === '23505' ? `이미 있는 ${from.word}예요.` : '저장하지 못했어요. 다시 해 주세요.');
       }
-      await reload().catch(() => {});
+      await from.reload().catch(() => {});
       draw();
       return saved;
     });
@@ -50,33 +55,33 @@ export function nameList({word, maxLength, notice, items, reload, add:insert, re
   const idsInList = () => [...list.children].map(entry => entry.dataset.id);
   function saveOrder() {
     const ids = idsInList();
-    if (ids.join() !== items().map(item => item.id).join()) void save(() => order(ids));
+    if (ids.join() !== now.items().map(item => item.id).join()) { const from = now; void save(from, () => from.order(ids)); }
   }
 
-  function createEntry(id) {
+  function createEntry(from, id) {
     const element = el('li');
     element.dataset.id = id;
     const grip = iconButton('순서 바꾸기', gripIcon, {className:'name-list-grip'});
     const name = el('input', null, 'name-list-name');
-    name.maxLength = maxLength;
+    name.maxLength = from.maxLength;
     const total = el('span', null, 'name-list-count');
     const remove = iconButton('지우기', 'trash', {className:'ui-row-action', onClick:async () => {
       // 지우면 되살릴 수 없으므로 창의 버튼 줄에서 먼저 묻는다.
-      if (await box.ask(askRemove(item), '지우기')) void save(() => erase(id));
+      if (await box.ask(from.askRemove(item), '지우기')) void save(from, () => from.remove(id));
     }});
     let item = {}, current = '';
-    element.append(grip, name, total, remove);
+    element.append(grip, name, total, ...from.remove ? [remove] : []);
 
     const commit = async () => {
       const next = name.value.trim();
       if (!next || next === current) { name.value = current; return; }
       name.value = next;
-      const other = merge && items().find(one => one.id !== id && one.name === next);
+      const other = from.merge && from.items().find(one => one.id !== id && one.name === next);
       if (other) {
-        if (!await box.ask(askMerge(item, other), '합치기') || !await save(() => merge(id, other.id))) name.value = current;
+        if (!await box.ask(from.askMerge(item, other), '합치기') || !await save(from, () => from.merge(id, other.id))) name.value = current;
         return;
       }
-      if (!await save(() => rename(id, next))) name.value = current;
+      if (!await save(from, () => from.rename(id, next))) name.value = current;
     };
     name.addEventListener('blur', commit);
     name.addEventListener('keydown', event => {
@@ -121,7 +126,7 @@ export function nameList({word, maxLength, notice, items, reload, add:insert, re
       // 고치는 중인 이름은 건드리지 않는다.
       if (name.value === current) name.value = next.name;
       current = next.name;
-      total.textContent = next.count === undefined ? '' : next.count + '편';
+      total.textContent = next.count === undefined ? '' : next.count.toLocaleString('ko-KR') + from.unit;
       name.setAttribute('aria-label', next.name + ' 이름');
       grip.setAttribute('aria-label', next.name + ' 순서 바꾸기');
       remove.setAttribute('aria-label', next.name + ' 지우기');
@@ -129,15 +134,16 @@ export function nameList({word, maxLength, notice, items, reload, add:insert, re
   }
 
   function draw() {
-    const now = items();
-    const rows = now.map(item => {
-      let entry = entries.get(item.id);
-      if (!entry) entries.set(item.id, entry = createEntry(item.id));
+    const from = now, items = from.items(), made = entries.get(from);
+    const rows = items.map(item => {
+      let entry = made.get(item.id);
+      if (!entry) made.set(item.id, entry = createEntry(from, item.id));
       entry.sync(item);
       return entry.element;
     });
-    for (const id of entries.keys()) if (!now.some(item => item.id === id)) entries.delete(id);
-    none.hidden = now.length > 0;
+    for (const id of made.keys()) if (!items.some(item => item.id === id)) made.delete(id);
+    none.textContent = `아직 ${from.word}가 없어요.`;
+    none.hidden = items.length > 0;
     // 끄는 중이면 순서는 놓은 뒤에 맞춘다.
     if (list.querySelector('[data-dragging]')) return;
     if (rows.length !== list.children.length || rows.some((row, i) => list.children[i] !== row)) {
@@ -147,11 +153,24 @@ export function nameList({word, maxLength, notice, items, reload, add:insert, re
     }
   }
 
+  // 탭을 바꾼다. 있는 목록을 먼저 보이고 새로 읽은 것으로 바꾼다
+  function show(value) {
+    now = lists.find(one => one.value === value) ?? lists[0];
+    tabs?.set(now.value);
+    line.hidden = !now.add;
+    input.value = '';
+    input.maxLength = now.maxLength;
+    input.placeholder = `새 ${now.word} 이름`;
+    input.setAttribute('aria-label', input.placeholder);
+    box.body.scrollTop = 0;
+    draw();
+    void now.read?.(draw).then(draw, () => notice.bad('목록을 불러오지 못했어요. 닫고 다시 열어 주세요.'));
+  }
   async function create() {
     const name = input.value.trim();
-    if (!name || add.disabled) return;
+    if (!name || !now.add || add.disabled) return;
     add.disabled = true;
-    if (await save(() => insert(name))) { input.value = ''; added = name; }
+    if (await save(now, () => now.add(name))) { input.value = ''; added = name; }
     add.disabled = false;
     input.focus();
   }
@@ -159,12 +178,12 @@ export function nameList({word, maxLength, notice, items, reload, add:insert, re
     element: box.element,
     close: box.close,
     draw,
-    // onClosed(이름): 닫은 뒤에 부른다. 마지막으로 만든 이름, 없으면 ''
-    open(onClosed) {
+    // value: 열 탭. onClosed(이름): 닫은 뒤에 부른다. 마지막으로 만든 이름, 없으면 ''
+    open(value, onClosed) {
       closed = onClosed;
-      added = input.value = '';
-      draw();
-      box.open(input);
+      added = '';
+      show(value);
+      box.open(now.add ? input : undefined);
     },
   };
 }
