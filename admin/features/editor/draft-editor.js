@@ -92,12 +92,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     bar.hidden = false;
     for (const field of ['title', 'body']) editor.elements[field].value = row[field];
     categoryPick.value = row.category_id;
-<<<<<<< HEAD
     tagField.value = row.topics;
-=======
-    editor.elements.tags.value = (row.topics ?? []).join(', ');
     queries.write();
->>>>>>> origin/production
     preview(row.body);
     setDirty(false);
     editor.hidden = false;
