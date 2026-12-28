@@ -61,6 +61,7 @@
 .buy-change p { grid-column:1 / 3; margin:.2rem 0 0; }
 .buy-change p, .buy-change span { color:var(--quiet); }
 .buy-change b { color:var(--ink); font-weight:500; }
+.buy-entry[data-off] > div { color:var(--quiet); }
 .buy-entry small { display:block; word-break:keep-all; color:var(--quiet); font-size:var(--type-small); }
 .buy-other { justify-self:start; }
 .buy-step { display:grid; grid-template-columns:44px 3.5rem 44px; align-items:center; text-align:center; }
