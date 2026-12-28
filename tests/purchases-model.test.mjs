@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canSplit, changeRows, connect, hasParcel, ordersOf, otherProducts, ownedCount, pages, pickedBy, place, sections, setCategory, setKind, setReceived, thingsOf} from '../admin/features/purchases/purchases-model.js';
+import {canSplit, changeRows, connect, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -10,7 +10,7 @@ const state = () => ({
 });
 const ids = groups => groups.flat().map(l => l.id);
 
-test('구분을 모르는 것이 있는 주문만 고를 것에 있고, 뺀 것은 목록에 없다', () => {
+test('구분을 모르는 것이 있는 주문만 분류 전에 있고, 제외한 것은 목록에 없다', () => {
   const data = connect(state()), shown = sections(data, place(data));
   assert.deepEqual([ids(shown.todo), ids(shown.rest), shown.count, ids([shown.out])], [['2-1', '2-2'], ['1-1'], 1, ['3-1']]);
   assert.deepEqual(data.lineById.get('2-2').things.map(t => t.unit), [1, 2]);
@@ -33,7 +33,7 @@ test('내구재로 고르면 도착한 것은 소유가 켜지고, 직접 답한
   assert.deepEqual([ids(after.todo), after.count], [['2-1', '2-2'], 0]);
 });
 
-test('화면에서 뺀 줄은 제자리에 남고, 되돌린 줄은 목록에 돌아온다', () => {
+test('화면에서 제외한 줄은 제자리에 남고, 되돌린 줄은 목록에 돌아온다', () => {
   const data = connect(state()), kept = place(data), next = state();
   next.lines[0].recognized = false; next.lines[3].recognized = true;
   const now = connect(next), shown = sections(now, place(now, kept));
@@ -42,7 +42,7 @@ test('화면에서 뺀 줄은 제자리에 남고, 되돌린 줄은 목록에 �
 
 test('인식한 줄에 이름과 옵션이 다른 것이 섞였을 때만 나눌 수 있고, 바꿀 프로덕트는 인식한 것에서 찾는다', () => {
   const data = connect(state());
-  assert.equal(canSplit(data.lineById.get('2-2')), false); // 다른 이름은 뺀 줄뿐
+  assert.equal(canSplit(data.lineById.get('2-2')), false); // 다른 이름은 제외한 줄뿐
   data.lineById.get('3-1').recognized = true;
   assert.equal(canSplit(data.lineById.get('2-2')), true);
   assert.equal(canSplit(data.lineById.get('1-1')), false);
@@ -102,4 +102,12 @@ test('프로덕트에 이어진 주문은 인식한 줄이고, 물건은 구분�
   assert.deepEqual(thingsOf(desk).map(x => [x.thing.id, x.number]), [['2-1#1', null]]);
   setKind(desk, 'service');
   assert.deepEqual([ordersOf(desk).length, thingsOf(desk).length], [1, 0]);
+});
+
+test('줄마다 결제수단, 기록이 온 곳, 판매자를 아는 것만 보인다', () => {
+  const movie = {platform:'cgv', seller:'CGV 천안펜타포트', payments:null, origins:['naver_mail']};
+  assert.deepEqual([paymentText(movie), originText(movie), sellerText(movie)], ['', '네이버 메일', 'CGV 천안펜타포트']);
+  const box = {platform:'coupang', seller:'쿠팡(주)', payments:['삼성카드', '쿠팡캐시'], origins:['coupang_export', 'naver_mail']};
+  assert.deepEqual([paymentText(box), originText(box), sellerText(box)], ['삼성카드 + 쿠팡캐시', '쿠팡 주문내역 파일, 네이버 메일', '']);
+  assert.deepEqual([paymentText({}), originText({}), sellerText({platform:'aliexpress', seller:null})], ['', '', '']);
 });

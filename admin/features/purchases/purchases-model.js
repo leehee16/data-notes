@@ -16,6 +16,16 @@ export const PLATFORM_LABEL = new Map([
   ['coupang', '쿠팡'], ['naverpay', '네이버페이'], ['aladin', '알라딘'], ['taobao', '타오바오'], ['aliexpress', '알리익스프레스'], ['ssg', 'SSG'],
   ['applestore', 'Apple Store'], ['apple', 'App Store'], ['cafe24', '카페24'], ['shopify', 'Shopify'], ['cgv', 'CGV'], ['fastcampus', '패스트캠퍼스'],
 ]);
+// 주문 기록이 온 곳
+const ORIGIN_LABEL = new Map([
+  ['naver_mail', '네이버 메일'], ['gmail', 'Gmail'], ['coupang_export', '쿠팡 주문내역 파일'], ['naverpay_export', '네이버페이 주문내역 파일'], ['taobao_export', '타오바오 주문내역 파일'],
+]);
+export const platformText = line => PLATFORM_LABEL.get(line.platform) ?? line.platform;
+export const paymentText = line => (line.payments ?? []).join(' + ');
+export const originText = line => (line.origins ?? []).map(origin => ORIGIN_LABEL.get(origin) ?? origin).join(', ');
+// 판매자. 산 곳과 같은 이름(쿠팡의 '쿠팡(주)')이면 새로 알려 주는 것이 없어 비운다
+const bare = name => name.replace(/\(주\)|㈜|주식회사|\s/g, '').toLowerCase();
+export const sellerText = line => line.seller && bare(line.seller) !== bare(platformText(line)) ? line.seller : '';
 
 const time = at => Date.parse(at) || 0;
 
@@ -44,7 +54,7 @@ export const thingsOf = product => product.kind && isGoods(product)
 export const ownedCount = line => line.things.filter(thing => thing.owned).length;
 
 // 화면에 남겨 둘 자리: 답한 줄이 누르자마자 다른 곳으로 옮겨 가지 않게, 새로 읽을 때만 다시 나눈다.
-// todo: 고를 것에 있던 줄. out: 뺀 것에만 있는 줄
+// todo: 분류 전에 있던 줄. out: 제외에만 있는 줄
 export function place(data, before) {
   const todo = new Set(before?.todo), out = new Set(before?.out);
   for (const line of data.lines) {
@@ -53,7 +63,7 @@ export function place(data, before) {
   }
   return {todo, out};
 }
-// 같은 주문끼리 묶는다. 고를 것이 하나라도 있는 주문은 통째로 위에 둔다
+// 같은 주문끼리 묶는다. 분류 전이 하나라도 있는 주문은 통째로 위에 둔다
 export function byOrder(lines) {
   const groups = new Map();
   for (const line of lines) { if (!groups.has(line.order_id)) groups.set(line.order_id, []); groups.get(line.order_id).push(line); }
@@ -99,7 +109,7 @@ export function setReceived(line, received) {
   settle(line);
 }
 
-// 이름과 옵션이 같은 줄끼리는 늘 한 프로덕트라서, 다른 것이 섞여 있을 때만 나눌 수 있다. 뺀 줄은 프로덕트에 들지 않는다
+// 이름과 옵션이 같은 줄끼리는 늘 한 프로덕트라서, 다른 것이 섞여 있을 때만 나눌 수 있다. 제외한 줄은 프로덕트에 들지 않는다
 const words = line => JSON.stringify([line.platform, line.name, line.option || null]);
 export const canSplit = line => line.product.lines.some(other => other.recognized && words(other) !== words(line));
 
