@@ -9,11 +9,11 @@ import {popup} from '../../design/popup.js';
 import {postCategories} from '../editor/categories.js';
 import {postTags} from '../editor/tags.js';
 import {productCategories} from './product-categories.js';
-import {createApi, reason} from './purchases-api.js';
+import {ORDERS, createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
 import {productTags} from './product-tags.js';
 import {thingAliases} from './thing-aliases.js';
-import {DURABLE, KINDS, SAME, byDay, byOrder, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, moneyText, orderMoney, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, pieces, place, platformText, sameTag, sections, sellerText, setCategory, setKind, setReceived, tagNumber, tagNumbers, tagOrder, thingsOf, wholeOrders} from './purchases-model.js';
+import {DURABLE, KINDS, SAME, byDay, byOrder, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, methodText, moneyText, orderLines, orderMoney, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, pieces, place, platformText, sameTag, sections, sellerText, setCategory, setKind, setReceived, statusText, tagNumber, tagNumbers, tagOrder, thingsOf, wholeOrders} from './purchases-model.js';
 
 const PAGE = 20;  // 분류 완료 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
@@ -24,15 +24,15 @@ const dayText = at => (year.format(at) === year.format(new Date()) ? day : fullD
 const whenText = line => line.at ? dayText(new Date(line.at)) : '';
 const known = words => words.filter(Boolean).join(' · ');
 const whenWhere = line => known([whenText(line), platformText(line)]);
-// 주문을 알아보게 하는 것: 날짜, 산 곳, 결제수단, 기록이 온 곳. 아는 것만
-const orderText = (line, seller = '') => known([whenWhere(line), seller, paymentText(line), originText(line)]);
+// 주문을 알아보게 하는 것: 날짜, 산 곳, 총액, 결제수단, 기록이 온 곳. 아는 것만
+const orderText = (line, seller = '') => known([whenWhere(line), seller, moneyText(line.order?.total, line.order?.currency), paymentText(line.order), originText(line.order)]);
 const clock = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'numeric', minute:'2-digit'});
 
 export function mountPurchases({client, label}) {
   const element = page({className:'buy-page'});
   const notice = createNotice(element);
   const stop = new AbortController();
-  const call = createApi(client, stop.signal);
+  const call = createApi(client, stop.signal), callOrders = createApi(client, stop.signal, ORDERS);
   const head = pageHead(label, {onRefresh:() => void load()});
   const box = card(null, {className:'buy-card'});
   element.append(head.element, box);
@@ -44,7 +44,7 @@ export function mountPurchases({client, label}) {
   const pager = createListPager(restBox, '분류 완료 페이지', step => { at += step; draw(); revealPageTop(restBox, true); });
   body.append(todoBox, restBox, pager.element);
 
-  let latest = null, data = null, kept = null;
+  let latest = null, data = null, kept = null, orders = [], arrived = '';
   const aliases = thingAliases(client), tags = productTags(client);
   // 카테고리의 이름. 관리 창은 글 관리와 같은 창이고 프로덕트 탭으로 열린다
   const categories = productCategories(client, {count:() => countByCategory(data), onChange:() => redraw()});
@@ -58,18 +58,24 @@ export function mountPurchases({client, label}) {
     notice.busy('불러오는 중…');
     try {
       await saving;
-      const [state] = await Promise.all([call('read'), categories.read(), aliases.read(), tags.read()]);
+      const [state, read] = await Promise.all([call('read'), readOrders().catch(error => ({error})), categories.read(), aliases.read(), tags.read()]);
       kept = null;
-      take(state);
+      take(state, true);
       notice.clear('busy');
+      if (read?.error && !stop.signal.aborted) notice.bad(reason(read.error, '주문 정보를 불러오지 못했어요. 새로고침을 눌러 주세요.'));
     } catch (error) {
       if (!stop.signal.aborted) notice.bad(reason(error, '구매를 불러오지 못했어요. 새로고침을 눌러 주세요.'));
     } finally { head.setBusy(false); }
   }
-  function take(state) {
+  async function readOrders() { ({orders} = await callOrders('read')); }
+  // 받음을 누르거나 되돌리면 주문과 배송의 상태가 바뀌므로 주문도 다시 읽는다
+  function take(state, ordersRead = false) {
     if (stop.signal.aborted) return;
+    const now = state.lines.filter(line => line.delivered).map(line => line.order_id + '-' + line.line_no).join();
+    if (!ordersRead && now !== arrived) readOrders().then(() => { if (!waiting) take(latest, true); }, () => {});
+    arrived = now;
     latest = state;
-    data = connect(state, aliases.list);
+    data = connect({...state, orders}, aliases.list);
     kept = place(data, kept);
     if (!top.isConnected) box.replaceChildren(top, body);
     redraw();
@@ -304,11 +310,12 @@ export function mountPurchases({client, label}) {
     node.classList.add('buy-own');
     return node;
   }
-  // 주문 하나: 산 곳, 결제수단, 출처 아래에 산 프로덕트. 둘 이상이면 주문 통째로 인식을 켜고 끈다
+  // 둘 이상이면 주문 통째로 인식을 켜고 끈다
+  const orderSwitch = lines => lines.length > 1 ? [toggle(lines.some(x => x.recognized), whenWhere(lines[0]) + ' 주문 인식', 'order ' + lines[0].order_id, value => setOrder(lines, value))] : [];
+  // 주문 하나: 산 곳, 총액, 결제수단, 출처(누르면 주문 전체) 아래에 산 프로덕트
   function order(lines) {
     const node = el('div', null, 'buy-order'), top = el('div', null, 'buy-row buy-from'), [line] = lines;
-    top.append(el('span', known([platformText(line), paymentText(line), originText(line)]), 'buy-main'));
-    if (lines.length > 1) top.append(toggle(lines.some(x => x.recognized), whenWhere(line) + ' 주문 인식', 'order ' + line.order_id, value => setOrder(lines, value)));
+    top.append(press(known([platformText(line), moneyText(line.order?.total, line.order?.currency), paymentText(line.order), originText(line.order)]), 'buy-link buy-main', 'whole ' + line.order_id, () => open({view:'order', line:line.id})), ...orderSwitch(lines));
     node.append(top, ...lines.map(row));
     return node;
   }
@@ -346,7 +353,7 @@ export function mountPurchases({client, label}) {
     sheet.open(sheet.body.querySelector('input'));
   }
   function paint() {
-    const line = shown.line && data.lineById.get(shown.line), view = shown.line && !line?.product ? {title:'', nodes:[empty('그사이 기록이 바뀌었어요. 닫고 다시 골라 주세요.')]} : VIEWS[shown.view](line);
+    const line = shown.line && data.lineById.get(shown.line), view = shown.line && (!line || !line.product && shown.view !== 'order') ? {title:'', nodes:[empty('그사이 기록이 바뀌었어요. 닫고 다시 골라 주세요.')]} : VIEWS[shown.view](line);
     const {scrollTop} = sheet.body;
     stale = false;
     sheet.heading.textContent = view.title;
@@ -375,29 +382,40 @@ export function mountPurchases({client, label}) {
     node.append(words, ...link ? [link] : []);
     return node;
   }
-  const boughtText = line => known([sellerText(line), line.quantity > 1 && line.quantity.toLocaleString('ko-KR') + '개', moneyText(line.amount, line.order?.currency)]);
-  // 주문 하나: 산 날과 산 곳, 금액, 결제수단과 출처. 그 아래에 같이 산 것까지 모두. mine: 이 프로덕트의 줄
-  function wholeOrder(lines, mine) {
-    const node = el('section', null, 'buy-whole'), head = el('div', null, 'buy-whole-head'), words = el('div'), [line] = lines;
-    words.append(el('h3', whenWhere(line)), ...[orderMoney(line.order), [paymentText(line), originText(line)]].map(known).filter(Boolean).map(text => el('small', text)));
-    head.append(words, el('span', '인식'));
-    node.append(head, ...lines.map(one => mine.includes(one) ? orderEntry(one) : otherEntry(one)));
+  // 주문 하나를 통째로: 산 날, 산 곳, 상태, 주문번호 → 상품마다 답할 것 → 금액 → 결제 → 배송 → 기록이 온 곳. here: 지금 보고 있는 프로덕트
+  function wholeOrder(lines, here = null) {
+    const node = el('section', null, 'buy-whole'), head = el('div', null, 'buy-whole-head'), words = el('div'), [line] = lines, {order} = line, sold = orderLines(data, lines);
+    words.append(el('h3', whenWhere(line)));
+    if (order) words.append(el('small', known([statusText(order.status), '주문번호 ' + order.order_no])));
+    head.append(words, ...orderSwitch(lines));
+    node.append(head, heads('상품', '인식'), ...sold.map(one => soldEntry(one, order, here)));
+    if (!order) return node;
+    node.append(
+      facts('금액', orderMoney(order).map(([name, value]) => fact(name, el('b', value)))),
+      facts('결제', order.payments.length ? order.payments.map(payment => entry(methodText(payment), paidText(payment), el('b', moneyText(payment.amount, payment.currency)))) : [el('p', '결제 정보 없음', 'buy-ordered')]),
+      ...order.shipments.length ? [facts('배송', order.shipments.map(box => entry(known([box.carrier ?? '택배']) + (box.invoice_no ? ' ' + box.invoice_no : ''), sentText(box, sold, order.shipments.length > 1), el('b', statusText(box.status)))))] : [],
+      facts('출처', [el('p', originText(order) || '출처 정보 없음', 'buy-ordered')]));
     return node;
   }
-  function otherEntry(line) {
-    const node = el('div', null, 'buy-entry buy-other-line'), words = el('div'), name = orderedText(line), small = boughtText(line);
-    words.append(line.product ? press(name, 'buy-link', 'go ' + line.id, () => { open({view:'product', line:line.id}); sheet.body.scrollTop = 0; }) : el('span', name), ...small ? [el('small', small)] : []);
-    if (!line.recognized) node.dataset.off = '';
+  const facts = (name, nodes) => { const node = el('div', null, 'buy-facts'); node.append(el('h4', name), ...nodes); return node; };
+  const momentText = at => at ? `${dayText(new Date(at))} ${clock.format(new Date(at))}` : '';
+  const paidText = payment => known([momentText(payment.at), ...new Set([payment.store, payment.payee]), payment.ref_no && '승인번호 ' + payment.ref_no, payment.orders > 1 && `주문 ${payment.orders}건 함께 결제`,
+    payment.status !== '승인' && [payment.status, moneyText(payment.canceled_amount, payment.currency), momentText(payment.canceled_at)].filter(Boolean).join(' ')]);
+  // 상자가 여럿이면 무엇이 들었는지도
+  const sentText = (box, sold, many) => known([box.shipped_at && '발송 ' + momentText(box.shipped_at), box.delivered_at && '도착 ' + momentText(box.delivered_at), many && sold.filter(one => one.shipment === box.id).map(orderedText).join(' / ')]);
+  // 상품 한 줄. 다른 프로덕트의 이름을 누르면 그 프로덕트로 간다. 취소·반품한 줄에는 스위치가 없다
+  function soldEntry(one, order, here) {
+    const {line} = one, name = orderedText(one), node = el('div', null, 'buy-entry'), words = el('div');
+    const small = known([sellerText({platform:line?.platform ?? order?.platform, seller:one.seller}), one.quantity > 1 && one.quantity.toLocaleString('ko-KR') + '개', moneyText(one.amount, order?.currency), one.status && one.status !== order?.status && statusText(one.status)]);
+    const linked = line?.recognized && line.product && line.product !== here;
+    words.append(linked ? press(name, 'buy-link buy-sold', 'go ' + line.id, () => { open({view:'product', line:line.id}); sheet.body.scrollTop = 0; }) : el('span', name), ...small ? [el('small', small)] : []);
     node.append(words);
-    return node;
-  }
-  function orderEntry(line) {
-    const name = orderedText(line);
-    const node = entry(name, boughtText(line), toggle(line.recognized, `${name} ${whenWhere(line)} 인식`, 'rec ' + line.id, on => setRecognized(line, on)));
+    if (!line) { node.dataset.off = ''; return node; }
+    node.append(toggle(line.recognized, `${name} ${whenWhere(line)} 인식`, 'rec ' + line.id, on => setRecognized(line, on)));
     if (!line.recognized || !line.product) { node.dataset.off = ''; return node; }
     const links = el('div', null, 'buy-links');
     links.append(...parcelOf(line, name), ...countOf(line), ...canSplit(line) ? [press('나누기', 'buy-link', 'split ' + line.id, () => void split(line))] : []);
-    if (links.childElementCount) node.firstChild.append(links);
+    if (links.childElementCount) words.append(links);
     return node;
   }
   // 물건 하나: 별칭 칸(비어 있으면 프로덕트명이 흐리게 보인다), 옵션과 산 때, 소유
@@ -497,20 +515,21 @@ export function mountPurchases({client, label}) {
     product(line) {
       shown.orders ??= ordersOf(line.product).map(x => x.id);
       const seen = shown.orders.map(id => data.lineById.get(id)).filter(Boolean), from = seen.includes(line) && line.recognized ? line : seen.find(x => x.recognized) ?? line;
-      const {product} = from, orders = [...seen, ...ordersOf(product).filter(x => !seen.includes(x))], things = from.recognized ? thingsOf(product) : [];
+      const {product} = from, linked = [...seen, ...ordersOf(product).filter(x => !seen.includes(x))], things = from.recognized ? thingsOf(product) : [];
       const tabs = [...from.recognized ? [['product', '프로덕트']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : [], ...from.recognized && isGoods(product) ? [['category', '카테고리']] : [], ...from.recognized ? [['tags', '태그']] : []];
       const tab = tabs.some(([value]) => value === shown.tab) ? shown.tab : tabs[0][0];
       const panels = {
         product:() => productPanel(from),
         category:() => categoryPanel(product),
         tags:() => tagsPanel(product),
-        orders:() => wholeOrders(data, orders).map(lines => wholeOrder(lines, orders)),
+        orders:() => wholeOrders(data, linked).map(lines => wholeOrder(lines, product)),
         things:() => [heads('별칭', '소유'), ...things.map(({thing, line:bought, number}) => thingEntry(thing, product, bought ? known([extraText(bought), whenWhere(bought), number && number + '번']) : '직접 등록'))],
       };
       const panel = el('div', null, 'buy-panel');
       panel.append(...panels[tab]());
       return {title:product.name, nodes:[tabBar(tabs, tab), panel]};
     },
+    order(line) { return {title:'주문', nodes:[wholeOrder(data.lines.filter(x => x.order_id === line.order_id))]}; },
     name(line) {
       const input = el('input', null, 'control'), {product} = line;
       input.value = shown.typed;

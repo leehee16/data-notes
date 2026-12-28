@@ -14,8 +14,18 @@ const ORIGIN_LABEL = new Map([
   ['naver_mail', '네이버 메일'], ['gmail', 'Gmail'], ['coupang_export', '쿠팡 주문내역 파일'], ['naverpay_export', '네이버페이 주문내역 파일'], ['taobao_export', '타오바오 주문내역 파일'],
 ]);
 export const platformText = line => PLATFORM_LABEL.get(line.platform) ?? line.platform;
-export const paymentText = line => (line.payments ?? []).join(' + ');
-export const originText = line => (line.origins ?? []).map(origin => ORIGIN_LABEL.get(origin) ?? origin).join(', ');
+// 결제수단의 이름, 많이 낸 것부터. 취소된 결제는 모두 취소됐을 때만 보인다
+export const methodText = payment => payment.method ?? '결제수단 정보 없음';
+export function paymentText(order) {
+  const all = order?.payments ?? [], kept = all.filter(payment => payment.status !== '취소');
+  return [...new Set((kept.length ? kept : all).filter(payment => payment.method).map(methodText))].join(' + ');
+}
+export const originText = order => (order?.origins ?? []).map(origin => ORIGIN_LABEL.get(origin) ?? origin).join(', ');
+// 주문, 상품 줄, 배송의 상태
+const STATUS_LABEL = new Map([
+  ['ordered', '주문'], ['shipping', '배송중'], ['delivered', '배송완료'], ['confirmed', '구매확정'], ['partially_canceled', '부분취소'], ['canceled', '취소'], ['returned', '반품'],
+]);
+export const statusText = status => STATUS_LABEL.get(status) ?? status ?? '';
 // 판매자. 산 곳과 같은 이름(쿠팡의 '쿠팡(주)')이면 새로 알려 주는 것이 없어 비운다
 const bare = name => name.replace(/\(주\)|㈜|주식회사|\s/g, '').toLowerCase();
 export const sellerText = line => line.seller && bare(line.seller) !== bare(platformText(line)) ? line.seller : '';
@@ -31,7 +41,7 @@ export function extraText(line) {
 const time = at => Date.parse(at) || 0;
 
 // 창구가 보낸 것을 줄에 붙인다. 최근에 산 것부터
-// orders: 주문마다 금액(없을 수 있다). aliases: 물건 번호 → 별칭
+// orders: 주문마다 번호, 금액, 모든 줄, 결제, 배송(읽지 못하면 비어 있다). aliases: 물건 번호 → 별칭
 export function connect({products, lines, things, orders = []}, aliases = new Map()) {
   const orderById = new Map(orders.map(order => [order.order_id, order]));
   const productById = new Map(products.map(p => [p.id, {...p, lines:[], things:[]}]));
@@ -70,10 +80,16 @@ export function wholeOrders(data, lines) {
 const krw = 'KRW';
 export const moneyText = (amount, currency) => amount === null || amount === undefined ? ''
   : (currency ?? krw) === krw ? Number(amount).toLocaleString('ko-KR') + '원' : new Intl.NumberFormat('ko-KR', {style:'currency', currency}).format(amount);
-export function orderMoney(order) {
-  if (!order) return [];
-  const part = (label, amount) => Number(amount) ? [`${label} ${moneyText(amount, order.currency)}`] : [];
-  return [moneyText(order.total, order.currency), ...part('할인', order.discount), ...part('배송비', order.shipping_fee)].filter(Boolean);
+// 총액이 나온 차례대로 [이름, 금액]. 할인은 있을 때만
+export function orderMoney({total, discount, shipping_fee, currency}) {
+  const part = (label, amount, sign = '') => amount === null || amount === undefined ? [] : [[label, sign + moneyText(amount, currency)]];
+  return [...Number(discount) ? part('할인', discount, '−') : [], ...part('배송비', shipping_fee), ...part('총액', total)];
+}
+// 주문서의 모든 줄. 취소·반품한 줄에는 답할 것(line)이 없다. 주문의 값을 읽지 못했으면 답할 줄만
+export function orderLines(data, lines) {
+  const [{order}] = lines;
+  return order?.lines ? order.lines.map(sent => ({...sent, line:data.lineById.get(order.order_id + '-' + sent.line_no) ?? null}))
+    : lines.map(line => ({line_no:line.line_no, name:line.name, option:line.option, quantity:line.quantity, seller:line.seller, line}));
 }
 
 // ── 태그 ── tags: [{name, numbers}]. numbers는 붙일 때의 번호이고, 프로덕트를 묶거나 나누면 그 번호가 든 프로덕트를 따라간다

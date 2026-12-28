@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf, moneyText, orderMoney, sameTag, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
+import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, statusText, sameTag, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -104,12 +104,16 @@ test('프로덕트에 이어진 주문은 인식한 줄이고, 물건은 구분�
   assert.deepEqual([ordersOf(desk).length, thingsOf(desk).length], [1, 0]);
 });
 
-test('줄마다 결제수단, 기록이 온 곳, 판매자를 아는 것만 보인다', () => {
-  const movie = {platform:'cgv', seller:'CGV 천안펜타포트', payments:null, origins:['naver_mail']};
-  assert.deepEqual([paymentText(movie), originText(movie), sellerText(movie)], ['', '네이버 메일', 'CGV 천안펜타포트']);
-  const box = {platform:'coupang', seller:'쿠팡(주)', payments:['삼성카드', '쿠팡캐시'], origins:['coupang_export', 'naver_mail']};
-  assert.deepEqual([paymentText(box), originText(box), sellerText(box)], ['삼성카드 + 쿠팡캐시', '쿠팡 주문내역 파일, 네이버 메일', '']);
-  assert.deepEqual([paymentText({}), originText({}), sellerText({platform:'aliexpress', seller:null})], ['', '', '']);
+test('주문마다 결제수단과 기록이 온 곳, 줄마다 판매자를 아는 것만 보인다', () => {
+  const pay = (method, status = '승인') => ({method, status});
+  assert.equal(paymentText({payments:[pay('삼성카드'), pay('쿠팡캐시'), pay('삼성카드')]}), '삼성카드 + 쿠팡캐시');
+  assert.equal(paymentText({payments:[pay('삼성카드', '취소'), pay('토스'), pay(null)]}), '토스');
+  assert.equal(paymentText({payments:[pay('삼성카드', '취소')]}), '삼성카드');
+  assert.equal(methodText(pay(null)), '결제수단 정보 없음');
+  assert.equal(originText({origins:['coupang_export', 'naver_mail']}), '쿠팡 주문내역 파일, 네이버 메일');
+  assert.deepEqual([paymentText(null), originText(null)], ['', '']);
+  assert.deepEqual([{platform:'cgv', seller:'CGV 천안펜타포트'}, {platform:'coupang', seller:'쿠팡(주)'}, {platform:'aliexpress', seller:null}].map(sellerText), ['CGV 천안펜타포트', '', '']);
+  assert.deepEqual(['delivered', 'partially_canceled', null].map(statusText), ['배송완료', '부분취소', '']);
 });
 
 test('산 날이 같은 주문은 한 날짜 아래에 모은다(한국 시간)', () => {
@@ -142,14 +146,17 @@ test('물건은 프로덕트명을 따라가고 별칭만 따로 가진다', () 
 });
 
 const bought = (order_id, line_no, product, more) => ({order_id, line_no, product, name:product + line_no, at:'2026-12-0' + order_id + 'T01:00:00Z', recognized:true, quantity:1, ...more});
-test('주문 탭은 프로덕트가 든 주문의 모든 줄과 금액을 준다', () => {
+test('주문 탭은 프로덕트가 든 주문을 통째로 준다', () => {
   const data = connect({products:['a', 'b'].map(id => ({id, name:id, kind:'durable'})), things:[],
     lines:[bought('1', 1, 'a'), bought('2', 2, 'b', {recognized:false}), bought('2', 1, 'a', {amount:14990}), bought('3', 1, 'b')],
-    orders:[{order_id:'2', total:36660, discount:3810, shipping_fee:0, currency:'KRW'}]});
+    orders:[{order_id:'2', total:36660, discount:3810, shipping_fee:0, currency:'KRW', lines:[1, 2, 3].map(line_no => ({line_no, name:'줄' + line_no, amount:line_no * 1000, status:line_no === 3 ? 'canceled' : 'delivered'}))}]});
   const orders = wholeOrders(data, data.productById.get('a').lines);
   assert.deepEqual(orders.map(lines => lines.map(line => line.id)), [['2-1', '2-2'], ['1-1']]);
-  assert.deepEqual(orderMoney(orders[0][0].order), ['36,660원', '할인 3,810원']);
-  assert.deepEqual(orderMoney(orders[1][0].order), []);
+  assert.deepEqual(orderMoney(orders[0][0].order), [['할인', '−3,810원'], ['배송비', '0원'], ['총액', '36,660원']]);
+  assert.deepEqual(orderMoney({total:42.5, discount:null, shipping_fee:null, currency:'CNY'}).map(([name]) => name), ['총액']);
+  // 주문서의 줄은 취소한 것까지 모두, 답할 줄이 있으면 이어서
+  assert.deepEqual(orderLines(data, orders[0]).map(one => [one.name, one.amount, one.line?.id ?? null]), [['줄1', 1000, '2-1'], ['줄2', 2000, '2-2'], ['줄3', 3000, null]]);
+  assert.deepEqual(orderLines(data, orders[1]).map(one => [one.name, one.line.id]), [['a1', '1-1']]);
   assert.equal(moneyText(orders[0][0].amount), '14,990원');
   assert.equal(moneyText(orders[1][0].amount), '');
 });
