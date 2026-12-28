@@ -1,5 +1,6 @@
 // 글을 그리는 규칙 하나. 편집 미리보기·글 읽기(브라우저)와 공개 글(서버)이 같이 쓴다.
 import { askName } from './comment-logic.js';
+import { linkPattern, titlePattern } from './post-link.js';
 import { isData, paintNames, plainTable, renderBlock, tonesOf } from './blocks.js';
 
 // edit: 글 관리에서 그릴 때. 요소를 잘못 적은 곳을 알려 준다.
@@ -54,6 +55,21 @@ export function applyRules(markdown, base, {edit = false} = {}) {
       state.push('strong_close', 'strong', -1);
     }
     state.pos = end;
+    return true;
+  });
+  // [[글 번호 제목]] → 글 링크. 지금 제목과 주소는 화면이 단다(post-link.js의 drawLinks). 제목만 적은 [[제목]]은 글 관리에서만 표시해 둔다.
+  const linked = linkPattern('y'), titled = titlePattern('y');
+  markdown.inline.ruler.before('link', 'post_link', (state, silent) => {
+    linked.lastIndex = titled.lastIndex = state.pos;
+    const found = linked.exec(state.src) ?? (edit ? titled.exec(state.src) : null);
+    if (!found || state.pos + found[0].length > state.posMax) return false;
+    if (!silent) {
+      const id = found[2] ? found[1] : '', inLink = state.linkLevel > 0;
+      if (!inLink) state.push('link_open', 'a', 1).attrSet('data-post', id);
+      state.push('text', '', 0).content = found[2] ?? found[0];
+      if (!inLink) state.push('link_close', 'a', -1);
+    }
+    state.pos += found[0].length;
     return true;
   });
   // 그래프에 나온 이름은 글 어디서나 같은 색. 글을 통째로 한 번 읽을 때(env가 비어 있을 때) 정하고, 문단마다 그릴 때는 그것을 따른다.

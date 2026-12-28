@@ -24,6 +24,10 @@
 .reader-para-text :is(ul,ol) { padding-inline-start:1.4rem; }
 .reader-para-text a { color:inherit; text-underline-offset:3px; }
 
+/* 코멘트 판 고르기 */
+.reader-sets { margin:-.8rem 0 1.6rem; }
+:is(.reader-sets, .reader-gone, .reader-add, .ask-line)[hidden] { display:none; }
+
 /* 문단 옆 버튼: 넓으면 마우스를 올렸을 때만 +, 좁으면 늘 보이고 코멘트가 있으면 개수 */
 .reader-add {
   position:absolute; top:-.35rem; inset-inline-end:-.6rem; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:none;
@@ -59,7 +63,6 @@
 
 /* 답글: 같은 상자 안에서 가는 선으로 나눈다 */
 .note-reply { margin-top:.6rem; padding-top:.55rem; border-top:1px solid var(--line); }
-.note-by > .ui-tag { color:var(--quiet); font-weight:500; }
 .note-acts { display:flex; flex-wrap:wrap; gap:0 .9rem; margin:.1rem 0 -.45rem; }
 .note-act { min-height:36px; padding:0; border:0; background:none; color:var(--quiet); font:inherit; font-size:var(--type-small); cursor:pointer; }
 .note-act:hover { color:var(--ink); }
@@ -96,6 +99,7 @@
   .reader-count { display:none; }
   .reader-add > .reader-plus { display:grid; }
   .reader-add { opacity:0; }
+  .reader-add[data-read] { display:none; }
   .reader-para:hover > .reader-add, .reader-add:focus-visible { opacity:1; }
 }
 @media (hover:none) { .reader-add { opacity:1; } }
@@ -104,6 +108,16 @@
   .ask-answer[data-fresh] { animation:ask-in .2s ease-out; }
   @keyframes ask-in { from { opacity:0; transform:translateY(-.4rem); } }
 }
+
+/* 백링크: 이 글을 이은 글의 제목과 그 문장 */
+.reader-links { margin-top:2.5rem; padding-top:1.2rem; border-top:1px solid var(--line); }
+.reader-links > h3 { margin:0 0 .3rem; color:var(--quiet); font-size:var(--type-small); font-weight:600; letter-spacing:0; }
+.reader-links > ul { margin:0; padding:0; list-style:none; }
+.reader-links li + li { border-top:1px solid var(--line); }
+.reader-links a { display:grid; gap:.15rem; padding:.8rem 0; color:inherit; text-decoration:none; }
+.reader-links b { font-size:var(--type-body); line-height:1.45; }
+.reader-links span { color:var(--quiet); font-size:var(--type-small); line-height:1.55; }
+@media (hover:hover) { .reader-links a:hover b { text-decoration:underline; text-underline-offset:3px; } }
 
 /* 공개한 글: 글 폭은 다른 공개 글과 같고, 방문자는 읽기만 한다 */
 .reading.reading-wide { max-width:none; }

@@ -22,11 +22,11 @@ function spot(text, comment, content, markdown) {
   return found || null;
 }
 
-// version: {id, number}. 연 팝업을 돌려주고, 못 읽으면 null
-export async function openVersion(client, {version, comment, content, markdown, queries}) {
-  const {data, error} = await client.schema('blog').from('draft_versions').select('title,body,saved_at,writers(name,badge)').eq('id', version.id).maybeSingle();
+// id: 버전의 번호. 연 팝업을 돌려주고, 못 읽으면 null
+export async function openVersion(client, {id, comment, content, markdown, queries}) {
+  const {data, error} = await client.schema('blog').from('draft_versions').select('title,body,saved_at,writers(name,badge)').eq('id', id).maybeSingle();
   if (error || !data) return null;
-  const box = popup({title:`버전 ${version.number}`, wide:true, className:'old-version', onClose:() => box.element.remove()});
+  const box = popup({title:'그때 글', wide:true, className:'old-version', onClose:() => box.element.remove()});
   const meta = el('p', null, 'reader-meta');
   if (data.writers) meta.append(writerName(data.writers.name, data.writers.badge), ' · ');
   meta.append(cardDay(data.saved_at) + ' ' + postTime(data.saved_at));
@@ -34,7 +34,7 @@ export async function openVersion(client, {version, comment, content, markdown, 
   text.innerHTML = markdown.render(data.body, {});
   // 지난 글의 쿼리는 저절로 실행하지 않는다.
   queries.stop([...text.querySelectorAll('[data-blk="data"]')].map(node => node.dataset.text));
-  for (const link of text.querySelectorAll('a')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+  for (const link of text.querySelectorAll('a:not([data-post])')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
   const place = spot(text, comment, content, markdown);
   box.body.append(el('h3', data.title, 'reader-title'), meta, text);
   box.open();

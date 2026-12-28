@@ -70,6 +70,15 @@ test('고칠 때는 적은 칸만 보내고, 읽은 뒤에 바뀐 글은 덮어�
   await refused(null, /없어요/);
   await assert.rejects(updatePost(fakeDb().db, {id:'p1', revision:2}), /하나는/);
 });
+test('본문의 [[제목]]은 저장하기 전에 글 링크로 바꾼다', async () => {
+  const body = '앞 글 [[표본 크기]]', link = '앞 글 [[1130ab3c-b71c-5a9b-9942-9f5d1eb6588f 표본 크기]]';
+  const made = fakeDb({data:'claude'}, {data:link}, {data:row});
+  await createPost(made.db, {key:'next', title:'제목', body, category:'통계', tags:[]});
+  assert.ok(made.has('rpc', 'link_titles', {p_body:body}) && made.calls.some(([name, sent]) => name === 'insert' && sent.body === link));
+  const changed = fakeDb({data:'claude'}, {data:link}, {data:row});
+  await updatePost(changed.db, {id:'p1', revision:2, body});
+  assert.ok(changed.has('update', {body:link}));
+});
 test('작업공간에 없는 계정은 아무것도 읽지 못한다', async () => {
   await assert.rejects(listPosts(fakeDb({data:null}).db, {limit:20}), /쓸 수 없어요/);
 });

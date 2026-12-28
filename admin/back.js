@@ -2,7 +2,7 @@
 //   화면 안에서 무엇을 열면 방문 기록이 하나 생기고, 뒤로 가면 맨 위에 열린 것이 닫힌다.
 //   화면의 버튼으로 닫아도 그 기록까지 같이 지워서, 어느 쪽으로 닫아도 다음 뒤로 가기가 같은 곳으로 간다.
 // 작업공간의 방문 기록은 모두 여기서 만든다(history.pushState를 다른 곳에서 부르지 않는다).
-// 기록마다 적는 것 — at: 이 탭에서 몇 번째인지, popups: 그때 열려 있던 팝업 수, over: 바로 앞이 이 글을 연 목록인지.
+// 기록마다 적는 것 — at: 이 탭에서 몇 번째인지, popups: 그때 열려 있던 팝업 수, over: 몇 칸 앞이 이 글을 연 목록인지(글에서 이어진 글로 가면 한 칸씩 늘어난다).
 
 const place = () => history.state?.at ?? 0;
 const popupsHere = () => history.state?.popups ?? 0;
@@ -94,7 +94,9 @@ export function takeSeat() {
 // 다른 화면으로
 export const goTo = url => push(url);
 // 목록 위에 하나를 연다
-export const openStep = url => push(url, {over:true});
+export const openStep = url => push(url, {over:1});
+// 연 것 위에 이어진 것을 연다(읽던 글 → 글 링크). 뒤로 가면 읽던 것이고, closeStep은 목록까지 간다.
+export const openNext = url => { const over = Number(history.state?.over); push(url, over ? {over:over + 1} : {}); };
 // 연 것을 그 자리에서 다른 것으로 바꾼다(읽던 글 → 편집)
 export function swapStep(url) {
   history.replaceState(history.state, '', url);
@@ -102,9 +104,9 @@ export function swapStep(url) {
 }
 // 연 것을 닫는다. 목록에서 연 것이 아니면(주소로 바로 들어옴) 주소만 목록으로 바꾼다.
 export function closeStep(url) {
-  const over = Boolean(history.state?.over);
-  scrollTo({top:over && seats.get(at - 1) || 0, behavior:'instant'});
-  if (over) move(-1); else swapStep(url);
+  const over = Number(history.state?.over) || 0; // 예전에 적힌 true는 1
+  scrollTo({top:over && seats.get(at - over) || 0, behavior:'instant'});
+  if (over) move(-over); else swapStep(url);
 }
 // 방금 뒤로 간 것을 되돌린다
 export function undoBack() { move(from - at, true); }

@@ -20,6 +20,12 @@
 /* 글 관리에서만 보이는 알림: 무엇을 잘못 적었는지 */
 .blk-hint { margin:-1rem 0 1.8rem; color:var(--warn); font-size:var(--type-small); line-height:1.5; }
 
+/* 글 링크. 휴지통에 있는 글과 못 찾은 제목은 링크가 아니고 옆에 까닭이 붙는다. 붙는 말은 글자로 세지 않는다(코멘트 자리가 밀리지 않게). */
+a[data-post] { color:inherit; text-decoration-color:var(--quiet); text-underline-offset:3px; }
+a[data-post][data-tag] { color:var(--quiet); }
+a[data-post][data-tag]::after { content:attr(data-tag); margin-inline-start:.3em; padding:.1em .4em; border-radius:.35rem; background:var(--field); font-size:.8em; }
+a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn); }
+
 /* 콜아웃: 요점은 노란 상자, 참고는 옅은 바탕, 주의는 선 */
 .blk-call { margin:1.8rem 0; font-size:var(--type-body); line-height:1.75; }
 .blk-call { padding:.95rem 1.1rem 1.05rem; border-radius:var(--radius-control); }

@@ -94,6 +94,14 @@ select * from blog.write_draft(
 - 데이터는 적은 때의 값이다. DB를 다시 읽지 않는다.
 - 잘못 적은 곳은 글 관리에서만 노란 글로 알려 준다. 모르는 종류는 보통 코드 상자가 된다.
 
+### 다른 글 잇기
+
+문장 안에 `[[글 제목]]`을 쓰면 그 글로 가는 링크가 된다. 저장할 때 `[[글 번호 제목]]`으로 바뀌어 제목이 바뀌어도 이어지고, 읽는 화면에는 늘 지금 제목이 보인다. 이어진 글의 아래에는 이 글이 '백링크'로 나온다.
+
+- 제목은 있는 글의 제목 그대로 쓴다. 그런 글이 없거나 같은 제목이 여럿이면 적은 글자 그대로 남는다. 제목에 대괄호가 있거나 번호를 이미 알면 `[[글 번호 제목]]`으로 쓴다.
+- 글을 고칠 때 본문에 있는 `[[글 번호 제목]]`은 그대로 둔다.
+- 방문자에게는 아직 제목만 글자로 보인다.
+
 그리는 규칙은 `admin/features/editor/blocks.js`, 모양은 `app/design/blocks.css` 한 곳이다. 공개한 글도 글자로 저장돼 열 때마다 그리므로, 모양을 고치면 이미 공개한 글도 바뀐다. 그래서 문법은 더하기만 하고 뜻을 바꾸지 않는다.
 
 ### 읽기 좋게 쓰기
@@ -172,6 +180,12 @@ values ('문단 id', '고른 문구', '바로 앞 글자', '바로 뒤 글자', 
 - 문단은 `blog.draft_paragraphs`에서 `draft_id`와 `position`으로 찾는다. 문구는 화면에 보이는 글자 그대로(`blog.plain(content)`), 앞뒤 글자는 32자까지 적는다. 문단 전체에 남길 때는 `quote`를 비운다.
 - 카드에는 이름과 남긴 때가 함께 보인다. 공개는 글과 마찬가지로 호진이 고른다.
 
+코멘트는 판에 든다. 판은 한 사람이 한 글에 단 코멘트 한 벌이고, 화면에는 '호진 #1', '호진 #2'로 보인다. 위처럼 넣으면 제 가장 새 판에 들어가고, 판이 없으면 #1이 저절로 생긴다. 다시 읽으며 새로 달 때는 판을 만들고 그 번호를 `comment_set_id`에 적는다. 남의 판에는 답글만 단다.
+
+```sql
+insert into blog.comment_sets (draft_id, writer) values ('글 번호', 'claude') returning id;
+```
+
 코멘트나 질문의 답에 답글을 달 때는 위 코멘트의 번호만 적는다. 문단은 저절로 맞춰지고, 답글에는 답글을 달지 못한다.
 
 ```sql
@@ -181,7 +195,7 @@ insert into blog.comments (reply_to, content, writer) values ('위 코멘트 id'
 ## 남긴 것 읽기
 
 ```sql
-select c.id, c.reply_to, c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
+select c.id, c.comment_set_id, c.reply_to, c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
 from blog.comments c
 join blog.draft_paragraphs p on p.id = c.paragraph_id
 join blog.drafts d on d.id = p.draft_id
@@ -189,6 +203,8 @@ order by c.created_at desc;
 ```
 
 `p.content`가 ` ```ask `로 시작하면 그 질문의 답이고, 아니면 코멘트다. 표나 그림에 남긴 코멘트는 문구 없이 요소 전체에 붙는다. `p.position`이 비어 있으면 지금 글에 없는 문단이다.
+
+어느 글이 어느 글을 이었는지는 뷰 `blog.draft_links`(`from_draft_id`, `to_draft_id`)로 읽는다.
 
 ### 글 버전
 
