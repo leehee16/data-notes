@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {referrerHost, visitRow} from '../lib/visit.js';
-import {barLabel, bySource, pageName, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {barLabel, bySource, pageName, screenRows, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 const visitor = '3f0c1d2e-aaaa-4bbb-8ccc-0123456789ab', host = 'hojinlee.com';
 const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
@@ -52,4 +52,10 @@ test('한 사람의 기록은 방문마다 묶고 최근 방문이 먼저', () =
   assert.deepEqual(visits.map(({source, pages}) => [source, pages.map(page => page.path)]), [['바로 열기', ['/notes/a/']], ['구글', ['/', '/notes/a/']]]);
   assert.equal(pageName('/notes/a/', new Map([['/notes/a/', '가']])), '가');
   assert.equal(pageName('/', new Map()), '홈');
+});
+
+test('작업공간 화면은 많이 연 순서이고, 연 적 없는 화면은 0', () => {
+  const features = [{href:'/workspace/', label:'대시보드'}, {href:'/clipboard/', label:'클립보드'}, {href:'/admin/?view=editor', label:'글 관리'}];
+  const rows = [{path:'/clipboard/', views:3, last_viewed_at:'2026-12-28T01:00:00Z'}, {path:'/admin/?view=editor', views:5, last_viewed_at:'2026-12-28T02:00:00Z'}, {path:'/old/', views:1, last_viewed_at:'2026-12-20T02:00:00Z'}];
+  assert.deepEqual(screenRows(rows, features).map(({name, views}) => [name, views]), [['글 관리', 5], ['클립보드', 3], ['/old/', 1], ['대시보드', 0]]);
 });

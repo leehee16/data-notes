@@ -1,43 +1,47 @@
-// 방문자: 공개 사이트에 누가, 어디서 와서, 무엇을 읽었는지. 기록은 app/visit/route.js가 blog.page_views에 적고, 숫자는 DB 함수 blog.visitor_report가 센다.
+// 방문자: 공개 사이트에 누가, 어디서 와서, 무엇을 읽었는지(방문자 탭)와 내가 작업공간의 어느 화면을 얼마나 여는지(작업공간 탭).
+// 기록은 한 표 blog.page_views에 있다. 방문자는 app/visit/route.js가, 작업공간은 admin/workspace.js가 적고, 숫자는 DB 함수 visitor_report·workspace_report가 센다.
 import {card, chips, el, empty, page, pageHead} from '../../design/ui.js';
 import {createListPager, listPageSize, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {barLabel, bySource, clock, pageName, sourceName, visitsOf, whenText} from './visitors-logic.js';
+import {barLabel, bySource, clock, pageName, screenRows, sourceName, visitsOf, whenText} from './visitors-logic.js';
 
 const count = value => value.toLocaleString('ko-KR');
 
-function numbers({visitors, views}) {
+// pairs: [[이름, 숫자]]
+function numbers(pairs) {
   const element = el('dl', null, 'visit-numbers');
-  for (const [name, value] of [['방문자', visitors], ['조회', views]]) {
+  for (const [name, value] of pairs) {
     const pair = el('div');
     pair.append(el('dt', name), el('dd', count(value)));
     element.append(pair);
   }
   return element;
 }
+const visitorNumbers = ({visitors, views}) => numbers([['방문자', visitors], ['조회', views]]);
 
-// 이름, 숫자, 그 아래 가는 막대. onClick이 있으면 누르는 줄
-function amount(name, value, top, onClick) {
-  const row = el(onClick ? 'button' : 'div', null, 'visit-row'), bar = el('span', null, 'visit-share');
+// 이름, 숫자, 그 아래 가는 막대. note는 이름 아래 작은 글, onClick이 있으면 누르는 줄
+function amount(name, value, top, {note, onClick} = {}) {
+  const row = el(onClick ? 'button' : 'div', null, 'visit-row'), bar = el('span', null, 'visit-share'), main = el('span', name);
   if (onClick) { row.type = 'button'; row.addEventListener('click', onClick); }
+  if (note) main.append(el('small', note));
   bar.style.width = value / top * 100 + '%';
-  row.append(el('span', name), el('span', count(value)), bar);
+  row.append(main, el('span', count(value)), bar);
   return row;
 }
 const sourceRows = rows => bySource(rows).map(({name, count:value}, _, all) => amount(name, value, all[0].count));
 
-// 막대: 방문자 수. 고른 막대의 숫자는 위에 글로 보인다.
-function chart(bars) {
+// 막대: valueOf의 크기만큼. 고른 막대의 숫자는 위에 글로 보인다.
+function chart(bars, valueOf, detail) {
   const element = el('div'), picked = el('p', null, 'visit-picked'), row = el('div', null, 'visit-bars'), ends = el('div', null, 'visit-ends');
   picked.setAttribute('role', 'status');
-  const top = Math.max(1, ...bars.map(bar => bar.visitors));
-  const textOf = bar => `${barLabel(bar)} · 방문자 ${count(bar.visitors)} · 조회 ${count(bar.views)}`;
+  const top = Math.max(1, ...bars.map(valueOf));
+  const textOf = bar => `${barLabel(bar)} · ${detail(bar)}`;
   const nodes = bars.map(bar => {
     const node = el('button', null, 'visit-bar'), fill = el('span');
     node.type = 'button';
     node.setAttribute('aria-label', textOf(bar));
-    fill.style.height = bar.visitors / top * 100 + '%';
+    fill.style.height = valueOf(bar) / top * 100 + '%';
     node.append(fill);
     node.addEventListener('click', () => pick(bar));
     node.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') pick(bar); });
@@ -54,24 +58,28 @@ function chart(bars) {
   return element;
 }
 
-export function mountVisitors({client, label}) {
+export function mountVisitors({client, label, features}) {
   const blog = client.schema('blog');
   const element = page(), notice = createNotice(element);
-  let days = 7, at = 0, turn = 0, disposed = false;
+  let tab = 'visitors', days = 7, at = 0, turn = 0, disposed = false;
   const titles = new Map();
 
   const top = card(), figures = el('div');
+  const tabs = chips([{value:'visitors', label:'방문자'}, {value:'workspace', label:'작업공간'}],
+    {selected:tab, label:'보기', tabs:true, onChange:value => { tab = value; at = 0; hideAll(); void load(); }});
   const range = chips([{value:'7', label:'7일'}, {value:'30', label:'30일'}, {value:'all', label:'전체'}],
     {selected:'7', label:'기간', onChange:value => { days = value === 'all' ? null : Number(value); at = 0; void load(); }});
-  top.append(range.element, figures);
-  const posts = card('글'), sources = card('들어온 곳'), people = card('방문자');
-  const postRows = el('div'), sourceBox = el('div'), personRows = el('div', null, 'visit-people');
+  top.append(tabs.element, range.element, figures);
+  const posts = card('글'), sources = card('들어온 곳'), people = card('방문자'), screens = card('화면');
+  const postRows = el('div'), sourceBox = el('div'), personRows = el('div', null, 'visit-people'), screenBox = el('div');
   const pager = createListPager(personRows, '방문자 페이지', step => void turnPage(step));
   posts.append(postRows);
   sources.append(sourceBox);
   people.append(personRows, pager.element);
-  for (const box of [posts, sources, people]) box.hidden = true;
-  element.append(pageHead(label).element, top, posts, sources, people);
+  screens.append(screenBox);
+  const hideAll = () => { figures.replaceChildren(); for (const box of [posts, sources, people, screens]) box.hidden = true; };
+  hideAll();
+  element.append(pageHead(label).element, top, posts, sources, people, screens);
 
   const read = async request => {
     const {data, error} = await request;
@@ -90,6 +98,13 @@ export function mountVisitors({client, label}) {
     const mine = ++turn;
     notice.busy('불러오는 중…');
     try {
+      if (tab === 'workspace') {
+        const report = await read(blog.rpc('workspace_report', {p_days:days}));
+        if (disposed || mine !== turn) return;
+        drawWorkspace(report);
+        notice.clear();
+        return;
+      }
       const [report, rows] = await Promise.all([read(blog.rpc('visitor_report', {p_days:days})), readPeople(0), titles.size || readTitles()]);
       if (disposed || mine !== turn) return;
       drawReport(report);
@@ -117,9 +132,17 @@ export function mountVisitors({client, label}) {
     const any = report.views > 0;
     for (const box of [sources, people]) box.hidden = !any;
     posts.hidden = !report.posts.length;
-    figures.replaceChildren(...any ? [numbers(report), chart(report.bars)] : [empty('아직 방문 기록이 없어요.')]);
-    postRows.replaceChildren(...report.posts.map(post => amount(pageName(post.path, titles), post.views, report.posts[0].views, () => openPost(post))));
+    figures.replaceChildren(...any ? [visitorNumbers(report), chart(report.bars, bar => bar.visitors, bar => `방문자 ${count(bar.visitors)} · 조회 ${count(bar.views)}`)] : [empty('아직 방문 기록이 없어요.')]);
+    postRows.replaceChildren(...report.posts.map(post => amount(pageName(post.path, titles), post.views, report.posts[0].views, {onClick:() => openPost(post)})));
     sourceBox.replaceChildren(...sourceRows(report.sources));
+  }
+  function drawWorkspace(report) {
+    const any = report.views > 0;
+    screens.hidden = !any;
+    figures.replaceChildren(...any ? [numbers([['연 횟수', report.views]]), chart(report.bars, bar => bar.views, bar => `${count(bar.views)}번`)] : [empty('아직 연 기록이 없어요.')]);
+    const rows = screenRows(report.screens, features);
+    screenBox.replaceChildren(...rows.map(screen => amount(screen.name, screen.views, rows[0].views || 1,
+      screen.views ? {note:whenText(screen.last), onClick:() => void openScreen(screen)} : {})));
   }
   function drawPeople(rows) {
     personRows.replaceChildren(...rows.slice(0, listPageSize).map(person => {
@@ -140,7 +163,24 @@ export function mountVisitors({client, label}) {
     box.body.append(...nodes);
     box.open();
   }
-  const openPost = post => show(pageName(post.path, titles), [numbers(post), el('h3', '들어온 곳', 'visit-title'), ...sourceRows(post.sources)]);
+  const openPost = post => show(pageName(post.path, titles), [visitorNumbers(post), el('h3', '들어온 곳', 'visit-title'), ...sourceRows(post.sources)]);
+  // 이 화면을 연 때, 최근 것부터 50번
+  async function openScreen(screen) {
+    notice.busy('불러오는 중…');
+    try {
+      const rows = await read(blog.from('page_view_details').select('id,viewed_at').eq('path', screen.path).eq('counted', true).not('user_id', 'is', null)
+        .order('viewed_at', {ascending:false}).limit(50));
+      if (disposed) return;
+      notice.clear();
+      show(screen.name, rows.map(row => {
+        const line = el('div', null, 'visit-row');
+        line.append(el('span', whenText(row.viewed_at)));
+        return line;
+      }));
+    } catch {
+      if (!disposed) notice.bad('연 기록을 불러오지 못했어요. 다시 눌러 주세요.');
+    }
+  }
   async function openPerson(person) {
     notice.busy('불러오는 중…');
     try {

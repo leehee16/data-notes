@@ -35,3 +35,12 @@ export function visitsOf(rows) {
   }
   return [...visits.values()].reverse();
 }
+
+// 작업공간 화면마다 연 횟수. 메뉴에 있는 화면은 연 적이 없어도 0으로 보이고, 많이 연 순서다.
+export function screenRows(rows, features) {
+  const opened = new Map(rows.map(row => [row.path, row]));
+  const listed = features.map(({href, label}) => ({path:href, name:label}));
+  const gone = rows.filter(row => !features.some(({href}) => href === row.path)).map(({path}) => ({path, name:path}));
+  return [...listed, ...gone].map(screen => ({...screen, views:opened.get(screen.path)?.views ?? 0, last:opened.get(screen.path)?.last_viewed_at}))
+    .sort((a, b) => b.views - a.views);
+}
