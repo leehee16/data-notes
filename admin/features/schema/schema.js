@@ -4,6 +4,7 @@
 import {button, card, chips, el, empty, page} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
+import {goTo, takeSeat} from '../../back.js';
 import {layoutFlow} from './flow-layout.js';
 import {downstream, flowGraph, flowSteps, readFlow, scopeFlow, upstream} from './flow-logic.js';
 import {createPicture, svg} from './picture.js';
@@ -241,7 +242,7 @@ export function mountSchema({client, label, params}) {
   // 다른 곳으로 넘어간다. 뒤로 가기로 돌아올 수 있게 주소에도 적는다. pick: 넘어가서 또렷하게 할 표
   function go({project = now.project, schema = null, pick}) {
     show({project, schema}, pick);
-    history.pushState(null, '', location.pathname + '?' + new URLSearchParams({db:now.project, ...(now.schema && {schema:now.schema})}));
+    goTo(location.pathname + '?' + new URLSearchParams({db:now.project, ...(now.schema && {schema:now.schema})}));
   }
 
   function show(next, pick) {
@@ -313,7 +314,7 @@ export function mountSchema({client, label, params}) {
   }
 
   const fromAddress = params => ({project:params?.get('db'), schema:params?.get('schema')});
-  const back = () => { box.close(); show(fromAddress(new URL(location.href).searchParams)); };
+  const back = () => { box.close(); show(fromAddress(new URL(location.href).searchParams)); takeSeat(); };
   window.addEventListener('popstate', back);
   show(fromAddress(params));
   for (const {key} of projects) read(key).catch(() => {}); // 프로젝트를 바꿀 때 바로 보이게 미리 읽는다.

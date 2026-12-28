@@ -182,6 +182,18 @@ export function sorter(choices, {value} = {}) {
   return {element, select};
 }
 
+// 카드 격자(.tile-frame 안의 .tile-grid)를 다시 그린다. 사파리는 카드를 모두 바꾸는 동안 격자가 납작해져서 화면이 맨 위로 올라간다. 그동안 높이를 붙잡아 둔다.
+export function redrawTiles(tiles, cards) {
+  const frame = tiles.parentNode;
+  frame.style.minHeight = frame.offsetHeight + 'px';
+  tiles.replaceChildren(...cards);
+  void frame.offsetHeight;
+  frame.style.minHeight = '';
+}
+
+// 창이 열리고 닫힌 것을 알린다. box: {isOpen, requestClose()}
+export const announcePopup = box => document.dispatchEvent(new CustomEvent('ui-popup', {detail:box}));
+
 // 필터: 버튼을 누르면 판이 열리고, 고르면 바로 적용된다.
 // set(groups): [{label, options:[{value, label, pressed, disabled}], multi, onPick(value), node, active}]
 //   node를 주면 options 대신 그 요소를 넣는다. active는 버튼의 숫자(걸린 필터 수)에 센다.
@@ -201,12 +213,14 @@ export function filter({onReset} = {}) {
   const reset = el('button', '초기화', 'ui-text');
   reset.type = 'button';
   reset.addEventListener('click', () => onReset?.());
-  const done = button('닫기', {primary:true, onClick:() => dialog.close()});
+  const done = button('닫기', {primary:true, onClick:() => box.requestClose()});
   foot.append(reset, done);
   body.append(groupsBox, foot);
   dialog.append(body);
-  open.addEventListener('click', () => dialog.showModal());
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  const box = {get isOpen() { return dialog.open && dialog.isConnected; }, requestClose() { dialog.close(); announcePopup(box); }};
+  open.addEventListener('click', () => { dialog.showModal(); announcePopup(box); });
+  dialog.addEventListener('close', () => announcePopup(box));
+  dialog.addEventListener('click', event => { if (event.target === dialog) box.requestClose(); });
   element.append(open, dialog);
 
   const sections = new Map();

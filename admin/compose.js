@@ -1,6 +1,8 @@
 import { accessTo, authOptions, workspaceOf } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
 import { mountDraftEditor } from './features/editor/draft-editor.js';
+import { announcePopup } from './design/ui.js';
+import { settled, stopBack } from './back.js';
 
 const access = document.querySelector('#access-status');
 const root = document.querySelector('#private-workspace');
@@ -11,6 +13,7 @@ const returnKey = 'data-notes-return-to-workspace-view';
 let editor, owner, account, closed = false;
 
 function clear() {
+  stopBack();
   closed = true;
   owner = null;
   editor?.dispose();
@@ -32,15 +35,34 @@ function errorMessage(message) {
   link.textContent = '글 관리로 돌아가기';
   access.replaceChildren(message, ' ', link);
 }
+// 글 관리의 +로 왔으면 바로 앞의 목록으로 돌아가고, 아니면 이 자리를 목록으로 바꾼다. 새로고침해도 알 수 있게 방문 기록에 적는다.
+try {
+  if (sessionStorage.getItem('data-notes-new-from-list') === '1') history.replaceState({...history.state, over:true}, '');
+  sessionStorage.removeItem('data-notes-new-from-list');
+} catch {}
+let leaving = false;
+async function leave() {
+  if (leaving) return;
+  leaving = true;
+  try {
+    if (!await editor?.confirmExit()) return;
+    writing.isOpen = false;
+    announcePopup(writing);
+    await settled();
+    if (history.state?.over) history.back(); else location.replace(list);
+  } finally { leaving = false; }
+}
+// 쓰기 시작하면 팝업처럼 방문 기록이 하나 생긴다. 뒤로 가면 '글 관리로 돌아가기'를 누른 것과 같다.
+const writing = {isOpen:false, requestClose:() => void leave()};
 function showEditor(client) {
   const back = document.createElement('a');
   back.href = list;
   back.className = 'button compose-back';
   back.textContent = '← 글 관리로 돌아가기';
-  back.onclick = async event => {
+  back.onclick = event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (await editor?.confirmExit()) location.replace(list);
+    void leave();
   };
 
   const panel = document.createElement('section');
@@ -54,6 +76,11 @@ function showEditor(client) {
   root.hidden = false;
   access.hidden = true;
   editor = mountDraftEditor(panel,client,owner,'new',() => {});
+  panel.addEventListener('input', () => {
+    if (writing.isOpen) return;
+    writing.isOpen = true;
+    announcePopup(writing);
+  });
   panel.querySelector('.edit-bar').prepend(back);
 }
 async function start() {

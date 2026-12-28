@@ -1,6 +1,6 @@
 // 글묶음. 한 글이 여러 묶음에 들 수 있다. '묶음' 탭의 카드, 글 하나를 묶음에 넣고 빼는 팝업, 새 묶음과 고치기.
 // 표 post_groups(묶음), post_group_categories(묶음이 저절로 받는 주제), post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
-import { button, el, field, icon, iconButton } from '../../design/ui.js';
+import { button, el, field, icon, iconButton, redrawTiles } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { groupCard, postCard } from '../../design/glass-card.js';
 import { countCategories, groupPosts } from './group-logic.js';
@@ -200,7 +200,7 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
   }
   function render() {
     empty.hidden = live().length > 0;
-    rows.replaceChildren(...live().map(cardElement));
+    redrawTiles(rows, live().map(cardElement));
     void showImages?.(rows, {small:true});
   }
 

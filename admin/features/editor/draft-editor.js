@@ -10,6 +10,7 @@ import {createNotice} from '../../design/notice.js';
 import {ask, popup} from '../../design/popup.js';
 import {button, el} from '../../design/ui.js';
 import {autosave} from './autosave.js';
+import {postSteps} from './post-steps.js';
 
 const columns = 'id,title,category,body,topics,revision';
 
@@ -30,7 +31,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   function say(text, failed = false) { state.textContent = text; saveButton.hidden = !failed; }
   const images = createImages(client, owner);
   useImages(images.show);
-  let current, manager, back, reader, picker;
+  let current, manager, back, reader, picker, steps;
   let dirty = false;
   const markdown = createMarkdown();
   function preview(body) {
@@ -128,26 +129,37 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       notice.bad('다른 곳에서 글이 바뀌었어요. 다시 골라 주세요.');
     }});
     manager = mountDraftManager(client, owner, row => {
+      if (!steps.enter('edit', row.id)) return false;
       manager.element.hidden = true;
       if (head) head.actions.hidden = true;
       showDraft(row);
-    }, head, async (draftId, commentId) => {
-      if (!await reader.open(draftId, commentId)) return;
+      return true;
+    }, head, (draftId, commentId) => reader.open(draftId, commentId), images.show, picker.open);
+    reader = mountReader(client, owner, {onShow:id => {
+      if (!steps.enter('read', id)) return false;
       manager.element.hidden = true;
-    }, images.show, picker.open);
-    // 글 읽기에서 목록으로 돌아오면 보던 탭과 쪽이 그대로다.
-    reader = mountReader(client, owner, {onBack:() => { manager.element.hidden = false; void manager.refresh(); }, onEdit:manager.edit, onPublic:picker.open});
+      return true;
+    }, onBack:() => steps.exit(), onEdit:manager.edit, onPublic:picker.open});
     back = button('목록으로', {className:'draft-back'});
-    back.onclick = async () => {
-      if (!await canLeave()) return;
-      clearEditor();
-      manager.element.hidden = false;
-      if (head) head.actions.hidden = false;
-      manager.element.querySelector('input[type="search"]').focus();
-      void manager.refresh();
-    };
+    const leaveEdit = async () => { if (await canLeave()) await steps.exit(); };
+    back.onclick = leaveEdit;
+    // 목록으로 돌아오면 보던 탭과 쪽, 보던 자리가 그대로다.
+    steps = postSteps(panel, {
+      open:({mode, id}) => mode === 'edit' ? manager.edit(id) : reader.open(id),
+      showList() {
+        if (current) clearEditor();
+        reader.close();
+        manager.stopOpening();
+        manager.element.hidden = false;
+        if (head) head.actions.hidden = false;
+        void manager.refresh();
+      },
+      unsaved:() => dirty || reader.dirty(),
+      leave:mode => mode === 'edit' ? leaveEdit() : reader.back(),
+    });
     bar.prepend(back);
     bar.before(manager.element, reader.element, picker.element);
+    if (steps.start()) manager.element.hidden = true;
   }
   // ---- 저장. 손을 멈추면 저절로, 떠날 때와 Ctrl+S·'다시 저장'은 바로. 방문자에게는 다시 공개할 때만 나간다.
   const tableOf = () => client.schema('blog').from('drafts');
@@ -220,6 +232,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   if (view === 'new') element('fresh').click();
   return {
     refresh: () => manager?.refresh() ?? Promise.resolve(true),
+    show: () => steps?.show(),
     leave: () => { void flush(); picker?.close(); manager?.leave(); reader?.leave(); },
     async confirmExit() {
       if (!await canLeave()) return false;
@@ -232,6 +245,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       document.removeEventListener('visibilitychange', keep);
       window.removeEventListener('online', again);
       clearEditor();
+      steps?.dispose();
       picker?.dispose();
       manager?.dispose();
       reader?.dispose();
