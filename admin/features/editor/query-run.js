@@ -50,6 +50,8 @@ export function createQueries(client, owner, {url = RUN} = {}) {
     // '실행'을 눌러야 하는지
     waits:sql => writing || isHeld(sql),
     running:sql => running.has(sql),
+    // 저절로 실행하지 않게 세워 둔다. 이미 실행한 것은 그 결과가 보인다.
+    stop(list) { for (const sql of list) held.add(key(sql)); },
     press(sql) { allowed.add(key(sql)); return run(sql); },
     // 그린 곳마다 데이터 상자들이 마지막으로 보인 결과 [{sql, html}]. 쿼리를 고치는 동안 흐리게 둔다.
     kept(root) { if (!kept.has(root)) kept.set(root, []); return kept.get(root); },

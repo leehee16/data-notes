@@ -93,6 +93,8 @@ test('공개한 글: 문단마다 그리고, 코멘트와 답을 제 문단에 �
   assert.deepEqual(body.paragraphs[1].notes.map(n => n.badge), ['toby', 'wave']);
   assert.deepEqual(body.paragraphs[0].notes.map(n => n.quote), ['링크']);
   assert.equal(publishedBody({...row, comments_public:false, publication_comments:[]}).withNotes, false);
+  const replied = publishedBody({...row, publication_comments:[...row.publication_comments, note('답글', 1, '2026-12-24T03:00:00Z', {reply_to:'코멘트'})]});
+  assert.deepEqual([replied.paragraphs[0].notes.length, replied.paragraphs[0].notes[0].replies[0].id, replied.paragraphs[0].count], [1, '답글', 2]);
 });
 
 

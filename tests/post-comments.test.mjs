@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { anchorAt, askBlock, askName, brief, findQuote, newAskName, plain, stackCards, stamp } from '../admin/features/editor/comment-logic.js';
+import { anchorAt, askBlock, askName, brief, findQuote, newAskName, plain, stackCards, stamp, threads } from '../admin/features/editor/comment-logic.js';
 
 test('질문 칸은 이름이 있는 ask 상자만', () => {
   assert.deepEqual(askBlock('```ask 표본\n어떻게\n생각하세요?\n```'), {name:'표본', question:'어떻게\n생각하세요?'});
@@ -50,4 +50,9 @@ test('목록에는 마크다운 기호를 빼고 보인다', () => {
   assert.equal(plain('## **굵은** [링크](https://a.b) *기운* `코드`'), '굵은 링크 기운 코드');
   assert.equal(brief('| 표본 | 오차 |\n| --- | :-: |\n| 100 | **5%** |'), '표본 오차 100 5%');
   assert.equal(brief('```sql\nselect 1\n```'), 'select 1');
+});
+
+test('답글은 그 위 코멘트 아래에 받은 순서대로 모인다', () => {
+  const list = [{id:'a'}, {id:'b', reply_to:null}, {id:'c', reply_to:'a'}, {id:'d', reply_to:'b'}, {id:'e', reply_to:'a'}];
+  assert.deepEqual(threads(list).map(root => [root.id, root.replies.map(reply => reply.id)]), [['a', ['c', 'e']], ['b', ['d']]]);
 });

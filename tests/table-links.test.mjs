@@ -48,6 +48,8 @@ function readLinks(sql) {
   // blog 스키마로 옮기며 바뀐 이름. 외래 키 이름은 그대로다
   const now = new Map([...[...plain.matchAll(/alter (?:table|view) blog\.(\w+) rename to (\w+)/gi)].map(([, old, name]) => [old, name]),
     ...[...plain.matchAll(/create view blog\.(\w+) [^;]*? from public\.(\w+)/gi)].map(([, name, old]) => [old, name])]);
+  // 표의 이름이 바뀌어도 뷰는 그 표를 가리킨다(blog_writers → account, 화면은 blog.writers)
+  for (const [, old, name] of plain.matchAll(/alter table public\.(\w+) rename to (\w+)/gi)) if (now.has(old)) now.set(name, now.get(old));
   const named = table => now.get(table) ?? table;
   return {links:links.map(link => ({...link, table:named(link.table), to:named(link.to)})), keys:new Map([...keys].map(([table, key]) => [named(table), key]))};
 }
