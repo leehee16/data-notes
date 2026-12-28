@@ -1,94 +1,82 @@
-// 대시보드 카드: 휴대폰이 보낸 위치가 집에서 얼마나 떨어졌는지를 날짜를 따라 그린 선. 자료는 하루에 한 번, 전날 것까지 들어온다.
+// 대시보드 카드 '한 달 흔적': 휴대폰이 보낸 최근 30일의 위치를 옅은 지도 위에 길로 잇는다. 오래된 길일수록 옅다.
 import {button, el, empty} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
-import {distanceLine, kmText} from './location-logic.js';
+import {fitView, trace} from './location-logic.js';
+import {drawMap, unpackMap} from './location-map.js';
 
-const DW_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/location-distance';
-const svgNS = 'http://www.w3.org/2000/svg';
-const korea = options => new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', ...options});
-const date = korea({month:'long', day:'numeric'}), dayNumber = korea({day:'numeric'});
-const clock = korea({hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
-const moment = at => `${date.format(at)} ${clock.format(at)}`;
+const DW_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/location-path';
+const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'long', day:'numeric'});
 
 async function readPoints(client, signal) {
   const {data} = await client.auth.getSession();
   const token = data?.session?.access_token;
   if (!token) throw new Error('no session');
   const response = await fetch(DW_URL, {method:'POST', signal, cache:'no-store', headers:{Authorization:'Bearer ' + token}});
-  if (!response.ok) throw new Error('location-distance ' + response.status);
+  if (!response.ok) throw new Error('location-path ' + response.status);
   return (await response.json()).points;
 }
 
-function drawing({segments, days, grid, far, last}) {
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 100 100');
-  svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `${date.format(days[0].at)}부터 ${date.format(last)}까지 집에서 떨어진 거리.`
-    + (far ? ` 가장 멀던 때는 ${moment(far.at)}, ${kmText(far.km)}` : ''));
-  const shape = (d, className) => {
-    const path = document.createElementNS(svgNS, 'path');
-    path.setAttribute('d', d);
-    path.setAttribute('class', className);
-    svg.append(path);
-  };
-  const across = x => (x * 100).toFixed(2), up = y => (100 - y * 100).toFixed(2);
-  for (const {x} of days.slice(1)) shape(`M${across(x)},0V100`, 'location-day-line');
-  for (const {y} of grid) shape(`M0,${up(y)}H100`, 'location-grid-line');
-  const path = line => line.map(({x, y}) => `${across(x)},${up(y)}`).join('L');
-  // 기록이 빈 동안은 가는 흐린 선으로만 두어, 기록된 굵은 선과 섞이지 않게 한다.
-  segments.slice(1).forEach((line, i) => shape(`M${path([segments[i].at(-1), line[0]])}`, 'location-gap'));
-  for (const line of segments) shape(line.length > 1 ? `M${path(line)}` : `M${path(line)}h0`, 'location-line');
-  return svg;
+async function readMap(signal) {
+  const response = await fetch(new URL('./location-map.json', import.meta.url), {signal});
+  if (!response.ok) throw new Error('location-map ' + response.status);
+  return unpackMap(await response.json());
 }
 
-function chart(line) {
-  const box = el('div', null, 'location-chart');
-  const plot = el('div', null, 'location-plot');
-  const mark = (text, className, x, y) => {
-    const node = el('span', text, className);
-    if (x !== null) node.style.left = `${x * 100}%`;
-    node.style.bottom = `${y * 100}%`;
-    node.setAttribute('aria-hidden', 'true');
-    plot.append(node);
-    return node;
+// 카드 CSS의 색을 캔버스에 쓸 값으로 읽는다. 섞은 색도 숫자가 되게 한 점을 칠해 본다.
+function readLook(canvas) {
+  const pen = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+  const rgb = name => {
+    canvas.style.color = `var(${name})`;
+    pen.fillStyle = getComputedStyle(canvas).color;
+    pen.fillRect(0, 0, 1, 1);
+    return [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)];
   };
-  plot.append(drawing(line));
-  for (const {km, y} of line.grid) {
-    // 가장 멀던 때의 숫자가 왼쪽에 있으면 바로 옆 눈금 글자와 겹치니 눈금 글자를 뺀다.
-    if (line.far?.x < .4 && line.far.y - y < .16) continue;
-    mark(kmText(km), 'location-grid-label', null, y);
-  }
-  if (line.far) {
-    mark(null, 'location-dot', line.far.x, line.far.y);
-    const label = mark(kmText(line.far.km), 'location-far', line.far.x, line.far.y);
-    // 끝에 붙으면 글자가 카드 밖으로 나가지 않게 안쪽으로 뻗는다.
-    if (line.far.x < .12) label.dataset.edge = 'start';
-    if (line.far.x > .88) label.dataset.edge = 'end';
-  }
-  const days = el('div', null, 'location-days');
-  days.setAttribute('aria-hidden', 'true');
-  days.append(...line.days.map(({at}) => el('span', dayNumber.format(at).replace('일', ''))));
-  box.append(plot, days, el('p', `마지막 기록 ${moment(line.last)}`, 'location-last'));
-  return box;
+  const text = color => `rgb(${color.map(Math.round).join(' ')})`;
+  const land = rgb('--map-land'), ink = rgb('--ink');
+  const look = {sea:text(rgb('--panel')), land:text(land), line:text(rgb('--map-line')), name:text(rgb('--quiet')), font:getComputedStyle(canvas).fontFamily,
+    route:age => text(ink.map((value, i) => value + (land[i] - value) * age * .72))};
+  canvas.style.removeProperty('color');
+  return look;
+}
+
+function traceMap(map, route) {
+  const canvas = el('canvas', null, 'location-map');
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', `${date.format(route.from)}부터 ${date.format(route.to)}까지 다닌 길`);
+  const draw = () => {
+    const {clientWidth:width, clientHeight:height} = canvas;
+    if (!width || !height) return;
+    const ratio = Math.min(3, devicePixelRatio || 1);
+    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+    drawMap(canvas.getContext('2d'), {width, height, ratio, map, legs:route.legs, look:readLook(canvas), view:fitView(route.places, width, height, width * .1)});
+  };
+  // 칸 크기나 밝기가 바뀌면 다시 그린다.
+  const resized = new ResizeObserver(draw), themed = new MutationObserver(draw);
+  resized.observe(canvas);
+  themed.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+  return {canvas, dispose() { resized.disconnect(); themed.disconnect(); }};
 }
 
 export function createLocationCard({client}) {
   const element = el('section', null, 'workspace-section location-card');
-  const title = el('h2', '집에서 떨어진 거리');
+  const title = el('h2', '한 달 흔적');
   title.id = 'location-title';
   element.setAttribute('aria-labelledby', title.id);
   const body = el('div', null, 'location-body');
   element.append(title, body);
   const notice = createNotice(element);
   const request = new AbortController();
+  let shown = null;
   const load = async () => {
     body.replaceChildren();
     try {
-      const line = distanceLine(await readPoints(client, AbortSignal.any([request.signal, AbortSignal.timeout(15000)])));
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
+      const [points, map] = await Promise.all([readPoints(client, signal), readMap(signal)]);
       if (request.signal.aborted) return;
       notice.clear();
-      body.replaceChildren(line ? chart(line) : empty('아직 위치 기록이 없어요.'));
+      const route = trace(points);
+      if (route) { shown = traceMap(map, route); body.replaceChildren(shown.canvas); }
+      else body.replaceChildren(empty('아직 위치 기록이 없어요.'));
     } catch {
       if (request.signal.aborted) return;
       notice.bad('위치 기록을 불러오지 못했어요. 다시 읽기를 눌러 주세요.');
@@ -96,5 +84,5 @@ export function createLocationCard({client}) {
     }
   };
   void load();
-  return {element, dispose() { request.abort(); }};
+  return {element, dispose() { request.abort(); shown?.dispose(); }};
 }
