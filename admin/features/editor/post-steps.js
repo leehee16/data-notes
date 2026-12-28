@@ -1,6 +1,6 @@
 // 글 관리 안의 세 화면을 주소와 맞춘다. 규칙은 admin/back.js.
 //   목록 /admin/?view=editor · 읽기 …&read=글 번호 · 편집 …&edit=글 번호
-import { closeStep, openStep, settled, swapStep, takeSeat, undoBack } from '../../back.js';
+import { closeStep, openNext, openStep, settled, swapStep, takeSeat, undoBack } from '../../back.js';
 
 const list = '/admin/?view=editor';
 const address = step => step ? `${list}&${step.mode}=${step.id}` : list;
@@ -22,7 +22,8 @@ export function postSteps(panel, {open, showList, unsaved, leave}) {
   function enter(mode, id) {
     const next = {mode, id}, now = here();
     if (now === undefined || opening && !same(opening, now)) return false;
-    if (!same(now, next)) (shown ? swapStep : openStep)(address(next));
+    // 읽던 글에서 글 링크로 간 것이면 보던 글 위에 쌓고, 읽기와 편집 사이는 그 자리에서 바꾼다
+    if (!same(now, next)) (!shown ? openStep : shown.mode === 'read' && mode === 'read' && id !== shown.id ? openNext : swapStep)(address(next));
     shown = next;
     return true;
   }
@@ -59,7 +60,8 @@ export function postSteps(panel, {open, showList, unsaved, leave}) {
       void leave(shown.mode).finally(() => { leaving = false; });
       return;
     }
-    if (shown) { back(); takeSeat(); }
+    // 읽던 글에서 앞의 글로 가면 새 글이 뜰 때까지 지금 글을 둔다
+    if (shown && !(shown.mode === 'read' && now?.mode === 'read')) { back(); takeSeat(); }
     if (now) void openHere(); else opening = null;
   }
   window.addEventListener('popstate', follow, {capture:true});

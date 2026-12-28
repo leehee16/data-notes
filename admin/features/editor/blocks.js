@@ -6,11 +6,12 @@
 // 이미 공개한 글도 글자로 저장돼 있다. 문법은 더하기만 하고 뜻을 바꾸지 않는다.
 import { COMPACT_BELOW, layoutErd } from '../schema/erd-layout.js';
 import { layoutRows } from './erd-rows.js';
+import { linkPattern } from './post-link.js';
 
 export const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
-// 칸과 제목에 쓰는 짧은 글: 코드, 굵게, 링크만
+// 칸과 제목에 쓰는 짧은 글: 코드, 굵게, 링크, 글 링크만
 export const inline = value => esc(value).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(\S|\S[^*]*\S)\*\*/g, '<b>$1</b>')
-  .replace(/\[([^\][]+)\]\((https?:[^()\s]+)\)/g, '<a href="$2">$1</a>');
+  .replace(/\[([^\][]+)\]\((https?:[^()\s]+)\)/g, '<a href="$2">$1</a>').replace(linkPattern('g'), '<a data-post="$1">$2</a>');
 const NULL = '<span class="blk-null">null</span>';
 
 // ---- 표 읽기. null은 값이 없는 칸, 빈칸은 빈 글자다.
