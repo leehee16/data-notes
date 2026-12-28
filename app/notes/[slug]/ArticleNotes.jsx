@@ -13,12 +13,16 @@ import {handBox,handCard} from '../../design/hand-card.js';
 function By({note}) {
   return <p className="note-by">{note.writer && <span><WriterName name={note.writer} badge={note.badge}/></span>}<time dateTime={note.created_at} suppressHydrationWarning>{stamp(note.created_at)}</time></p>;
 }
+function Replies({note}) {
+  return note.replies.map(reply=><div className="note-reply" key={reply.id}><By note={reply}/><p className="note-text">{reply.content}</p></div>);
+}
 function Note({note,quote=false}) {
   return <article className="note-card" data-comment={note.id}>
     <svg className="hand-shape note-shape" viewBox={handBox} preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={handCard(note.id)}/></svg>
     <By note={note}/>
     {quote && note.quote && <q className="note-quote">{note.quote}</q>}
     <p className="note-text">{note.content}</p>
+    <Replies note={note}/>
   </article>;
 }
 
@@ -60,7 +64,7 @@ export default function ArticleNotes({paragraphs,road}) {
     observer.observe(root.current);
     document.fonts?.ready.then(layout);
     const way=mountRoad(root.current,{popup,read:()=>({...road,text:rows[0].parentNode,
-      places:rows.map((node,i)=>({node,notes:paragraphs[i].question===null?paragraphs[i].notes.length:0}))})});
+      places:rows.map((node,i)=>({node,notes:paragraphs[i].question===null?paragraphs[i].count:0}))})});
     return ()=>{ observer.disconnect(); way.dispose(); };
   },[paragraphs,road]);
 
@@ -87,15 +91,15 @@ export default function ArticleNotes({paragraphs,road}) {
       <div className="reader-text">{paragraphs.map((p,i)=><div className="reader-para" key={i}>
         {p.question===null
           ? <><div className="reader-para-text" dangerouslySetInnerHTML={{__html:p.html}}/>
-            {p.notes.length>0 && <button className="reader-add" type="button" aria-label={`코멘트 ${p.notes.length}개`} onClick={()=>open(i)}><span className="reader-count">{p.notes.length}</span></button>}</>
+            {p.notes.length>0 && <button className="reader-add" type="button" aria-label={`코멘트 ${p.count}개`} onClick={()=>open(i)}><span className="reader-count">{p.count}</span></button>}</>
           : <div className="ask"><p className="ask-question">{p.question}</p>
             {p.notes.map(note=><div className="ask-answer" key={note.id} data-comment={note.id}>
-              <By note={note}/><p>{note.content}</p></div>)}</div>}
+              <By note={note}/><p className="ask-text">{note.content}</p><Replies note={note}/></div>)}</div>}
       </div>)}</div>
       <aside className="reader-side" ref={side} aria-label="코멘트">{cards.map(({note})=><Note key={note.id} note={note}/>)}</aside>
     </div>
     <dialog className="ui-sheet" ref={sheet} aria-label="코멘트" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close();}}><div className="ui-sheet-body">
-      <h2 className="reader-sheet-title">코멘트 {opened===null?'':paragraphs[opened].notes.length}</h2>
+      <h2 className="reader-sheet-title">코멘트 {opened===null?'':paragraphs[opened].count}</h2>
       {opened!==null && paragraphs[opened].notes.map(note=><Note key={note.id} note={note} quote/>)}
       <div className="ui-sheet-foot"><span/><button className="button button-primary" type="button" onClick={()=>sheet.current.close()}>닫기</button></div>
     </div></dialog>

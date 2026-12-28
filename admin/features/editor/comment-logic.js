@@ -43,6 +43,13 @@ export function findQuote(text, {quote, before_text:before = '', after_text:afte
   return best;
 }
 
+// 코멘트마다 그 답글을 replies에 단다. 답글은 한 단계뿐이고, 둘 다 받은 순서대로다.
+export function threads(comments) {
+  const roots = comments.filter(comment => !comment.reply_to);
+  for (const root of roots) root.replies = comments.filter(comment => comment.reply_to === root.id);
+  return roots;
+}
+
 // 코멘트 카드를 제 높이에 두되 서로 겹치면 아래로 민다. cards = [{top, height}] (위에서부터)
 export function stackCards(cards, gap = 10) {
   let floor = 0;

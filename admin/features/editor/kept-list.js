@@ -4,7 +4,7 @@ import { writerName } from '../../design/badges.js';
 import { el, empty as emptyText } from '../../design/ui.js';
 import { askBlock, brief, stamp } from './comment-logic.js';
 
-const columns = 'id,quote,content,created_at,writers(name,badge),draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))';
+const columns = 'id,quote,content,created_at,reply_to,writers(name,badge),draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))';
 
 export function mountKeptList(client, {onOpen, onChange, onFail}) {
   const element = el('div', null, 'kept');
@@ -30,7 +30,7 @@ export function mountKeptList(client, {onOpen, onChange, onFail}) {
     const time = el('time', stamp(item.created_at));
     time.dateTime = item.created_at;
     if (item.writers) head.append(writerName(item.writers.name, item.writers.badge));
-    head.append(time, el('span', asked ? '답' : '코멘트', 'ui-tag'), el('span', place.drafts.title, 'kept-title'));
+    head.append(time, el('span', item.reply_to ? '답글' : asked ? '답' : '코멘트', 'ui-tag'), el('span', place.drafts.title, 'kept-title'));
     const source = el('span', asked?.question ?? item.quote ?? brief(place.content), 'kept-source');
     if (asked) source.dataset.ask = '';
     if (place.position === null) source.dataset.gone = '';

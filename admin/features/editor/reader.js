@@ -13,9 +13,10 @@ import { mountRoad } from './post-road.js';
 import { roadFor } from './road-logic.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { settled } from '../../back.js';
-import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
+import { openVersion } from './old-version.js';
+import { anchorAt, askBlock, findQuote, brief, stackCards, stamp, threads } from './comment-logic.js';
 
-const fields = 'id,quote,before_text,after_text,content,created_at,writers(name,badge)';
+const fields = 'id,quote,before_text,after_text,content,created_at,reply_to,draft_version_id,writers(name,badge)';
 
 const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
 function textarea(label, className) {
@@ -31,13 +32,14 @@ const saveKey = (area, run) => area.addEventListener('keydown', event => {
   run();
 });
 
-// 누가 언제
-function byline(comment) {
+// 누가 언제. tag: 지난 버전에 남긴 것이면 '버전 1'
+function byline(comment, tag) {
   const line = el('p', null, 'note-by');
   const time = el('time', stamp(comment.created_at));
   time.dateTime = comment.created_at;
   if (comment.writers) line.append(writerName(comment.writers.name, comment.writers.badge));
   line.append(time);
+  if (tag) line.append(el('span', tag, 'ui-tag'));
   return line;
 }
 // 손그림 테두리를 두른 상자
@@ -45,15 +47,6 @@ function noteBox(tag, className, id) {
   const box = el(tag, null, className);
   box.innerHTML = `<svg class="hand-shape note-shape" viewBox="${handBox}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="${handCard(id)}"/></svg>`;
   return box;
-}
-function commentCard(comment, {withQuote}) {
-  const card = noteBox('article', 'note-card', comment.id);
-  card.dataset.comment = comment.id;
-  card.append(byline(comment));
-  // 글에서 지워진 문구는 줄을 그어 남긴다.
-  if (comment.quote && (withQuote || comment.lost)) card.append(el(comment.lost ? 'del' : 'q', comment.quote, 'note-quote'));
-  card.append(el('p', comment.content, 'note-text'));
-  return card;
 }
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
@@ -73,6 +66,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
   picker.hidden = true;
   element.append(top, card, picker);
 
+  let versions = []; // 이 글의 버전 id. 놓인 순서가 버전 1, 2
   let post = null, status = null, when = null; // 지금 읽는 글과, 그 글의 공개 상태와 날짜가 놓인 자리
   let request = 0, disposed = false, places = [], text = null, side = null, compose = null, picked = null, sheet = null;
   let env = {};
@@ -87,13 +81,60 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
       places:live.map(place => ({node:place.row, notes:notes(place)}))};
   }});
 
-  // ---- 저장
-  async function save(place, anchor, content) {
+  // ---- 코멘트 하나와 그 답글
+  const versionOf = comment => versions.indexOf(comment.draft_version_id) + 1;
+  const tagOf = comment => { const number = versionOf(comment); return number && number < versions.length ? `버전 ${number}` : ''; };
+  // 답글들, 쓰는 중인 답글, 버튼 줄. 코멘트 상자와 질문의 답이 같이 쓴다.
+  function threadFoot(place, comment) {
+    const nodes = comment.replies.map(reply => {
+      const row = el('div', null, 'note-reply');
+      row.append(byline(reply, tagOf(reply)), el('p', reply.content, 'note-text'));
+      return row;
+    });
+    if (compose?.replyTo === comment.id) return [...nodes, compose.element];
+    const acts = el('div', null, 'note-acts');
+    const act = (name, run) => {
+      const node = el('button', name, 'note-act');
+      node.type = 'button';
+      node.addEventListener('click', run);
+      acts.append(node);
+    };
+    if (rights.create) act('답글', () => startReply(place, comment.id));
+    const number = versionOf(comment);
+    if ((comment.lost || place.position === null) && tagOf(comment)) act(`버전 ${number}에서 보기`, () => void showVersion(place, comment, number));
+    return acts.childNodes.length ? [...nodes, acts] : nodes;
+  }
+  function commentCard(place, comment, {withQuote} = {}) {
+    const card = noteBox('article', 'note-card', comment.id);
+    card.dataset.comment = comment.id;
+    card.append(byline(comment, tagOf(comment)));
+    // 글에서 지워진 문구는 줄을 그어 남긴다.
+    if (comment.quote && (withQuote || comment.lost)) card.append(el(comment.lost ? 'del' : 'q', comment.quote, 'note-quote'));
+    card.append(el('p', comment.content, 'note-text'), ...threadFoot(place, comment));
+    return card;
+  }
+  async function showVersion(place, comment, number) {
+    notice.busy('불러오는 중…');
+    const box = await openVersion(client, {version:{id:versions[number - 1], number}, comment, content:place.content, markdown, queries});
+    if (disposed) box?.close();
+    else if (box) notice.clear();
+    else notice.bad('버전을 열지 못했어요. 다시 눌러 주세요.');
+  }
+  // 이 자리의 코멘트가 보이는 곳을 모두 다시 그린다.
+  function redraw(place) {
+    if (place.text) paint(place);
+    else place.list?.();
+    drawSide();
+    if (sheet?.place === place) sheet.list();
+  }
+
+  // ---- 저장. replyTo: 답글이면 그 위 코멘트의 id
+  async function save(place, anchor, content, replyTo) {
     const words = content.trim();
     if (!words) return null;
     notice.busy('저장 중…');
     const {data, error} = await client.schema('blog').from('comments')
-      .insert({paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
+      .insert(replyTo ? {reply_to:replyTo, content:words} : {paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
     if (disposed) return null;
     if (error || !data) {
       notice.bad(error?.code === '42501' || error?.code === '23503' ? '그 사이에 글이 바뀌었어요. 글을 다시 열어 주세요.' : '저장하지 못했어요. 쓰던 글은 그대로 있어요.');
@@ -145,16 +186,17 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
   }
 
   // ---- 질문 칸
-  function answerElement(comment) {
+  function answerElement(place, comment) {
     const answer = el('div', null, 'ask-answer');
     answer.dataset.comment = comment.id;
-    answer.append(byline(comment), el('p', comment.content));
+    answer.append(byline(comment, tagOf(comment)), el('p', comment.content, 'ask-text'), ...threadFoot(place, comment));
     return answer;
   }
   function askElement(place) {
     const box = el('div', null, 'ask');
     const answers = el('div', null, 'ask-answers');
-    answers.append(...place.comments.map(answerElement));
+    place.list = () => answers.replaceChildren(...threads(place.comments).map(comment => answerElement(place, comment)));
+    place.list();
     const pen = el('div', null, 'ask-line');
     const area = place.area = textarea(place.ask.question + ' 답', 'ask-pen');
     const submit = button('저장', {small:true});
@@ -165,9 +207,8 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
       const saved = await save(place, null, area.value);
       submit.disabled = false;
       if (!saved) return;
-      const answer = answerElement(saved);
-      answer.dataset.fresh = '';
-      answers.append(answer);
+      place.list();
+      answers.lastElementChild.dataset.fresh = '';
       area.value = '';
       submit.hidden = true;
       grow(area);
@@ -186,13 +227,48 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     hidePicker();
     getSelection()?.removeAllRanges();
     if (narrow()) { openSheet(place, anchor); return; }
+    if (!freeCompose()) return;
+    begin(place, anchor);
+  }
+  // 쓰던 것이 비어 있으면 접고 true, 글자가 있으면 그 칸으로 데려가고 false
+  function freeCompose() {
     if (compose?.area.value.trim()) {
       notice.info('쓰던 코멘트를 먼저 저장하거나 취소해 주세요.');
       compose.area.focus();
-      return;
+      return false;
     }
     if (compose) endCompose();
-    begin(place, anchor);
+    return true;
+  }
+  // 답글: 그 코멘트 상자 안에서 쓴다.
+  function startReply(place, replyTo) {
+    if (!freeCompose()) return;
+    const box = el('div', null, 'note-reply note-compose');
+    const area = textarea('답글', 'note-pen');
+    const submit = button('저장', {small:true, primary:true});
+    const foot = el('div', null, 'note-foot');
+    foot.append(button('취소', {small:true, onClick:() => endCompose()}), submit);
+    box.append(area, foot);
+    compose = {place, replyTo, area, element:box};
+    const run = async () => {
+      if (submit.disabled || !area.value.trim()) return;
+      submit.disabled = true;
+      const saved = await save(place, null, area.value, replyTo);
+      submit.disabled = false;
+      if (saved) endCompose();
+    };
+    submit.addEventListener('click', () => void run());
+    area.addEventListener('input', () => { grow(area); layout(); });
+    area.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing || area.value.trim()) return;
+      event.preventDefault(); // 팝업 안에서는 답글 칸만 접는다
+      endCompose();
+    });
+    saveKey(area, run);
+    redraw(place);
+    grow(area);
+    layout();
+    area.focus({preventScroll:true});
   }
   function begin(place, anchor) {
     const box = noteBox('form', 'note-card note-compose');
@@ -222,15 +298,20 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
   function endCompose(savedId) {
     const place = compose?.place;
     compose = null;
-    if (place) paint(place);
-    drawSide();
+    if (place) redraw(place);
     if (savedId) point(savedId);
   }
   function openSheet(place, anchor) {
     const area = textarea('코멘트', 'control');
     area.rows = 3;
-    const box = popup({title:'코멘트', changed:() => Boolean(area.value.trim()), onClose:() => box.element.remove(), onSubmit:async () => {
-      if (!area.value.trim()) return;
+    const list = el('div', null, 'note-list');
+    const replying = () => Boolean(compose) && box.element.contains(compose.element);
+    const box = popup({title:'코멘트', changed:() => Boolean(area.value.trim() || replying() && compose.area.value.trim()), onClose() {
+      box.element.remove();
+      if (sheet === box) sheet = null;
+      if (replying()) endCompose();
+    }, onSubmit:async () => {
+      if (!area.value.trim() || replying() && !freeCompose()) return;
       box.setBusy(true);
       const saved = await save(place, anchor, area.value);
       box.setBusy(false);
@@ -239,9 +320,10 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
       drawSide();
       box.close();
     }});
-    if (anchor) box.body.append(el('q', anchor.quote, 'note-quote'));
-    else box.body.append(...place.comments.map(comment => commentCard(comment, {withQuote:true})));
-    box.body.append(area);
+    box.place = place;
+    box.list = () => { if (!anchor) list.replaceChildren(...threads(place.comments).map(comment => commentCard(place, comment, {withQuote:true}))); };
+    box.list();
+    box.body.append(anchor ? el('q', anchor.quote, 'note-quote') : list, area);
     box.foot.append(button('취소', {onClick:box.requestClose}), button('저장', {primary:true, submit:true}));
     sheet = box;
     box.open(area);
@@ -253,8 +335,8 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     const cards = [];
     for (const place of places) {
       if (place.position === null || place.ask) continue;
-      const group = place.comments.map(comment => ({comment, at:comment.quote && !comment.lost ? findQuote(place.text.textContent, comment) : -1, node:commentCard(comment, {})}));
-      if (compose?.place === place) group.push({at:compose.anchor ? findQuote(place.text.textContent, compose.anchor) : -1, node:compose.element, fresh:true});
+      const group = threads(place.comments).map(comment => ({comment, at:comment.quote && !comment.lost ? findQuote(place.text.textContent, comment) : -1, node:commentCard(place, comment)}));
+      if (compose?.place === place && !compose.replyTo) group.push({at:compose.anchor ? findQuote(place.text.textContent, compose.anchor) : -1, node:compose.element, fresh:true});
       group.sort((a, b) => a.at - b.at || Number(Boolean(a.fresh)) - Number(Boolean(b.fresh)) || new Date(a.comment?.created_at) - new Date(b.comment?.created_at));
       for (const item of group) { item.node.place = place; cards.push(item.node); }
     }
@@ -277,6 +359,8 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
 
   // 코멘트 하나를 짚는다: 카드와 글 속 밑줄이 같이 밝아진다.
   const nodesOf = id => element.querySelectorAll(`[data-comment="${id}"]`);
+  // 답글이면 그 위 코멘트를 짚는다.
+  const rootOf = id => places.flatMap(place => place.comments).find(comment => comment.id === id)?.reply_to ?? id;
   function light(id) {
     for (const node of element.querySelectorAll('[data-lit]')) node.removeAttribute('data-lit');
     if (!id) return;
@@ -285,7 +369,8 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     const place = places.find(item => item.comments.some(comment => comment.id === id && !comment.quote));
     if (place && !place.ask) place.row?.setAttribute('data-lit', '');
   }
-  function point(id) {
+  function point(any) {
+    const id = rootOf(any);
     light(id);
     const place = places.find(item => item.comments.some(comment => comment.id === id));
     const target = [...nodesOf(id)].find(node => node.getClientRects().length) ?? place?.row;
@@ -360,8 +445,10 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
       const box = el('section', null, 'reader-gone');
       box.append(el('h3', '지금 글에 없는 자리'));
       for (const place of gone) {
-        const item = el('div');
-        item.append(el('del', place.ask?.question ?? brief(place.content), 'note-quote'), ...place.comments.map(comment => commentCard(comment, {})));
+        const item = el('div'), list = el('div');
+        place.list = () => list.replaceChildren(...threads(place.comments).map(comment => commentCard(place, comment)));
+        place.list();
+        item.append(el('del', place.ask?.question ?? brief(place.content), 'note-quote'), list);
         place.row = item;
         box.append(item);
       }
@@ -385,13 +472,14 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
   async function open(draftId, commentId) {
     const token = ++request;
     notice.busy('불러오는 중…');
-    const [draft, rows, changed] = await Promise.all([
+    const [draft, rows, kept, changed] = await Promise.all([
       client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
+      client.schema('blog').from('draft_versions').select('id').eq('draft_id', draftId).order('revision'),
       changedPosts(client, draftId),
     ]);
     if (disposed || token !== request) return false;
-    if (draft.error || rows.error || !changed || !draft.data) {
+    if (draft.error || rows.error || kept.error || !changed || !draft.data) {
       notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.');
       return false;
     }
@@ -400,6 +488,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     notice.clear();
     if (!onShow(draftId)) return false;
     compose = null;
+    versions = kept.data.map(version => version.id);
     queries.open(rows.data);
     edit.hidden = !rights.edits(draft.data.writer);
     post = {id:draftId, title:draft.data.title, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};

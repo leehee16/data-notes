@@ -172,10 +172,16 @@ values ('문단 id', '고른 문구', '바로 앞 글자', '바로 뒤 글자', 
 - 문단은 `blog.draft_paragraphs`에서 `draft_id`와 `position`으로 찾는다. 문구는 화면에 보이는 글자 그대로(`blog.plain(content)`), 앞뒤 글자는 32자까지 적는다. 문단 전체에 남길 때는 `quote`를 비운다.
 - 카드에는 이름과 남긴 때가 함께 보인다. 공개는 글과 마찬가지로 호진이 고른다.
 
+코멘트나 질문의 답에 답글을 달 때는 위 코멘트의 번호만 적는다. 문단은 저절로 맞춰지고, 답글에는 답글을 달지 못한다.
+
+```sql
+insert into blog.comments (reply_to, content, writer) values ('위 코멘트 id', '답글', 'claude');
+```
+
 ## 남긴 것 읽기
 
 ```sql
-select c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
+select c.id, c.reply_to, c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
 from blog.comments c
 join blog.draft_paragraphs p on p.id = c.paragraph_id
 join blog.drafts d on d.id = p.draft_id
@@ -183,5 +189,14 @@ order by c.created_at desc;
 ```
 
 `p.content`가 ` ```ask `로 시작하면 그 질문의 답이고, 아니면 코멘트다. 표나 그림에 남긴 코멘트는 문구 없이 요소 전체에 붙는다. `p.position`이 비어 있으면 지금 글에 없는 문단이다.
+
+### 글 버전
+
+글을 저장하면 트리거 `blog.keep_version`이 그때의 제목과 본문을 `blog.draft_versions`에 남긴다. 같은 사람이 10분 안에 다시 저장하면 한 버전으로 합친다. 코멘트가 달렸거나 공개한 버전은 닫혀서, 다음 저장부터 새 버전이 된다. 코멘트의 `draft_version_id`가 남길 때의 버전이고, 지금 글에 없는 문구도 거기에는 있다.
+
+```sql
+select row_number() over (order by revision) as version, writer, saved_at, body
+from blog.draft_versions where draft_id = '글 번호' order by revision;
+```
 
 글이 바뀌면 트리거 `blog.sync_paragraphs`가 코멘트 자리를 다시 맞춘다. `blog.draft_paragraphs`는 직접 고치지 않는다.

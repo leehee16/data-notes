@@ -57,12 +57,27 @@
 .note-pen { min-height:3.1rem; font-size:.95rem; line-height:1.6; }
 .note-foot { display:flex; justify-content:flex-end; gap:.4rem; }
 
+/* 답글: 같은 상자 안에서 가는 선으로 나눈다 */
+.note-reply { margin-top:.6rem; padding-top:.55rem; border-top:1px solid var(--line); }
+.note-by > .ui-tag { color:var(--quiet); font-weight:500; }
+.note-acts { display:flex; flex-wrap:wrap; gap:0 .9rem; margin:.1rem 0 -.45rem; }
+.note-act { min-height:36px; padding:0; border:0; background:none; color:var(--quiet); font:inherit; font-size:var(--type-small); cursor:pointer; }
+.note-act:hover { color:var(--ink); }
+.note-list { display:contents; }
+.note-list > .note-card { margin:0 .2rem; }
+
+/* 지난 버전 팝업 */
+.old-version .reader-title { font-size:var(--type-section); }
+.old-version .reader-meta { margin:-.4rem 0 .4rem; }
+.old-version .reader-para-text { font-size:var(--type-reading); line-height:var(--leading-reading); overflow-wrap:anywhere; }
+.old-version [data-lit] { background:var(--active-surface); box-shadow:-.4rem 0 var(--active-surface), .4rem 0 var(--active-surface); }
+
 /* 질문 칸: 질문은 제목 글꼴로 크게, 답은 밑줄 한 줄에 바로 쓴다 */
 .ask { padding:1.2rem 0 1.8rem; }
 .ask-question { margin:0; font-family:var(--display); font-size:var(--type-section); font-weight:600; line-height:1.45; letter-spacing:-.04em; white-space:pre-line; text-wrap:pretty; }
 .ask-answer { margin-top:1rem; padding-inline-start:1rem; border-inline-start:2px solid var(--quiet); overflow-wrap:anywhere; transition:border-color .15s ease; }
 .ask-answer[data-lit] { border-color:var(--ink); }
-.ask-answer > p:last-child { margin:.1rem 0 0; font-size:1.02rem; line-height:1.7; white-space:pre-wrap; }
+.ask-answer > .ask-text { margin:.1rem 0 0; font-size:1.02rem; line-height:1.7; white-space:pre-wrap; }
 .ask-line { display:flex; align-items:flex-end; gap:.75rem; min-height:3.2rem; margin-top:.8rem; border-bottom:1.5px solid var(--edge); transition:border-color .15s ease; }
 .ask-line:has(> .ask-pen) { cursor:text; }
 .ask-line:hover { border-color:var(--quiet); }
@@ -84,6 +99,7 @@
   .reader-para:hover > .reader-add, .reader-add:focus-visible { opacity:1; }
 }
 @media (hover:none) { .reader-add { opacity:1; } }
+@media (pointer:coarse) { .note-act { min-height:44px; } }
 @media (prefers-reduced-motion:no-preference) {
   .ask-answer[data-fresh] { animation:ask-in .2s ease-out; }
   @keyframes ask-in { from { opacity:0; transform:translateY(-.4rem); } }
