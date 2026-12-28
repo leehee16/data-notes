@@ -1,6 +1,6 @@
 // 글을 그리는 규칙 하나. 편집 미리보기·글 읽기(브라우저)와 공개 글(서버)이 같이 쓴다.
 import { askName } from './comment-logic.js';
-import { paintNames, plainTable, renderBlock, tonesOf } from './blocks.js';
+import { isData, paintNames, plainTable, renderBlock, tonesOf } from './blocks.js';
 
 // edit: 글 관리에서 그릴 때. 요소를 잘못 적은 곳을 알려 준다.
 export function applyRules(markdown, base, {edit = false} = {}) {
@@ -15,9 +15,16 @@ export function applyRules(markdown, base, {edit = false} = {}) {
   markdown.renderer.rules.fence = (tokens, index, options, env, self) => {
     const token = tokens[index];
     if (askName(token.info)) return `<div class="ask"><p class="ask-question">${markdown.utils.escapeHtml(token.content.trim())}</p><div class="ask-line"></div></div>\n`;
-    const block = renderBlock(token.info, token.content, {edit, md:text => markdown.render(text, env), images:env?.images, tones:env?.tones});
+    if (isData(token.info) && !token.meta?.alone) return fence(tokens, index, options, env, self) + (edit ? '<p class="blk-hint">데이터는 앞뒤로 한 줄씩 비우고, 다른 상자나 목록 밖에 넣어요.</p>\n' : '');
+    const block = renderBlock(token.info, token.content, {edit, md:text => markdown.render(text, {...env, inside:true}), images:env?.images, tones:env?.tones, result:env?.result});
     return block?.html ?? fence(tokens, index, options, env, self) + (block?.hint ?? '');
   };
+  // 데이터 상자가 혼자 한 문단인지. 문단을 나누는 규칙은 DB의 blog.split_paragraphs와 같다.
+  markdown.core.ruler.push('data_alone', state => {
+    if (state.env?.inside) return;
+    const lines = state.src.split('\n'), free = line => line === undefined || !line.trim() || /^#{1,6}\s/.test(line);
+    for (const token of state.tokens) if (token.type === 'fence' && !token.level && isData(token.info)) token.meta = {alone:free(lines[token.map[0] - 1]) && free(lines[token.map[1]])};
+  });
   // 보통 마크다운 표도 같은 모양으로 그린다. 목록이나 인용 안의 표는 그대로 둔다.
   markdown.core.ruler.push('plain_table', state => {
     const lines = state.src.split('\n');

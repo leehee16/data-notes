@@ -1,10 +1,12 @@
-import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
+import { validTags, tagLimitMessage } from './draft-taxonomy.js';
+import { replaceTag } from './tags.js';
 import { mountDraftManager } from './draft-manager.js';
 import { mountReader } from './reader.js';
 import { mountPublicPicker } from './public-picker.js';
 import { mountCategories } from './categories.js';
 import { createMarkdown } from './markdown.js';
-import { mountBlocks, useImages } from './blocks-view.js';
+import { mountBlocks, useImages, useQueries } from './blocks-view.js';
+import { createQueries, queryProblem } from './query-run.js';
 import { createImagePicker } from './image-picker.js';
 import { createImages } from '../../images.js';
 import {createNotice} from '../../design/notice.js';
@@ -32,13 +34,18 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   function say(text, failed = false) { state.textContent = text; saveButton.hidden = !failed; }
   const images = createImages(client, owner);
   useImages(images.show);
+  const queries = createQueries(client, owner);
+  useQueries(queries, queryProblem);
   let current, manager, back, reader, picker, steps;
   let dirty = false;
-  // 합치거나 지운 카테고리의 글은 DB에서 이미 옮겨졌다. 쓰고 있는 글도 그것을 저장된 값으로 본다.
+  // 창에서 옮긴 카테고리와 태그의 글은 DB에서 이미 옮겨졌다. 쓰고 있는 글도 그것을 저장된 값으로 본다.
   const categories = mountCategories(client, {notice, onChange:() => void manager?.refresh(), onMoved(id, into) {
     if (current?.category_id === id) current.category_id = into;
+  }, onTagMoved(from, to) {
+    if (current?.topics) current.topics = replaceTag(current.topics, from, to);
   }});
   const categoryPick = categories.categoryPick({control:editor.elements.category, onPick:() => editor.oninput()});
+  const tagField = categories.tagField(editor.elements.tags);
   panel.append(categories.element);
   const markdown = createMarkdown();
   function preview(body) {
@@ -85,7 +92,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
     bar.hidden = false;
     for (const field of ['title', 'body']) editor.elements[field].value = row[field];
     categoryPick.value = row.category_id;
-    editor.elements.tags.value = (row.topics ?? []).join(', ');
+    tagField.value = row.topics;
+    queries.write();
     preview(row.body);
     setDirty(false);
     editor.hidden = false;
@@ -103,8 +111,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   }
   // 지금 칸에 적힌 것. 저장할 모양 그대로
   function written() {
-    const {title, body, tags} = editor.elements;
-    return {title:title.value.trim(), category_id:categoryPick.value, body:body.value, topics:parseTags(tags.value)};
+    const {title, body} = editor.elements;
+    return {title:title.value.trim(), category_id:categoryPick.value, body:body.value, topics:tagField.value};
   }
   // 아직 저장할 수 없으면 그 까닭
   function blocked() {
@@ -134,7 +142,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
   if (view === 'editor') {
     element('draft-list-title').hidden = true;
     element('list').hidden = true;
-    picker = mountPublicPicker(client, owner, {notice, showImages:images.show, onSaved:posts => {
+    picker = mountPublicPicker(client, owner, {notice, queries, showImages:images.show, onSaved:posts => {
       for (const {id, publication} of posts) reader.setPublic(id, publication);
       manager.setPublic(posts);
     }, onGone:async ids => {
@@ -149,7 +157,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head) {
       showDraft(row);
       return true;
     }, head, {categories, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
-    reader = mountReader(client, owner, {onShow:id => {
+    reader = mountReader(client, owner, {queries, onShow:id => {
       if (!enter('read', id)) return false;
       manager.element.hidden = true;
       return true;

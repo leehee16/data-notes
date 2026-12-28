@@ -2,7 +2,7 @@ import { createListPager, listPageSize, revealPageTop } from '../../design/list-
 import { announcePopup, button, chips, controls, el, empty as emptyText, field, filter, icon, iconButton, searchBox, sorter, tileDrawer, summary as keptSummary, addButton } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { searchWords } from '../../search.js';
-import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
+import { validTags, tagLimitMessage } from './draft-taxonomy.js';
 import {createNotice} from '../../design/notice.js';
 import { mountKeptList } from './kept-list.js';
 import { changedPosts, publicStatus } from './public-picker.js';
@@ -132,6 +132,7 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
   const topicsInput = el('input',null,'control');
   topicsInput.maxLength = 600;
   topicsInput.placeholder = '예: 서피스, Ubuntu, Docker';
+  const tagField = categories.tagField(topicsInput);
   const context = el('p',null,'draft-meta-context');
   let selected = null, before = '';
   const snapshot = () => JSON.stringify([categoryPick.value, topicsInput.value]);
@@ -165,12 +166,12 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     selected = row;
     context.textContent = row.title;
     categoryPick.value = row.category_id;
-    topicsInput.value = (row.topics ?? []).join(', ');
+    tagField.value = row.topics;
     before = snapshot();
     box.open(categoryPick.control);
   }
   async function saveMeta() {
-    const topics = parseTags(topicsInput.value);
+    const topics = tagField.value;
     if (!validTags(topics)) { notice.bad(tagLimitMessage); return; }
     const row = selected;
     const category_id = categoryPick.value;
@@ -369,7 +370,7 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     picks.set([
       ...(trash ? [] : [{label:'공개', active:Boolean(show), options:[['', '전체'], ...shows].map(([value, label]) => ({value, label, pressed:value === show})), onPick:value => { show = value; reset(); }}]),
       {label:'카테고리', action:{label:'관리', onClick:categories.open}, active:Boolean(category), options:options(names, category), onPick:value => { category = value; reset(); }},
-      {label:'태그', active:Boolean(topic), options:options(topics, topic), onPick:value => { topic = value; reset(); }},
+      {label:'태그', action:{label:'관리', onClick:categories.openTags}, active:Boolean(topic), options:options(topics, topic), onPick:value => { topic = value; reset(); }},
       {label:'쓴 사람', active:Boolean(writer), options:options(writers, writer), onPick:value => { writer = value; reset(); }},
     ]);
     const words = searchWords(search.value);

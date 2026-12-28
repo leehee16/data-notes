@@ -1,6 +1,6 @@
 // 글에 넣는 요소의 누르는 동작과, 화면 폭에 맞춰 다시 그리는 일. 글을 그린 뒤 mountBlocks(그린 곳, popup)을 부른다.
 // popup은 부르는 쪽이 넘긴다: 작업공간과 공개 글이 design/popup.js를 서로 다른 자리에서 불러오기 때문이다.
-import { columnList, drawErd, drawLine, grid, inline, paintSql, readChart, readQuery, readSchema, readTable, record, renderBlock, useTex } from './blocks.js';
+import { columnList, dataTable, drawErd, esc, drawLine, grid, inline, paintSql, readChart, readQuery, readSchema, readTable, record, renderBlock, useTex } from './blocks.js';
 
 const mounted = new WeakSet();
 
@@ -18,6 +18,9 @@ const loadTex = () => loading ??= import(/* webpackIgnore: true */ TEX + 'katex.
 // 작업공간에서 이미지 주소를 넣는 함수(admin/images.js의 show). 공개 글은 서버가 이미 넣었다.
 let showImages = null;
 export const useImages = show => { showImages = show; };
+// 작업공간에서 데이터 상자의 쿼리를 실행하는 것(query-run.js의 createQueries). 공개 글은 서버가 이미 결과를 그렸다.
+let queries = null, problemOf = null;
+export const useQueries = (runner, problem) => { queries = runner; problemOf = problem; };
 const missing = node => {
   const hint = document.createElement('p');
   hint.className = 'blk-hint blk-image-missing';
@@ -116,6 +119,38 @@ export function mountBlocks(root, popup) {
       pick(Math.min(table.rows.length - 1, Math.max(0, plan.at + step)));
     });
   }
+
+  // 데이터 상자: 실행한 결과로 바꾼다. 아는 결과는 바로 넣어서 다른 글을 쓰는 동안 깜빡이지 않는다.
+  function fillData(block, place, all) {
+    const {title, text:sql} = block.dataset, kept = queries.kept(root), old = kept[place];
+    const put = result => {
+      if (!block.isConnected) return;
+      kept[place] = {sql, html:dataTable(title, result)};
+      block.outerHTML = kept[place].html;
+      mountBlocks(root, popup);
+    };
+    // 앞의 결과(없으면 쿼리)와 '실행'. 다른 상자의 결과가 이 자리에 남아 있으면 쓰지 않는다.
+    const ask = (error, busy = false) => {
+      const before = old && !all.some(other => other !== block && other.dataset.text === old.sql);
+      block.innerHTML = before ? old.html.replace(/^<figure[^>]*>|<\/figure>\s*$/g, '') : (title ? `<figcaption>${inline(title)}</figcaption>` : '') + paintSql(sql);
+      block.toggleAttribute('data-old', Boolean(before));
+      if (error) block.insertAdjacentHTML('beforeend', `<p class="blk-hint blk-data-hint">${esc(problemOf(error))}</p>`);
+      block.insertAdjacentHTML('beforeend', `<div class="blk-foot"><button class="button button-small" type="button">${busy ? '실행 중…' : '실행'}</button></div>`);
+      const button = block.lastElementChild.firstElementChild;
+      button.disabled = busy;
+      button.addEventListener('click', () => { ask(null, true); wait(queries.press(sql)); });
+    };
+    const wait = answer => answer.then(put, error => { if (block.isConnected) ask(error); });
+    const known = queries.known(sql), wrong = queries.wrong(sql);
+    if (known) put(known);
+    else if (queries.running(sql)) { ask(null, true); wait(queries.press(sql)); }
+    else if (wrong) ask(wrong);
+    else if (queries.waits(sql)) ask();
+    else wait(queries.run(sql));
+  }
+  const fresh = queries ? [...root.querySelectorAll('.blk[data-blk="data"]')].filter(block => !mounted.has(block)) : [];
+  fresh.forEach(block => mounted.add(block));
+  fresh.forEach(fillData);
 
   const waiting = [...root.querySelectorAll('.blk[data-wait]')];
   if (waiting.length) loadTex().then(() => {

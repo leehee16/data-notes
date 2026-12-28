@@ -1,0 +1,46 @@
+// 글 태그. 표 blog.tags(한 줄 = 태그 하나). 글을 저장하면 적은 태그가 표에 생기고, 모든 글에서 빠지면 없어진다. 그래서 여기서는 만들지 않는다.
+import { normalizeSearch } from './draft-taxonomy.js';
+
+// 대소문자만 다르면 같은 태그다(DB의 blog.tag_key와 같은 셈)
+export const sameTag = (one, other) => normalizeSearch(one) === normalizeSearch(other);
+// 이름 목록에서 from을 to로 바꾼다. to가 비면 뺀다. 이미 to가 있으면 한 번만 남는다
+export function replaceTag(tags, from, to) {
+  const next = [];
+  for (const tag of tags.map(tag => sameTag(tag, from) ? to : tag)) if (tag && !next.some(one => sameTag(one, tag))) next.push(tag);
+  return next;
+}
+
+// 목록과, 관리 창(design/name-list.js)에 넣을 탭 names. onChange(): 창에서 바꾼 뒤. onMoved(옛 이름, 새 이름 또는 null): 글마다 적힌 이름이 DB에서 바뀐 뒤
+export function postTags(client, {onChange, onMoved} = {}) {
+  let list = [];
+  const table = () => client.schema('blog').from('tags');
+  // 휴지통의 글은 세지 않는다. 글이 많은 태그부터
+  async function read() {
+    const {data, error} = await table().select('id,name,draft_tags(drafts(trashed_at))');
+    if (error) throw error;
+    list = data.map(({id, name, draft_tags}) => ({id, name, count:draft_tags.filter(({drafts}) => drafts && !drafts.trashed_at).length}))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'));
+  }
+  const nameOf = id => list.find(one => one.id === id)?.name ?? null;
+  // 저장되면 onMoved를 부른다
+  const moving = (id, to, query) => ({abortSignal:signal => {
+    const from = nameOf(id);
+    return query.abortSignal(signal).then(result => {
+      if (!result.error && from && (!Array.isArray(result.data) || result.data.length)) onMoved?.(from, to);
+      return result;
+    });
+  }});
+  const remove = (id, into = null) => moving(id, nameOf(into), client.schema('blog').rpc('remove_tag', {p_id:id, p_into:into}));
+  const names = {
+    value:'tag', label:'글 태그', word:'태그', unit:'편', maxLength:40, items:() => list, same:sameTag,
+    read,
+    async reload() { await read(); onChange?.(); },
+    rename:(id, name) => moving(id, name, table().update({name}).eq('id', id).select('id')),
+    remove:id => remove(id),
+    merge:remove,
+    askRemove:({name, count}) => `'${name}' 태그를 지울까요?` + (count ? ` 글 ${count}편은 그대로 남아요.` : ''),
+    askMerge:(from, into) => `'${into.name}'에 합칠까요?` + (from.count ? ` 글 ${from.count}편이 옮겨 가요.` : ''),
+  };
+  // known(이름들): 이미 있는 태그면 그 표기로 맞춘다
+  return {names, read, known:tags => tags.map(tag => list.find(one => sameTag(one.name, tag))?.name ?? tag)};
+}
