@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrivedText, inboxRows, itemNote } from '../admin/features/dashboard/inbox-logic.js';
+import { arrivedText, askOwned, inboxRows, itemNote, orderLines, parcels } from '../admin/features/dashboard/inbox-logic.js';
+import { connect } from '../admin/features/purchases/purchases-model.js';
 
 test('온 때는 한국 날짜로 오늘·어제·그 전을 나눈다', () => {
   const now = Date.parse('2026-12-28T00:10+09:00');
@@ -21,4 +22,20 @@ test('수신함은 글과 아직 안 연 주문을 새것부터 섞고, 주문 �
     [['o1', '쿠팡에서 산 물건 2개', ''], ['p1', '글 하나', 'Claude'], ['o2', '저울', '타오바오']]);
   assert.equal(itemNote({...item, option:'흰색', quantity:2}, 'KRW'), '흰색 · 2개 · 6,590원');
   assert.equal(itemNote({...item, amount:'1.80'}, 'USD'), '1.8 USD');
+});
+
+test('주문 팝업은 구매 화면의 줄에 붙고, 물을 것만 묻는다', () => {
+  const line = (line_no, product, more) => ({order_id:'o1', line_no, product, recognized:true, delivered:false, received:null, at:'2026-12-28T00:00:00Z', ...more});
+  const thing = line_no => ({id:'o1-' + line_no, order_id:'o1', line_no, unit:1, owned:null});
+  const data = connect({
+    products:[{id:'a', kind:'durable'}, {id:'b', kind:'service'}, {id:'c', kind:null}, {id:'d', kind:'consumable'}],
+    lines:[line(1, 'a'), line(2, 'b'), line(3, 'c'), line(4, 'd', {recognized:false}), line(5, 'd', {delivered:true})],
+    things:[1, 2, 3, 5].map(thing),
+  });
+  const order = {id:'o1', items:[1, 2, 3, 4, 5, 9].map(line_no => ({line_no}))};
+  assert.deepEqual(orderLines(null, order), [null, null, null, null, null, null]);
+  const lines = orderLines(data, order);
+  assert.deepEqual(lines.map(one => one?.line_no ?? null), [1, 2, 3, 4, 5, null]);
+  assert.deepEqual(lines.slice(0, 5).map(askOwned), [true, false, false, false, true]);
+  assert.deepEqual(parcels(lines).map(one => one.line_no), [1, 3]);
 });
