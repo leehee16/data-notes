@@ -1,11 +1,11 @@
 // 대시보드 맨 위 '수신함': 저절로 들어왔고 아직 열지 않은 것(다른 이가 쓴 글, 새로 산 물건의 주문)을 새것부터 보여 준다.
-// 열면 blog.inbox_views에 한 줄이 적히고 여기서 빠진다. 글은 글 관리가 열릴 때, 주문은 여기서 팝업을 열 때 적는다.
+// 열면 blog.inbox_views에 한 줄이 적히고 여기서 빠진다. 글은 글 관리가 열릴 때, 주문은 여기서 팝업(inbox-order.js)을 열 때 적는다.
 // 보여 줄 것이 없으면 자리도 없다. 카드 배치(dashboard-layout.js)와는 따로라서 숨기거나 옮기지 않는다.
 import {writerName} from '../../design/badges.js';
 import {button, el, icon} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
-import {popup} from '../../design/popup.js';
-import {arrivedText, inboxRows, itemNote} from './inbox-logic.js';
+import {arrivedText, inboxRows} from './inbox-logic.js';
+import {createOrderSheet} from './inbox-order.js';
 
 const ORDERS_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/recent-orders';
 const shown = 3; // 한 번에 보이는 줄 수. 하나를 열면 다음 것이 올라온다
@@ -23,7 +23,7 @@ export function createInbox({client, owner, hrefOf}) {
   const signal = () => AbortSignal.any([stop.signal, AbortSignal.timeout(10000)]);
   const blog = () => client.schema('blog');
   const opened = new Set(); // 방금 연 주문. 적는 중에 다시 읽어도 되살아나지 않는다
-  const sheet = popup({onClose() { draw(); void load(); }});
+  const sheet = createOrderSheet({client, signal:stop.signal, notice, onClose() { draw(); void load(); }});
   let request = 0, posts = [], orders = [], seen = new Set();
 
   async function readPosts() {
@@ -48,13 +48,7 @@ export function createInbox({client, owner, hrefOf}) {
     opened.add(id);
     blog().from('inbox_views').upsert({kind:'order', item_id:id}, {onConflict:'kind,item_id', ignoreDuplicates:true})
       .then(({error}) => { if (error) throw error; }).catch(() => { opened.delete(id); }); // 못 적으면 다음에 다시 보인다
-    sheet.heading.textContent = name;
-    sheet.body.replaceChildren(el('p', arrivedText(order.at), 'inbox-when'), ...order.items.map(item => {
-      const line = el('div', null, 'inbox-item'), note = itemNote(item, order.currency);
-      line.append(el('b', item.name), ...note ? [el('small', note)] : []);
-      return line;
-    }));
-    sheet.open();
+    sheet.open(name, order);
   }
   function row(one) {
     const node = el(one.kind === 'post' ? 'a' : 'button', null, 'inbox-row'), text = el('span');
@@ -95,5 +89,5 @@ export function createInbox({client, owner, hrefOf}) {
   }
   // 밤새 열어 둔 화면도 다시 보면 새로 읽는다
   document.addEventListener('visibilitychange', () => { if (!document.hidden && element.isConnected && !sheet.isOpen) void load(); }, {signal:stop.signal});
-  return {element, load, dispose() { stop.abort(); sheet.element.remove(); }};
+  return {element, load, dispose() { stop.abort(); sheet.dispose(); }};
 }

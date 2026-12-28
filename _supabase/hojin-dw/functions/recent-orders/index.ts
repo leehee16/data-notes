@@ -2,7 +2,7 @@
 // location-path와 같은 확인 방식이고 새 키나 비밀 값은 없다.
 // - 들어오는 요청: 작업공간(hojin-apps) 로그인 세션의 access token. 공개 JWKS로 ES256 서명, 발급처, aud, 소유자, blog_admin을 확인.
 // - DB 읽기: 기본 SUPABASE_DB_URL로 silver.orders, silver.order_item, gold.unrecognized_order_item만 읽는다. 최근 30일의 주문이고, 구매 화면에서 제외한 줄은 뺀다.
-// POST → 200 {"orders":[{"id":"…","platform":"coupang","at":"…","currency":"KRW","items":[{"name":"…","option":null,"quantity":1,"amount":9900}]},…]} (최근 것부터)
+// POST → 200 {"orders":[{"id":"…","platform":"coupang","at":"…","currency":"KRW","items":[{"line_no":1,"name":"…","option":null,"quantity":1,"amount":9900}]},…]} (최근 것부터)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
 import postgres from "npm:postgres@3.4.5";
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
   try {
     const orders = await sql`
       select o.order_id as id, o.platform, o.ordered_at as at, o.currency,
-        jsonb_agg(jsonb_build_object('name', i.product_name, 'option', i.option_name, 'quantity', i.quantity, 'amount', i.amount) order by i.line_no) as items
+        jsonb_agg(jsonb_build_object('line_no', i.line_no, 'name', i.product_name, 'option', i.option_name, 'quantity', i.quantity, 'amount', i.amount) order by i.line_no) as items
       from silver.orders o join silver.order_item i using (order_id)
       where o.ordered_at >= now() - interval '30 days'
         and not exists (select 1 from gold.unrecognized_order_item u where u.order_id = i.order_id and u.line_no = i.line_no)

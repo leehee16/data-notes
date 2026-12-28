@@ -11,6 +11,11 @@
 .inbox-row small, .inbox-item small, .inbox-kind, .inbox-when { color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
 .inbox-kind { min-width:2em; }
 .inbox-row .ui-icon { width:1.1rem; height:1.1rem; color:var(--quiet); }
-.inbox-when { margin:0 0 .25rem; }
-.inbox-item { padding:.65rem 0; }
-.inbox-item + .inbox-item { border-top:1px solid var(--line); }
+/* 주문 팝업: 물건 이름, 인식, 소유. 스위치와 상자는 구매 화면의 것(purchases.css) */
+.inbox-when { display:flex; align-items:center; gap:.5rem; min-height:44px; }
+.inbox-item { display:grid; grid-template-columns:minmax(0,1fr) 50px 50px; align-items:center; column-gap:.35rem; min-height:56px; padding:.5rem 0; }
+.inbox-item + .inbox-item { margin-top:-.75rem; border-top:1px solid var(--line); }
+.inbox-item[data-off] b { color:var(--quiet); }
+.inbox-item-head { min-height:0; padding:0 0 .35rem; color:var(--quiet); font-size:var(--type-small); text-align:center; }
+.inbox-item-head > :first-child { grid-column:2; }
+.inbox-item-head:empty { display:none; }
