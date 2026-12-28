@@ -1,9 +1,10 @@
 // 코멘트 탭: 모든 글에 남긴 코멘트와 답을 새것부터. 누르면 그 글의 그 자리로 간다.
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
+import { writerName } from '../../design/badges.js';
 import { el, empty as emptyText } from '../../design/ui.js';
 import { askBlock, brief, stamp } from './comment-logic.js';
 
-const columns = 'id,quote,content,created_at,writers(name),draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))';
+const columns = 'id,quote,content,created_at,writers(name,badge),draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))';
 
 export function mountKeptList(client, {onOpen, onChange, onFail}) {
   const element = el('div', null, 'kept');
@@ -28,7 +29,7 @@ export function mountKeptList(client, {onOpen, onChange, onFail}) {
     const head = el('span', null, 'kept-head');
     const time = el('time', stamp(item.created_at));
     time.dateTime = item.created_at;
-    if (item.writers) head.append(el('span', item.writers.name));
+    if (item.writers) head.append(writerName(item.writers.name, item.writers.badge));
     head.append(time, el('span', asked ? '답' : '코멘트', 'ui-tag'), el('span', place.drafts.title, 'kept-title'));
     const source = el('span', asked?.question ?? item.quote ?? brief(place.content), 'kept-source');
     if (asked) source.dataset.ask = '';

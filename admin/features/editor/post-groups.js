@@ -3,10 +3,11 @@
 import { button, el, field, icon, iconButton, tileDrawer } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { groupCard, postCard } from '../../design/glass-card.js';
+import { writerName } from '../../design/badges.js';
 import { countCategories, groupPosts } from './group-logic.js';
 import { cardOf } from './post-summary.js';
 
-const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name)';
+const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name,badge)';
 
 // drafts(): 지금 읽어 둔 글. showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
 export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onChange, shapes}) {
@@ -196,7 +197,9 @@ export function mountPostGroups(client, {notice, drafts, showImages, onOpen, onC
     const restore = button('되살리기', {small:true, onClick:() => void setTrashed(group, false)});
     restore.setAttribute('aria-label', group.name + ' 되살리기');
     top.append(el('span', group.name, 'draft-row-title'), restore);
-    row.append(top, el('p', ['묶음', postsOf(group).length + '편', group.maker?.name].filter(Boolean).join(' · '), 'draft-row-meta'));
+    const meta = el('p', '묶음 · ' + postsOf(group).length + '편', 'draft-row-meta');
+    if (group.maker) meta.append(' · ', writerName(group.maker.name, group.maker.badge));
+    row.append(top, meta);
     return row;
   }
   function render() {
