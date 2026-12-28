@@ -1,6 +1,6 @@
 import { basicSetup } from 'codemirror';
-import { Compartment, EditorState } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { Compartment, EditorState, StateEffect } from '@codemirror/state';
+import { Decoration, EditorView, keymap, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view';
 import { imagesIn } from './images.js';
 import { undo, redo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
@@ -9,6 +9,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { GFM } from '@lezer/markdown';
 import { popup } from '../app/design/popup.js';
 import { blockList, insertion, placeFor } from './features/editor/block-list.js';
+import { linkPattern, linkText, titlePattern } from './features/editor/post-link.js';
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -17,8 +18,46 @@ function make(tag, className, text) {
   return node;
 }
 
+// 쓰는 칸 속의 글 링크: [[글 번호 제목]]을 지금 제목이 적힌 칩 하나로 보인다. 통째로 지워지고, 커서가 안으로 들어가지 않는다.
+const titlesRead = StateEffect.define();
+class LinkChip extends WidgetType {
+  constructor(title) { super(); this.title = title; }
+  eq(other) { return other.title === this.title; }
+  toDOM() { return make('span', 'cm-post-link', this.title); }
+}
+function linkChips(titles) {
+  const match = new MatchDecorator({regexp:linkPattern('g'), decoration:([, id, title]) => Decoration.replace({widget:new LinkChip(titles.get(id)?.title ?? title)})});
+  return ViewPlugin.fromClass(class {
+    constructor(view) { this.chips = match.createDeco(view); }
+    update(update) {
+      const again = update.transactions.some(({effects}) => effects.some(effect => effect.is(titlesRead)));
+      this.chips = again ? match.createDeco(update.view) : match.updateDeco(update, this.chips);
+    }
+  }, {decorations:plugin => plugin.chips, provide:plugin => EditorView.atomicRanges.of(view => view.plugin(plugin)?.chips ?? Decoration.none)});
+}
+// [[ 뒤에 제목을 치면 글 목록이 뜬다. 고르면 저절로 닫힌 ]]까지 링크로 바뀐다.
+const linkList = titles => context => {
+  const typed = context.matchBefore(/\[\[[^\][\n]*$/);
+  if (!typed) return null;
+  return {from:typed.from + 2, filter:false, options:titles.find(typed.text.slice(2)).slice(0, 50).map(post => ({label:post.title, detail:titles.about(post),
+    apply(view, _, from, to) {
+      const end = to + /^\]{0,2}/.exec(view.state.sliceDoc(to, to + 2))[0].length, insert = linkText(post);
+      view.dispatch({changes:{from:from - 2, to:end, insert}, selection:{anchor:from - 2 + insert.length}, userEvent:'input.complete'});
+    }}))};
+};
+// 제목을 끝까지 적거나 붙여 넣은 [[제목]]은, 커서가 떠나면 그 글의 링크로 바꾼다.
+function titlesToLinks(view, titles) {
+  const {main} = view.state.selection, changes = [];
+  for (const found of view.state.sliceDoc().matchAll(titlePattern('g'))) {
+    const from = found.index, to = from + found[0].length, posts = titles.named(found[1]);
+    if (posts.length === 1 && (main.to <= from || main.from >= to)) changes.push({from, to, insert:linkText(posts[0])});
+  }
+  if (changes.length) view.dispatch({changes, userEvent:'input'});
+}
+
 // images: 글에 넣을 이미지를 고르거나(choose) 올리는(add) 함수. 둘 다 이미지 번호들을 돌려준다.
-export function mountMarkdownEditor(form, images) {
+// titles: 이을 수 있는 글들(features/editor/post-titles.js)
+export function mountMarkdownEditor(form, images, titles) {
   const textarea = form.elements.body;
   const label = textarea.closest('label');
   const article = form.querySelector('#preview');
@@ -87,7 +126,9 @@ export function mountMarkdownEditor(form, images) {
       paste:event => takeImages(event, event.clipboardData, view.state.selection.main.to),
       drop:event => takeImages(event, event.dataTransfer, view.posAtCoords({x:event.clientX, y:event.clientY}) ?? view.state.selection.main.to),
     }),
+    linkChips(titles), EditorState.languageData.of(() => [{autocomplete:linkList(titles)}]),
     EditorView.updateListener.of(update => {
+      if (update.docChanged || update.selectionSet) queueMicrotask(() => { if (view.dom.isConnected && !view.composing) titlesToLinks(view, titles); });
       if (!update.docChanged) return;
       for (const place of places) place.at = update.changes.mapPos(place.at, 1);
       textarea.value = update.state.sliceDoc();
@@ -118,6 +159,14 @@ export function mountMarkdownEditor(form, images) {
   button(tools,'굵게',() => wrap('**','**','강조'));
   button(tools,'기울임',() => wrap('*','*','강조'));
   button(tools,'링크',() => wrap('[','](https://)','링크 이름'));
+  button(tools,'글 링크',async () => {
+    if (view.composing) return;
+    const post = await titles.choose();
+    if (!post || !view.dom.isConnected) return;
+    const {from, to} = view.state.selection.main, insert = linkText(post);
+    view.dispatch({changes:{from, to, insert}, selection:{anchor:from + insert.length}, scrollIntoView:true, userEvent:'input'});
+    view.focus();
+  });
   button(tools,'이미지',() => { if (!view.composing) void putImages(view.state.selection.main.to, images.choose()); });
   button(tools,'목록',() => prefixLines('- '));
   button(tools,'코드',() => wrap('\n```\n','\n```\n','코드'));
@@ -153,6 +202,7 @@ export function mountMarkdownEditor(form, images) {
   label.hidden = true;
   open('write');
   return {
+    titlesRead() { view.dispatch({effects:titlesRead.of(null)}); titlesToLinks(view, titles); },
     setBody(body) {
       view.setState(EditorState.create({doc:body,extensions}));
       onTheme();

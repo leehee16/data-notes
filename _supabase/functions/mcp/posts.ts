@@ -112,10 +112,18 @@ export async function listComments(db: Db, {post_id, since, writer, limit}: {pos
 type Fields = {title?: string; body?: string; category?: string; tags?: string[]};
 const written = ({tags, ...fields}: Fields) => Object.fromEntries(Object.entries({...fields, topics: tags}).filter(([, value]) => value !== undefined));
 
+// 본문의 [[제목]]을 글 링크로. SQL의 blog.write_draft와 같은 함수를 쓴다
+async function linked(db: Db, body?: string) {
+  if (!body?.includes("[[")) return body;
+  const {data, error} = await db.schema("blog").rpc("link_titles", {p_body: body});
+  check(error);
+  return data as string;
+}
+
 export async function createPost(db: Db, {key, ...fields}: Fields & {key: string}) {
   const drafts = () => db.schema("blog").from("drafts");
   const id = await postId(await me(db), key);
-  const made = await drafts().insert({id, ...written(fields)}).select(columns).single();
+  const made = await drafts().insert({id, ...written({...fields, body: await linked(db, fields.body)})}).select(columns).single();
   if (made.error?.code !== "23505") {
     check(made.error);
     return {created: true, ...summary(made.data)};
@@ -128,9 +136,9 @@ export async function createPost(db: Db, {key, ...fields}: Fields & {key: string
 }
 
 export async function updatePost(db: Db, {id, revision, ...fields}: Fields & {id: string; revision: number}) {
-  const changes = written(fields);
-  if (!Object.keys(changes).length) throw new Refusal("바꿀 칸(title, body, category, tags)을 하나는 적어 주세요.");
+  if (!Object.keys(written(fields)).length) throw new Refusal("바꿀 칸(title, body, category, tags)을 하나는 적어 주세요.");
   const key = await me(db), drafts = () => db.schema("blog").from("drafts");
+  const changes = written({...fields, body: await linked(db, fields.body)});
   const {data, error} = await drafts().update(changes).eq("id", id).eq("writer", key).eq("revision", revision).is("trashed_at", null).select(columns).maybeSingle();
   check(error);
   if (data) return summary(data);

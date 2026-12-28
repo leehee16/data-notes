@@ -89,6 +89,22 @@ test('글을 닫으면 목록의 보던 자리로 돌아오고, 되돌려도 그
   assert.deepEqual([location.href, scrollY, now], ['http://x/list', 600, 0]);
 });
 
+test('글 링크로 간 글에서 뒤로 가면 보던 글이고, 닫으면 한 번에 목록이다', async () => {
+  scrollY = 600;
+  back.openStep('/list?read=1');
+  scrollY = 300;
+  back.openNext('/list?read=2');
+  scrollY = 10;
+  await swipe();
+  back.takeSeat();
+  assert.deepEqual([location.href, scrollY], ['http://x/list?read=1', 300]);
+  back.openNext('/list?read=2');
+  back.openNext('/list?read=3');
+  back.closeStep('/list');
+  await back.settled();
+  assert.deepEqual([location.href, scrollY, now], ['http://x/list', 600, 0]);
+});
+
 test('주소로 바로 연 글을 닫으면 그 자리가 목록이 된다', async () => {
   history.replaceState(null, '', '/list?read=2');
   back.closeStep('/list');
