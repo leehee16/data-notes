@@ -309,13 +309,6 @@ function leaveCurrent(next) {
   else dispose(view);
 }
 
-// 작업공간 주인이 화면을 연 기록. '방문자' 화면의 작업공간 탭이 읽는다. 못 적어도 화면은 그대로 쓴다.
-function countOpen(feature) {
-  if (owner !== account) return;
-  client.schema('blog').from('page_views').insert({path:feature.href})
-    .then(({error}) => { if (error) console.warn('연 기록을 적지 못했어요.', error.message); }, () => {});
-}
-
 async function showView(view, force = false) {
   const feature = byKey.get(view);
   if (!owner || !feature) return;
@@ -327,7 +320,6 @@ async function showView(view, force = false) {
   activeLocation = feature.reloadOnQuery ? location.pathname + location.search : null;
   document.title = feature.label;
   drawer.setLabel(feature.label);
-  countOpen(feature);
   for (const item of menu) {
     if (item.dataset.workspaceView === view) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');

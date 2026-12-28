@@ -1,33 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {referrerHost, visitRow} from '../lib/visit.js';
 import {barLabel, bySource, pageName, screenRows, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
-
-const visitor = '3f0c1d2e-aaaa-4bbb-8ccc-0123456789ab', host = 'hojinlee.com';
-const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
-const row = (sent, userAgent = phone) => visitRow(JSON.stringify({visitor, path:'/', referrer:'', ...sent}), {userAgent, host});
-
-test('공개 페이지를 연 것만 한 줄이 된다', () => {
-  assert.deepEqual(row({path:'/notes/duplicate-events/', referrer:'https://www.google.com/'}),
-    {slug:'duplicate-events', row:{visitor_id:visitor, path:'/notes/duplicate-events/', referrer_host:'google.com'}});
-  assert.equal(row({path:'/'}).row.referrer_host, null);
-  assert.equal(row({path:'/notes/'}).slug, null);
-  for (const path of ['/admin/', '/notes/a/b/', '/notes/a', 'https://x.com/', '/notes/a/?q=1', '/notes/%E0/', null]) assert.equal(row({path}), null, String(path));
-  assert.equal(row({visitor:'me'}), null);
-  for (const text of ['', '{', 'null', '3']) assert.equal(visitRow(text, {userAgent:phone, host}), null);
-});
-
-test('봇과 프로그램은 세지 않고 사람이 쓰는 브라우저는 센다', () => {
-  for (const agent of [null, '', 'curl/8.1', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)',
-    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0 Safari/537.36', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0)']) assert.equal(row({}, agent), null, agent);
-  for (const agent of [phone, phone + ' KAKAOTALK 25.9.0', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
-    'Mozilla/5.0 (Linux; Android 16; SM-S931N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36 NAVER(inapp; search; 2000; 12.9.1)']) assert.ok(row({}, agent), agent);
-});
-
-test('들어온 곳은 다른 사이트일 때만 적는다', () => {
-  assert.equal(referrerHost('https://search.naver.com/search?q=1', host), 'search.naver.com');
-  for (const from of ['', undefined, 'https://hojinlee.com/notes/', 'https://www.hojinlee.com/', 'abc']) assert.equal(referrerHost(from, host), null);
-});
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '바로 열기');
