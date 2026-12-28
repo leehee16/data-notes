@@ -2,9 +2,40 @@
 // 공개 페이지의 틀(app/layout.jsx)과 작업공간의 틀(lib/workspace-shell.js)이 불러온다. 주소가 바뀌는 것을 여기서 직접 보므로
 // 화면을 더하거나 고칠 때 기록 코드를 넣지 않는다. 못 적어도 화면은 그대로 쓴다.
 //   view: 페이지가 화면에 보였다. leave: 화면에서 사라졌다(본 시간과 내린 곳)
+//   click: 작업공간에서 무엇을 눌렀다. request: 작업공간이 DB에 저장이나 함수 부르기를 보냈다(읽기만 하는 함수인지는 DB의 뷰가 가린다)
+// 누른 것과 보낸 것은 이름만 적는다. 적은 글, 고른 줄의 내용, 보낸 내용은 적지 않는다.
 
 // 세션 키는 admin/auth-session.js의 authStorageKey와 같다.
 const sessionKey = 'data-notes-admin';
+
+// 누른 것. 글자는 작업공간 공통 부품(button, ui-…)과 메뉴에 적힌 것만 남기고, 줄이나 그림처럼 내용이 적힌 것은 모양 이름만 남긴다.
+export function clicked(target) {
+  const node = target.closest?.('button, a, summary, input, select, [role="button"]');
+  if (!node) return null;
+  const parts = [...node.classList], common = parts.some(name => name === 'button' || name.startsWith('ui-'));
+  const name = common ? node.textContent.trim().slice(0, 40) : '';
+  return {element:[node.tagName.toLowerCase(), ...parts].join('.'), ...name && {name}};
+}
+
+const actions = {PATCH:'update', DELETE:'delete', PUT:'upsert'};
+// Supabase로 보내는 요청 하나 → {action, target}. 표에서 읽는 것과 로그인, 다른 곳으로 가는 것은 null
+export function requested(input, init = {}, base) {
+  const url = new URL(input.url ?? input, base), method = (init.method ?? input.method ?? 'GET').toUpperCase();
+  if (!url.hostname.endsWith('.supabase.co') || ['GET', 'HEAD', 'OPTIONS'].includes(method)) return null;
+  const [, area, name, last] = /^\/(rest|functions|storage)\/v1\/([^/]+)\/?([^/]*)/.exec(url.pathname) ?? [];
+  const headers = new Headers(init.headers ?? input.headers), schema = headers.get('content-profile') ?? 'public';
+  if (area === 'rest') {
+    if (name === 'rpc') return {action:'call', target:`${schema}.${last}`};
+    return {action:actions[method] ?? (/resolution=/.test(headers.get('prefer')) ? 'upsert' : 'insert'), target:`${schema}.${name}`};
+  }
+  if (area === 'functions') {
+    let op;
+    try { op = JSON.parse(init.body).op; } catch {}
+    return {action:'call', target:'functions.' + name, ...typeof op === 'string' && {op}};
+  }
+  if (area === 'storage' && name === 'object' && !['sign', 'list', 'info'].includes(last)) return {action:method === 'DELETE' ? 'delete' : 'upload', target:'storage.' + last};
+  return null;
+}
 
 export function recordVisits(win) {
   const {document:doc, location, history, navigator, performance, crypto} = win, page = doc.documentElement;
@@ -26,9 +57,10 @@ export function recordVisits(win) {
     return saved.user?.app_metadata?.blog_admin === true ? 'yes' : 'no';
   }
 
-  function send(event, more) {
-    const body = JSON.stringify({event, view_id:view.id, url:view.url, ...more});
-    if (workspace) win.fetch('/visit/', {method:'POST', body, keepalive:true, headers:{Authorization:'Bearer ' + view.token}}).catch(() => {});
+  const ask = win.fetch;
+  function send(event, more, of = view) {
+    const body = JSON.stringify({event, view_id:of.id, url:of.url, ...more});
+    if (workspace) ask.call(win, '/visit/', {method:'POST', body, keepalive:true, headers:{Authorization:'Bearer ' + of.token}}).catch(() => {});
     else navigator.sendBeacon('/visit/', body);
   }
 
@@ -92,6 +124,25 @@ export function recordVisits(win) {
   win.addEventListener('pageshow', event => { if (event.persisted && !workspace) { from = doc.referrer; open(); } });
   win.addEventListener('scroll', scrolled, {passive:true});
   if (win.ResizeObserver) new win.ResizeObserver(fit).observe(page);
+  if (workspace) {
+    const token = () => { view.token = session()?.access_token ?? view.token; };
+    doc.addEventListener('click', event => {
+      const detail = view && clicked(event.target);
+      if (detail) { token(); send('click', {detail}); }
+    }, {capture:true});
+    // 모든 요청이 지나는 곳. 답이 온 뒤에 적어서 저장됐는지(status)도 남는다. 답이 없으면 0
+    win.fetch = (input, init) => {
+      const answer = ask.call(win, input, init);
+      let detail = null;
+      try { detail = view && requested(input, init, location.href); } catch {}
+      if (detail) {
+        token();
+        const of = view, done = status => send('request', {detail:{...detail, status}}, of);
+        answer.then(({status}) => done(status), () => done(0));
+      }
+      return answer;
+    };
+  }
   open();
 }
 

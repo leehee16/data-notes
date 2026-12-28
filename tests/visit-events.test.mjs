@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recordVisits} from '../public/visit-events.js';
+import {readFile, readdir} from 'node:fs/promises';
+import {clicked, recordVisits, requested} from '../public/visit-events.js';
 
 // 브라우저 흉내. at: 주소, saved: 저장된 로그인
 function browser({at = '/', workspace = false, saved = null, visible = true, height = 3000} = {}) {
@@ -19,7 +20,7 @@ function browser({at = '/', workspace = false, saved = null, visible = true, hei
       querySelector:() => workspace ? {} : null, addEventListener:listen},
     localStorage:{getItem:() => store.value}, sessionStorage:{getItem:() => null},
     navigator:{sendBeacon:(to, body) => sent.push({to, ...JSON.parse(body)})},
-    fetch:(to, {body, headers}) => { sent.push({to, login:headers.Authorization, ...JSON.parse(body)}); return Promise.resolve(); },
+    fetch:(to, {body, headers} = {}) => { if (to === '/visit/') sent.push({to, login:headers.Authorization, ...JSON.parse(body)}); return Promise.resolve({status:204}); },
     addEventListener:listen, setTimeout:run => timers.push(run), clearTimeout() { timers.length = 0; },
   };
   const fire = (name, event = {}) => { for (const run of on[name] ?? []) run(event); };
@@ -88,4 +89,49 @@ test('에이전트 계정과 로그인한 브라우저의 공개 페이지는 �
     recordVisits(b.win); b.pass(3); b.fire('pagehide');
     assert.equal(b.sent.length, 0);
   }
+});
+
+const node = (tagName, className, textContent) => { const it = {tagName, classList:className.split(' ').filter(Boolean), textContent, closest:() => it}; return it; };
+test('누른 것은 공통 부품의 글자와 모양 이름만 남긴다', () => {
+  assert.deepEqual(clicked(node('BUTTON', 'button button-small', ' 보관 ')), {element:'button.button.button-small', name:'보관'});
+  assert.deepEqual(clicked(node('BUTTON', 'visit-row', '내가 적은 글')), {element:'button.visit-row'});
+  assert.equal(clicked({closest:() => null}), null);
+});
+
+test('저장과 함수 부르기를 표 이름으로 남기고, 읽기와 로그인은 뺀다', () => {
+  const db = 'https://a.supabase.co', ask = (path, init) => requested(db + path, init, 'https://hojinlee.com/');
+  const clip = {'Content-Profile':'clipboard'};
+  assert.deepEqual(ask('/rest/v1/items?id=eq.3', {method:'PATCH', headers:clip}), {action:'update', target:'clipboard.items'});
+  assert.deepEqual(ask('/rest/v1/items', {method:'POST', headers:clip}), {action:'insert', target:'clipboard.items'});
+  assert.deepEqual(ask('/rest/v1/items', {method:'POST', headers:{...clip, Prefer:'resolution=merge-duplicates'}}), {action:'upsert', target:'clipboard.items'});
+  assert.deepEqual(ask('/rest/v1/rpc/archive_item', {method:'POST', headers:clip}), {action:'call', target:'clipboard.archive_item'});
+  assert.deepEqual(ask('/functions/v1/data-fill', {method:'POST', body:'{"op":"save","answers":["비밀"]}'}), {action:'call', target:'functions.data-fill', op:'save'});
+  assert.deepEqual(ask('/storage/v1/object/images/a/b.png', {method:'POST'}), {action:'upload', target:'storage.images'});
+  for (const [path, init] of [['/rest/v1/items', {}], ['/auth/v1/token', {method:'POST'}], ['/storage/v1/object/sign/images/a', {method:'POST'}]]) assert.equal(ask(path, init), null, path);
+  assert.equal(requested('/visit/', {method:'POST'}, 'https://hojinlee.com/'), null);
+});
+
+test('작업공간의 누름과 저장은 연 페이지에 이어 적고, 공개 페이지에서는 듣지 않는다', async () => {
+  const b = browser({at:'/clipboard/', workspace:true, saved:owner()});
+  recordVisits(b.win);
+  b.fire('click', {target:node('BUTTON', 'button', '보관')});
+  await b.win.fetch('https://a.supabase.co/rest/v1/items', {method:'DELETE'});
+  await null;
+  assert.deepEqual(b.sent.map(row => [row.event, row.detail]), [['view', undefined], ['click', {element:'button.button', name:'보관'}], ['request', {action:'delete', target:'public.items', status:204}]]);
+  assert.equal(new Set(b.sent.map(row => row.view_id)).size, 1);
+  const open = browser(), before = open.win.fetch;
+  recordVisits(open.win); open.fire('click', {target:node('BUTTON', 'button', '메뉴')});
+  assert.equal(open.win.fetch, before);
+  assert.equal(open.sent.length, 1);
+});
+
+// 화면 틀을 새로 만들고 기록을 빠뜨리면 여기서 알려 준다. 로그인 화면은 적지 않는다.
+test('화면 틀마다 기록 파일을 불러온다', async () => {
+  const without = new Set(['app/admin/google/callback/route.js', 'lib/face-login.js']), shells = [];
+  for (const folder of ['app', 'lib']) for (const file of await readdir(folder, {recursive:true})) {
+    if (!/\.jsx?$/.test(file)) continue;
+    const path = `${folder}/${file.replaceAll('\\', '/')}`, text = await readFile(path, 'utf8');
+    if (/<!doctype html|<html lang/i.test(text) && !without.has(path)) shells.push([path, text.includes('/visit-events.js')]);
+  }
+  assert.deepEqual(shells.sort(), [['app/layout.jsx', true], ['lib/workspace-shell.js', true]]);
 });
