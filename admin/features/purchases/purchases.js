@@ -28,7 +28,7 @@ const whenWhere = line => known([whenText(line), platformText(line)]);
 const orderText = (line, seller = '') => known([whenWhere(line), seller, moneyText(line.order?.total, line.order?.currency), paymentText(line.order), originText(line.order)]);
 const clock = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'numeric', minute:'2-digit'});
 
-export function mountPurchases({client, label}) {
+export function mountPurchases({client, label, params}) {
   const element = page({className:'buy-page'});
   const notice = createNotice(element);
   const stop = new AbortController();
@@ -577,6 +577,11 @@ export function mountPurchases({client, label}) {
     },
   };
 
-  void load();
+  // 물건 화면의 '주문'에서 왔으면(?order=주문) 그 주문을 연다
+  const asked = params?.get('order');
+  void load().then(() => {
+    const line = asked && data?.lines.find(one => one.order_id === asked);
+    if (line && !stop.signal.aborted) open({view:'order', line:line.id});
+  });
   return {element, dispose() { stop.abort(); notice.endUndo(); manager.close(); sheet.close(); sheet.element.remove(); }};
 }
