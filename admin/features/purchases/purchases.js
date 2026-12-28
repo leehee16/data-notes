@@ -144,7 +144,6 @@ export function mountPurchases({client, label}) {
     redraw();
   }
   function chooseCategory(product, category) {
-    sheet.close();
     const next = product.input_category === category ? null : category;
     setCategory(product, next);
     save(next ? `${categoryText(category)}에 넣었어요` : '처음 카테고리로 돌렸어요', [{product:product.id, category:next}]);
@@ -229,7 +228,7 @@ export function mountPurchases({client, label}) {
     return node;
   }
   function categoryLink(product, mark, line, otherwise) {
-    const node = press(categoryText(product.category) || otherwise, 'buy-link', mark, () => open({view:'category', line:line.id}));
+    const node = press(categoryText(product.category) || otherwise, 'buy-link', mark, () => open({view:'product', tab:'category', line:line.id}));
     const name = pickedBy(product);
     if (name) node.append(el('span', name, 'buy-by'));
     return node;
@@ -351,9 +350,26 @@ export function mountPurchases({client, label}) {
     for (const node of bar.children) node.dataset.mark = 'tab ' + node.dataset.value;
     return bar;
   }
+  function categoryPanel(product) {
+    const node = el('div', null, 'buy-categories');
+    node.append(...categories.list.map(({key:category, name:text}) => {
+      const one = press(text, 'button buy-kind', 'category ' + category, () => chooseCategory(product, category));
+      one.setAttribute('aria-pressed', String(product.category === category));
+      if (product.base_by && product.base_category === category) one.append(el('span', product.base_by, 'buy-by'));
+      return one;
+    }));
+    return [node, press('관리', 'buy-link buy-other', 'manage', () => manager.open('product'))];
+  }
+  // 직접 쓴 이름에는 표시가 붙는다. 없으면 규칙이 만든 이름
+  const nameFact = line => {
+    const node = fact('프로덕트명', press('바꾸기', 'buy-link', 'rename', () => open({view:'name', line:line.id, typed:line.product.name})));
+    if (line.product.name_by === 'input') node.firstChild.append(el('span', '직접 입력', 'buy-by'));
+    return node;
+  };
+  // 목록 위의 칸 이름: 왼쪽은 그 탭의 이름이 무엇인지, 오른쪽은 스위치
+  const heads = (name, answer) => { const node = el('div', null, 'buy-heads'); node.append(el('span', name), el('span', answer)); return node; };
   const productPanel = line => [
-    fact('이름', press('바꾸기', 'buy-link', 'rename', () => open({view:'name', line:line.id, typed:line.product.name}))),
-    ...isGoods(line.product) ? [fact('카테고리', categoryLink(line.product, 'category', line, '고르기'))] : [],
+    nameFact(line),
     kinds(line.product, 'pick', line.product.name),
     press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
   ];
@@ -365,20 +381,21 @@ export function mountPurchases({client, label}) {
         ...lines.map(line => entry(orderedText(line), lines.length > 1 ? sellerText(line) : orderText(line, sellerText(line)), press('되돌리기', 'buy-link', 'back ' + line.id, () => setRecognized(line, true)))),
       ]) : [empty('제외한 구매가 없어요.')]};
     },
-    // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 카테고리, 구분 / 주문: 인식, 받음, 물건 수, 나누기 / 물건: 소유
+    // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분 / 주문: 인식, 받음, 물건 수, 나누기 / 물건: 소유 / 카테고리
     // 이어진 것이 없으면 그 탭도 없다. 여기서 제외한 주문은 창을 닫을 때까지 제자리에 남아 다시 켤 수 있다
     product(line) {
       shown.orders ??= ordersOf(line.product).map(x => x.id);
       const seen = shown.orders.map(id => data.lineById.get(id)).filter(Boolean), from = seen.includes(line) && line.recognized ? line : seen.find(x => x.recognized) ?? line;
       const {product} = from, orders = [...seen, ...ordersOf(product).filter(x => !seen.includes(x))], things = from.recognized ? thingsOf(product) : [];
-      const tabs = [...from.recognized ? [['product', '프로덕트']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : []];
+      const tabs = [...from.recognized ? [['product', '프로덕트']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : [], ...from.recognized && isGoods(product) ? [['category', '카테고리']] : []];
       const tab = tabs.some(([value]) => value === shown.tab) ? shown.tab : tabs[0][0];
       const panels = {
         product:() => productPanel(from),
-        orders:() => [el('p', '인식', 'buy-own-head'), ...orders.map(orderEntry)],
-        things:() => [el('p', '소유', 'buy-own-head'), ...things.map(({thing, line:bought, number}) => {
-          const name = bought ? orderedText(bought) : product.name, small = bought ? [whenWhere(bought), number && number + '번'].filter(Boolean).join(' · ') : '직접 등록';
-          return entry(name, small, ownSwitch(thing, `${name} ${small} 소유`));
+        category:() => categoryPanel(product),
+        orders:() => [heads('상품명', '인식'), ...orders.map(orderEntry)],
+        things:() => [heads('프로덕트명', '소유'), ...things.map(({thing, line:bought, number}) => {
+          const small = bought ? known([extraText(bought), whenWhere(bought), number && number + '번']) : '직접 등록';
+          return entry(product.name, small, ownSwitch(thing, `${product.name} ${small} 소유`));
         })],
       };
       const panel = el('div', null, 'buy-panel');
@@ -393,16 +410,6 @@ export function mountPurchases({client, label}) {
       input.addEventListener('input', () => { shown.typed = input.value; });
       return {title:'이름 바꾸기', nodes:[input, ...[...new Set(product.lines.filter(x => x.recognized).map(orderedText))].map(name => el('p', name, 'buy-ordered'))],
         foot:[button('취소', {onClick:() => sheet.close()}), button('저장', {primary:true, submit:true})]};
-    },
-    category(line) {
-      const node = el('div', null, 'buy-categories'), {product} = line;
-      node.append(...categories.list.map(({key:category, name:text}) => {
-        const one = press(text, 'button buy-kind', 'category ' + category, () => chooseCategory(product, category));
-        one.setAttribute('aria-pressed', String(product.category === category));
-        if (product.base_by && product.base_category === category) one.append(el('span', product.base_by, 'buy-by'));
-        return one;
-      }));
-      return {title:'카테고리', nodes:[node], foot:[button('관리', {className:'ui-popup-start', onClick:() => manager.open('product')})]};
     },
     log() {
       const {changes, more} = shown, nodes = [];
