@@ -23,7 +23,7 @@ export async function GET(request){
   const callback = callbackForRequest(request);
   if (callback && await googleAvailable(site.blog_admin)) {
     site.google_callback = callback;
-    if (params.get('method') !== 'legacy') {
+    if (!['email', 'legacy'].includes(params.get('method'))) {
       return renderFaceLogin({settings:site.blog_admin,callback,google:params.get('method') === 'google',oneTime:params.get('session') === 'once'});
     }
   }

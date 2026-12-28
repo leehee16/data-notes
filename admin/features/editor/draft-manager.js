@@ -16,7 +16,7 @@ import { shows } from './public-logic.js';
 import { cardDay } from '../../design/card-day.js';
 import { settled } from '../../back.js';
 
-const columns = 'id,title,category_id,categories(name),topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
+const columns = 'id,title,category_id,categories(name),topics,revision,created_at,updated_at,trashed_at,cover_image_id,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
 const linePage = 20; // 리스트로 볼 때 한 쪽에 놓는 줄 수
 const layoutKey = 'data-notes-posts-layout'; // 이 기기에서 마지막으로 고른 보기: cards / list
@@ -39,8 +39,8 @@ const shapes = {
 const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
-// categories: 글 카테고리(categories.js). readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다. showImages: 표지 주소를 넣는 함수(admin/images.js). openPublic(글 또는 글 여러 편): 공개 팝업을 연다
-export function mountDraftManager(client, owner, openDraft, head, {categories, readDraft, showImages, openPublic}) {
+// rights: 이 계정이 할 수 있는 것(rights.js). categories: 글 카테고리(categories.js). readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다. showImages: 표지 주소를 넣는 함수(admin/images.js). openPublic(글 또는 글 여러 편): 공개 팝업을 연다
+export function mountDraftManager(client, owner, openDraft, head, {rights, categories, readDraft, showImages, openPublic}) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let view = 'active', trash = false, page = 0, mutation = false;
   const root = el('section', null, 'ui-card draft-manager');
@@ -125,7 +125,7 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     count();
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
 
-  const groups = mountPostGroups(client, {notice, drafts:() => items, categories, showImages, onOpen:id => readDraft(id), shapes, onChange:() => render()});
+  const groups = mountPostGroups(client, {notice, canManage:rights.manage, drafts:() => items, categories, showImages, onOpen:id => readDraft(id), shapes, onChange:() => render()});
   const count = () => { keptCount.textContent = view === 'groups' ? groups.total + '개' : view === 'kept' && kept.total !== null ? kept.total + '개' : ''; };
 
   const categoryPick = categories.categoryPick();
@@ -151,12 +151,13 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
       return choice;
     };
     menu.heading.textContent = row.title;
-    menu.body.replaceChildren(
-      item('편집', shapes.edit, () => void open(row, more)),
-      item('공개', shapes.show, () => openPublic(row)),
-      item('카테고리·태그', shapes.tag, () => editMeta(row)),
-      item('묶음', shapes.group, () => groups.choose(row)),
-      item('휴지통으로', 'trash', () => void setTrashed(row, true)));
+    const mine = rights.edits(row.writer), all = rights.manage;
+    menu.body.replaceChildren(...[
+      mine && item('편집', shapes.edit, () => void open(row, more)),
+      all && item('공개', shapes.show, () => openPublic(row)),
+      mine && item('카테고리·태그', shapes.tag, () => editMeta(row)),
+      all && item('묶음', shapes.group, () => groups.choose(row)),
+      all && item('휴지통으로', 'trash', () => void setTrashed(row, true))].filter(Boolean));
     menu.open();
   }
   root.append(filters,toolbar,list,groups.element,kept.element,box.element,menu.element,...groups.popups);
@@ -245,11 +246,12 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     if (control) control.disabled = true;
     loadNotice.busy('불러오는 중…');
     try {
-      const {data,error} = await client.schema('blog').from('drafts').select('id,title,category_id,body,topics,revision')
+      const {data,error} = await client.schema('blog').from('drafts').select('id,title,category_id,body,topics,revision,writer')
         .eq('author_id',owner).eq('id',row.id).is('trashed_at',null).maybeSingle();
       if (disposed || token !== opening) return;
       loadNotice.clear();
       if (error || !data) throw error ?? new Error();
+      if (!rights.edits(data.writer)) { notice.bad('이 글은 쓴 사람만 고칠 수 있어요.'); return; }
       await settled();
       if (disposed || token !== opening) return;
       return openDraft(data);
@@ -277,7 +279,7 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     more.onclick = () => openMenu(row, more);
     const tick = el('span', null, 'draft-tick'), state = el('p', null, 'draft-state');
     tick.append(icon('check'));
-    state.append(icon(row.publications ? shapes.show : shapes.lock), ...publicStatus(row, () => openPublic(row)));
+    state.append(icon(row.publications ? shapes.show : shapes.lock), ...publicStatus(row, rights.manage && (() => openPublic(row))));
     return {more, tick, state};
   }
   // 리스트의 글 하나: 제목 / 카테고리와 태그 / 공개 상태 / 쓴 사람과 날짜 / ⋯. 넓으면 한 줄, 좁으면 세 줄
@@ -301,7 +303,7 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     toolbar.toggleAttribute('data-picking', on);
     tabs.hidden = on;
     pickBar.hidden = !on;
-    startPick.hidden = on || view !== 'active' || !shown.length;
+    startPick.hidden = !rights.manage || on || view !== 'active' || !shown.length;
     asList.hidden = on || view !== 'active' || layout === 'list';
     asCards.hidden = on || view !== 'active' || layout === 'cards';
     pickCount.textContent = chosen.size + '편';
@@ -311,7 +313,7 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     for (const li of rows.children) {
       const picked = on && chosen.has(li.dataset.id), title = li.querySelector('.draft-open');
       li.toggleAttribute('data-picked', picked);
-      li.querySelector('.draft-more').hidden = on;
+      li.querySelector('.draft-more').hidden = on || !rights.edits(items.find(({id}) => id === li.dataset.id)?.writer);
       li.querySelector('.draft-tick').hidden = !on;
       li.querySelector('.draft-state').inert = on;
       if (on) title.setAttribute('aria-pressed', String(picked)); else title.removeAttribute('aria-pressed');
@@ -324,7 +326,8 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     const top = el('div',null,'draft-row-top');
     const restore = button('되살리기', {small:true, onClick:() => void setTrashed(row, false)});
     restore.setAttribute('aria-label',row.title + ' 되살리기');
-    top.append(el('span', row.title,'draft-row-title'), restore);
+    top.append(el('span', row.title,'draft-row-title'));
+    if (rights.manage) top.append(restore);
     const labels = el('div',null,'draft-row-labels');
     const label = (value,pick) => {
       const b = el('button', value, 'ui-chip draft-chip');
@@ -356,8 +359,9 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     list.hidden = view === 'kept' || view === 'groups';
     keptCount.hidden = !list.hidden;
     kept.element.hidden = view !== 'kept';
-    groups.element.hidden = addGroup.hidden = view !== 'groups';
-    addPost.hidden = view === 'groups';
+    groups.element.hidden = view !== 'groups';
+    addGroup.hidden = !rights.manage || view !== 'groups';
+    addPost.hidden = !rights.create || view === 'groups';
     count();
     search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
     const group = items.filter(item => Boolean(item.trashed_at) === trash);
@@ -369,8 +373,8 @@ export function mountDraftManager(client, owner, openDraft, head, {categories, r
     const options = (values, chosen) => ['', ...values].map(value => ({value, label:value || '전체', pressed:value === chosen}));
     picks.set([
       ...(trash ? [] : [{label:'공개', active:Boolean(show), options:[['', '전체'], ...shows].map(([value, label]) => ({value, label, pressed:value === show})), onPick:value => { show = value; reset(); }}]),
-      {label:'카테고리', action:{label:'관리', onClick:categories.open}, active:Boolean(category), options:options(names, category), onPick:value => { category = value; reset(); }},
-      {label:'태그', action:{label:'관리', onClick:categories.openTags}, active:Boolean(topic), options:options(topics, topic), onPick:value => { topic = value; reset(); }},
+      {label:'카테고리', action:rights.manage && {label:'관리', onClick:categories.open}, active:Boolean(category), options:options(names, category), onPick:value => { category = value; reset(); }},
+      {label:'태그', action:rights.manage && {label:'관리', onClick:categories.openTags}, active:Boolean(topic), options:options(topics, topic), onPick:value => { topic = value; reset(); }},
       {label:'쓴 사람', active:Boolean(writer), options:options(writers, writer), onPick:value => { writer = value; reset(); }},
     ]);
     const words = searchWords(search.value);

@@ -1,6 +1,7 @@
 import { accessTo, authOptions, workspaceOf } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
 import { mountDraftEditor } from './features/editor/draft-editor.js';
+import { editorRights } from './features/editor/rights.js';
 import { announcePopup } from './design/ui.js';
 import { settled, stopBack } from './back.js';
 
@@ -54,7 +55,7 @@ async function leave() {
 }
 // 쓰기 시작하면 팝업처럼 방문 기록이 하나 생긴다. 뒤로 가면 '글 관리로 돌아가기'를 누른 것과 같다.
 const writing = {isOpen:false, requestClose:() => void leave()};
-function showEditor(client) {
+function showEditor(client, rights) {
   const back = document.createElement('a');
   back.href = list;
   back.className = 'button compose-back';
@@ -75,7 +76,7 @@ function showEditor(client) {
   root.replaceChildren(panel);
   root.hidden = false;
   access.hidden = true;
-  editor = mountDraftEditor(panel,client,owner,'new',() => {});
+  editor = mountDraftEditor(panel,client,owner,'new',() => {},undefined,rights);
   panel.addEventListener('input', () => {
     if (writing.isOpen) return;
     writing.isOpen = true;
@@ -103,13 +104,14 @@ async function start() {
     return;
   }
   if (!data?.user) { requireLogin(true); return; }
-  if (!workspaceOf(data.user) || accessTo(data.user, 'editor') !== 'write') {
+  const access = accessTo(data.user, 'editor');
+  if (!workspaceOf(data.user) || !['write', 'manage'].includes(access)) {
     errorMessage('글을 쓸 권한이 없는 계정이에요.');
     return;
   }
   owner = workspaceOf(data.user);
   account = data.user.id;
-  showEditor(client);
+  showEditor(client, await editorRights(client, access));
 }
 window.addEventListener('pagehide',clear);
 window.addEventListener('pageshow',event => { if (event.persisted) location.reload(); });

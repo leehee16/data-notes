@@ -26,3 +26,5 @@ export { default as MarkdownIt } from 'markdown-it';
 글과 물건의 이미지는 비공개 버킷 `images`와 표 `images`에 있습니다(`20261226084748_images.sql`). 물건에 붙인 것은 `thing_images`, 공개된 글이 쓰는 것은 `blog.publication_images`이고, 방문자는 뒤의 것만 `/images/<번호>/`로 봅니다. `functions/images`는 에이전트가 주소로 넣은 이미지를 받아 둡니다.
 
 글마다 하나인 **카테고리**는 표 `blog.categories`에 있고 글·공개본·묶음은 `category_id`로 가리킵니다(`20261228100058_blog_categories.sql`). 옛 글자 칸 `category`는 옛 화면을 위해 남아 있고 트리거가 늘 맞춥니다. 복수 **태그**는 `topics` 열을 사용합니다. `20261215102846_blog_draft_insert_tags.sql` 적용 후 새 글을 처음 임시저장할 때도 태그를 함께 저장합니다. 두 필드 모두 선택 사항입니다.
+
+계정과 권한은 표 `account`와 `account_access`에 있습니다(`20261228104625_accounts.sql`). `blog_writers`는 옛 이름을 위한 뷰입니다. `functions/account-password`는 '계정 관리'에서 다른 계정의 비밀번호를 정합니다. 새 키는 쓰지 않습니다.

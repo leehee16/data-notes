@@ -10,7 +10,8 @@ import { cardOf } from './post-summary.js';
 const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name,badge)';
 
 // drafts(): 지금 읽어 둔 글. categories: 글 카테고리(categories.js). showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
-export function mountPostGroups(client, {notice, drafts, categories, showImages, onOpen, onChange, shapes}) {
+// canManage: 묶음을 만들고 고칠 수 있는 계정인지
+export function mountPostGroups(client, {notice, canManage, drafts, categories, showImages, onOpen, onChange, shapes}) {
   let groups = [], links = [], rules = [], disposed = false, target = null, busy = false, undoTimer;
   const element = el('div');
   const rows = el('ul', null, 'tile-grid draft-cards'), frame = el('div', null, 'tile-frame');
@@ -186,6 +187,7 @@ export function mountPostGroups(client, {notice, drafts, categories, showImages,
     title.addEventListener('click', () => show(group));
     const more = iconButton(group.name + ' 더 보기', shapes.more, {className:'ui-row-action draft-more glass-button', hint:'더 보기', onClick:() => openMenu(group)});
     more.setAttribute('aria-haspopup', 'dialog');
+    more.hidden = !canManage;
     row.append(groupCard(postsOf(group).map(cardOf), title), more);
     return row;
   }
@@ -195,7 +197,8 @@ export function mountPostGroups(client, {notice, drafts, categories, showImages,
     const row = el('li', null, 'draft-row'), top = el('div', null, 'draft-row-top');
     const restore = button('되살리기', {small:true, onClick:() => void setTrashed(group, false)});
     restore.setAttribute('aria-label', group.name + ' 되살리기');
-    top.append(el('span', group.name, 'draft-row-title'), restore);
+    top.append(el('span', group.name, 'draft-row-title'));
+    if (canManage) top.append(restore);
     const meta = el('p', '묶음 · ' + postsOf(group).length + '편', 'draft-row-meta');
     if (group.maker) meta.append(' · ', writerName(group.maker.name, group.maker.badge));
     row.append(top, meta);

@@ -22,9 +22,10 @@ export function workspaceOf(user) {
   if (meta?.blog_admin === true) return user.id;
   return meta?.reads_workspace || null;
 }
-// 메뉴(기능의 key)마다의 권한. 주인은 모두, 에이전트는 agent_permissions에 적힌 것만('read' 또는 'write').
+// 메뉴(기능의 key)마다의 권한: read 보기, write 제가 만든 것을 더하고 고치기, manage 전부 고치기와 공개.
+// 표 account_access에 적힌 것이 토큰의 access에 실려 온다. 옛 토큰(blog_admin, areas)도 받는다.
 export function accessTo(user, area) {
   const meta = user?.app_metadata;
-  if (meta?.blog_admin === true) return 'write';
-  return meta?.areas?.[area] || null;
+  if (meta?.blog_admin === true) return 'manage';
+  return meta?.access?.[area]?.access || meta?.areas?.[area] || null;
 }
