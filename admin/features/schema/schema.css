@@ -77,7 +77,7 @@
 .schema-popup .schema-steps ol { display:grid; margin:.5rem 0 0; padding:0; list-style:none; }
 .schema-steps li { display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem .75rem; }
 .schema-steps li + li::before { content:'↓'; flex:0 0 100%; padding-block:.15rem; color:var(--quiet); font-size:var(--type-label); line-height:1.4; }
-.schema-step-label { flex:0 0 4.5rem; color:var(--quiet); font-size:var(--type-label); }
+.schema-step-label { flex:0 0 5.5rem; color:var(--quiet); font-size:var(--type-label); }
 .schema-step-names { flex:1 1 0; display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; min-width:0; }
 .schema-step { max-width:100%; padding-inline:.65rem; font:var(--type-label)/1.3 var(--mono); overflow-wrap:anywhere; text-align:start; }
 .schema-step-text { padding:.2rem .1rem; font-size:var(--type-small); }
@@ -89,12 +89,83 @@
 .schema-near-row > :last-child { display:grid; min-width:0; }
 .schema-near-name { overflow-wrap:anywhere; font:600 var(--type-small)/1.4 var(--mono); }
 .schema-near-columns { color:var(--quiet); overflow-wrap:anywhere; font:var(--type-label)/1.45 var(--mono); }
-.schema-columns li { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem 1rem; padding:.6rem 0; border-bottom:1px solid var(--line); }
-.schema-columns li:last-child { border:0; padding-bottom:0; }
-.schema-column-name { flex:1 1 0; display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; min-width:0; }
-.schema-column-name > :first-child { overflow-wrap:anywhere; font:600 var(--type-small)/1.4 var(--mono); }
 .schema-column-type { color:var(--quiet); font:var(--type-label)/1.4 var(--mono); }
-.schema-column-note { flex:0 0 100%; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
+
+/* 칼럼 찾기: 왼쪽에서 찾아 누르면 오른쪽 쿼리 칸의 커서 자리에 들어간다. 좁으면 쿼리 칸이 위에 붙어 있다. */
+.schema-find { display:grid; grid-template-areas:"seek write" "seek result"; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto 1fr; gap:0 1.25rem; margin-bottom:.875rem; }
+.schema-find-seek { grid-area:seek; min-width:0; }
+.schema-find-write { grid-area:write; min-width:0; }
+.schema-result { grid-area:result; min-width:0; }
+.schema-page .schema-find input.ui-search { max-width:none; }
+.schema-find-seek > .ui-tabs { margin:.35rem 0 .6rem; }
+.schema-find-count { font-weight:400; font-variant-numeric:tabular-nums; }
+.schema-find-seek > .schema-find-list { max-height:min(36rem, 70svh); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.schema-find-list { display:grid; gap:.4rem; align-content:start; }
+.schema-columns > .schema-find-list { margin-top:.5rem; }
+.schema-find-heading { padding:.5rem 0 .1rem; color:var(--quiet); font:600 var(--type-label)/1.4 var(--mono); }
+.schema-find-row { display:flex; flex-wrap:wrap; align-items:center; gap:0 .6rem; min-width:0; padding:.5rem; border-radius:var(--radius-control); background:var(--field); }
+.schema-find-row > .button { flex:none; background:var(--panel); }
+.schema-find-row > .button:hover { background:var(--hover); }
+.schema-find-open { flex:1 1 0; display:grid; gap:.1rem; min-width:0; padding:0 0 0 .25rem; border:0; border-radius:.25rem; background:transparent; color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
+.schema-find-place { color:var(--quiet); overflow-wrap:anywhere; font:var(--type-label)/1.4 var(--mono); }
+.schema-find-name { display:flex; flex-wrap:wrap; align-items:center; gap:.15rem .4rem; min-width:0; }
+.schema-find-name > :first-child { overflow-wrap:anywhere; font:600 var(--type-small)/1.4 var(--mono); }
+.schema-find-open:hover .schema-find-name > :first-child { text-decoration:underline; text-underline-offset:3px; }
+.schema-find-used { border-color:currentColor; color:var(--ok); }
+.schema-find-used[hidden] { display:none; }
+.schema-find-note { display:-webkit-box; overflow:hidden; color:var(--quiet); font-size:var(--type-small); line-height:1.45; overflow-wrap:anywhere; word-break:keep-all; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.schema-popup .schema-find-note { -webkit-line-clamp:none; }
+.schema-find-values { flex:0 0 100%; display:flex; flex-wrap:wrap; gap:.35rem; padding:.45rem 0 0 .25rem; }
+.schema-find-values > .ui-chip { background:var(--panel); }
+.schema-find-values > .ui-chip > span { color:var(--quiet); }
+
+.schema-query { max-height:24rem; overflow-y:auto; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--bg); scrollbar-width:thin; }
+.schema-query:focus-within { border-color:var(--ink); }
+.schema-query-layer { position:relative; min-height:12rem; }
+.schema-query-back, .schema-query-input { box-sizing:border-box; margin:0; padding:.75rem .85rem; border:0; font:.88rem/1.65 var(--mono); letter-spacing:0; white-space:pre-wrap; overflow-wrap:anywhere; word-break:normal; }
+.schema-query-back { min-height:inherit; color:transparent; }
+.schema-query-back mark { border-radius:.2rem; background:color-mix(in srgb, var(--ok) 26%, transparent); color:transparent; }
+.schema-query-caret { position:relative; }
+.schema-query-caret::before { content:''; position:absolute; top:0; left:-1px; width:2px; height:1.2em; background:var(--ink); }
+.schema-query:focus-within .schema-query-caret::before { display:none; }
+.schema-query-input { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; background:transparent; color:var(--ink); outline:0; resize:none; }
+.schema-query-input::placeholder { color:var(--quiet); }
+.schema-find-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.6rem; }
+
+.schema-result-box { margin-top:.9rem; }
+.schema-result[data-old] { opacity:.45; }
+.schema-result-count { margin:0 0 .35rem; color:var(--quiet); font-size:var(--type-label); }
+.schema-result-scroll { max-height:24rem; overflow:auto; scrollbar-width:thin; }
+.schema-result table { width:100%; border-collapse:collapse; font-size:var(--type-small); line-height:1.45; }
+.schema-result :is(th, td) { max-width:22rem; padding:.45rem .9rem .45rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; text-align:start; vertical-align:top; }
+.schema-result th { color:var(--quiet); font-size:var(--type-label); font-weight:600; white-space:nowrap; }
+.schema-result [data-number] { text-align:end; font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+/* 칼럼 하나의 값: [값] [뜻] [줄 수], 아래 막대는 가장 많은 값에 견준 길이 */
+.schema-values-top { display:flex; align-items:center; gap:.75rem; margin:0; }
+.schema-values h3 > span { font-weight:400; font-variant-numeric:tabular-nums; }
+.schema-values .schema-values-body > ul { display:grid; gap:.1rem; margin-top:.35rem; }
+.schema-values-range { margin:.35rem 0 0; font:var(--type-small)/1.6 var(--mono); }
+.schema-value { position:relative; box-sizing:border-box; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto; align-items:center; gap:.6rem; width:100%; min-height:44px; padding:.35rem .6rem .5rem; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; font-size:var(--type-small); text-align:start; cursor:pointer; }
+.schema-value:hover:enabled { background:var(--field); }
+.schema-value:disabled { cursor:default; }
+.schema-value-name { display:-webkit-box; overflow:hidden; font-family:var(--mono); overflow-wrap:anywhere; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.schema-value-none, .schema-value-meaning { color:var(--quiet); }
+.schema-value-count { font-variant-numeric:tabular-nums; }
+.schema-value > i { position:absolute; bottom:.15rem; left:.6rem; max-width:calc(100% - 1.2rem); height:3px; border-radius:2px; background:var(--quiet); }
+
+@media (max-width:64rem) {
+  .schema-find { display:flex; flex-direction:column; }
+  .schema-find-write { order:-1; }
+  .schema-result { order:0; }
+  .schema-find-seek { order:1; margin-top:.9rem; }
+  .schema-find:not([data-empty]) > .schema-find-write { position:sticky; top:var(--header-offset, 0px); z-index:3; margin-inline:-.25rem; padding:.5rem .25rem; background:var(--panel); }
+  .schema-query { max-height:30svh; }
+  .schema-query-layer { min-height:6rem; }
+  .schema-find-seek > .schema-find-list { max-height:none; overflow:visible; }
+}
+/* 아이폰은 글자가 16px보다 작은 칸을 누르면 화면을 키운다 */
+@media (pointer:coarse) { .schema-query-back, .schema-query-input { font-size:1rem; } }
 
 /* 휴대폰: 그림이 카드 안쪽 여백까지 써서 옆으로 밀지 않고 들어간다 */
 @media (max-width:40rem) {

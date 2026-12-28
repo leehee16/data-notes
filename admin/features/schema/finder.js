@@ -1,0 +1,297 @@
+// DB 구조 맨 위: 이름이나 설명으로 칼럼을 찾아 옆의 쿼리 칸에 넣고, 그 자리에서 실행한다.
+// 넣는 규칙은 query-insert.js, 찾는 규칙은 column-index.js. 실행과 값 읽기는 글의 데이터 상자와 같은 함수(hojin-dw의 run-query)라 주인 로그인으로만 된다.
+import {button, card, chips, el, empty, searchBox} from '../../design/ui.js';
+import {popup} from '../../design/popup.js';
+import {createQueries, queryProblem} from '../editor/query-run.js';
+import {buildIndex, columnOf, everything, find, meanings, neighbors, tableOf} from './column-index.js';
+import {insertInto, tablesIn, usesColumn} from './query-insert.js';
+import {readRange, readTop, valuesQuery} from './column-values.js';
+
+const RUNS = 'hojin-dw'; // run-query가 읽는 프로젝트
+const STEP = 20;
+const stops = {project:'한 쿼리에는 한 프로젝트의 테이블만 들어가요.', apart:'이어진 길이 없는 테이블이에요. join을 직접 써 주세요.', has:'이미 쿼리에 있어요.'};
+// 다른 화면에 다녀와도 쓰던 쿼리가 남는다.
+const kept = {sql:'', sel:[0, 0], text:'', tab:'columns'};
+const count = number => number.toLocaleString('ko-KR');
+const label = ({table, name}) => table.id + '.' + name;
+
+// openTable(project, id): 테이블 팝업을 연다. onChange(): 쿼리가 바뀌었다.
+export function createFinder({client, notice, openTable, onChange}) {
+  const element = card(null, {className:'schema-find'});
+  const search = searchBox('칼럼, 테이블, 설명');
+  const list = el('ul', null, 'schema-find-list'), results = el('div', null, 'schema-result');
+  const tabs = chips([{value:'columns', label:'칼럼'}, {value:'tables', label:'테이블'}], {tabs:true, selected:kept.tab, label:'찾은 것', onChange(value) { kept.tab = value; most = STEP; draw(); }});
+  const {box:pane, input, paint} = editor();
+  const run = button('실행', {primary:true, onClick:() => void execute()});
+  const copy = button('복사', {onClick:() => void copyQuery()});
+  const actions = el('div', null, 'schema-find-actions'), write = el('div', null, 'schema-find-write'), seek = el('div', null, 'schema-find-seek');
+  actions.append(run, copy);
+  write.append(pane, actions);
+  seek.append(search, tabs.element, list);
+  element.append(seek, write, results);
+
+  const queries = createQueries(client, null), values = popup({wide:true, className:'schema-popup schema-values', onClose() { asked++; }});
+  const past = [];
+  let index = buildIndex([]), projects = [], most = STEP, marks = [], asked = 0, turn = 0, applying = false, undoTimer, disposed = false;
+
+  // 쿼리에 든 테이블이 있는 프로젝트. 아직 비었으면 null
+  const here = () => tablesIn(kept.sql).map(({id}) => index.order.find(key => tableOf(index, key, id))).find(Boolean) ?? null;
+  const inQuery = project => tablesIn(kept.sql).map(({id}) => id).filter(id => tableOf(index, project, id));
+
+  // 칼럼 하나의 버튼 줄: [이름·설명(누르면 값)] [넣기] [설명에 적힌 값]
+  function columnRow(column, {where = true, tags = []} = {}) {
+    const row = el('li', null, 'schema-find-row'), open = el('button', null, 'schema-find-open'), {table} = column;
+    open.type = 'button';
+    if (where) open.append(el('span', `${table.project} / ${table.id}`, 'schema-find-place'));
+    const name = el('span', null, 'schema-find-name'), used = el('span', '쿼리에 있음', 'ui-tag schema-find-used');
+    name.append(el('span', column.name), ...tags.concat(where && table.view ? '뷰' : [], where && table.key.includes(column.name) ? 'PK' : []).map(text => el('span', text, 'ui-tag')), used);
+    used.hidden = !usesColumn(kept.sql, table.id, column.name) || here() !== table.project;
+    row.dataset.project = table.project;
+    row.dataset.table = table.id;
+    row.dataset.column = column.name;
+    open.append(name);
+    if (column.note) open.append(el('span', column.note, 'schema-find-note'));
+    open.addEventListener('click', () => showValues(column));
+    row.append(open, button('넣기', {small:true, onClick:() => put({table, column})}));
+    row.lastChild.setAttribute('aria-label', label(column) + ' 넣기');
+    const known = meanings(column.note).slice(0, 4);
+    if (known.length) {
+      const chipsBox = el('span', null, 'schema-find-values');
+      for (const [value, meaning] of known) {
+        const chip = el('button', value, 'ui-chip');
+        chip.type = 'button';
+        chip.append(el('span', meaning.replace(/\(.*$/, '').slice(0, 12)));
+        chip.addEventListener('click', () => put({table, column, value}));
+        chipsBox.append(chip);
+      }
+      row.append(chipsBox);
+    }
+    return row;
+  }
+  function tableRow(table, many = false) {
+    const row = el('li', null, 'schema-find-row'), open = el('button', null, 'schema-find-open'), name = el('span', null, 'schema-find-name');
+    open.type = 'button';
+    name.append(el('span', table.id), ...[table.view && '뷰', many && '여러 줄', `칼럼 ${table.columns.length}`].filter(Boolean).map(text => el('span', text, 'ui-tag')));
+    open.append(name);
+    if (table.note) open.append(el('span', table.note, 'schema-find-note'));
+    open.addEventListener('click', () => openTable(table.project, table.id));
+    row.append(open, button('넣기', {small:true, onClick:() => put({table})}));
+    row.lastChild.setAttribute('aria-label', table.id + ' 넣기');
+    return row;
+  }
+
+  function draw() {
+    const project = here() ?? RUNS, ids = inQuery(project), text = search.value.trim();
+    const all = text ? find(index, text, {project, ids}) : everything(index);
+    // 찾는 말이 없으면 쿼리에 든 테이블의 칼럼을 보인다.
+    const found = text || !ids.length ? all : {...all, columns:[...new Set(ids)].flatMap(id => tableOf(index, project, id).columns)};
+    for (const [i, name] of ['columns', 'tables'].entries()) tabs.element.children[i].replaceChildren(['칼럼 ', '테이블 '][i], el('span', count(found[name].length), 'schema-find-count'));
+    const rows = [], heading = words => el('li', words, 'schema-find-heading');
+    if (kept.tab === 'columns') rows.push(...found.columns.slice(0, most).map(column => columnRow(column)));
+    else {
+      const near = text ? [] : neighbors(index, project, ids);
+      if (near.length) rows.push(heading('쿼리와 이어진 테이블'), ...near.map(({table, many}) => tableRow(table, many)));
+      let last = '';
+      for (const table of found.tables.slice(0, most)) {
+        const group = `${table.project} / ${table.schema}`;
+        if (!text && group !== last) rows.push(heading(last = group));
+        rows.push(tableRow(table));
+      }
+    }
+    if (found[kept.tab].length > most) {
+      const more = el('li');
+      more.append(button('더 보기', {onClick() { most += STEP * 2; draw(); }}));
+      rows.push(more);
+    }
+    if (!rows.length && projects.length) { const none = el('li'); none.append(empty('찾은 것이 없어요.')); rows.push(none); }
+    list.replaceChildren(...rows);
+  }
+
+  // 쿼리 칸을 kept에 맞춘다. PC에서는 브라우저의 되돌리기(Ctrl Z)에도 남게 바뀐 곳만 쳐 넣는다.
+  function apply(sql, sel, changed = []) {
+    Object.assign(kept, {sql, sel});
+    marks = changed;
+    applying = true;
+    if (matchMedia('(pointer:fine)').matches && element.isConnected) input.focus({preventScroll:true});
+    const old = input.value;
+    if (old !== sql && document.activeElement === input) {
+      let head = 0, tail = 0;
+      while (head < old.length && old[head] === sql[head]) head++;
+      while (tail < old.length - head && tail < sql.length - head && old[old.length - 1 - tail] === sql[sql.length - 1 - tail]) tail++;
+      input.setSelectionRange(head, old.length - tail);
+      const words = sql.slice(head, sql.length - tail);
+      document.execCommand?.(words ? 'insertText' : 'delete', false, words);
+    }
+    if (input.value !== sql) input.value = sql;
+    if (document.activeElement === input) input.setSelectionRange(...sel);
+    applying = false;
+    changedQuery();
+    const mark = pane.querySelector('mark');
+    if (mark) pane.scrollTop = Math.max(0, mark.offsetTop - 40); // 화면은 그대로 두고 쿼리 칸만 옮긴다
+  }
+  function showQuery() {
+    const none = !kept.sql.trim();
+    paint(kept.sql, kept.sel, marks);
+    run.disabled = copy.disabled = none;
+    element.toggleAttribute('data-empty', none);
+    draw();
+  }
+  function changedQuery() {
+    showQuery();
+    if (results.firstChild) results.dataset.old = ''; // 고치는 동안 앞의 결과는 흐리게 둔다
+    onChange();
+  }
+
+  const endUndo = () => { clearTimeout(undoTimer); notice.endUndo(); };
+  function put(what) {
+    const made = insertInto(index, kept.sql, kept.sel, what);
+    endUndo(); // 되돌리기가 떠 있으면 다른 안내가 가려진다
+    if (made.stop) { notice.bad(stops[made.stop]); return; }
+    past.push([kept.sql, kept.sel]);
+    notice.clear();
+    apply(made.sql, [made.at, made.at], made.marks);
+    notice.undo(`${what.column?.name ?? what.table.id} 넣었어요.`, () => { endUndo(); const back = past.pop(); if (back) apply(...back); });
+    undoTimer = setTimeout(endUndo, 5000);
+  }
+
+  async function execute() {
+    const sql = kept.sql, mine = ++turn;
+    endUndo();
+    if (here() && here() !== RUNS) { notice.info(`실행은 ${RUNS}의 쿼리만 돼요. 복사해서 써 주세요.`); return; }
+    run.disabled = true;
+    notice.busy('실행하는 중…');
+    try {
+      const result = await queries.run(sql);
+      if (disposed || mine !== turn) return;
+      notice.clear();
+      results.replaceChildren(resultTable(result));
+      if (kept.sql === sql) delete results.dataset.old; else results.dataset.old = '';
+      results.scrollIntoView?.({block:'nearest'});
+    } catch (error) {
+      if (!disposed && mine === turn) notice.bad(queryProblem(error));
+    } finally {
+      if (mine === turn) run.disabled = !kept.sql.trim();
+    }
+  }
+  async function copyQuery() {
+    endUndo();
+    try { await navigator.clipboard.writeText(kept.sql); notice.ok('복사했어요.'); } catch { notice.bad('복사하지 못했어요. 쿼리를 직접 골라 복사해 주세요.'); }
+  }
+
+  // 칼럼에 실제로 들어 있는 값. 많은 순서로 20개, 날짜와 금액은 처음과 끝.
+  async function showValues(column) {
+    endUndo();
+    const {table} = column, mine = ++asked, body = el('div', null, 'schema-values-body');
+    const use = what => { values.close(); put(what); };
+    values.heading.textContent = label(column);
+    const type = el('p', null, 'schema-values-top');
+    type.append(button('칼럼 넣기', {small:true, onClick:() => use({table, column})}), el('span', column.type, 'schema-column-type'));
+    values.body.replaceChildren(...[column.note && el('p', column.note, 'schema-note'), type, body].filter(Boolean));
+    values.open();
+    if (table.project !== RUNS) return;
+    const {sql, kind} = valuesQuery(table, column);
+    body.append(empty('값을 세는 중…'));
+    let result;
+    try { result = queries.known(sql) ?? await queries.run(sql); } catch (error) {
+      if (mine !== asked || disposed) return;
+      body.replaceChildren();
+      notice.bad(queryProblem(error));
+      return;
+    }
+    if (mine !== asked || disposed) return;
+    if (kind === 'range') {
+      const {from, to, total} = readRange(result);
+      body.replaceChildren(heading(total), from === null ? empty('들어 있는 값이 없어요.') : el('p', `${from} ~ ${to}`, 'schema-values-range'));
+      return;
+    }
+    const {total, different, top} = readTop(result), means = new Map(meanings(column.note)), items = el('ul');
+    for (const {value, count:rows, cut} of top) {
+      const item = el('li'), pick = el('button', null, 'schema-value'), bar = el('i');
+      pick.type = 'button';
+      pick.disabled = cut;
+      pick.append(el('span', value === null ? '비어 있음' : value === '' ? '빈 글자' : value, value ? 'schema-value-name' : 'schema-value-none'), el('span', means.get(value) ?? '', 'schema-value-meaning'), el('span', count(rows), 'schema-value-count'), bar);
+      bar.style.width = Math.max(1, rows / top[0].count * 100) + '%';
+      pick.addEventListener('click', () => use({table, column, value}));
+      item.append(pick);
+      items.append(item);
+    }
+    body.replaceChildren(heading(total, different), top.length ? items : empty('들어 있는 값이 없어요.'));
+
+    function heading(rows, kinds) {
+      const node = el('h3', '들어 있는 값 ');
+      node.append(el('span', `${count(rows)}줄` + (kinds > 1 ? `, ${count(kinds)}가지` : '')));
+      return node;
+    }
+  }
+
+  search.value = kept.text;
+  search.addEventListener('input', () => { kept.text = search.value; most = STEP; draw(); });
+  input.value = kept.sql;
+  input.addEventListener('input', () => {
+    if (applying) return;
+    Object.assign(kept, {sql:input.value, sel:[input.selectionStart, input.selectionEnd]});
+    marks = [];
+    past.length = 0;
+    endUndo();
+    changedQuery();
+  });
+  const moved = () => {
+    if (applying || document.activeElement !== input || input.value !== kept.sql) return;
+    kept.sel = [input.selectionStart, input.selectionEnd];
+    paint(kept.sql, kept.sel, marks);
+  };
+  document.addEventListener('selectionchange', moved);
+  showQuery();
+
+  return {
+    element,
+    // 구조를 읽은 프로젝트들 [{key, tables, links, flow}]
+    set(next) { projects = next; index = buildIndex(next); draw(); },
+    // 테이블 팝업의 칼럼 줄
+    // 옛 이름 뷰처럼 찾기에서 뺀 테이블이면 읽은 그대로 보인다.
+    row(project, table, column, tags) { return columnRow(columnOf(index, project, table.id, column.name) ?? {...column, table:{...table, project}}, {where:false, tags}); },
+    // 이미 그린 칼럼 줄의 '쿼리에 있음'을 맞춘다.
+    refresh(root) {
+      for (const row of root.querySelectorAll('.schema-find-row[data-column]')) row.querySelector('.schema-find-used').hidden = here() !== row.dataset.project || !usesColumn(kept.sql, row.dataset.table, row.dataset.column);
+    },
+    dispose() { disposed = true; endUndo(); document.removeEventListener('selectionchange', moved); values.close(); values.element.remove(); },
+  };
+}
+
+// 쿼리 칸. 뒤에 같은 글자를 깔아 방금 넣은 곳과, 칸을 떠난 뒤의 커서 자리를 보인다.
+function editor() {
+  const box = el('div', null, 'schema-query'), layer = el('div', null, 'schema-query-layer'), back = el('div', null, 'schema-query-back'), input = el('textarea', null, 'schema-query-input');
+  back.setAttribute('aria-hidden', 'true');
+  input.setAttribute('aria-label', '쿼리');
+  input.placeholder = 'select';
+  for (const [name, value] of Object.entries({spellcheck:'false', autocapitalize:'off', autocorrect:'off', autocomplete:'off'})) input.setAttribute(name, value);
+  layer.append(back, input);
+  box.append(layer);
+  function paint(sql, [caret], marks) {
+    const cuts = [...new Set([0, sql.length, caret, ...marks.flat()])].sort((a, b) => a - b), nodes = [];
+    cuts.forEach((from, i) => {
+      if (from === caret) nodes.push(el('i', null, 'schema-query-caret'));
+      if (i + 1 < cuts.length) nodes.push(el(marks.some(([a, b]) => a <= from && cuts[i + 1] <= b) ? 'mark' : 'span', sql.slice(from, cuts[i + 1])));
+    });
+    back.replaceChildren(...nodes, '\u200b');
+  }
+  return {box, input, paint};
+}
+
+function resultTable({columns, rows}) {
+  const box = el('div', null, 'schema-result-box'), scroll = el('div', null, 'schema-result-scroll');
+  if (!rows.length) { box.append(empty('나온 줄이 없어요.')); return box; }
+  const table = el('table'), head = el('tr'), body = el('tbody'), thead = el('thead');
+  const number = columns.map((_, i) => rows.every(row => row[i] === null || /^-?\d+(\.\d+)?$/.test(row[i])) && rows.some(row => row[i] !== null));
+  head.append(...columns.map((name, i) => { const cell = el('th', name); cell.scope = 'col'; if (number[i]) cell.dataset.number = ''; return cell; }));
+  for (const row of rows) {
+    const line = el('tr');
+    line.append(...row.map((value, i) => { const cell = el('td', value); if (number[i]) cell.dataset.number = ''; return cell; }));
+    body.append(line);
+  }
+  thead.append(head);
+  table.append(thead, body);
+  scroll.append(table);
+  box.append(el('p', `${count(rows.length)}줄`, 'schema-result-count'), scroll);
+  return box;
+}
