@@ -79,6 +79,18 @@
 .buy-alias::placeholder { font-weight:400; }
 .buy-entry > div > .buy-alias + small { padding:.3rem 0 .6rem; }
 .buy-other { justify-self:start; }
+/* 주문 탭: 굵은 줄 하나가 주문 하나. 이 프로덕트의 줄만 진하고, 같이 산 것은 흐린 링크 */
+.buy-panel:has(> .buy-whole) { gap:1.6rem; }
+.buy-whole-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.75rem; padding:.3rem 0 .5rem; border-bottom:2px solid var(--ink); }
+.buy-whole-head h3 { margin:0; font-size:1.05rem; font-weight:700; letter-spacing:0; }
+.buy-whole-head small { display:block; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
+.buy-whole-head > span { width:50px; color:var(--quiet); font-size:var(--type-small); text-align:center; }
+.buy-whole-head + .buy-entry { border-top:0; }
+.buy-whole .buy-entry { padding:.5rem 0; }
+.buy-other-line .buy-link { min-height:0; overflow-wrap:anywhere; }
+.buy-other-line[data-off] .buy-link { opacity:.6; }
+.buy-tags { display:flex; flex-wrap:wrap; gap:.4rem; }
+.buy-tags > .ui-option { max-width:100%; overflow-wrap:anywhere; }
 .buy-step { display:grid; grid-template-columns:44px 3.5rem 44px; align-items:center; text-align:center; }
 .buy-step > .button { padding:0; }
 .buy-pick { display:block; width:100%; min-height:48px; padding:.4rem 0; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
