@@ -1,40 +1,39 @@
-// '집에서 떨어진 거리' 카드가 그릴 선을 만든다. 화면 없이 Node에서 시험한다.
-const day = 24 * 3600000, kst = 9 * 3600000;
-const gap = 3 * 3600000; // 이보다 오래 기록이 없으면 그동안 어디 있었는지 모르니 선을 나눈다
+// '한 달 흔적' 카드가 그릴 길과 지도의 자리를 계산한다. 화면 없이 Node에서 시험한다.
+const rad = Math.PI / 180, earth = 6371; // km
+const poor = 200; // 정확도(m)가 이보다 나쁜 위치는 몇 km씩 튀어서 뺀다
+const still = .15; // km. 이만큼도 안 움직였으면 머문 것으로 본다
+const silent = 3600000; // 움직였는데 기록이 이보다 오래 비었으면 그사이 길을 모른다
 
-const dayStart = at => Math.floor((at + kst) / day) * day - kst;
+// 웹 지도와 같은 메르카토르. 남북이 곧고 모양이 덜 눌린다.
+export const project = (longitude, latitude) => [longitude * rad, Math.log(Math.tan(Math.PI / 4 + latitude * rad / 2))];
 
-// 세로 눈금: 1·2·5 단위로 세 줄까지
-function gridSteps(top) {
-  const unit = 10 ** Math.floor(Math.log10(top));
-  const step = [unit / 5, unit / 2, unit, unit * 2, unit * 5].find(size => top / size < 4);
-  const lines = [];
-  for (let n = 1; n * step < top; n += 1) lines.push(Number((n * step).toPrecision(2)));
-  return lines;
+function kmBetween(a, b) {
+  const across = (b.longitude - a.longitude) * rad * Math.cos((a.latitude + b.latitude) / 2 * rad);
+  return Math.hypot(across, (b.latitude - a.latitude) * rad) * earth;
 }
 
-// points: [{at, km}]. x는 첫 날 0시(0)부터 마지막 날 24시(1)까지, y는 집(0)부터 위끝(1)까지.
-export function distanceLine(points) {
-  const rows = points.map(({at, km}) => ({at:Date.parse(at), km}))
-    .filter(({at, km}) => Number.isFinite(at) && Number.isFinite(km)).sort((a, b) => a.at - b.at);
+// points: [{at, latitude, longitude, accuracy}]. legs는 오래된 것부터, age는 가장 새 길 0, days일 전 1.
+export function trace(points, days = 30) {
+  const rows = points.map(point => ({...point, at:Date.parse(point.at)}))
+    .filter(({at, latitude, longitude, accuracy}) => Number.isFinite(at) && Number.isFinite(latitude) && Number.isFinite(longitude) && !(accuracy > poor))
+    .sort((a, b) => a.at - b.at);
   if (!rows.length) return null;
-  const last = rows[rows.length - 1];
-  const from = dayStart(rows[0].at), to = dayStart(last.at) + day;
-  const far = rows.reduce((best, row) => row.km > best.km ? row : best);
-  const top = Math.max(far.km, 1) * 1.15; // 위에 숫자 자리를 두고, 집에만 있던 때 작은 흔들림이 커 보이지 않게 1km는 둔다
-  const place = ({at, km}) => ({x:(at - from) / (to - from), y:km / top});
-  const segments = [];
-  rows.forEach((row, i) => {
-    if (!i || row.at - rows[i - 1].at > gap) segments.push([]);
-    segments[segments.length - 1].push(place(row));
-  });
-  const days = [];
-  for (let at = from; at < to; at += day) days.push({at, x:(at - from) / (to - from)});
-  return {
-    segments, days, last:last.at,
-    grid:gridSteps(top).map(km => ({km, y:km / top})),
-    far:far.km >= .1 ? {...place(far), ...far} : null,
-  };
+  const from = rows[0].at, to = rows[rows.length - 1].at;
+  const place = ({longitude, latitude}) => project(longitude, latitude);
+  const legs = [];
+  let here = rows[0], seen = here.at; // 머물던 자리와, 거기서 마지막으로 기록된 때
+  for (const row of rows.slice(1)) {
+    if (kmBetween(here, row) < still) { seen = row.at; continue; }
+    legs.push({from:place(here), to:place(row), age:Math.min(1, (to - row.at) / (days * 86400000)), unsure:row.at - seen > silent});
+    here = row; seen = row.at;
+  }
+  return {from, to, legs, places:rows.map(place)};
 }
 
-export const kmText = km => `${km < 10 ? Math.round(km * 10) / 10 : Math.round(km)}km`;
+// 다닌 곳이 모두 들어오는 자리. 한 동네에만 있었어도 어디인지 알게 leastKm은 보인다. unit = 1px이 몇 투영 단위인지.
+export function fitView(places, width, height, pad, leastKm = 30) {
+  const xs = places.map(([x]) => x), ys = places.map(([, y]) => y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const y = (y0 + y1) / 2, least = leastKm / earth * Math.cosh(y);
+  return {x:(x0 + x1) / 2, y, unit:Math.max(Math.max(x1 - x0, least) / (width - pad * 2), Math.max(y1 - y0, least) / (height - pad * 2))};
+}
