@@ -31,17 +31,19 @@ export function extraText(line) {
 const time = at => Date.parse(at) || 0;
 
 // 창구가 보낸 것을 줄에 붙인다. 최근에 산 것부터
-export function connect({products, lines, things}) {
+// aliases: 물건 번호 → 별칭
+export function connect({products, lines, things}, aliases = new Map()) {
   const productById = new Map(products.map(p => [p.id, {...p, lines:[], things:[]}]));
   const all = lines.map(line => ({...line, id:line.order_id + '-' + line.line_no, product:productById.get(line.product) ?? null, things:[]}))
     .sort((a, b) => time(b.at) - time(a.at) || a.order_id.localeCompare(b.order_id) || a.line_no - b.line_no);
   const lineById = new Map(all.map(line => [line.id, line]));
   for (const line of all) line.product?.lines.push(line);
   for (const sent of [...things].sort((a, b) => a.unit - b.unit)) {
-    const thing = {...sent}, line = lineById.get(thing.order_id + '-' + thing.line_no);
+    const thing = {...sent, alias:aliases.get(sent.id) ?? null}, line = lineById.get(thing.order_id + '-' + thing.line_no);
     if (line) line.things.push(thing); else productById.get(thing.product)?.things.push(thing); // 산 기록 없이 직접 등록한 물건
   }
-  return {lines:all, lineById, productById};
+  const thingById = new Map([...all, ...productById.values()].flatMap(holder => holder.things).map(thing => [thing.id, thing]));
+  return {lines:all, lineById, productById, thingById};
 }
 
 // 내구재, 소모품, 아직 구분이 없는 것. 서비스는 받거나 가질 것이 없고 카테고리도 없다
@@ -148,7 +150,7 @@ export function setCategory(product, category) {
 // ── 바꾼 기록 ──
 const onOff = value => value === 'true' ? '켬' : '끔';
 const FIELDS = {
-  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value)], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff],
+  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value)], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value],
   item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
   parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
 };

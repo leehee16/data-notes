@@ -133,3 +133,10 @@ test('카테고리마다 세기: 인식한 줄이 있는 프로덕트만, 서비
     lines:[line('컵'), line('접시'), line('식빵', false), line('구독'), line('새것')], things:[]});
   assert.deepEqual([...countByCategory(data)], [['kitchen', 2]]);
 });
+
+test('물건은 프로덕트명을 따라가고 별칭만 따로 가진다', () => {
+  const data = connect({products:[{id:'p', name:'잔', kind:'durable'}], lines:[{order_id:'o', line_no:1, product:'p', name:'잔', at:null, recognized:true}],
+    things:[{id:'o-1#1', order_id:'o', line_no:1, unit:1}, {id:'o-1#2', order_id:'o', line_no:1, unit:2}, {id:'input-1', order_id:null, product:'p', unit:1}]}, new Map([['o-1#2', '손님용'], ['input-1', '선물']]));
+  assert.deepEqual(['o-1#1', 'o-1#2', 'input-1'].map(id => data.thingById.get(id).alias), [null, '손님용', '선물']);
+  assert.equal(changeRows([{at:'2026-12-28T10:00:00Z', name:'잔', field:'alias', before:null, after:'손님용'}])[0].label, '별칭');
+});

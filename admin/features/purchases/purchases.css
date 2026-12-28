@@ -52,14 +52,15 @@
 
 .buy-entry, .buy-fact { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.75rem; min-height:56px; border-top:1px solid var(--line); overflow-wrap:anywhere; }
 /* 프로덕트 팝업의 탭. 탭을 바꿔도 창의 높이와 탭 자리가 그대로이고, 긴 목록은 탭 아래에서 넘어간다 */
-.buy-sheet .ui-popup-body:has(> .buy-tabs) { align-content:start; gap:.4rem; height:21rem; padding-top:0; }
-.buy-tabs { position:sticky; top:-1px; z-index:1; min-height:45px; gap:1.6rem; background:var(--panel); }
+.buy-sheet .ui-popup-body:has(> .buy-tabs) { align-content:start; gap:.4rem; height:25rem; padding-top:0; }
+.buy-tabs { position:sticky; top:-1px; z-index:1; min-height:45px; gap:clamp(1.15rem, 5vw, 1.6rem); background:var(--panel); }
 .buy-tabs > .ui-tab { font-size:var(--type-body); }
 .buy-tabs > .ui-tab[aria-pressed="true"] { box-shadow:inset 0 -3px var(--ink); }
 .buy-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
 .buy-panel:has(> .buy-entry) { gap:0; }
-.buy-panel > :first-child, .buy-own-head + .buy-entry { border-top:0; }
-.buy-own-head { width:50px; margin:0; justify-self:end; color:var(--quiet); font-size:var(--type-small); text-align:center; }
+.buy-panel > :first-child, .buy-heads + .buy-entry { border-top:0; }
+.buy-heads { display:flex; justify-content:space-between; color:var(--quiet); font-size:var(--type-small); }
+.buy-heads > :last-child { width:50px; text-align:center; }
 .buy-parcel { display:grid; place-items:center; width:28px; height:44px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer; }
 .buy-parcel[aria-pressed="true"] { color:var(--ok); }
 .buy-parcel > svg { width:26px; height:26px; }
@@ -74,12 +75,17 @@
 .buy-change b { color:var(--ink); font-weight:500; }
 .buy-entry[data-off] > div { color:var(--quiet); }
 .buy-entry small { display:block; word-break:keep-all; color:var(--quiet); font-size:var(--type-small); }
+.buy-alias { margin-top:.6rem; font-weight:600; }
+.buy-alias::placeholder { font-weight:400; }
+.buy-entry > div > .buy-alias + small { padding:.3rem 0 .6rem; }
 .buy-other { justify-self:start; }
 .buy-step { display:grid; grid-template-columns:44px 3.5rem 44px; align-items:center; text-align:center; }
 .buy-step > .button { padding:0; }
 .buy-pick { display:block; width:100%; min-height:48px; padding:.4rem 0; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
 .buy-pick:hover { background:var(--hover); }
 
+.buy-sheet .buy-entry > div > span:first-child { font-weight:600; }
+@media (min-width:40rem) { .buy-categories { grid-template-columns:repeat(3, minmax(0,1fr)); } }
 @media (min-width:52rem) {
   .buy-card { --col:60px; }
   .buy-head, .buy-row { grid-template-columns:minmax(0,1fr) 17rem var(--col) var(--col); }
