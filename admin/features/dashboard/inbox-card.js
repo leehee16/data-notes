@@ -1,6 +1,7 @@
 // 대시보드 맨 위 '수신함': 저절로 들어왔고 아직 열지 않은 것(다른 이가 쓴 글, 새로 산 물건의 주문)을 새것부터 보여 준다.
 // 열면 blog.inbox_views에 한 줄이 적히고 여기서 빠진다. 글은 글 관리가 열릴 때, 주문은 여기서 팝업을 열 때 적는다.
 // 보여 줄 것이 없으면 자리도 없다. 카드 배치(dashboard-layout.js)와는 따로라서 숨기거나 옮기지 않는다.
+import {writerName} from '../../design/badges.js';
 import {button, el, icon} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
@@ -26,7 +27,7 @@ export function createInbox({client, owner, hrefOf}) {
   let request = 0, posts = [], orders = [], seen = new Set();
 
   async function readPosts() {
-    const {data, error} = await blog().from('inbox_posts').select('id,title,created_at,writer_name')
+    const {data, error} = await blog().from('inbox_posts').select('id,title,created_at,writer_name,writer_badge')
       .eq('author_id', owner).order('created_at', {ascending:false}).abortSignal(signal());
     if (error) throw error;
     return data;
@@ -65,7 +66,10 @@ export function createInbox({client, owner, hrefOf}) {
       node.type = 'button';
       node.addEventListener('click', () => openOrder(one));
     }
-    text.append(el('b', one.title), el('small', [one.from, arrivedText(one.at)].filter(Boolean).join(' · ')));
+    const small = el('small');
+    if (one.from) small.append(writerName(one.from, one.badge), ' · ');
+    small.append(arrivedText(one.at));
+    text.append(el('b', one.title), small);
     node.append(el('span', KIND[one.kind], 'inbox-kind'), text, icon('m9 6 6 6-6 6'));
     return node;
   }

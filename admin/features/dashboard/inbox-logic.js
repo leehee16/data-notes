@@ -20,7 +20,7 @@ export const itemNote = (item, currency) => [item.option, item.quantity > 1 && `
 // 글과 주문을 새로 온 것부터 한 줄로 세운다. seen: 이미 연 주문 번호
 export function inboxRows(posts, orders, seen) {
   return [
-    ...posts.map(post => ({kind:'post', id:post.id, at:post.created_at, title:post.title, from:post.writer_name, post})),
+    ...posts.map(post => ({kind:'post', id:post.id, at:post.created_at, title:post.title, from:post.writer_name, badge:post.writer_badge})),
     ...orders.filter(order => !seen.has(order.id)).map(order => ({kind:'order', id:order.id, at:order.at, title:orderTitle(order), from:orderFrom(order), order})),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
