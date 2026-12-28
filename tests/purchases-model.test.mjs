@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canSplit, changeRows, connect, hasParcel, otherProducts, ownedCount, pages, pickedBy, place, sections, setCategory, setKind, setReceived} from '../admin/features/purchases/purchases-model.js';
+import {canSplit, changeRows, connect, hasParcel, ordersOf, otherProducts, ownedCount, pages, pickedBy, place, sections, setCategory, setKind, setReceived, thingsOf} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -89,4 +89,17 @@ test('받으면 내구재는 소유가 켜지고 소모품은 무소유다. 돌�
   assert.equal(bread.things[0].owned, false);
   setKind(desk.product, 'service');
   assert.equal(hasParcel(desk), false);
+});
+
+test('프로덕트에 이어진 주문은 인식한 줄이고, 물건은 구분을 정한 뒤에 산 순서대로 모인다', () => {
+  const sent = state();
+  sent.things.push({id:'input-1', order_id:null, line_no:null, unit:null, product:'c', owned:true, owned_by:'input'});
+  const data = connect(sent), cup = data.productById.get('c'), desk = data.productById.get('a');
+  assert.deepEqual(ids([ordersOf(cup)]), ['2-2']);
+  assert.deepEqual(thingsOf(cup).map(x => [x.thing.id, x.line?.id ?? null, x.number]), [['2-2#1', '2-2', 1], ['2-2#2', '2-2', 2], ['input-1', null, null]]);
+  assert.deepEqual(thingsOf(desk), []);
+  setKind(desk, 'durable');
+  assert.deepEqual(thingsOf(desk).map(x => [x.thing.id, x.number]), [['2-1#1', null]]);
+  setKind(desk, 'service');
+  assert.deepEqual([ordersOf(desk).length, thingsOf(desk).length], [1, 0]);
 });

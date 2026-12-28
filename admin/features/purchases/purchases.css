@@ -39,6 +39,15 @@
 .buy-kind[aria-pressed="true"] { border-color:var(--ink); background:var(--ink); color:var(--panel); font-weight:650; }
 
 .buy-entry, .buy-fact { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.75rem; min-height:56px; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+/* 프로덕트 팝업의 탭. 탭을 바꿔도 창의 높이와 탭 자리가 그대로이고, 긴 목록은 탭 아래에서 넘어간다 */
+.buy-sheet .ui-popup-body:has(> .buy-tabs) { align-content:start; gap:.4rem; height:21rem; padding-top:0; }
+.buy-tabs { position:sticky; top:0; z-index:1; min-height:45px; gap:1.6rem; background:var(--panel); }
+.buy-tabs > .ui-tab { font-size:var(--type-body); }
+.buy-tabs > .ui-tab[aria-pressed="true"] { box-shadow:inset 0 -3px var(--ink); }
+.buy-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+.buy-panel:has(> .buy-entry) { gap:0; }
+.buy-panel > :first-child, .buy-own-head + .buy-entry { border-top:0; }
+.buy-own-head { width:50px; margin:0; justify-self:end; color:var(--quiet); font-size:var(--type-small); text-align:center; }
 .buy-parcel { display:grid; place-items:center; width:28px; height:44px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer; }
 .buy-parcel[aria-pressed="true"] { color:var(--ok); }
 .buy-parcel > svg { width:26px; height:26px; }

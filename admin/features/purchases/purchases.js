@@ -1,12 +1,12 @@
 // 구매: 산 상품 한 줄에서 인식, 구분, 소유를 답한다. 규칙이 구분을 모르는 것만 위에 모으고 나머지는 틀렸을 때만 고친다.
 // 답은 누르는 대로 창구가 기록 DB의 schema input에 적고, 화면은 다시 계산한 결과를 받는다.
-import {button, card, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
+import {button, card, chips, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
 import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
-import {CATEGORIES, DURABLE, KINDS, PLATFORM_LABEL, SAME, byOrder, canSplit, categoryText, changeRows, connect, hasParcel, isGoods, kindText, otherProducts, ownedCount, pages, pickedBy, pieces, place, sections, setCategory, setKind, setReceived} from './purchases-model.js';
+import {CATEGORIES, DURABLE, KINDS, PLATFORM_LABEL, SAME, byOrder, canSplit, categoryText, changeRows, connect, hasParcel, isGoods, kindText, ordersOf, otherProducts, ownedCount, pages, pickedBy, pieces, place, sections, setCategory, setKind, setReceived, thingsOf} from './purchases-model.js';
 
 const PAGE = 20;  // 정해진 것 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
@@ -239,7 +239,7 @@ export function mountPurchases({client, label}) {
     if (durable) links.append(press(`물건 ${pieces(line).toLocaleString('ko-KR')}개`, 'buy-link', 'count ' + line.id, () => open({view:'things', line:line.id})));
     if (hasParcel(line)) links.prepend(parcel(line, product.name));
     if (links.childElementCount) main.append(links);
-    if (product.kind && isGoods(product) && line.things.length === 1) node.append(ownSwitch(line, line.things[0], product.name + ' 소유'));
+    if (product.kind && isGoods(product) && line.things.length === 1) node.append(ownSwitch(line.things[0], product.name + ' 소유'));
     else if (product.kind && isGoods(product) && line.things.length) {
       const some = press(`${ownedCount(line)}/${line.things.length}`, 'buy-link buy-some', 'some ' + line.id, () => open({view:'things', line:line.id}));
       some.setAttribute('aria-label', `${product.name} 소유 ${line.things.length}개 중 ${ownedCount(line)}개`);
@@ -248,7 +248,7 @@ export function mountPurchases({client, label}) {
     if (todo) node.append(kinds(product, 'pick ' + line.id, product.name));
     return node;
   }
-  function ownSwitch(line, thing, name) {
+  function ownSwitch(thing, name) {
     const node = toggle(Boolean(thing.owned), name, 'own ' + thing.id, on => setOwned(thing, on));
     node.classList.add('buy-own');
     return node;
@@ -283,7 +283,7 @@ export function mountPurchases({client, label}) {
 
   // ── 팝업 ──
   let shown = null;
-  const sheet = popup({onClose() { shown = null; }, onSubmit() { if (shown?.view === 'name') rename(data.lineById.get(shown.line).product, shown.typed); }});
+  const sheet = popup({className:'buy-sheet', onClose() { shown = null; }, onSubmit() { if (shown?.view === 'name') rename(data.lineById.get(shown.line).product, shown.typed); }});
   function open(view) {
     shown = view;
     paint();
@@ -318,6 +318,22 @@ export function mountPurchases({client, label}) {
     node.append(words, ...link ? [link] : []);
     return node;
   }
+  function tabBar(tabs, tab) {
+    const {element:bar} = chips(tabs.map(([value, label]) => ({value, label})), {selected:tab, label:'프로덕트 보기', tabs:true, onChange(value) {
+      shown.tab = value;
+      redraw();
+      sheet.body.scrollTop = 0;
+    }});
+    bar.classList.add('buy-tabs');
+    for (const node of bar.children) node.dataset.mark = 'tab ' + node.dataset.value;
+    return bar;
+  }
+  const productPanel = line => [
+    fact('이름', press('바꾸기', 'buy-link', 'rename', () => open({view:'name', line:line.id, typed:line.product.name}))),
+    ...isGoods(line.product) ? [fact('카테고리', categoryLink(line.product, 'category', line, '고르기'))] : [],
+    kinds(line.product, 'pick', line.product.name),
+    press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
+  ];
   const VIEWS = {
     out() {
       const {out} = sections(data, kept);
@@ -326,15 +342,22 @@ export function mountPurchases({client, label}) {
         ...lines.map(line => entry(nameOf(line), lines.length > 1 ? '' : whenWhere(line), press('되돌리기', 'buy-link', 'back ' + line.id, () => setRecognized(line, true)))),
       ]) : [empty('뺀 것이 없어요.')]};
     },
+    // 이어진 주문과 물건은 탭으로 나눈다. 이어진 것이 없으면 그 탭도 없다
     product(line) {
-      const {product} = line, members = product.lines.filter(x => x.recognized);
-      return {title:product.name, nodes:[
-        fact('이름', press('바꾸기', 'buy-link', 'rename', () => open({view:'name', line:line.id, typed:product.name}))),
-        ...isGoods(product) ? [fact('카테고리', categoryLink(product, 'category', line, '고르기'))] : [],
-        kinds(product, 'pick', product.name),
-        ...members.map(x => entry(nameOf(x), whenWhere(x), members.length > 1 && canSplit(x) && press('나누기', 'buy-link', 'split ' + x.id, () => void split(x)))),
-        press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
-      ]};
+      const {product} = line, orders = ordersOf(product), things = thingsOf(product);
+      const tabs = [['product', '프로덕트'], ...orders.length ? [['orders', '주문']] : [], ...things.length ? [['things', '물건']] : []];
+      const tab = tabs.some(([value]) => value === shown.tab) ? shown.tab : 'product';
+      const panels = {
+        product:() => productPanel(line),
+        orders:() => orders.map(x => entry(nameOf(x), whenWhere(x), orders.length > 1 && canSplit(x) && press('나누기', 'buy-link', 'split ' + x.id, () => void split(x)))),
+        things:() => [el('p', '소유', 'buy-own-head'), ...things.map(({thing, line:from, number}) => {
+          const name = from ? whenWhere(from) : '직접 등록', small = number ? number + '번' : '';
+          return entry(name, small, ownSwitch(thing, [name, small, '소유'].filter(Boolean).join(' ')));
+        })],
+      };
+      const panel = el('div', null, 'buy-panel');
+      panel.append(...panels[tab]());
+      return {title:product.name, nodes:[...tabs.length > 1 ? [tabBar(tabs, tab)] : [], panel]};
     },
     name(line) {
       const input = el('input', null, 'control'), {product} = line;
@@ -389,7 +412,7 @@ export function mountPurchases({client, label}) {
       step.append(less, el('b', count.toLocaleString('ko-KR')), more);
       return {title:nameOf(line), nodes:[
         ...many ? [fact('산 개수', el('b', line.quantity.toLocaleString('ko-KR') + '개'))] : [], fact(many ? '한 개에 든 물건' : '물건', step),
-        ...line.things.length > 1 ? line.things.map((thing, i) => fact(`${i + 1}번 소유`, ownSwitch(line, thing, `${i + 1}번 소유`))) : [],
+        ...line.things.length > 1 ? line.things.map((thing, i) => fact(`${i + 1}번 소유`, ownSwitch(thing, `${i + 1}번 소유`))) : [],
       ]};
     },
   };

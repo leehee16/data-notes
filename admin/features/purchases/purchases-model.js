@@ -21,12 +21,15 @@ const time = at => Date.parse(at) || 0;
 
 // 창구가 보낸 것을 줄에 붙인다. 최근에 산 것부터
 export function connect({products, lines, things}) {
-  const productById = new Map(products.map(p => [p.id, {...p, lines:[]}]));
+  const productById = new Map(products.map(p => [p.id, {...p, lines:[], things:[]}]));
   const all = lines.map(line => ({...line, id:line.order_id + '-' + line.line_no, product:productById.get(line.product) ?? null, things:[]}))
     .sort((a, b) => time(b.at) - time(a.at) || a.order_id.localeCompare(b.order_id) || a.line_no - b.line_no);
   const lineById = new Map(all.map(line => [line.id, line]));
   for (const line of all) line.product?.lines.push(line);
-  for (const thing of [...things].sort((a, b) => a.unit - b.unit)) lineById.get(thing.order_id + '-' + thing.line_no)?.things.push({...thing});
+  for (const sent of [...things].sort((a, b) => a.unit - b.unit)) {
+    const thing = {...sent}, line = lineById.get(thing.order_id + '-' + thing.line_no);
+    if (line) line.things.push(thing); else productById.get(thing.product)?.things.push(thing); // 산 기록 없이 직접 등록한 물건
+  }
   return {lines:all, lineById, productById};
 }
 
@@ -34,6 +37,10 @@ export function connect({products, lines, things}) {
 export const isGoods = product => product.kind !== 'service';
 export const isOpen = line => line.recognized && !line.product?.kind;
 export const pieces = line => (line.quantity ?? 1) * (line.item_count ?? 1);
+// 프로덕트에 이어진 주문(인식한 줄)과 물건. 물건은 산 순서대로이고 직접 등록한 것이 뒤에 온다. 소유는 구분을 정한 뒤에 묻는다
+export const ordersOf = product => product.lines.filter(line => line.recognized);
+export const thingsOf = product => product.kind && isGoods(product)
+  ? [...ordersOf(product).flatMap(line => line.things.map((thing, i) => ({thing, line, number:line.things.length > 1 ? i + 1 : null}))), ...product.things.map(thing => ({thing, line:null, number:null}))] : [];
 export const ownedCount = line => line.things.filter(thing => thing.owned).length;
 
 // 화면에 남겨 둘 자리: 답한 줄이 누르자마자 다른 곳으로 옮겨 가지 않게, 새로 읽을 때만 다시 나눈다.
