@@ -40,7 +40,7 @@ function readLinks(sql) {
       else add(made[1], line.split(/\s/)[0], line);
     }
   }
-  for (const changed of plain.matchAll(/alter table (?:public\.)?(\w+)\s([^;]*)/gi))
+  for (const changed of plain.matchAll(/alter table (?:(?:public|blog)\.)?(\w+)\s([^;]*)/gi))
     for (const line of split(changed[2])) {
       const column = /^add column (?:if not exists )?(\w+)/i.exec(line);
       if (column) add(changed[1], column[1], line);
@@ -94,7 +94,7 @@ const schema = readLinks(migrations);
 
 test('글 관리의 요청마다 표를 잇는 길이 하나씩이다', () => {
   const all = readdirSync(new URL(folder, root)).filter(name => name.endsWith('.js')).flatMap(name => requests(folder + name));
-  for (const table of ['drafts', 'draft_paragraphs', 'comments', 'post_groups'])
+  for (const table of ['drafts', 'draft_paragraphs', 'comments', 'post_groups', 'categories'])
     assert.ok(all.some(one => one.table === table && one.select.includes('(')), table + ' 요청을 읽지 못했어요');
   assert.deepEqual(all.flatMap(({table, select, where}) => check(schema, table, select, where)), []);
 });

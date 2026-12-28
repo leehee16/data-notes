@@ -32,7 +32,7 @@ test('글 고르기: 모두 고르기와 비우기, 안 보이게 된 글은 뺀
   assert.deepEqual([...keepShown(new Set(['a', 'x']), shown)], ['a']);
 });
 
-test('글 찾기: 낱말마다 제목·주제·태그나 본문 어디에 있든 찾는다', () => {
+test('글 찾기: 낱말마다 제목·카테고리·태그나 본문 어디에 있든 찾는다', () => {
   const post = {id:'a', title:'물 가설과 검증', category:'통계', topics:['PostgreSQL']};
   const bodies = new Map([['중앙값', new Set(['a'])], ['평균', new Set(['b'])]]);
   const found = text => isFound(post, searchWords(text), bodies);
@@ -40,7 +40,7 @@ test('글 찾기: 낱말마다 제목·주제·태그나 본문 어디에 있든
   assert.equal(bodyPattern('50%_a\\b'), '%50\\%\\_a\\\\b%');
 });
 
-test('글 거르기: 공개 상태, 주제, 태그, 쓴 사람', () => {
+test('글 거르기: 공개 상태, 카테고리, 태그, 쓴 사람', () => {
   const post = {category:'통계', topics:['p값'], writers:{name:'Claude'}, publications:{comments_public:false}};
   const picked = more => isPicked(post, {show:'', category:'', topic:'', writer:'', ...more});
   assert.deepEqual([{}, {show:'post'}, {show:'private'}, {category:'통계', topic:'p값'}, {topic:'집계'}, {writer:'Claude'}, {writer:'호진'}].map(picked), [true, true, false, true, false, true, false]);
@@ -67,7 +67,7 @@ test('바뀐 글을 계속 공개하면 버튼이 다시 공개다', () => {
 });
 
 test('공개한 글의 날짜는 한국 날짜다', () => {
-  const post = publishedPost({draft_id:'x', title:'t', category:'', description:'d', published_at:'2026-12-24T16:00:00Z'});
+  const post = publishedPost({draft_id:'x', title:'t', categories:null, description:'d', published_at:'2026-12-24T16:00:00Z'});
   assert.equal(post.date, '2026-12-25');
   assert.equal(post.slug, 'published-x');
   assert.equal(post.cover, '');

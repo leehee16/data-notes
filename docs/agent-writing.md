@@ -16,6 +16,7 @@ select * from blog.write_draft(
 ```
 
 - 글은 글 관리에 '나만 보기'로 들어간다. 공개는 호진이 글 관리의 '공개'에서 고르고, 에이전트는 공개할 수 없다.
+- `p_category`에는 카테고리 이름을 적는다. 있는 이름이면 그 카테고리에 들고, 처음 보는 이름이면 새로 만들어 맨 뒤에 둔다. 먼저 `select name from blog.categories order by position`으로 있는 이름을 보고 맞는 것을 쓴다. 이름은 호진이 화면에서 바꾸거나 합칠 수 있다.
 - 고칠 때는 지금 글을 읽고 그 `revision`을 `p_revision`으로 함께 넣는다. 그 사이에 글이 바뀌었으면 덮어쓰지 않고 멈춘다.
 - 새 에이전트는 `blog_writers`에 한 줄을 더하면 된다. 이름 앞 배지는 `badge`에 그림 이름을 적는다(그림은 `app/design/badges.js`). 비우면 이름만 보인다.
 
@@ -126,7 +127,7 @@ update blog.drafts set cover_image_id = '이미지 번호' where id = '글 번�
 
 ## 글묶음
 
-묶음은 한 종류이고 한 글이 여러 묶음에 들 수 있다. 묶음은 `blog.post_groups`에 한 줄씩 있고, 글을 넣고 빼는 것은 `blog.post_group_decisions`에 정한 사람마다 한 줄로 적는다. 묶음이 저절로 받는 주제는 `blog.post_group_categories`에 한 줄씩 있고, 글의 `category`가 그 주제와 글자까지 같으면 묶음에 든다.
+묶음은 한 종류이고 한 글이 여러 묶음에 들 수 있다. 묶음은 `blog.post_groups`에 한 줄씩 있고, 글을 넣고 빼는 것은 `blog.post_group_decisions`에 정한 사람마다 한 줄로 적는다. 묶음이 저절로 받는 카테고리는 `blog.post_group_categories`에 한 줄씩 있고, 글의 `category_id`가 같으면 묶음에 든다.
 
 ```sql
 insert into blog.post_groups (type, name, name_writer, writer) values ('series', '묶음 이름', 'claude', 'claude') returning id;  -- type은 이제 쓰지 않는 칸이라 늘 series
@@ -136,8 +137,8 @@ select * from blog.post_group_posts;  -- 지금 묶음에 든 글
 ```
 
 - `writer`와 `name_writer`에는 꼭 제 key를 적는다. 비우면 호진이 정한 것으로 남는다.
-- 묶음이 저절로 받는 주제는 호진이 화면에서 고른다. 새 글은 `category`만 맞게 쓰면 되고, 주제로 드는 글을 `post_group_decisions`에 또 적지 않는다.
-- 호진이 정한 줄이 늘 앞서고, 그다음이 에이전트가 정한 줄, 그다음이 주제다. `name_writer`가 `hojin`인 이름은 바꾸지 않고, `trashed_at`이 있는 묶음은 되살리거나 같은 것으로 새로 만들지 않는다.
+- 묶음이 저절로 받는 카테고리는 호진이 화면에서 고른다. 새 글은 카테고리만 맞게 쓰면 되고, 카테고리로 드는 글을 `post_group_decisions`에 또 적지 않는다.
+- 호진이 정한 줄이 늘 앞서고, 그다음이 에이전트가 정한 줄, 그다음이 카테고리다. `name_writer`가 `hojin`인 이름은 바꾸지 않고, `trashed_at`이 있는 묶음은 되살리거나 같은 것으로 새로 만들지 않는다.
 - 홈에서는 공개한 글이 두 편 이상 든 묶음만 카드가 된다. 카드에는 새 글 네 편의 그림이 이어지고, 든 글은 먼저 쓴 글부터 놓인다.
 
 ## 말할 때 채우기

@@ -11,7 +11,7 @@
 .draft-count { margin:.25rem 0; }
 .draft-count:empty { display:none; }
 .draft-rows { list-style:none; padding:0; margin:.4rem 0 0; }
-/* 휴지통의 줄: [제목 되살리기] / 주제·태그 / 쓴 사람 · 날짜 */
+/* 휴지통의 줄: [제목 되살리기] / 카테고리·태그 / 쓴 사람 · 날짜 */
 .draft-row { position:relative; padding:.65rem 0; border-top:1px solid var(--line); }
 .draft-row:first-child { border-top:0; }
 .draft-row-top { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }
@@ -32,13 +32,13 @@
 .draft-more { position:absolute; z-index:1; top:0; right:0; }
 .draft-more::before { content:""; position:absolute; top:8px; right:8px; width:28px; height:28px; z-index:-1; border-radius:50%; }
 .draft-more > .ui-icon { position:absolute; top:13px; right:13px; width:18px; height:18px; stroke-width:3; }
-/* 공개 상태는 주제 유리 바로 아래. 주제가 없으면 그 자리에 놓인다. */
+/* 공개 상태는 카테고리 유리 바로 아래. 카테고리가 없으면 그 자리에 놓인다. */
 .draft-card-state { position:absolute; z-index:1; top:8px; left:8px; max-width:calc(100% - 16px); box-sizing:border-box; display:flex; align-items:center; gap:.3rem; white-space:nowrap; pointer-events:none; margin:0; padding:.2rem .6rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); color:var(--quiet); font-size:var(--type-label); line-height:1.45; }
 .draft-state > .ui-icon { flex:none; width:13px; height:13px; }
 .draft-state > .draft-row-public { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .draft-state > :is(a, button) { pointer-events:auto; }
 .glass-card:has(> .glass-tag) ~ .draft-card-state { top:calc(12px + 1.55rem); }
-/* 리스트: 좁으면 제목 / 주제·태그 / 상태와 쓴 사람, 넓으면 한 줄. 어디를 눌러도 제목을 누른 것과 같다. */
+/* 리스트: 좁으면 제목 / 카테고리·태그 / 상태와 쓴 사람, 넓으면 한 줄. 어디를 눌러도 제목을 누른 것과 같다. */
 .draft-lines { list-style:none; margin:.4rem 0 0; padding:0; }
 .draft-line { position:relative; display:grid; grid-template-columns:auto minmax(0,1fr) 44px; grid-template-areas:"title title more" "labels labels more" "state by more"; column-gap:.75rem; row-gap:.15rem; align-items:center; padding:.6rem 0; border-top:1px solid var(--line); }
 .draft-line:first-child { border-top:0; }
@@ -63,7 +63,7 @@
 }
 .draft-row-title:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
 .draft-row-labels { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-top:.25rem; }
-/* 주제·태그 칩은 공통 ui-chip. 여기서는 작게(손가락 화면도), 누르는 자리만 위아래로 조금 넓게 */
+/* 카테고리·태그 칩은 공통 ui-chip. 여기서는 작게(손가락 화면도), 누르는 자리만 위아래로 조금 넓게 */
 .draft-chip.ui-chip { position:relative; z-index:1; font-size:var(--type-label); min-height:1.5rem; padding:0 .5rem; max-width:100%; overflow-wrap:anywhere; }
 .draft-chip::after,a.draft-row-public::after { content:""; position:absolute; inset:-.3rem 0; }
 .draft-unclassified,.draft-row-meta { color:var(--quiet); font-size:var(--type-label); }

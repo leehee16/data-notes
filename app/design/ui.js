@@ -206,7 +206,7 @@ export function tileDrawer(tiles, makeCard, shows = item => item) {
 export const announcePopup = box => document.dispatchEvent(new CustomEvent('ui-popup', {detail:box}));
 
 // 필터: 버튼을 누르면 판이 열리고, 고르면 바로 적용된다.
-// set(groups): [{label, options:[{value, label, pressed, disabled}], multi, onPick(value), node, active}]
+// set(groups): [{label, action:{label, onClick}, options:[{value, label, pressed, disabled}], multi, onPick(value), node, active}]
 //   node를 주면 options 대신 그 요소를 넣는다. active는 버튼의 숫자(걸린 필터 수)에 센다.
 export function filter({onReset} = {}) {
   const element = el('div', null, 'ui-filter');
@@ -248,6 +248,14 @@ export function filter({onReset} = {}) {
         const box = el('div', null, 'ui-sheet-options');
         box.setAttribute('role', 'group');
         if (group.label) { section.append(el('h3', group.label)); box.setAttribute('aria-label', group.label); }
+        if (group.action) { // 이름 오른쪽의 버튼 {label, onClick}
+          const head = el('div', null, 'ui-sheet-head'), action = el('button', group.action.label, 'ui-text');
+          action.type = 'button';
+          action.setAttribute('aria-label', `${group.label} ${group.action.label}`);
+          action.addEventListener('click', group.action.onClick);
+          head.append(section.firstChild, action);
+          section.append(head);
+        }
         section.append(box);
         sections.set(key, entry = {section, box, buttons:new Map()});
       }

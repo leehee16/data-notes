@@ -16,12 +16,12 @@ import { shows } from './public-logic.js';
 import { cardDay } from '../../design/card-day.js';
 import { settled } from '../../back.js';
 
-const columns = 'id,title,category,topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
+const columns = 'id,title,category_id,categories(name),topics,revision,created_at,updated_at,trashed_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
 const linePage = 20; // 리스트로 볼 때 한 쪽에 놓는 줄 수
 const layoutKey = 'data-notes-posts-layout'; // 이 기기에서 마지막으로 고른 보기: cards / list
 // 글의 앞부분은 요약만 뽑고 버린다
-const withSummary = ({draft_paragraphs, ...row}) => ({...row, summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
+const withSummary = ({draft_paragraphs, ...row}) => ({...row, category:row.categories?.name ?? '', summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
@@ -39,8 +39,8 @@ const shapes = {
 const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
-// readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다. showImages: 표지 주소를 넣는 함수(admin/images.js). openPublic(글 또는 글 여러 편): 공개 팝업을 연다
-export function mountDraftManager(client, owner, openDraft, head, readDraft, showImages, openPublic) {
+// categories: 글 카테고리(categories.js). readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다. showImages: 표지 주소를 넣는 함수(admin/images.js). openPublic(글 또는 글 여러 편): 공개 팝업을 연다
+export function mountDraftManager(client, owner, openDraft, head, {categories, readDraft, showImages, openPublic}) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let view = 'active', trash = false, page = 0, mutation = false;
   const root = el('section', null, 'ui-card draft-manager');
@@ -125,20 +125,18 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     count();
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
 
-  const groups = mountPostGroups(client, {notice, drafts:() => items, showImages, onOpen:id => readDraft(id), shapes, onChange:() => render()});
+  const groups = mountPostGroups(client, {notice, drafts:() => items, categories, showImages, onOpen:id => readDraft(id), shapes, onChange:() => render()});
   const count = () => { keptCount.textContent = view === 'groups' ? groups.total + '개' : view === 'kept' && kept.total !== null ? kept.total + '개' : ''; };
 
-  const categoryInput = el('input',null,'control');
-  categoryInput.maxLength = 160;
-  categoryInput.placeholder = '예: 홈서버';
+  const categoryPick = categories.categoryPick();
   const topicsInput = el('input',null,'control');
   topicsInput.maxLength = 600;
   topicsInput.placeholder = '예: 서피스, Ubuntu, Docker';
   const context = el('p',null,'draft-meta-context');
   let selected = null, before = '';
-  const snapshot = () => JSON.stringify([categoryInput.value, topicsInput.value]);
-  const box = popup({title:'주제·태그 고치기', changed:() => snapshot() !== before, onSubmit:() => void saveMeta(), onClose:() => notice.clear('bad')});
-  box.body.append(context,field('주제',categoryInput),field('태그 (쉼표로 구분, 10개까지)',topicsInput));
+  const snapshot = () => JSON.stringify([categoryPick.value, topicsInput.value]);
+  const box = popup({title:'카테고리·태그 고치기', changed:() => snapshot() !== before, onSubmit:() => void saveMeta(), onClose:() => notice.clear('bad')});
+  box.body.append(context,field('카테고리',categoryPick.control),field('태그 (쉼표로 구분, 10개까지)',topicsInput));
   box.foot.append(button('취소',{onClick:box.requestClose}),button('저장',{primary:true, submit:true}));
   // 글 하나의 ⋯: 읽기 말고 할 일은 모두 이 팝업에 있다.
   const menu = popup();
@@ -155,7 +153,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     menu.body.replaceChildren(
       item('편집', shapes.edit, () => void open(row, more)),
       item('공개', shapes.show, () => openPublic(row)),
-      item('주제·태그', shapes.tag, () => editMeta(row)),
+      item('카테고리·태그', shapes.tag, () => editMeta(row)),
       item('묶음', shapes.group, () => groups.choose(row)),
       item('휴지통으로', 'trash', () => void setTrashed(row, true)));
     menu.open();
@@ -166,19 +164,19 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     if (mutation) return;
     selected = row;
     context.textContent = row.title;
-    categoryInput.value = row.category ?? '';
+    categoryPick.value = row.category_id;
     topicsInput.value = (row.topics ?? []).join(', ');
     before = snapshot();
-    box.open(categoryInput);
+    box.open(categoryPick.control);
   }
   async function saveMeta() {
     const topics = parseTags(topicsInput.value);
     if (!validTags(topics)) { notice.bad(tagLimitMessage); return; }
     const row = selected;
-    const name = categoryInput.value.trim();
-    if (name === row.category && JSON.stringify(topics) === JSON.stringify(row.topics)) { box.close(); return; }
+    const category_id = categoryPick.value;
+    if (category_id === row.category_id && JSON.stringify(topics) === JSON.stringify(row.topics)) { box.close(); return; }
     box.setBusy(true);
-    const saved = await update(row,{category:name,topics},'저장했어요.');
+    const saved = await update(row,{category_id,topics},'저장했어요.');
     box.setBusy(false);
     if (saved && box.isOpen) {
       box.close();
@@ -220,10 +218,10 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       controller?.abort();
       setLoading(false);
       rows.removeAttribute('aria-busy');
-      // 제목이나 주제를 고치면 공개본과 달라질 수 있어 다시 묻는다. 태그와 휴지통은 공개본과 상관없다.
+      // 제목이나 카테고리를 고치면 공개본과 달라질 수 있어 다시 묻는다. 태그와 휴지통은 공개본과 상관없다.
       items = items.map(item => item.id === row.id ? {...withSummary(data), changed:item.changed} : item);
-      if (data.publications && 'category' in fields) void markChanged();
-      if ('category' in fields) void groups.refresh(); // 주제로 드는 묶음이 달라진다
+      if (data.publications && 'category_id' in fields) void markChanged();
+      if ('category_id' in fields) void groups.refresh(); // 카테고리로 드는 묶음이 달라진다
       render();
       if (success) notice.ok(success); else notice.clear();
       return withSummary(data);
@@ -246,7 +244,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     if (control) control.disabled = true;
     loadNotice.busy('불러오는 중…');
     try {
-      const {data,error} = await client.schema('blog').from('drafts').select('id,title,category,body,topics,revision')
+      const {data,error} = await client.schema('blog').from('drafts').select('id,title,category_id,body,topics,revision')
         .eq('author_id',owner).eq('id',row.id).is('trashed_at',null).maybeSingle();
       if (disposed || token !== opening) return;
       loadNotice.clear();
@@ -281,7 +279,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     state.append(icon(row.publications ? shapes.show : shapes.lock), ...publicStatus(row, () => openPublic(row)));
     return {more, tick, state};
   }
-  // 리스트의 글 하나: 제목 / 주제와 태그 / 공개 상태 / 쓴 사람과 날짜 / ⋯. 넓으면 한 줄, 좁으면 세 줄
+  // 리스트의 글 하나: 제목 / 카테고리와 태그 / 공개 상태 / 쓴 사람과 날짜 / ⋯. 넓으면 한 줄, 좁으면 세 줄
   function lineElement(row) {
     const li = el('li', null, 'draft-line'), title = el('button', row.title, 'draft-line-title');
     li.dataset.id = row.id;
@@ -318,7 +316,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       if (on) title.setAttribute('aria-pressed', String(picked)); else title.removeAttribute('aria-pressed');
     }
   }
-  // 휴지통의 글 하나: [제목 되살리기] / 주제·태그 / 쓴 사람 · 휴지통으로 보낸 날
+  // 휴지통의 글 하나: [제목 되살리기] / 카테고리·태그 / 쓴 사람 · 휴지통으로 보낸 날
   function rowElement(row) {
     const li = el('li',null,'draft-row');
     li.dataset.id = row.id;
@@ -334,7 +332,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       return b;
     };
     if (row.category) labels.append(label(row.category, value => { category = value; }));
-    else labels.append(el('span','주제 없음','draft-unclassified'));
+    else labels.append(el('span','카테고리 없음','draft-unclassified'));
     for (const value of row.topics ?? []) labels.append(label(value, name => { topic = name; }));
 
     const meta = el('p',null,'draft-row-meta');
@@ -362,17 +360,17 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     count();
     search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
     const group = items.filter(item => Boolean(item.trashed_at) === trash);
-    const categories = unique(group.map(item=>item.category)), topics = unique(group.flatMap(item=>item.topics ?? [])), names = unique(group.map(item => item.writers?.name));
-    // 고치거나 옮겨서 없어진 주제·태그를 고른 채로 두지 않는다
-    if (loaded && !categories.includes(category)) category = '';
+    const used = new Set(group.map(item => item.category)), names = categories.list.map(({name}) => name).filter(name => used.has(name)), topics = unique(group.flatMap(item=>item.topics ?? [])), writers = unique(group.map(item => item.writers?.name));
+    // 고치거나 옮겨서 없어진 카테고리·태그를 고른 채로 두지 않는다
+    if (loaded && !used.has(category)) category = '';
     if (loaded && !topics.includes(topic)) topic = '';
-    if (loaded && !names.includes(writer)) writer = '';
+    if (loaded && !writers.includes(writer)) writer = '';
     const options = (values, chosen) => ['', ...values].map(value => ({value, label:value || '전체', pressed:value === chosen}));
     picks.set([
       ...(trash ? [] : [{label:'공개', active:Boolean(show), options:[['', '전체'], ...shows].map(([value, label]) => ({value, label, pressed:value === show})), onPick:value => { show = value; reset(); }}]),
-      {label:'주제', active:Boolean(category), options:options(categories, category), onPick:value => { category = value; reset(); }},
+      {label:'카테고리', action:{label:'관리', onClick:categories.open}, active:Boolean(category), options:options(names, category), onPick:value => { category = value; reset(); }},
       {label:'태그', active:Boolean(topic), options:options(topics, topic), onPick:value => { topic = value; reset(); }},
-      {label:'쓴 사람', active:Boolean(writer), options:options(names, writer), onPick:value => { writer = value; reset(); }},
+      {label:'쓴 사람', active:Boolean(writer), options:options(writers, writer), onPick:value => { writer = value; reset(); }},
     ]);
     const words = searchWords(search.value);
     const filtered = group.filter(item => isPicked(item, {show, category, topic, writer}) && isFound(item, words, bodies));
@@ -411,7 +409,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     clearPicks();
     reset();
   }
-  // 본문은 낱말마다 DB에서 찾아 두고 쓴다. 제목·주제·태그로 찾은 글이 먼저 보이고, 본문에서 찾은 글이 뒤따른다.
+  // 본문은 낱말마다 DB에서 찾아 두고 쓴다. 제목·카테고리·태그로 찾은 글이 먼저 보이고, 본문에서 찾은 글이 뒤따른다.
   let findTimer;
   async function findInBodies() {
     const into = bodies, words = searchWords(search.value).filter(word => !into.has(word));
@@ -438,7 +436,7 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
     rows.setAttribute('aria-busy','true');
     if (!loaded) loadNotice.busy('불러오는 중…');
     try {
-      const keptRead = kept.refresh(), groupRead = groups.refresh(), changedRead = changedPosts(client);
+      const keptRead = kept.refresh(), groupRead = groups.refresh(), categoryRead = categories.read(), changedRead = changedPosts(client);
       const found = [];
       let after = null;
       while (true) {
@@ -460,6 +458,9 @@ export function mountDraftManager(client, owner, openDraft, head, readDraft, sho
       void findInBodies();
       loadNotice.clear();
       groups.render();
+      render();
+      if (!await categoryRead && !disposed && token === request) loadNotice.bad('카테고리를 불러오지 못했어요. 새로고침을 눌러 주세요.');
+      if (disposed || token !== request) return false;
       render();
       const marked = await changedRead;
       if (disposed || token !== request) return false;
