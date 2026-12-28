@@ -20,8 +20,8 @@ export function unpackMap(raw) {
     cities:raw.cities.map(([name, longitude, latitude]) => ({name, at:project(longitude / 1e4, latitude / 1e4)}))};
 }
 
-// look: {sea, land, line, name, last, font, route(age)}. last는 기록된 가장 새 위치. 색은 카드 CSS에서 읽어 온다.
-export function drawMap(ctx, {width, height, ratio, map, legs, last, view, look}) {
+// look: {sea, land, line, name, route, rest, last, font}. route는 고른 날(day)의 길, rest는 나머지 날의 길, last는 기록된 가장 새 위치. 색은 카드 CSS에서 읽어 온다.
+export function drawMap(ctx, {width, height, ratio, map, legs, day, last, view, look}) {
   const X = x => width / 2 + (x - view.x) / view.unit, Y = y => height / 2 - (y - view.y) / view.unit;
   const left = view.x - width / 2 * view.unit, right = view.x + width / 2 * view.unit;
   const low = view.y - height / 2 * view.unit, high = view.y + height / 2 * view.unit;
@@ -53,11 +53,11 @@ export function drawMap(ctx, {width, height, ratio, map, legs, last, view, look}
   stroke(map.road, .7);
   stroke(map.province, 1);
 
-  // 새 길이 옛 길 위에 오게 오래된 것부터 긋는다. 기록이 비어 모르는 길은 가는 점선이다.
+  // 고른 날의 길이 다른 날의 길 위에 오게 나중에 긋는다. 기록이 비어 모르는 길은 가는 점선이다.
   const covered = []; // 길이 지나는 자리: 도시 이름이 비켜 간다
-  for (const {from, to, age, unsure} of legs) {
+  for (const {from, to, unsure, day:when} of [...legs.filter(leg => leg.day !== day), ...legs.filter(leg => leg.day === day)]) {
     const ax = X(from[0]), ay = Y(from[1]), bx = X(to[0]), by = Y(to[1]);
-    ctx.strokeStyle = look.route(age); ctx.lineWidth = unsure ? 1 : 2; ctx.setLineDash(unsure ? [1, 4] : []);
+    ctx.strokeStyle = when === day ? look.route : look.rest; ctx.lineWidth = unsure ? 1 : 2; ctx.setLineDash(unsure ? [1, 4] : []);
     ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 5) || 1;
     for (let i = 0; i <= steps; i += 1) covered.push([ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps]);
