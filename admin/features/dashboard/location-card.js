@@ -1,4 +1,4 @@
-// 대시보드 카드 '한 달 흔적': 휴대폰이 보낸 최근 30일의 위치를 옅은 지도 위에 길로 잇는다. 아래 날짜 띠에서 고른 날의 길만 짙고, 빨간 점은 기록된 가장 새 위치다.
+// 대시보드 카드 '발자취': 휴대폰이 보낸 최근 30일의 위치를 옅은 지도 위에 길로 잇는다. 아래 날짜 띠에서 고른 날의 길만 짙고, 빨간 점은 기록된 가장 새 위치다.
 import {button, el, empty} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {dayOf, dayStart, dayStrip, firstDay, fitView, movedDay, trace} from './location-logic.js';
@@ -111,7 +111,7 @@ function daySlider(strip, onPick) {
 
 export function createLocationCard({client}) {
   const element = el('section', null, 'workspace-section location-card');
-  const title = el('h2', '한 달 흔적');
+  const title = el('h2', '발자취');
   title.id = 'location-title';
   element.setAttribute('aria-labelledby', title.id);
   const body = el('div', null, 'location-body');

@@ -19,7 +19,7 @@ export function dashboardWidgets(ctx) {
   return {
     widgets:[
       {key:'quota', order:10, name:'Claude 사용량', element:quota.element, tile:true},
-      {key:'location', order:40, name:'한 달 흔적', element:location.element, tile:true},
+      {key:'location', order:40, name:'발자취', element:location.element, tile:true},
     ],
     dispose() { quota.dispose(); location.dispose(); },
   };

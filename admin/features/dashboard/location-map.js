@@ -1,4 +1,4 @@
-// 한 달 흔적 지도: 바다, 행정구역 경계, 큰길과 도시 이름만 담은 location-map.json을 캔버스에 직접 그린다.
+// 발자취 지도: 바다, 행정구역 경계, 큰길과 도시 이름만 담은 location-map.json을 캔버스에 직접 그린다.
 // 지도 조각을 밖에서 받지 않아서, 어디를 보는지가 다른 서비스로 나가지 않는다.
 import {project} from './location-logic.js';
 
