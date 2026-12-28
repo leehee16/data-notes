@@ -72,6 +72,10 @@
 .blk-sql b { color:var(--accent); font-weight:650; }
 .blk-sql i { color:var(--quiet); font-style:normal; }
 
+/* 데이터: 쿼리를 고치는 동안에는 앞의 결과를 흐리게 둔다 */
+.blk[data-old] { opacity:.45; }
+.blk .blk-data-hint { margin:0; }
+
 /* 구조: 작업공간 'DB 구조' 화면과 같은 모양. 칸의 줄 높이와 여백은 schema/erd-layout.js의 계산과 같아야 선이 맞는다 */
 .blk .blk-entity { margin:0 0 .6rem; color:var(--quiet); font-size:var(--type-small); }
 .blk-entity > b { margin-inline-end:.4rem; color:var(--ink); font:650 var(--type-body) var(--mono); }

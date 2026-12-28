@@ -1,6 +1,6 @@
 // 글에 넣는 요소의 누르는 동작과, 화면 폭에 맞춰 다시 그리는 일. 글을 그린 뒤 mountBlocks(그린 곳, popup)을 부른다.
 // popup은 부르는 쪽이 넘긴다: 작업공간과 공개 글이 design/popup.js를 서로 다른 자리에서 불러오기 때문이다.
-import { columnList, drawErd, drawLine, grid, inline, paintSql, readChart, readQuery, readSchema, readTable, record, renderBlock, useTex } from './blocks.js';
+import { columnList, dataTable, drawErd, esc, drawLine, grid, inline, paintSql, readChart, readQuery, readSchema, readTable, record, renderBlock, useTex } from './blocks.js';
 
 const mounted = new WeakSet();
 
@@ -18,6 +18,10 @@ const loadTex = () => loading ??= import(/* webpackIgnore: true */ TEX + 'katex.
 // 작업공간에서 이미지 주소를 넣는 함수(admin/images.js의 show). 공개 글은 서버가 이미 넣었다.
 let showImages = null;
 export const useImages = show => { showImages = show; };
+// 작업공간에서 데이터 상자의 쿼리를 실행하는 것(query-run.js의 createQueries). 공개 글은 서버가 이미 결과를 그렸다.
+let queries = null, problemOf = null;
+export const useQueries = (runner, problem) => { queries = runner; problemOf = problem; };
+const PAUSE = 700; // 쿼리를 고치다 손을 멈추고 실행할 때까지
 const missing = node => {
   const hint = document.createElement('p');
   hint.className = 'blk-hint blk-image-missing';
@@ -116,6 +120,36 @@ export function mountBlocks(root, popup) {
       pick(Math.min(table.rows.length - 1, Math.max(0, plan.at + step)));
     });
   }
+
+  // 데이터 상자: 실행한 결과로 바꾼다. 아는 결과는 바로 넣어서 다른 글을 쓰는 동안 깜빡이지 않는다.
+  function fillData(block, place) {
+    const {title, text:sql} = block.dataset, kept = queries?.kept(root);
+    const put = result => {
+      if (!block.isConnected) return;
+      kept[place] = dataTable(title, result);
+      block.outerHTML = kept[place];
+      mountBlocks(root, popup);
+    };
+    const say = html => { block.removeAttribute('data-old'); block.innerHTML = (title ? `<figcaption>${inline(title)}</figcaption>` : '') + html; };
+    const fail = error => { if (block.isConnected) say(`<p class="blk-hint blk-data-hint">${esc(problemOf(error))}</p>`); };
+    const start = () => queries.run(sql).then(put, fail);
+    if (!queries?.ready()) return;
+    if (queries.held(sql)) {
+      say(paintSql(sql) + '<div class="blk-foot"><button class="button button-small" type="button">실행</button></div>');
+      block.querySelector('button').addEventListener('click', () => { queries.allow(sql); say('<p class="blk-none">불러오는 중…</p>'); void start(); });
+      return;
+    }
+    const known = queries.known(sql);
+    if (known) { put(known); return; }
+    const wrong = queries.wrong(sql);
+    if (wrong) { fail(wrong); return; }
+    if (kept[place]) { block.innerHTML = kept[place].replace(/^<figure[^>]*>|<\/figure>\s*$/g, ''); block.toggleAttribute('data-old', true); }
+    setTimeout(() => { if (block.isConnected) void start(); }, kept.drawn ? PAUSE : 0);
+  }
+  const fresh = [...root.querySelectorAll('.blk[data-blk="data"]')].filter(block => !mounted.has(block));
+  fresh.forEach(block => mounted.add(block));
+  fresh.forEach(fillData);
+  if (queries?.ready()) queries.kept(root).drawn = true;
 
   const waiting = [...root.querySelectorAll('.blk[data-wait]')];
   if (waiting.length) loadTex().then(() => {
