@@ -32,10 +32,13 @@ test('메뉴 권한: 주인은 모두 관리하고, 에이전트는 적힌 메�
   assert.equal(accessTo(fresh, 'accounts'), null);
 });
 
-test('권한을 줄 수 있는 메뉴는 작업공간의 화면과 같다', async () => {
+// 주인만 보는 화면. account_access.area에 없고, 표의 읽기 정책도 주인 것만 있다.
+const ownerOnly = ['visitors'];
+
+test('에이전트에게 줄 수 있는 메뉴는 주인만 보는 화면을 뺀 작업공간의 화면과 같다', async () => {
   const sql = await read('_supabase/migrations/20261228104625_accounts.sql');
   const areas = [...sql.match(/check \(area in \(([^)]*)\)/)[1].matchAll(/'(\w+)'/g)].map(m => m[1]);
   const keys = (await featureFolders()).map(feature => feature.key);
   assert.deepEqual(areas.filter(area => !keys.includes(area)), []);
-  assert.deepEqual(keys.filter(key => !areas.includes(key)), []);
+  assert.deepEqual(keys.filter(key => !areas.includes(key)), ownerOnly);
 });

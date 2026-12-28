@@ -3,6 +3,7 @@
 import { button, el } from '../../design/ui.js';
 import { ask, popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
+import { cardDay, postTime } from '../../design/card-day.js';
 import { writerName } from '../../design/badges.js';
 import { handBox, handCard } from '../../design/hand-card.js';
 import { createMarkdown } from './markdown.js';
@@ -15,7 +16,6 @@ import { settled } from '../../back.js';
 import { anchorAt, askBlock, findQuote, brief, stackCards, stamp } from './comment-logic.js';
 
 const fields = 'id,quote,before_text,after_text,content,created_at,writers(name,badge)';
-const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
 const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
 function textarea(label, className) {
@@ -73,7 +73,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
   picker.hidden = true;
   element.append(top, card, picker);
 
-  let post = null, status = null; // 지금 읽는 글과, 그 글의 공개 상태가 놓인 자리
+  let post = null, status = null, when = null; // 지금 읽는 글과, 그 글의 공개 상태와 날짜가 놓인 자리
   let request = 0, disposed = false, places = [], text = null, side = null, compose = null, picked = null, sheet = null;
   let env = {};
   const narrow = () => !side || getComputedStyle(side).display === 'none';
@@ -341,13 +341,14 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     markdown.parse(draft.body, env); // 글 아래쪽에 적은 링크 주소도 문단마다 쓸 수 있게
     const title = el('h2', draft.title, 'reader-title');
     title.tabIndex = -1;
-    const written = draft.updated_at || draft.created_at;
     const meta = el('p', null, 'reader-meta');
     status = el('span');
+    when = el('span');
     drawStatus();
     meta.append(status, ' · ');
     if (draft.writers) meta.append(writerName(draft.writers.name, draft.writers.badge), ' · ');
-    meta.append([day.format(new Date(written)), draft.categories?.name].filter(Boolean).join(' · '));
+    meta.append(when);
+    if (draft.categories?.name) meta.append(' · ' + draft.categories.name);
     text = el('div', null, 'reader-text');
     side = el('aside', null, 'reader-side');
     side.setAttribute('aria-label', '코멘트');
@@ -374,13 +375,18 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     drawSide();
     return title;
   }
-  const drawStatus = () => status.replaceChildren(...publicStatus(post, rights.manage && (() => onPublic(post))));
+  // 공개한 글은 발행한 날짜와 시간, 공개 전이면 마지막으로 고친 날
+  function drawStatus() {
+    status.replaceChildren(...publicStatus(post, rights.manage && (() => onPublic(post))));
+    const at = post.publications?.published_at;
+    when.textContent = at ? cardDay(at) + ' ' + postTime(at) : cardDay(post.written);
+  }
   // 못 열면 false
   async function open(draftId, commentId) {
     const token = ++request;
     notice.busy('불러오는 중…');
     const [draft, rows, changed] = await Promise.all([
-      client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
       changedPosts(client, draftId),
     ]);
@@ -396,7 +402,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     compose = null;
     queries.open(rows.data);
     edit.hidden = !rights.edits(draft.data.writer);
-    post = {id:draftId, title:draft.data.title, publications:draft.data.publications, changed:changed.has(draftId)};
+    post = {id:draftId, title:draft.data.title, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
       comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
     element.hidden = false;
@@ -410,7 +416,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
     request++;
     compose = null;
     places = [];
-    text = side = post = status = null;
+    text = side = post = status = when = null;
     observer?.disconnect();
     hidePicker();
     card.replaceChildren();

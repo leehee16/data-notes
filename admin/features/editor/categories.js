@@ -1,6 +1,8 @@
-// 글 카테고리. 표 blog.categories(한 줄 = 카테고리 하나)를 읽고, 고르는 칸과 관리 창을 만든다. 창은 프로덕트 카테고리와 같이 쓴다.
+// 글 카테고리. 표 blog.categories(한 줄 = 카테고리 하나)를 읽고, 고르는 칸과 관리 창을 만든다. 창은 프로덕트 카테고리, 글 태그와 같이 쓴다.
 import { nameList } from '../../design/name-list.js';
 import { pick } from '../../design/ui.js';
+import { parseTags } from './draft-taxonomy.js';
+import { postTags, replaceTag, sameTag } from './tags.js';
 import { countedProducts, productCategories } from '../purchases/product-categories.js';
 
 const makeNew = 'new'; // 고르는 칸의 마지막 줄
@@ -26,7 +28,7 @@ export function postCategories(client, {onRead, onChange, onMoved} = {}) {
     return result;
   })});
   const names = {
-    value:'post', label:'글', word:'카테고리', unit:'편', maxLength:40, items:() => list,
+    value:'post', label:'글 카테고리', word:'카테고리', unit:'편', maxLength:40, items:() => list,
     async read() { if (!await read()) throw new Error('not read'); },
     async reload() { if (await read()) onChange?.(); },
     add:name => table().insert({name}),
@@ -40,8 +42,9 @@ export function postCategories(client, {onRead, onChange, onMoved} = {}) {
   return {names, read, get list() { return list; }, get loaded() { return loaded; }, get failed() { return failed; }};
 }
 
+// onTagMoved(옛 이름, 새 이름 또는 null): 태그 이름이 바뀌거나 없어진 뒤
 // canManage: 새 카테고리를 만들 수 있는 계정인지
-export function mountCategories(client, {notice, canManage, onChange, onMoved}) {
+export function mountCategories(client, {notice, canManage, onChange, onMoved, onTagMoved}) {
   const picks = new Set();
   const posts = postCategories(client, {onChange, onRead() { for (const draw of picks) draw(); }, onMoved(id, into) {
     for (const draw of picks) draw(id, into);
@@ -49,7 +52,12 @@ export function mountCategories(client, {notice, canManage, onChange, onMoved}) 
   }});
   const stop = new AbortController();
   const products = productCategories(client, {count:countedProducts(client, stop.signal)});
-  const box = nameList({title:'카테고리', notice, lists:[posts.names, products.names]});
+  const tagFields = new Set();
+  const tags = postTags(client, {onChange, onMoved(from, to) {
+    for (const move of tagFields) move(from, to);
+    onTagMoved?.(from, to);
+  }});
+  const box = nameList({title:'카테고리·태그', notice, lists:[posts.names, products.names, tags.names]});
 
   // 카테고리 하나를 고르는 칸. control에 이미 있는 select를 주면 그것을 쓴다. onPick(): 고르거나 새로 만들었을 때
   function categoryPick({control = pick([]), onPick} = {}) {
@@ -78,5 +86,13 @@ export function mountCategories(client, {notice, canManage, onChange, onMoved}) 
     draw();
     return {control, get value() { return value || null; }, set value(next) { value = next ?? ''; draw(); }};
   }
-  return {element:box.element, read:posts.read, categoryPick, open:() => box.open('post'), close:box.close, dispose() { stop.abort(); box.close(); }, get list() { return posts.list; }};
+  // 태그를 쉼표로 적는 칸. 이름이 바뀌면 적혀 있던 것도 바꾼다. value: 태그 이름 목록
+  function tagField(control) {
+    const get = () => tags.known(parseTags(control.value)), set = list => { control.value = (list ?? []).join(', '); };
+    tagFields.add((from, to) => { if (parseTags(control.value).some(tag => sameTag(tag, from))) set(replaceTag(parseTags(control.value), from, to)); });
+    return {control, get value() { return get(); }, set value(list) { set(list); }};
+  }
+  // 태그를 못 읽어도 글을 쓰고 고르는 데는 지장이 없어 알리지 않는다
+  const read = async () => (await Promise.all([posts.read(), tags.read().catch(() => {})]))[0];
+  return {element:box.element, read, categoryPick, tagField, open:() => box.open('post'), openTags:() => box.open('tag'), close:box.close, dispose() { stop.abort(); box.close(); }, get list() { return posts.list; }};
 }

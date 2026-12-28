@@ -1,4 +1,5 @@
-import { parseTags, validTags, tagLimitMessage } from './draft-taxonomy.js';
+import { validTags, tagLimitMessage } from './draft-taxonomy.js';
+import { replaceTag } from './tags.js';
 import { mountDraftManager } from './draft-manager.js';
 import { mountReader } from './reader.js';
 import { mountPublicPicker } from './public-picker.js';
@@ -37,11 +38,14 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
   useQueries(queries, queryProblem);
   let current, manager, back, reader, picker, steps;
   let dirty = false;
-  // 합치거나 지운 카테고리의 글은 DB에서 이미 옮겨졌다. 쓰고 있는 글도 그것을 저장된 값으로 본다.
+  // 창에서 옮긴 카테고리와 태그의 글은 DB에서 이미 옮겨졌다. 쓰고 있는 글도 그것을 저장된 값으로 본다.
   const categories = mountCategories(client, {notice, canManage:rights.manage, onChange:() => void manager?.refresh(), onMoved(id, into) {
     if (current?.category_id === id) current.category_id = into;
+  }, onTagMoved(from, to) {
+    if (current?.topics) current.topics = replaceTag(current.topics, from, to);
   }});
   const categoryPick = categories.categoryPick({control:editor.elements.category, onPick:() => editor.oninput()});
+  const tagField = categories.tagField(editor.elements.tags);
   panel.append(categories.element);
   const markdown = createMarkdown();
   function preview(body) {
@@ -88,7 +92,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     bar.hidden = false;
     for (const field of ['title', 'body']) editor.elements[field].value = row[field];
     categoryPick.value = row.category_id;
-    editor.elements.tags.value = (row.topics ?? []).join(', ');
+    tagField.value = row.topics;
     queries.write();
     preview(row.body);
     setDirty(false);
@@ -107,8 +111,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
   }
   // 지금 칸에 적힌 것. 저장할 모양 그대로
   function written() {
-    const {title, body, tags} = editor.elements;
-    return {title:title.value.trim(), category_id:categoryPick.value, body:body.value, topics:parseTags(tags.value)};
+    const {title, body} = editor.elements;
+    return {title:title.value.trim(), category_id:categoryPick.value, body:body.value, topics:tagField.value};
   }
   // 아직 저장할 수 없으면 그 까닭
   function blocked() {

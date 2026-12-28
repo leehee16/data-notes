@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {barLabel, bySource, pageName, screenRows, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+
+test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
+  assert.equal(sourceName(''), '바로 열기');
+  assert.equal(sourceName('notgoogle.com'), 'notgoogle.com');
+  assert.deepEqual(bySource([{host:'', visits:1}, {host:'google.com', visits:2}, {host:'google.co.kr', visits:1}, {host:'m.search.naver.com', visits:2}]),
+    [{name:'구글', count:3}, {name:'네이버', count:2}, {name:'바로 열기', count:1}]);
+});
+
+test('날짜와 시각은 한국 시각', () => {
+  const now = Date.parse('2026-12-28T01:00:00Z');
+  assert.equal(whenText('2026-12-27T15:05:00Z', now), '오늘 00:05');
+  assert.equal(whenText('2026-12-27T14:59:00Z', now), '어제 23:59');
+  assert.equal(whenText('2026-12-24T00:31:00Z', now), '12.24 09:31');
+  assert.equal(whenText('2025-12-24T00:31:00Z', now), '2025.12.24 09:31');
+  assert.equal(barLabel({from_day:'2026-12-28', to_day:'2026-12-28'}), '12.28');
+  assert.equal(barLabel({from_day:'2026-12-01', to_day:'2026-12-07'}), '12.1~12.7');
+});
+
+test('한 사람의 기록은 방문마다 묶고 최근 방문이 먼저', () => {
+  const at = (id, visit_id, path, counted = true, referrer_host = null) => ({id, visit_id, path, counted, referrer_host, viewed_at:`2026-12-28T0${id}:00:00Z`});
+  const visits = visitsOf([at(1, 1, '/', true, 'google.com'), at(2, 1, '/notes/a/'), at(3, 1, '/', false), at(5, 5, '/notes/a/')]);
+  assert.deepEqual(visits.map(({source, pages}) => [source, pages.map(page => page.path)]), [['바로 열기', ['/notes/a/']], ['구글', ['/', '/notes/a/']]]);
+  assert.equal(pageName('/notes/a/', new Map([['/notes/a/', '가']])), '가');
+  assert.equal(pageName('/', new Map()), '홈');
+});
+
+test('작업공간 화면은 많이 연 순서이고, 연 적 없는 화면은 0', () => {
+  const features = [{href:'/workspace/', label:'대시보드'}, {href:'/clipboard/', label:'클립보드'}, {href:'/admin/?view=editor', label:'글 관리'}];
+  const rows = [{path:'/clipboard/', views:3, last_viewed_at:'2026-12-28T01:00:00Z'}, {path:'/admin/?view=editor', views:5, last_viewed_at:'2026-12-28T02:00:00Z'}, {path:'/old/', views:1, last_viewed_at:'2026-12-20T02:00:00Z'}];
+  assert.deepEqual(screenRows(rows, features).map(({name, views}) => [name, views]), [['글 관리', 5], ['클립보드', 3], ['/old/', 1], ['대시보드', 0]]);
+});
