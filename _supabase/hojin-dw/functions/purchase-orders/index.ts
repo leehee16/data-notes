@@ -5,6 +5,7 @@
 //   lines:     {line_no, name, option, quantity, amount(그 줄 전체의 값), seller, status, shipment}
 //   payments:  {method, amount, currency, at, status, canceled_amount, canceled_at, store, payee, ref_no, orders(이 결제가 이어진 주문의 수)}
 //   shipments: {id, carrier, invoice_no, shipped_at, delivered_at, status}
+//   status 는 지금 상태이고, 호진 님이 직접 받았다고 누른 것(received)도 들어간다. recorded 는 가게와 택배사의 기록만 본 상태. 주문, lines, shipments 에 모두 있다
 //   origins:   주문 기록이 온 곳. origin_rule 이 원본 표와 번호 모양으로 정한다. rules.order_origin 이 생기면 그 표를 읽는다
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
@@ -70,13 +71,17 @@ with origin_rule(source_table, message_id_like, origin) as (values
   ('order_mail', repeat('_', 64), 'naver_mail'),
   ('pg_payment_mail', repeat('_', 16), 'gmail'),
   ('pg_payment_mail', repeat('_', 64), 'naver_mail')
+), code(said, status) as (values
+  ('주문', 'ordered'), ('배송중', 'shipping'), ('배송완료', 'delivered'), ('구매확정', 'confirmed'), ('부분취소', 'partially_canceled'), ('취소', 'canceled'), ('반품', 'returned'), ('반송', 'returned')
 ), came as (
   select order_id, json_agg(origin order by origin) as origins from (
     select distinct s.order_id, r.origin from silver.order_source s join origin_rule r on r.source_table = s.source_table and s.message_id like r.message_id_like) x group by 1
 ), item as (
   select i.order_id, json_agg(json_build_object('line_no', i.line_no, 'name', i.product_name, 'option', i.option_name, 'quantity', i.quantity, 'amount', i.amount,
-    'seller', i.seller, 'status', g.status, 'shipment', i.shipment_id) order by i.line_no) as lines
-  from silver.order_item i left join gold.order_item_status g using (order_id, line_no) group by 1
+    'seller', i.seller, 'status', g.status, 'received', coalesce(w.received, b.received, false), 'recorded', code.status, 'shipment', i.shipment_id) order by i.line_no) as lines,
+    bool_or(coalesce(w.received, b.received, false)) as received
+  from silver.order_item i left join gold.order_item_status g using (order_id, line_no) left join bronze.apps_input_order_item w using (order_id, line_no)
+  left join silver.shipment s using (shipment_id) left join bronze.apps_input_shipment b using (shipment_id) left join code on code.said = coalesce(s.status, i.status) group by 1
 ), paid as (
   select c.order_id, json_agg(json_build_object('method', coalesce(p.method_name, p.method), 'amount', p.amount, 'currency', p.currency, 'at', p.paid_at, 'status', p.status,
     'canceled_amount', p.canceled_amount, 'canceled_at', p.canceled_at, 'store', p.store_name, 'payee', p.payee, 'ref_no', p.ref_no,
@@ -84,12 +89,12 @@ with origin_rule(source_table, message_id_like, origin) as (values
   from silver.order_payment c join silver.payment p using (payment_id) group by 1
 ), sent as (
   select order_id, json_agg(json_build_object('id', shipment_id, 'carrier', s.carrier, 'invoice_no', s.invoice_no, 'shipped_at', s.shipped_at,
-    'delivered_at', coalesce(g.delivered_at, s.delivered_at), 'status', g.status) order by s.shipped_at, shipment_id) as shipments
+    'delivered_at', s.delivered_at, 'status', g.status, 'received', coalesce(b.received, false), 'recorded', code.status) order by s.shipped_at, shipment_id) as shipments
   from (select distinct order_id, shipment_id from silver.order_item where shipment_id is not null) i
-  join silver.shipment s using (shipment_id) left join gold.shipment_status g using (shipment_id) group by 1
+  join silver.shipment s using (shipment_id) left join gold.shipment_status g using (shipment_id) left join bronze.apps_input_shipment b using (shipment_id) left join code on code.said = s.status group by 1
 )
-select coalesce(json_agg(json_build_object('order_id', o.order_id, 'platform', o.platform, 'order_no', o.order_no, 'at', o.ordered_at, 'status', g.status,
+select coalesce(json_agg(json_build_object('order_id', o.order_id, 'platform', o.platform, 'order_no', o.order_no, 'at', o.ordered_at, 'status', g.status, 'received', coalesce(item.received, false), 'recorded', code.status,
   'total', o.total_amount, 'discount', o.discount_amount, 'shipping_fee', o.shipping_fee, 'currency', o.currency,
   'lines', coalesce(item.lines, '[]'), 'payments', coalesce(paid.payments, '[]'), 'shipments', coalesce(sent.shipments, '[]'), 'origins', coalesce(came.origins, '[]'))
   order by o.ordered_at desc, o.order_id), '[]') as orders
-from silver.orders o left join gold.order_status g using (order_id) left join item using (order_id) left join paid using (order_id) left join sent using (order_id) left join came using (order_id)`;
+from silver.orders o left join gold.order_status g using (order_id) left join code on code.said = o.status left join item using (order_id) left join paid using (order_id) left join sent using (order_id) left join came using (order_id)`;

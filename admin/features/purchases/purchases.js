@@ -13,7 +13,7 @@ import {ORDERS, createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
 import {productTags} from './product-tags.js';
 import {thingAliases} from './thing-aliases.js';
-import {DURABLE, KINDS, SAME, byDay, byOrder, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, methodText, moneyText, orderLines, orderMoney, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, pieces, place, platformText, sameTag, sections, sellerText, setCategory, setKind, setReceived, statusText, tagNumber, tagNumbers, tagOrder, thingsOf, wholeOrders} from './purchases-model.js';
+import {DURABLE, KINDS, SAME, byDay, byOrder, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, methodText, moneyText, orderLines, orderMoney, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, pieces, place, platformText, sameTag, sections, sellerText, setCategory, setKind, setReceived, stateText, tagNumber, tagNumbers, tagOrder, thingsOf, wholeOrders} from './purchases-model.js';
 
 const PAGE = 20;  // 분류 완료 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
@@ -382,19 +382,18 @@ export function mountPurchases({client, label}) {
     node.append(words, ...link ? [link] : []);
     return node;
   }
-  // 주문 하나를 통째로: 산 날, 산 곳, 상태, 주문번호 → 상품마다 답할 것 → 금액 → 결제 → 배송 → 기록이 온 곳. here: 지금 보고 있는 프로덕트
+  // 주문 하나를 기록 그대로: 산 날, 산 곳, 상태, 주문번호, 기록이 온 곳 → 상품마다 답할 것 → 금액 → 결제 → 배송. here: 지금 보고 있는 프로덕트
   function wholeOrder(lines, here = null) {
     const node = el('section', null, 'buy-whole'), head = el('div', null, 'buy-whole-head'), words = el('div'), [line] = lines, {order} = line, sold = orderLines(data, lines);
     words.append(el('h3', whenWhere(line)));
-    if (order) words.append(el('small', known([statusText(order.status), '주문번호 ' + order.order_no])));
+    if (order) words.append(el('small', known([stateText(order), clock.format(new Date(order.at)) + ' 주문'])), el('small', '주문번호 ' + order.order_no), el('small', '출처 ' + (originText(order) || '정보 없음')));
     head.append(words, ...orderSwitch(lines));
     node.append(head, heads('상품', '인식'), ...sold.map(one => soldEntry(one, order, here)));
     if (!order) return node;
     node.append(
       facts('금액', orderMoney(order).map(([name, value]) => fact(name, el('b', value)))),
       facts('결제', order.payments.length ? order.payments.map(payment => entry(methodText(payment), paidText(payment), el('b', moneyText(payment.amount, payment.currency)))) : [el('p', '결제 정보 없음', 'buy-ordered')]),
-      ...order.shipments.length ? [facts('배송', order.shipments.map(box => entry(known([box.carrier ?? '택배']) + (box.invoice_no ? ' ' + box.invoice_no : ''), sentText(box, sold, order.shipments.length > 1), el('b', statusText(box.status)))))] : [],
-      facts('출처', [el('p', originText(order) || '출처 정보 없음', 'buy-ordered')]));
+      ...order.shipments.length ? [facts('배송', order.shipments.map(box => entry(known([box.carrier ?? '택배']) + (box.invoice_no ? ' ' + box.invoice_no : ''), sentText(box, sold, order.shipments.length > 1), el('b', stateText(box)))))] : []);
     return node;
   }
   const facts = (name, nodes) => { const node = el('div', null, 'buy-facts'); node.append(el('h4', name), ...nodes); return node; };
@@ -406,7 +405,7 @@ export function mountPurchases({client, label}) {
   // 상품 한 줄. 다른 프로덕트의 이름을 누르면 그 프로덕트로 간다. 취소·반품한 줄에는 스위치가 없다
   function soldEntry(one, order, here) {
     const {line} = one, name = orderedText(one), node = el('div', null, 'buy-entry'), words = el('div');
-    const small = known([sellerText({platform:line?.platform ?? order?.platform, seller:one.seller}), one.quantity > 1 && one.quantity.toLocaleString('ko-KR') + '개', moneyText(one.amount, order?.currency), one.status && one.status !== order?.status && statusText(one.status)]);
+    const small = known([one.seller, one.quantity > 1 && one.quantity.toLocaleString('ko-KR') + '개', moneyText(one.amount, order?.currency), one.status && stateText(one) !== stateText(order) && stateText(one)]);
     const linked = line?.recognized && line.product && line.product !== here;
     words.append(linked ? press(name, 'buy-link buy-sold', 'go ' + line.id, () => { open({view:'product', line:line.id}); sheet.body.scrollTop = 0; }) : el('span', name), ...small ? [el('small', small)] : []);
     node.append(words);

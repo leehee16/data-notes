@@ -25,7 +25,9 @@ export const originText = order => (order?.origins ?? []).map(origin => ORIGIN_L
 const STATUS_LABEL = new Map([
   ['ordered', '주문'], ['shipping', '배송중'], ['delivered', '배송완료'], ['confirmed', '구매확정'], ['partially_canceled', '부분취소'], ['canceled', '취소'], ['returned', '반품'],
 ]);
-export const statusText = status => STATUS_LABEL.get(status) ?? status ?? '';
+const statusText = status => STATUS_LABEL.get(status) ?? status ?? '';
+// 직접 받았다고 누른 것은 가게와 택배사의 기록(recorded)과 섞지 않고 따로 적는다
+export const stateText = ({status, recorded, received}) => received && status === 'delivered' && recorded !== status ? `${statusText(recorded)} · 직접 받음` : statusText(status);
 // 판매자. 산 곳과 같은 이름(쿠팡의 '쿠팡(주)')이면 새로 알려 주는 것이 없어 비운다
 const bare = name => name.replace(/\(주\)|㈜|주식회사|\s/g, '').toLowerCase();
 export const sellerText = line => line.seller && bare(line.seller) !== bare(platformText(line)) ? line.seller : '';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, statusText, sameTag, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
+import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, stateText, sameTag, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -113,7 +113,11 @@ test('주문마다 결제수단과 기록이 온 곳, 줄마다 판매자를 아
   assert.equal(originText({origins:['coupang_export', 'naver_mail']}), '쿠팡 주문내역 파일, 네이버 메일');
   assert.deepEqual([paymentText(null), originText(null)], ['', '']);
   assert.deepEqual([{platform:'cgv', seller:'CGV 천안펜타포트'}, {platform:'coupang', seller:'쿠팡(주)'}, {platform:'aliexpress', seller:null}].map(sellerText), ['CGV 천안펜타포트', '', '']);
-  assert.deepEqual(['delivered', 'partially_canceled', null].map(statusText), ['배송완료', '부분취소', '']);
+  assert.deepEqual(['delivered', 'partially_canceled', null].map(status => stateText({status, recorded:status, received:false})), ['배송완료', '부분취소', '']);
+  // 직접 받았다고 누른 것은 기록의 상태와 나란히. 그 뒤에 기록도 도착했으면 기록만
+  assert.equal(stateText({status:'delivered', recorded:'shipping', received:true}), '배송중 · 직접 받음');
+  assert.equal(stateText({status:'delivered', recorded:'delivered', received:true}), '배송완료');
+  assert.equal(stateText({status:'returned', recorded:'delivered', received:true}), '반품');
 });
 
 test('산 날이 같은 주문은 한 날짜 아래에 모은다(한국 시간)', () => {

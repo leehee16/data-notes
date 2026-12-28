@@ -81,7 +81,7 @@
 .buy-title-fact { display:grid; justify-items:start; padding-top:.3rem; }
 .buy-title-fact > span { color:var(--quiet); font-size:var(--type-small); }
 .buy-title-fact > .buy-link { padding:.35rem 0; color:var(--ink); font-size:1.1rem; font-weight:650; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
-/* 주문 하나: 굵은 줄 아래에 상품, 금액, 결제, 배송, 출처를 차례로 */
+/* 주문 하나: 굵은 줄 아래에 상품, 금액, 결제, 배송을 차례로 */
 .buy-panel:has(> .buy-whole) { gap:2.2rem; }
 .buy-whole-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.75rem; min-height:52px; padding-bottom:.5rem; border-bottom:2px solid var(--ink); }
 .buy-whole-head h3 { margin:0; font-size:1.15rem; font-weight:700; letter-spacing:0; }
@@ -94,7 +94,7 @@
 .buy-facts > .buy-fact { min-height:0; padding:.3rem 0; border-top:0; }
 .buy-facts > .buy-entry { min-height:0; }
 .buy-facts > h4 + .buy-entry { border-top:0; }
-.buy-facts b { font-weight:600; white-space:nowrap; }
+.buy-facts b { font-weight:600; text-align:end; word-break:keep-all; }
 .buy-tags { display:flex; flex-wrap:wrap; gap:.4rem; }
 .buy-tags > .ui-option { max-width:100%; overflow-wrap:anywhere; }
 .buy-step { display:grid; grid-template-columns:44px 3.5rem 44px; align-items:center; text-align:center; }
