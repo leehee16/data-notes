@@ -49,6 +49,13 @@ test('날짜 띠는 오늘까지 30일이고, 움직인 날만 고른다', () =>
   assert.equal(firstDay(dayStrip([], 100)), -1);
 });
 
+test('처음 고를 날은 가장 새 기록이 있는 날이고, 기록이 띠 밖이면 움직인 날로 돌아간다', () => {
+  const strip = dayStrip([{day:90, km:100}, {day:99, km:2}], 100);
+  assert.equal(firstDay(strip, 100), 29); // 움직임이 없는 마지막 기록일도 고른다
+  assert.equal(firstDay(strip, 97), 26);
+  assert.equal(firstDay(strip, 50), 19);  // 띠 밖이면 지금처럼 움직인 날 중에서
+});
+
 test('다닌 곳이 모두 칸 안에 들어오고, 한 곳에만 있어도 둘레가 보인다', () => {
   const places = [[126.5, 33.5], [129, 35.1], [128.5, 38.2]].map(([longitude, latitude]) => project(longitude, latitude));
   const view = fitView(places, 300, 300, 30);

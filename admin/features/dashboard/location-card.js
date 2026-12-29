@@ -76,21 +76,28 @@ function traceMap(map, route, signal) {
   const readNear = () => {
     asked ??= readJson('./location-near.json', signal).then(raw => { near = unpackNear(raw); if (zoomed && close === 1) draw(); }, () => { asked = null; });
   };
+  // 그날 움직인 길이 있어야 그날만 크게 볼 수 있다.
+  const hasLegs = when => route.legs.some(leg => leg.day === when);
   const glass = iconButton('고른 날 크게 보기', zoomIn, {onClick:() => shown.zoom(!zoomed)});
   glass.setAttribute('aria-pressed', false);
+  const setZoom = next => {
+    zoomed = next;
+    glass.setAttribute('aria-pressed', zoomed);
+    glass.replaceChildren(icon(zoomed ? zoomOut : zoomIn));
+    if (zoomed) readNear();
+  };
   const shown = {element,
     get zoomed() { return zoomed; },
     show(next) {
       day = next;
-      canvas.setAttribute('aria-label', (day === null ? '' : `${date.format(dayStart(day))}에 다닌 길과 `) + '마지막으로 기록된 위치');
+      if (zoomed && !hasLegs(day)) setZoom(false); // 길이 없는 날을 고르면 한 달 전체로 돌아간다
+      glass.hidden = !hasLegs(day);
+      canvas.setAttribute('aria-label', (day === null ? '' : hasLegs(day) ? `${date.format(dayStart(day))}에 다닌 길과 ` : `${date.format(dayStart(day))}에 `) + '마지막으로 기록된 위치');
       if (zoomed) go(); else settle();
     },
     zoom(next) {
-      if (day === null || next === zoomed) return;
-      zoomed = next;
-      glass.setAttribute('aria-pressed', zoomed);
-      glass.replaceChildren(icon(zoomed ? zoomOut : zoomIn));
-      if (zoomed) readNear();
+      if (day === null || next === zoomed || next && !hasLegs(day)) return;
+      setZoom(next);
       go();
     },
     dispose() { cancelAnimationFrame(frame); resized.disconnect(); themed.disconnect(); }};
@@ -105,7 +112,7 @@ function traceMap(map, route, signal) {
 
 // 날짜 띠: 하루가 막대 하나고, 많이 움직인 날일수록 길다. 누르면 가장 가까운 움직인 날이 크게 보이고, 그날을 다시 누르면 한 달로 돌아간다.
 // 끄는 동안은 한 달 전체에서 날만 바뀌고, 떼면 그날로 다가간다.
-function daySlider(strip, map) {
+function daySlider(strip, map, latest = null) {
   const bars = strip.map(({km, far}) => {
     const bar = el('i');
     if (km) { bar.className = 'moved'; bar.style.setProperty('--far', far.toFixed(3)); }
@@ -125,7 +132,7 @@ function daySlider(strip, map) {
     slider.setAttribute('aria-valuetext', label.textContent);
     map.show(strip[picked].day);
   };
-  const first = firstDay(strip);
+  const first = firstDay(strip, latest);
   if (first < 0) { map.show(null); return slider; }
   slider.tabIndex = 0;
   for (const [name, value] of [['role', 'slider'], ['aria-label', '날짜'], ['aria-valuemin', 0], ['aria-valuemax', strip.length - 1]]) slider.setAttribute(name, value);
@@ -185,7 +192,7 @@ export function createLocationCard({client}) {
       if (route) {
         shown = traceMap(map, route, request.signal);
         const view = el('div', null, 'location-view');
-        view.append(shown.element, daySlider(dayStrip(route.legs, dayOf(Date.now())), shown));
+        view.append(shown.element, daySlider(dayStrip(route.legs, dayOf(Date.now())), shown, dayOf(route.to)));
         body.replaceChildren(view);
       }
       else body.replaceChildren(empty('아직 위치 기록이 없어요.'));
