@@ -131,3 +131,14 @@
 }
 .buy-category-links { display:flex; gap:1.1rem; }
 .buy-category-head { margin:.6rem 0 0; color:var(--quiet); font-size:var(--type-small); font-weight:400; letter-spacing:0; }
+/* 카테고리 나무: 펼침 표시, 이름, 프로덕트 수. 깊이만큼 안으로 */
+.buy-tree-head { display:flex; align-items:center; gap:.75rem; padding:.35rem 1.1rem; border-bottom:1px solid var(--line); }
+.buy-tree-head > .ui-search { flex:1; min-width:0; }
+.buy-node { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; column-gap:.35rem; min-height:44px; padding-left:calc(var(--depth, 0) * 1rem); border-bottom:1px solid var(--line); }
+.buy-node[data-found] { grid-template-columns:minmax(0,1fr) auto; }
+.buy-node > small { color:var(--quiet); font-size:var(--type-small); }
+.buy-fold { width:28px; min-height:44px; padding:0; border:0; background:transparent; color:var(--quiet); font:inherit; cursor:pointer; }
+.buy-node-name { min-width:0; min-height:44px; padding:0; border:0; background:transparent; color:var(--ink); font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
+.buy-check { display:flex; align-items:center; gap:.6rem; min-height:44px; border-top:1px solid var(--line); overflow-wrap:anywhere; cursor:pointer; }
+.buy-check > input { flex:none; width:20px; height:20px; }
+.buy-rest-name:not([hidden]) { display:grid; gap:.5rem; }

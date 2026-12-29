@@ -1,6 +1,6 @@
 // 구매: 산 상품 한 줄에서 인식, 구분, 소유를 답하고, 직접 본 것에 내 배지를 붙인다. 탭은 검토 대기, 내 구매(배지), 제외.
 // 답은 누르는 대로 창구가 기록 DB의 schema input에 적고, 화면은 다시 계산한 결과를 받는다.
-import {button, card, chips, el, empty, field, page, pageHead, searchBox} from '../../design/ui.js';
+import {announcePopup, button, card, chips, el, empty, field, page, pageHead, searchBox} from '../../design/ui.js';
 import {matchesWords, searchWords} from '../../search.js';
 import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
@@ -11,6 +11,7 @@ import {popup} from '../../design/popup.js';
 import {postCategories} from '../editor/categories.js';
 import {postTags} from '../editor/tags.js';
 import {categoryLine} from './category-line.js';
+import {categoryManage} from './category-manage.js';
 import {isCustom} from './category-tree.js';
 import {productCategories} from './product-categories.js';
 import {attributeStore} from '../things/attributes.js';
@@ -60,6 +61,29 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   element.append(manager.element);
   const categoryText = categories.text;
 
+  // ── 카테고리 나무: 목록 자리에 보이고, 뒤로 가면 목록으로 돌아온다 ──
+  const treeHead = el('div', null, 'buy-tree-head'), treeBody = el('div', null, 'buy-body');
+  let manage = null, treeShown = false;
+  const treeView = {get isOpen() { return treeShown && element.isConnected; }, requestClose() { showTree(false); }};
+  function showTree(on) {
+    if (treeShown === on) return;
+    treeShown = on;
+    if (on) {
+      manage ??= categoryManage({client, categories, call, data:() => data, view:() => shown, open, press, leaveToSave, picker:categoryPicker, slow, send, latest:() => latest, remember, redraw, notice, stop:stop.signal});
+      treeHead.replaceChildren(press('‹ 목록', 'buy-link', 'tree-back', () => showTree(false)), manage.search, head.actions);
+      treeBody.replaceChildren(manage.list);
+      box.replaceChildren(treeHead, treeBody);
+      redraw();
+      void manage.load();
+    } else {
+      manage.leave();
+      top.append(head.actions);
+      box.replaceChildren(tabSlot, top, body);
+      redraw();
+    }
+    announcePopup(treeView);
+  }
+
   // ── 읽기 ──
   async function load() {
     head.setBusy(true);
@@ -70,6 +94,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
       kept = null;
       take(state, true);
       notice.clear('busy');
+      if (treeShown) void manage.load();
       if (read?.error && !stop.signal.aborted) notice.bad(reason(read.error, '주문 정보를 불러오지 못했어요. 새로고침을 눌러 주세요.'));
     } catch (error) {
       if (!stop.signal.aborted) notice.bad(reason(error, '구매를 불러오지 못했어요. 새로고침을 눌러 주세요.'));
@@ -94,7 +119,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     data = connect({...state, orders}, aliases.list);
     details = connectDetails(data, written);
     kept = place(data, kept);
-    if (!top.isConnected) box.replaceChildren(tabSlot, top, body);
+    if (!top.isConnected && !treeShown) box.replaceChildren(tabSlot, top, body);
     redraw();
   }
 
@@ -153,7 +178,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
         let state;
         for (const change of changes) ({state} = await call('undo', {change}));
         return state;
-      }).catch(() => {});
+      }).then(() => { if (treeShown) void manage.load(); }, () => {});
     });
   }
 
@@ -392,6 +417,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
 
   // ── 카드 ──
   function draw() {
+    if (treeShown) { manage.draw(); return; }
     const {shown:groups, counts} = sections(data, kept, tab), split = pages(groups, PAGE);
     at = Math.min(at, Math.max(split.length - 1, 0));
     const bar = markedTabs(TABS.map(([value, text]) => [value, `${text} ${counts[value].toLocaleString('ko-KR')}`]), tab, '구매 보기', 'list', value => {
@@ -401,7 +427,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
       redraw();
     });
     tabSlot.replaceChildren(bar);
-    outSlot.replaceChildren(press('기록', 'buy-link', 'log', () => void openLog()));
+    outSlot.replaceChildren(press('기록', 'buy-link', 'log', () => void openLog()), press('카테고리', 'buy-link', 'tree', () => showTree(true)));
     rows.replaceChildren(...list(split[at] ?? []));
     if (!groups.length) rows.append(empty('구매가 없어요.'));
     pager.update(at, at < split.length - 1, split.length);
@@ -669,6 +695,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   const VIEWS = {
     // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분, 속성 / 주문: 인식, 받음, 물건 수, 나누기, 메모 / 물건: 별칭, 소유 / 카테고리 / 태그 / 배지
     // 이어진 것이 없으면 그 탭도 없다. 여기서 제외한 주문은 창을 닫을 때까지 제자리에 남아 다시 켤 수 있다
+    node() { return manage.panel(); },
+    move() { return manage.movePanel(); },
     product(line) {
       shown.orders ??= ordersOf(line.product).map(x => x.id);
       const seen = shown.orders.map(id => data.lineById.get(id)).filter(Boolean), from = seen.includes(line) && line.recognized ? line : seen.find(x => x.recognized) ?? line;
