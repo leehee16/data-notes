@@ -4,7 +4,7 @@ import {card, chips, el, empty, page, pageHead} from '../../design/ui.js';
 import {createListPager, listPageSize, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {barLabel, bySource, clock, pageName, screenRows, sourceName, visitsOf, whenText} from './visitors-logic.js';
+import {barLabel, bySource, clock, countryName, deviceName, pageName, screenRows, sourceName, visitsOf, whenText} from './visitors-logic.js';
 
 const count = value => value.toLocaleString('ko-KR');
 
@@ -150,7 +150,7 @@ export function mountVisitors({client, label, features}) {
       row.type = 'button';
       main.append(name);
       if (person.visits > 1) main.append(' ', el('span', `${person.visits}번째`, 'ui-tag'));
-      main.append(el('small', `${sourceName(person.referrer_host)} · 글 ${person.posts}편`));
+      main.append(el('small', [countryName(person.country), deviceName(person.user_agent), sourceName(person.referrer_host), `글 ${person.posts}편`].filter(Boolean).join(' · ')));
       row.append(main, el('small', whenText(person.last_visit_at)));
       row.addEventListener('click', () => void openPerson(person));
       return row;

@@ -4,6 +4,15 @@ const names = [[/(^|\.)google\.[a-z.]+$/, '구글'], [/(^|\.)naver\.com$/, '네�
 
 export const sourceName = host => !host ? '바로 열기' : names.find(([pattern]) => pattern.test(host))?.[1] ?? host;
 
+// 나라 두 글자 → 한국어 이름
+const regions = new Intl.DisplayNames('ko', {type:'region', fallback:'none'});
+export function countryName(code) {
+  try { return regions.of(code) ?? ''; } catch { return ''; }
+}
+// 브라우저 이름표 → 기기. 아이패드는 이름표에 맥이라고 적어 보내서 맥으로 나온다.
+const devices = [[/iPhone|iPod/, '아이폰'], [/iPad/, '아이패드'], [/Android/, '안드로이드'], [/Windows/, '윈도우'], [/Macintosh/, '맥'], [/CrOS/, '크롬북'], [/Linux/, '리눅스']];
+export const deviceName = agent => devices.find(([pattern]) => pattern.test(agent ?? ''))?.[1] ?? '';
+
 // [{host, visits}] → 이름이 같은 곳을 더해 많은 순서로 [{name, count}]
 export function bySource(rows) {
   const sums = new Map();
