@@ -164,11 +164,11 @@ export function mountVisitors({client, label, features}) {
     box.open();
   }
   const openPost = post => show(pageName(post.path, titles), [visitorNumbers(post), el('h3', '들어온 곳', 'visit-title'), ...sourceRows(post.sources)]);
-  // 이 화면을 연 때, 최근 것부터 50번
+  // 이 화면을 연 때, 최근 것부터 50번. 숫자(workspace_report)처럼 미리보기 주소에서 연 것은 뺀다.
   async function openScreen(screen) {
     notice.busy('불러오는 중…');
     try {
-      const rows = await read(blog.from('page_view_details').select('id,viewed_at').eq('path', screen.path).eq('counted', true).not('user_id', 'is', null)
+      const rows = await read(blog.from('page_view_details').select('id,viewed_at').eq('path', screen.path).eq('host', 'hojinlee.com').eq('counted', true).not('user_id', 'is', null)
         .order('viewed_at', {ascending:false}).limit(50));
       if (disposed) return;
       notice.clear();
