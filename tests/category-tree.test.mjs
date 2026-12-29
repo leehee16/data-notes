@@ -57,3 +57,12 @@ test('같은 갈래 바로 아래의 이름이 겹치는지 본다', () => {
   assert.ok(!tree.taken('my-1', '영화'));
   assert.ok(!tree.taken('my-1', '영화표'));
 });
+
+test('갈래 아래의 마지막 층을 직접 만든 빈 것까지 모은다', () => {
+  const tree = categoryTree();
+  tree.take([{category:'el', parent:null, name_ko:'전자기기', leaf:false}, {category:'el-1', parent:'el', name_ko:'입력 장치', leaf:false}, {category:'el-1-1', parent:'el-1', name_ko:'키보드', leaf:true}, {category:'el-2', parent:'el', name_ko:'모니터', leaf:true}, {category:'fb', parent:null, name_ko:'식품', leaf:true}]);
+  tree.setOwn([{category:'my-1', name:'조립 도구', parent:'el-1'}]);
+  assert.deepEqual(tree.below('el').sort(), ['el-1-1', 'el-2', 'my-1']);
+  assert.deepEqual(tree.below('el-1').sort(), ['el-1-1', 'my-1']);
+  assert.deepEqual(tree.trail('my-1'), ['전자기기', '입력 장치', '조립 도구']);
+});

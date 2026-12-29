@@ -18,7 +18,7 @@ export function categoryTree() {
   // 맨 위 갈래부터 자신까지
   function line(key) {
     const keys = [];
-    for (let at = key; at && !keys.includes(at); at = standard.get(at)?.parent) keys.unshift(at);
+    for (let at = key; at && !keys.includes(at); at = standard.get(at)?.parent ?? own.get(at)?.parent) keys.unshift(at);
     return keys;
   }
   const place = key => { const at = [...named.keys()].indexOf(key); return standard.has(key) || at < 0 ? Infinity : at; };
@@ -43,6 +43,8 @@ export function categoryTree() {
     lineText:key => line(key).map(text).join(STEP),
     fullText:key => line(key).map(text).join(' '),
     topOf:key => line(key)[0] ?? null,
+    // 그 갈래 아래의 마지막 층. 창구가 보낸 것과 직접 만든 것(비어 있어도)
+    below:key => [...new Set([...standard.keys(), ...own.keys()])].filter(one => one !== key && standard.get(one)?.leaf !== false && line(one).includes(key)),
     above:key => line(key).reverse(), // 자신부터 맨 위 갈래까지
     order,
     // 같은 갈래에 든 다른 것. 카테고리가 없으면 맨 위 갈래들

@@ -612,8 +612,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     fill();
     return [input, names];
   }
-  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. shows: 맨 위에 지금 것을 보일지. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지. leaf: 마지막 층만 찾기
-  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true, leaf = false, shows = true}) {
+  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. shows: 맨 위에 지금 것을 보일지. names(key): 줄에 적을 갈래. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지. leaf: 마지막 층만 찾기
+  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true, leaf = false, shows = true, names = key => categories.trail(key)}) {
     const input = searchBox('카테고리'), top = el('div', null, 'buy-category-now'), list = el('div');
     const row = key => {
       const one = press(null, 'buy-category', 'category ' + key, () => {
@@ -622,7 +622,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
         shown.found = null;
         pick(key);
       });
-      const name = categoryLine(categories.trail(key)), many = count(key), on = now() === key;
+      const name = categoryLine(names(key)), many = count(key), on = now() === key;
       name.append(...mark(key));
       one.append(name, ...many ? [el('small', many.toLocaleString('ko-KR'))] : []);
       one.setAttribute('aria-pressed', String(on));
@@ -699,7 +699,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     }
     return nodes;
   }
-  // 치지 않으면 같은 갈래의 것이고, 직접 고른 뒤에는 바탕의 것이 맨 앞에 남아 누르면 돌아간다. 바탕의 것이 없으면 '처음 카테고리로'
+  // 치지 않으면 같은 갈래의 것(층을 누르면 그 아래에서 프로덕트가 담긴 것과 직접 만든 것)이고, 직접 고른 뒤에는 바탕의 것이 맨 앞에 남아 누르면 돌아간다. 바탕의 것이 없으면 '처음 카테고리로'
   function categoryPanel({id}, line) {
     const product = () => data.productById.get(id) ?? {}, links = el('div', null, 'buy-category-links');
     links.append(press('새 카테고리', 'buy-link buy-other', 'new-category', () => {
@@ -709,10 +709,26 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     const {input_category:picked, base_category:first, category} = product();
     if (picked && !(first && categories.isLeaf(first))) links.append(press('처음 카테고리로', 'buy-link buy-other', 'first-category', () => chooseCategory(product(), category)));
     const counts = countByCategory(data);
+    // 누른 층의 아래. 마지막 층을 누르면 그 위 갈래의 아래(같은 층과 그 옆 갈래)
+    const layer = () => {
+      const at = categories.above(product().category).includes(shown.step) ? shown.step : null;
+      return at && (categories.isLeaf(at) ? categories.above(at)[1] : at);
+    };
+    const nearby = () => {
+      const under = layer(), {base_category:first, category:now} = product();
+      if (!under) return [first, ...categories.near(now)];
+      const found = categories.below(under).filter(key => counts.get(key) || isCustom(key));
+      return [...first && categories.above(first).includes(under) ? [first] : [], ...found.sort((a, b) => categories.lineText(a).localeCompare(categories.lineText(b), 'ko'))];
+    };
     return [...category ? categoryNow(product(), counts.get(category)) : [], ...categoryPicker({
       count:key => counts.get(key) ?? 0,
-      now:() => product().category, near:() => [product().base_category, ...categories.near(product().category)].filter(categories.isLeaf), use:categories.isLeaf, leaf:true, shows:false,
+      now:() => product().category, near:() => nearby().filter(categories.isLeaf), use:categories.isLeaf, leaf:true, shows:false,
       mark:key => product().base_by && product().base_category === key ? [el('span', byText(product().base_by), 'buy-by')] : [],
+      // 누른 층 아래의 줄은 그 층 밑의 갈래만 적는다
+      names:key => {
+        const under = shown.typed.trim() ? null : layer();
+        return under && categories.above(key).includes(under) ? categories.trail(key).slice(categories.above(under).length) : categories.trail(key);
+      },
       pick:key => chooseCategory(product(), key),
     }), links];
   }
