@@ -310,16 +310,10 @@ export function mountPurchases({client, label, params}) {
     node.classList.add('buy-own');
     return node;
   }
-  // 둘 이상이면 주문 통째로 인식을 켜고 끈다
+  // 주문 탭에 있다. 둘 이상이면 주문 통째로 인식을 켜고 끈다
   const orderSwitch = lines => lines.length > 1 ? [toggle(lines.some(x => x.recognized), whenWhere(lines[0]) + ' 주문 인식', 'order ' + lines[0].order_id, value => setOrder(lines, value))] : [];
-  // 주문 하나: 산 곳, 총액, 결제수단, 출처(누르면 주문 전체) 아래에 산 프로덕트
-  function order(lines) {
-    const node = el('div', null, 'buy-order'), top = el('div', null, 'buy-row buy-from'), [line] = lines;
-    top.append(press(known([platformText(line), moneyText(line.order?.total, line.order?.currency), paymentText(line.order), originText(line.order)]), 'buy-link buy-main', 'whole ' + line.order_id, () => open({view:'order', line:line.id})), ...orderSwitch(lines));
-    node.append(top, ...lines.map(row));
-    return node;
-  }
-  const list = groups => byDay(groups).flatMap(({orders}) => [el('h3', whenText(orders[0][0]) || '날짜 미상', 'buy-day'), ...orders.map(order)]);
+  // 목록에는 산 날 아래에 상품만 있다. 산 곳, 금액, 결제는 상품을 누르면 뜨는 창의 주문 탭에
+  const list = groups => byDay(groups).flatMap(({orders}) => [el('h3', whenText(orders[0][0]) || '날짜 미상', 'buy-day'), ...orders.flat().map(row)]);
 
   // ── 카드 ──
   function draw() {
