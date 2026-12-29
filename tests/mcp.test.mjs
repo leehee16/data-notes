@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { askBlock } from '../admin/shared/post/comment-logic.js';
 import { guideFile } from '../scripts/mcp-guide.mjs';
 import { addComment, allowed, createPost, groupPost, plain, planPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../_supabase/functions/mcp/posts.ts';
+import { listTasks, logTask } from '../_supabase/functions/mcp/worklog.ts';
 
 // 부른 순서를 적고, 준비한 답을 차례로 돌려주는 DB
 function fakeDb(...answers) {
@@ -106,4 +107,18 @@ test('코멘트는 문구가 든 문단 하나에, 앞뒤 글자와 함께 남�
   assert.ok(made.has('insert', {paragraph_id:'a', quote:'크면', before_text:'표본이 ', after_text:' 믿어도 될까', content:'왜?'}));
   await assert.rejects(addComment(fakeDb({data:'claude'}, {data:[{id:'a', content:'x x'}, {id:'b', content:'x'}]}).db, {post_id:'p1', quote:'x', content:'y'}), /2곳/);
   await assert.rejects(addComment(fakeDb({data:'claude'}).db, {content:'y'}), /reply_to/);
+});
+test('작업일지는 DB 함수 하나로 적고, 권한이 없으면 까닭을 알려 준다', async () => {
+  const task = {key:'deadline', title:'마감 확인', result:'3월 14일', done_on:'2026-12-29', requests:[], facts:[]};
+  const done = fakeDb({data:{id:'t1', created:true}});
+  assert.equal((await logTask(done.db, task)).created, true);
+  assert.ok(done.has('schema', 'work') && done.has('rpc', 'log_task', {p_task:task}));
+  await assert.rejects(logTask(fakeDb({error:{code:'42501'}}).db, task), /작업일지 권한/);
+  await assert.rejects(logTask(fakeDb({error:{code:'22023', message:'corrects 9: 같은 호출의 앞 줄에 그 ref가 없어요'}}).db, task), /corrects 9/);
+});
+test('작업일지 찾기는 낱말을 나눠 보내고 때는 한국 시간으로 알려 준다', async () => {
+  const found = fakeDb({data:{total:1, last_recorded_at:'2026-12-28T15:30:00+00:00', tasks:[{title:'마감', recorded_at:'2026-12-28T15:30:00+00:00'}]}});
+  const list = await listTasks(found.db, {query:' 마감  공지 ', writer:'claude', limit:20});
+  assert.ok(found.has('rpc', 'list_tasks', {p_writer:'claude', p_from:null, p_to:null, p_words:['마감', '공지'], p_limit:20}));
+  assert.deepEqual([list.last_recorded_at, list.tasks[0].recorded_at], ['2026-12-29T00:30:00+09:00', '2026-12-29T00:30:00+09:00']);
 });

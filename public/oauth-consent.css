@@ -11,6 +11,7 @@
 .consent dl { margin:var(--space-lg) 0; border-block:1px solid var(--line); }
 .consent dl div { display:flex; justify-content:space-between; gap:var(--space-md); padding-block:.8rem; }
 .consent dl div + div { border-top:1px solid var(--line); }
+.consent dl div[hidden] { display:none; }
 .consent dt { flex:none; color:var(--quiet); }
 .consent dd { margin:0; text-align:end; overflow-wrap:anywhere; }
 .consent .status { min-height:1.65em; text-align:center; }

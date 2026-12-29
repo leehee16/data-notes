@@ -43,8 +43,9 @@ login.onsubmit = async event => {
   try {
     const {data:{user}, error} = await client.auth.signInWithPassword({email:login.email.value.trim(), password:login.password.value});
     if (error) return say('로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.', 'error');
-    const access = levels[accessTo(user, 'editor')];
-    if (!access) return say('이 계정은 글을 쓸 수 없어요.', 'error');
+    // MCP의 도구는 글과 작업일지를 쓴다. 둘 중 하나라도 권한이 있으면 연결한다
+    const access = levels[accessTo(user, 'editor')], worklog = levels[accessTo(user, 'worklog')];
+    if (!access && !worklog) return say('이 계정은 글과 작업일지를 쓸 수 없어요.', 'error');
     const [asked, account] = await Promise.all([client.auth.oauth.getAuthorizationDetails(request),
       client.from('account').select('name,badge').eq('login_id', user.id).single()]);
     if (asked.error || account.error) throw asked.error ?? account.error;
@@ -53,7 +54,10 @@ login.onsubmit = async event => {
     const {client:app, redirect_uri} = asked.data;
     element('account').replaceChildren(writerName(account.data.name, account.data.badge));
     element('app').textContent = [app.name, place(redirect_uri) && `(${place(redirect_uri)})`].filter(Boolean).join(' ');
-    element('access').textContent = access;
+    element('access').textContent = access ?? '';
+    element('worklog').textContent = worklog ?? '';
+    element('access-row').hidden = !access;
+    element('worklog-row').hidden = !worklog;
     say('');
     show(grant);
     login.reset();

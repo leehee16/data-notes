@@ -67,3 +67,11 @@ test('이어질 수 없으면 까닭을 알린다', async () => {
   assert.equal(direct.element('login').hidden, true);
   assert.match(direct.element('note').textContent, /앱에서 다시/);
 });
+test('작업일지 권한만 있어도 연결하고, 있는 권한만 보인다', async () => {
+  const page = await open({user:{id:'u3', app_metadata:{access:{worklog:{owner:'u0', access:'write'}}}}});
+  await page.signIn();
+  assert.deepEqual([page.element('grant').hidden, page.element('access-row').hidden, page.element('worklog-row').hidden, page.element('worklog').textContent], [false, true, false, '쓰기']);
+  const writer = await open();
+  await writer.signIn();
+  assert.deepEqual([writer.element('access-row').hidden, writer.element('worklog-row').hidden], [false, true]);
+});

@@ -2,16 +2,32 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { addComment, addHomePiece, addImage, allowed, createPost, groupPost, listComments, listPosts, planPost, readPost, Refusal, updatePost, writingGuide } from "./posts.ts";
+import { listTasks, logTask } from "./worklog.ts";
 
 const title = z.string().trim().min(1).max(200);
 const category = z.string().trim().min(1).describe("get_writing_guide가 알려 준 카테고리 이름. 처음 보는 이름이면 새로 생긴다");
 const tags = z.array(z.string().trim().min(1).max(40)).max(10).describe("태그 이름. 같은 뜻이 이미 있으면 그 표기를 그대로 쓴다");
 const post = z.uuid().describe("글 번호. list_posts의 id");
+const day = z.iso.date();
+const line = z.string().trim().min(1).max(2000);
+// 작업일지의 입력은 모르는 칸을 거절한다(strictObject)
+const task = z.strictObject({
+  key: z.string().trim().min(1).max(200).describe("내 기록 안에서 이 일을 가리키는 이름. 날짜가 아니라 일을 가리켜서, 같은 일은 늘 같은 key. 영어 소문자와 하이픈"),
+  title: title.describe("일의 이름"), result: line.describe("결과 한 문장"), done_on: day.describe("끝난 날. 한국 날짜, 2026-12-29"),
+  lesson: line.optional().describe("배울 것"), better_ask: line.optional().describe("다음에는 이렇게 시키면 좋다"),
+  requests: z.array(z.strictObject({said_on: day.describe("말한 날"), quote: line.describe("사용자가 말한 그대로")})).max(50).default([]).describe("요구사항"),
+  facts: z.array(z.strictObject({
+    kind: z.enum(["checked", "answered", "corrected", "decided", "made"]).describe("checked 확인, answered 답변, corrected 정정, decided 결정, made 제작"),
+    subject: line.describe("대상"), value: line.describe("결과"), evidence: line.optional().describe("근거. 없으면 뺀다"),
+    ref: z.int().min(1).optional().describe("이 호출 안에서 이 줄을 가리키는 번호"),
+    corrects: z.int().min(1).optional().describe("이 줄이 바로잡는 앞 줄의 ref"),
+  })).max(100).default([]).describe("팩트. 확인하거나 답하거나 정한 것 하나에 한 줄"),
+});
 
 // deno-lint-ignore no-explicit-any
 export function workspaceServer(db: any) {
-  const server = new McpServer({name: "workspace", title: "작업공간", version: "0.1.0"}, {
-    instructions: "호진의 작업공간에 있는 글을 읽고 쓴다. 쓴 사람은 로그인한 계정으로 저절로 적힌다. " +
+  const server = new McpServer({name: "workspace", title: "작업공간", version: "0.2.0"}, {
+    instructions: "호진의 작업공간에 있는 글과 작업일지(끝난 일)를 읽고 쓴다. 쓴 사람은 로그인한 계정으로 저절로 적힌다. " +
       "저장한 글은 '나만 보기'이고 공개는 호진이 화면에서 한다. 글을 쓰거나 고치기 전에 get_writing_guide를 먼저 읽는다.",
   });
   // deno-lint-ignore no-explicit-any
@@ -103,6 +119,20 @@ export function workspaceServer(db: any) {
     description: "홈에 조각을 넣는다. 방문자에게 바로 보인다. place가 bubble이면 content는 {\"text\": \"60자까지의 글\"}, billboard면 {\"show\": 조각, \"states\"?: {…}, \"every\"?: {…}}이고 " +
       "조각의 is는 box, text, dots, draw, image, block 가운데 하나다(예: {\"is\": \"text\", \"text\": \"안녕\"}). 틀리면 쓸 수 있는 칸을 알려 준다."},
     z.object({place: z.enum(["bubble", "billboard"]), content: z.record(z.string(), z.unknown())}), addHomePiece);
+
+  tool("list_tasks", {title: "작업일지 찾기", annotations: reads,
+    description: "끝난 일을 끝난 날이 늦은 것부터 요구사항, 팩트와 함께 보여 준다. last_recorded_at은 writer(안 적으면 모두)가 마지막으로 기록한 때다."},
+    z.strictObject({
+      writer: z.string().optional().describe("맡은 곳 계정의 key. 예: claude, muse"),
+      from: day.optional().describe("끝난 날이 이 날부터"), to: day.optional().describe("끝난 날이 이 날까지"),
+      query: z.string().optional().describe("띄어 쓴 낱말이 이름, 결과, 요구사항, 팩트, 배울 것에 모두 있는 일만"),
+      limit: z.int().min(1).max(100).default(20),
+    }), listTasks);
+
+  tool("log_task", {title: "작업일지 적기", annotations: {...writes, idempotentHint: true},
+    description: "끝난 일 하나를 요구사항, 팩트까지 한 번에 적는다. 맡은 곳은 로그인한 계정이다. 같은 key로 다시 부르면 title, result, done_on은 새 값으로 바꾸고 " +
+      "없던 요구사항과 팩트만 덧붙인다. 팩트는 지우지 않는다. 틀린 팩트를 바로잡을 때는 list_tasks에 보이는 그 줄을 ref를 달아 그대로 다시 보내고, 새 줄에 corrects로 그 ref를 적는다."},
+    task, logTask);
 
   return server;
 }
