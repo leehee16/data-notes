@@ -47,3 +47,13 @@ test('아래에 다른 카테고리가 있는 층은 고르지 않는다. 창구
   tree.take([{...row('el-1', '리모컨', 'el'), leaf:false}, {...row('my-1', '만능 리모컨', 'el-1'), leaf:true}]);
   assert.deepEqual(['el-1', 'my-1'].map(tree.isLeaf), [false, true]);
 });
+
+test('같은 갈래 바로 아래의 이름이 겹치는지 본다', () => {
+  const tree = categoryTree();
+  tree.take([{category:'se', parent:null, name_ko:'서비스'}, {category:'se-4', parent:'se', name_ko:'실내 활동', leaf:true}, {category:'ae', parent:null, name_ko:'영화 표'}]);
+  tree.setOwn([{category:'my-1', name:'영화', parent:'se'}, {category:'my-2', name:'공연', parent:'se'}]);
+  assert.ok(tree.taken('my-1', '실내활동'));
+  assert.ok(tree.taken('my-1', '공연'));
+  assert.ok(!tree.taken('my-1', '영화'));
+  assert.ok(!tree.taken('my-1', '영화표'));
+});

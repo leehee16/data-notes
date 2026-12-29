@@ -41,5 +41,3 @@ export function treeRows({nodes, roots}, opened) {
   walk(roots, 0);
   return rows;
 }
-// 같은 이름으로 보는 기준은 창구와 같다: 빈칸과 대소문자를 빼고 같으면 같은 이름
-export const sameName = (one, other) => one.replace(/\s/g, '').toLowerCase() === other.replace(/\s/g, '').toLowerCase();

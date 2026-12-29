@@ -11,7 +11,7 @@ export function productCategories(client, {used, onChange} = {}) {
   let counts = null;
   const table = () => client.schema('purchase').from('product_categories');
   async function read() {
-    const [{data, error}, made] = await Promise.all([table().select('key,name').order('position').order('name'), client.schema('purchase').from('custom_category').select('category,name')]);
+    const [{data, error}, made] = await Promise.all([table().select('key,name').order('position').order('name'), client.schema('purchase').from('custom_category').select('category,name,parent')]);
     if (error ?? made.error) throw error ?? made.error;
     tree.setNames(data);
     tree.setOwn(made.data ?? []);

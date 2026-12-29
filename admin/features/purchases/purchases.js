@@ -10,7 +10,7 @@ import {nameList} from '../../design/name-list.js';
 import {popup} from '../../design/popup.js';
 import {postCategories} from '../editor/categories.js';
 import {postTags} from '../editor/tags.js';
-import {categoryLine} from './category-line.js';
+import {categoryCrumbs, categoryLevel, categoryLine} from './category-line.js';
 import {categoryManage} from './category-manage.js';
 import {isCustom} from './category-tree.js';
 import {productCategories} from './product-categories.js';
@@ -69,7 +69,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     if (treeShown === on) return;
     treeShown = on;
     if (on) {
-      manage ??= categoryManage({client, categories, call, data:() => data, view:() => shown, open, press, leaveToSave, picker:categoryPicker, slow, send, latest:() => latest, remember, redraw, notice, stop:stop.signal});
+      manage ??= categoryManage({client, categories, call, data:() => data, view:() => shown, open, press, leaveToSave, picker:categoryPicker, rename:renameCategory, slow, redraw, notice, stop:stop.signal});
       treeHead.replaceChildren(press('‹ 목록', 'buy-link', 'tree-back', () => showTree(false)), manage.search, head.actions);
       treeBody.replaceChildren(manage.list);
       box.replaceChildren(treeHead, treeBody);
@@ -219,13 +219,26 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     redraw();
   }
   // 카테고리를 만들고 이 프로덕트에 붙인다. 되돌리면 둘 다 없던 일이 된다
-  function createCategory() {
-    const view = shown, {product} = data.lineById.get(view.line), name = view.name.trim();
-    if (!name || !view.parent) return;
+  function createCategory(typed, parent) {
+    const view = shown, {product} = data.lineById.get(view.line), name = typed.trim();
+    if (!name || !parent) return false;
     record(`${name}에 넣었어요`, [
-      () => ['add_category', {name, parent:view.parent}],
+      () => ['add_category', {name, parent}],
       (state, made) => { categories.take(made.categories); return ['save', {answers:[{product:product.id, category:made.category}]}]; },
     ]).then(() => { if (shown === view) open({view:'product', tab:'category', line:view.line}); }, () => {});
+    return true;
+  }
+  // 직접 만든 카테고리의 이름(원본 purchase.custom_category). 같은 갈래 바로 아래에 같은 이름이 있으면 고치지 않는다
+  function renameCategory(key, value) {
+    const name = value.trim(), before = categoryText(key);
+    if (!name || name === before) return;
+    if (categories.taken(key, name)) { notice.bad('그 아래에 같은 이름의 카테고리가 이미 있어요.'); return; }
+    const put = next => send(async () => {
+      await categories.renameOwn(key, next);
+      return latest;
+    }).then(redraw, () => {});
+    put(name);
+    remember({text:'이름을 바꿨어요', back() { put(before); }});
   }
   // 비우고 저장하면 규칙이 만든 처음 이름으로 돌아간다
   function rename(product, typed) {
@@ -451,7 +464,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   // ── 팝업 ──
   let shown = null, stale = false;
   const typing = () => sheet.isOpen && sheet.body.contains(element.ownerDocument.activeElement) && element.ownerDocument.activeElement.matches('.buy-alias, .buy-memo, .buy-typing');
-  const sheet = popup({className:'buy-sheet', onClose() { shown = null; if (only) void saving.then(() => onClose?.()); }, changed:() => Boolean(shown?.rows?.changed()), onSubmit() { if (shown?.view === 'name') rename(data.lineById.get(shown.line).product, shown.typed); else if (shown?.view === 'newCategory') createCategory(); }});
+  const sheet = popup({className:'buy-sheet', onClose() { shown = null; if (only) void saving.then(() => onClose?.()); }, changed:() => Boolean(shown?.rows?.changed()), onSubmit() { if (shown?.view === 'name') rename(data.lineById.get(shown.line).product, shown.typed); else if (shown?.view === 'newCategory') createCategory(shown.name, shown.parent); }});
   // 다른 것을 누르느라 칸을 나온 것이면 그 누름이 끝난 뒤에 다시 그린다
   sheet.body.addEventListener('focusout', () => setTimeout(() => { if (stale && sheet.isOpen && !typing()) redraw(); }, 250));
   function open(view) {
@@ -599,8 +612,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     fill();
     return [input, names];
   }
-  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지. leaf: 마지막 층만 찾기
-  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true, leaf = false}) {
+  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. shows: 맨 위에 지금 것을 보일지. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지. leaf: 마지막 층만 찾기
+  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true, leaf = false, shows = true}) {
     const input = searchBox('카테고리'), top = el('div', null, 'buy-category-now'), list = el('div');
     const row = key => {
       const one = press(null, 'buy-category', 'category ' + key, () => {
@@ -618,7 +631,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     };
     const fill = () => {
       const typed = shown.typed.trim(), key = now();
-      top.replaceChildren(...key ? [row(key)] : []);
+      top.replaceChildren(...key && shows ? [row(key)] : []);
       if (typed && !shown.found) return; // 찾는 동안은 있던 목록을 둔다
       const keys = [...new Set(typed ? shown.found.filter(use) : near())];
       list.replaceChildren(...keys.filter(one => one && one !== key).map(row), ...typed && !keys.length ? [empty('카테고리가 없어요.')] : []);
@@ -647,17 +660,58 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     fill();
     return [top, input, list];
   }
-  // 치지 않으면 같은 갈래의 것이고, 직접 고른 뒤에는 바탕의 것이 맨 앞에 남아 누르면 돌아간다
+  // 지금 카테고리의 갈래. 층을 누르면 그 아래에 칸이 열린다: 만들기(마지막 층이면 같은 층에, 아니면 아래에), 직접 만든 것은 이름도. 만들면 이 프로덕트를 거기에 넣는다
+  function categoryNow(product, count) {
+    const key = product.category, chain = categories.above(key).reverse(), at = chain.includes(shown.step) ? shown.step : null;
+    const under = one => categories.isLeaf(one) ? categories.above(one)[1] : one; // 만들 자리의 위 갈래. 맨 위층의 마지막 층은 없다
+    const box = el('div', null, 'buy-category-at'), where = el('div', null, 'buy-node-where');
+    const crumbs = categoryCrumbs(chain, categoryText, one => {
+      if (!under(one) && !isCustom(one)) return null;
+      const step = press(null, 'buy-crumb', 'step ' + one, () => { Object.assign(shown, {step:at === one ? null : one, stepName:''}); paint(); });
+      step.setAttribute('aria-pressed', String(at === one));
+      return step;
+    });
+    where.append(crumbs, categoryLevel(chain.length, categories.isLeaf(key)),
+      ...product.base_by && product.base_category === key ? [el('span', byText(product.base_by), 'buy-by')] : []);
+    box.append(where, ...count ? [el('small', count.toLocaleString('ko-KR'))] : []);
+    if (!at) return [box];
+    const nodes = [box], parent = under(at);
+    if (isCustom(at)) {
+      const input = el('input', null, 'control buy-typing');
+      input.maxLength = 40;
+      input.value = categoryText(at);
+      input.dataset.mark = 'step-rename';
+      nodes.push(field('이름', leaveToSave(input, () => renameCategory(at, input.value))));
+    }
+    if (parent) {
+      const input = el('input', null, 'control buy-typing'), line = el('div', null, 'buy-category-make');
+      const add = button('만들기', {primary:true, onClick:() => { if (createCategory(input.value, parent)) add.disabled = true; }});
+      input.maxLength = 40;
+      input.value = shown.stepName ?? '';
+      input.placeholder = '새 카테고리 이름';
+      input.dataset.mark = 'step-new';
+      input.setAttribute('aria-label', '새 카테고리 이름');
+      input.addEventListener('input', () => { shown.stepName = input.value; add.disabled = !input.value.trim(); });
+      input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+      add.disabled = !input.value.trim();
+      line.append(input, add);
+      nodes.push(el('h3', categories.isLeaf(at) ? '같은 층에 만들기' : '아래에 만들기', 'buy-category-head'), line);
+    }
+    return nodes;
+  }
+  // 치지 않으면 같은 갈래의 것이고, 직접 고른 뒤에는 바탕의 것이 맨 앞에 남아 누르면 돌아간다. 바탕의 것이 없으면 '처음 카테고리로'
   function categoryPanel({id}, line) {
     const product = () => data.productById.get(id) ?? {}, links = el('div', null, 'buy-category-links');
     links.append(press('새 카테고리', 'buy-link buy-other', 'new-category', () => {
       const [key, above] = categories.above(product().category); // 처음에는 지금 카테고리의 옆자리
       open({view:'newCategory', line:line.id, name:shown.typed.trim(), typed:'', parent:above ?? key ?? null});
     }), press('관리', 'buy-link buy-other', 'manage', () => manager.open('product')));
+    const {input_category:picked, base_category:first, category} = product();
+    if (picked && !(first && categories.isLeaf(first))) links.append(press('처음 카테고리로', 'buy-link buy-other', 'first-category', () => chooseCategory(product(), category)));
     const counts = countByCategory(data);
-    return [...categoryPicker({
+    return [...category ? categoryNow(product(), counts.get(category)) : [], ...categoryPicker({
       count:key => counts.get(key) ?? 0,
-      now:() => product().category, near:() => [product().base_category, ...categories.near(product().category)].filter(categories.isLeaf), use:categories.isLeaf, leaf:true, fixed:() => !product().input_category,
+      now:() => product().category, near:() => [product().base_category, ...categories.near(product().category)].filter(categories.isLeaf), use:categories.isLeaf, leaf:true, shows:false,
       mark:key => product().base_by && product().base_category === key ? [el('span', byText(product().base_by), 'buy-by')] : [],
       pick:key => chooseCategory(product(), key),
     }), links];

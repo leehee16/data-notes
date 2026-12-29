@@ -7,11 +7,14 @@ export const isCustom = key => key.startsWith('my-');
 // 갈래 사이의 표시. 줄이 바뀔 때 표시가 줄 앞으로 넘어가지 않게 앞은 붙는 빈칸이다
 export const STEP = '\u00a0› ';
 
+// 같은 이름으로 보는 기준은 창구와 같다: 빈칸과 대소문자를 빼고 같으면 같은 이름
+export const sameName = (one, other) => one.replace(/\s/g, '').toLowerCase() === other.replace(/\s/g, '').toLowerCase();
+
 export function categoryTree() {
   const standard = new Map(); // key → {parent, name, leaf}
   let named = new Map(); // key → 직접 고친 이름과 처음 값의 이름, 표의 차례대로
-  let own = new Map(); // key → 직접 만든 카테고리의 원본 이름. 창구의 복사본은 다음에 적을 때 맞춰져서 그때까지는 이 이름이 새것이다
-  const text = key => named.get(key) ?? own.get(key) ?? standard.get(key)?.name ?? '';
+  let own = new Map(); // key → 직접 만든 카테고리의 원본 {name, parent}. 창구의 복사본은 다음에 적을 때 맞춰져서 그때까지는 이 이름이 새것이다
+  const text = key => named.get(key) ?? own.get(key)?.name ?? standard.get(key)?.name ?? '';
   // 맨 위 갈래부터 자신까지
   function line(key) {
     const keys = [];
@@ -27,7 +30,13 @@ export function categoryTree() {
     isLeaf:key => standard.get(key)?.leaf !== false,
     setNames(rows) { named = new Map(rows.map(({key, name}) => [key, name])); },
     hasName:key => named.has(key),
-    setOwn(rows) { own = new Map(rows.map(({category, name}) => [category, name])); },
+    setOwn(rows) { own = new Map(rows.map(({category, name, parent}) => [category, {name, parent}])); },
+    // 같은 갈래 바로 아래의 다른 것이 그 이름을 쓰는가
+    taken(key, name) {
+      const parent = own.get(key)?.parent ?? standard.get(key)?.parent ?? null;
+      const beside = [...standard, ...own].filter(([one, {parent:of}]) => one !== key && (of ?? null) === parent);
+      return beside.some(([one]) => sameName(text(one), name));
+    },
     isStandard:key => standard.has(key) && !isCustom(key),
     text,
     trail:key => line(key).map(text), // 맨 위 갈래부터 자신까지의 이름

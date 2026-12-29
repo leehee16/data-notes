@@ -2,10 +2,11 @@
 // 창의 갈래 줄은 층마다 눌러 그 층의 창으로 간다. 직접 만든 것은 이름도 고친다(원본 purchase.custom_category).
 // 만들기와 옮기기는 구매 화면의 창구(data-fill)로 한다.
 import {button, el, empty, field, searchBox} from '../../design/ui.js';
-import {isCustom, STEP} from './category-tree.js';
-import {buildTree, sameName, treeRows} from './category-tree-model.js';
+import {categoryCrumbs, categoryLevel} from './category-line.js';
+import {isCustom} from './category-tree.js';
+import {buildTree, treeRows} from './category-tree-model.js';
 
-export function categoryManage({client, categories, call, data, view, open, press, leaveToSave, picker, slow, send, latest, remember, redraw, notice, stop}) {
+export function categoryManage({client, categories, call, data, view, open, press, leaveToSave, picker, rename, slow, redraw, notice, stop}) {
   let custom = [];
   const opened = new Set();
   const search = searchBox('카테고리'), list = el('div', null, 'buy-tree');
@@ -28,23 +29,8 @@ export function categoryManage({client, categories, call, data, view, open, pres
 
   const openNode = key => open({view:'node', key, typed:''});
   // 맨 위 갈래부터 자신까지. 층마다 눌러 그 층의 창을 연다
-  function path(key) {
-    const node = el('span', null, 'buy-crumbs'), keys = categories.above(key).reverse();
-    keys.forEach((one, at) => {
-      const step = press(null, 'buy-crumb', 'node ' + one, () => openNode(one));
-      step.append(at === keys.length - 1 ? el('b', categories.text(one)) : categories.text(one));
-      node.append(...at ? [STEP] : [], step);
-    });
-    return node;
-  }
-  // 이름 오른쪽 위의 층 번호(맨 위가 1). 마지막 층은 번호를 칠한다
-  function level(key) {
-    const depth = categories.above(key).length, last = categories.isLeaf(key);
-    const node = el('sup', String(depth), 'buy-level');
-    node.dataset.last = String(last);
-    node.setAttribute('aria-label', `${depth}층${last ? ', 마지막 층' : ''}`);
-    return node;
-  }
+  const path = key => categoryCrumbs(categories.above(key).reverse(), categories.text, one => press(null, 'buy-crumb', 'node ' + one, () => openNode(one)));
+  const level = key => categoryLevel(categories.above(key).length, categories.isLeaf(key));
   const many = count => count ? count.toLocaleString('ko-KR') : '';
   const tags = key => [level(key), ...isCustom(key) ? [el('span', '직접', 'buy-by')] : []];
   // 한 줄: 펼침 자리, 이름과 층 번호, 프로덕트 수
@@ -105,20 +91,6 @@ export function categoryManage({client, categories, call, data, view, open, pres
     await slow(`${name}을(를) 만들었어요`, [() => ['add_category', {name, parent}]]);
     await read().catch(() => {});
     redraw();
-  }
-  // 직접 만든 것의 이름. 같은 갈래 바로 아래에 같은 이름이 있으면 고치지 않는다
-  function rename(key, value) {
-    const name = value.trim(), before = categories.text(key);
-    if (!name || name === before) return;
-    const parent = categories.above(key)[1], beside = tree().nodes.get(parent)?.children ?? [];
-    if (beside.some(other => other !== key && sameName(categories.text(other), name))) { notice.bad('그 아래에 같은 이름의 카테고리가 이미 있어요.'); return; }
-    const put = next => send(async () => {
-      await categories.renameOwn(key, next);
-      await read();
-      return latest();
-    }).then(redraw, () => {});
-    put(name);
-    remember({text:'이름을 바꿨어요', back() { put(before); }});
   }
   const checkRow = (product, on, onChange) => {
     const label = el('label', null, 'buy-check'), box = el('input');

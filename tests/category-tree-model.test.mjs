@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {categoryTree} from '../admin/features/purchases/category-tree.js';
-import {buildTree, sameName, treeRows} from '../admin/features/purchases/category-tree-model.js';
+import {categoryTree, sameName} from '../admin/features/purchases/category-tree.js';
+import {buildTree, treeRows} from '../admin/features/purchases/category-tree-model.js';
 
 const categories = categoryTree();
 categories.take([['se', null, '서비스', false], ['se-4', 'se', '여가', false], ['se-4-1', 'se-4', '공연', true], ['my-2', 'se-4', '내 것', true]].map(([category, parent, name_ko, leaf]) => ({category, parent, name_ko, leaf})));
