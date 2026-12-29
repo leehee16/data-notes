@@ -1,62 +1,11 @@
-/* 연동 설정: 화면 틀·카드·입력칸·접기·팝업은 공통 부품. .tracker-view가 기록 카드, .tracker-manage가 관리 카드다. */
-.tracker-view { overflow-wrap:anywhere; }
-.tracker-view > .ui-controls { flex-wrap:wrap; }
-.tracker-view > .ui-controls > .ui-add { margin-inline-start:auto; }
-.tracker-view > :is(.tracker-grid,.ui-form-row,.tracker-rows) { margin-top:1rem; }
-.tracker-settings [hidden] { display:none; }
-.tracker-grid { display:grid; grid-auto-flow:column; grid-template-columns:repeat(12,minmax(0,1fr)); grid-template-rows:repeat(7,auto); gap:3px; max-width:24rem; }
-.tracker-day { min-width:0; width:100%; aspect-ratio:1; padding:0; border:0; border-radius:2px; background:color-mix(in srgb,var(--ink) 12%,transparent); cursor:pointer; }
-.tracker-day[data-recorded=true] { background:var(--ok); }
-.tracker-day[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:-2px; }
-.tracker-day:focus-visible { outline:2px solid var(--warn); outline-offset:-2px; }
+/* 창 안의 줄 목록. 주제 창과 보관함이 쓴다. */
 .tracker-rows { margin:0; padding:0; list-style:none; }
 .tracker-rows > li:not(.ui-empty) { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-height:52px; }
 .tracker-rows > li + li { border-top:1px solid var(--line); }
-.tracker-row-name { display:flex; flex-wrap:wrap; align-items:center; gap:.2rem .5rem; min-width:0; font-size:var(--type-small); overflow-wrap:anywhere; }
-.tracker-current { display:flex; flex-wrap:wrap; align-items:center; gap:.2rem .6rem; margin-bottom:.4rem; }
-.tracker-current > .button { margin-inline-start:auto; }
-.tracker-manage > .ui-fold { border-top:1px solid var(--line); }
-.tracker-add { padding:.4rem 0 .75rem; }
+.tracker-row-name { display:flex; flex-wrap:wrap; align-items:center; gap:.2rem .5rem; flex:1; min-width:0; font-size:var(--type-small); overflow-wrap:anywhere; }
 
-/* 기록 잔디: 화면 틀(ui-page 넓게)·제목 줄(ui-page-head)·카드(ui-card)·날짜 넘김(ui-pager)·점(ui-dot)·체크 칸(ui-toggle)은 공통 부품.
-   글자 크기는 공통 4단계(--type-page·body·small·label)만 쓴다. */
-.record-garden *{box-sizing:border-box}
-.record-garden button:not(.button){font:inherit}
-.record-garden button{cursor:pointer}
-.record-garden button:disabled{cursor:default}
-.record-garden button:focus-visible,.record-garden input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.record-garden [hidden]{display:none!important}
-.record-garden .title-row,.record-garden .section-title,.record-garden .day-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.record-garden h2,.record-garden h3,.record-garden p{margin:0}
-.record-garden h3{font-size:var(--type-body);line-height:1.35}
-.record-garden .muted{font-size:var(--type-small);color:var(--quiet)}
-.record-garden .board{position:relative;overflow:hidden;isolation:isolate;height:auto;min-height:var(--plot-height,210px);border-radius:var(--radius-control);margin:.875rem 0 1.1rem;border:1px solid var(--line);background:var(--bg)}
-.record-garden .board svg{display:block;width:100%;height:var(--plot-height,210px)}
-/* 넓은 화면: 기록 카드 왼쪽에 날짜·체크, 오른쪽에 좌우를 줄인 space 화면(높이 고정, 스크롤을 따라옴). 좁으면 위아래 그대로. */
-.record-garden .record-card{container-type:inline-size}
-@container (min-width:680px){
-.record-garden .record-split{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-top:14px}
-.record-garden .record-entry{grid-column:1;grid-row:1;min-width:0}
-.record-garden .record-split>.board{grid-column:2;grid-row:1;margin:0;align-self:start;position:sticky;top:calc(var(--header-offset,5rem) + .5rem);height:360px;min-height:0}
-.record-garden .record-split>.board svg{position:absolute;inset:0;height:100%}
-}
-.record-garden .spot{stroke:none}
-.record-garden .date-area> .section-title{margin-bottom:10px}
-.record-garden .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.record-garden .day{min-width:0;min-height:68px;border:1px solid var(--line);border-radius:var(--radius-control);display:grid;place-content:start center;justify-items:center;gap:2px;background:var(--field);color:var(--ink);padding:7px 2px}
-.record-garden .day .weekday{color:var(--quiet);font-size:var(--type-label)}
-.record-garden .day strong{font-size:var(--type-body)}
-.record-garden .day .dots{display:flex;justify-content:center;flex-wrap:wrap;gap:3px;min-height:7px}
-/* 고른 날은 숫자를 흰색으로 채운다(칸 전체를 채우면 기록 점의 색이 안 보인다) */
-.record-garden .day strong{min-width:2.1rem;border-radius:var(--radius-pill);line-height:1.5}
-.record-garden .day[aria-pressed=true] strong{background:var(--ink);color:var(--bg)}
-.record-garden .day:disabled{opacity:.45}
-.record-garden .day-heading{margin:18px 0 10px;padding-top:16px;border-top:1px solid var(--line)}
-.record-garden .day-heading time{font-size:var(--type-body);font-weight:650}
-/* 카테고리 이름 옆에 트래커를 한 줄에 2개씩 놓고, 넘치면 아래로 내린다. 좁으면 1개씩. */
-.record-garden .groups{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
-.record-garden .group{min-width:0;display:grid;grid-template-columns:5.5rem minmax(0,1fr);align-items:center;gap:8px}
-.record-garden .group h3{color:var(--quiet);font-weight:500;overflow-wrap:anywhere}
+/* 트래커 화면: 화면 틀(ui-page)·카드(ui-card)·점(ui-dot)·체크 칸(ui-toggle)·팝업은 공통 부품.
+   아래 .track 은 대시보드의 '오늘 체크' 카드가 쓴다. */
 :is(.record-garden,.tracker-today) .track-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(12rem,calc(50% - 3px)),1fr));gap:6px;padding:5px 0}
 :is(.record-garden,.tracker-today) .track{min-width:0}
 :is(.record-garden,.tracker-today) .track{min-height:43px;background:var(--field);border:1px solid var(--line);border-radius:var(--radius-control);padding:5px 7px 5px 10px}
@@ -66,37 +15,57 @@
 :is(.record-garden,.tracker-today) .track-total{font-size:var(--type-label);font-variant-numeric:tabular-nums;color:var(--quiet)}
 :is(.record-garden,.tracker-today) .track-total:empty{display:none}
 .unit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.record-garden .tree-child .track-name{flex-wrap:wrap}
 :is(.record-garden,.tracker-today) :is(.track-done[aria-pressed="true"],.track-on){color:var(--ok);border-color:var(--ok)}
 :is(.record-garden,.tracker-today) .track-name{min-width:0;font-size:var(--type-small);overflow-wrap:anywhere}
-.record-garden .manager-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
-.record-garden .tree{display:grid;gap:8px}
-.record-garden .tree-group{border:1px solid var(--line);border-radius:var(--radius-control);min-width:0}
-.record-garden .tree-group>summary{padding:0 12px}
-.record-garden .tree-group[open]>summary{border-bottom:1px solid var(--line)}
-.record-garden .tree-body{padding:9px;display:grid;gap:6px}
-.record-garden .tree-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
-.record-garden .tree-child,.record-garden .archive-row{min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 7px 5px 9px;min-width:0}
-.record-garden .tree-child{padding-inline-start:10px;margin-inline-start:6px;border-inline-start:1px solid var(--line)}
-.record-garden .archive{margin-top:11px;border-top:1px solid var(--line)}
-.record-garden .archive-list{padding:0 5px 4px}
-.record-garden .archive-row+.archive-row{border-top:1px solid var(--line)}
-.record-garden .tree-body>.ui-empty{margin:0;padding:6px 10px}
-.record-garden .category-totals{display:grid;gap:12px}
-.record-garden .category-totals ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:6px}
-.record-garden .category-total{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:var(--radius-control);padding:8px 10px;min-width:0;background:var(--field)}
-.record-garden .category-total strong{font-size:var(--type-small);overflow-wrap:anywhere}
-.record-garden .category-total small{color:var(--quiet);font-size:var(--type-small);margin-inline-start:auto;white-space:nowrap}
-.record-garden .record-settings{display:inline-block;color:var(--quiet);font-size:var(--type-small);margin:14px 0 0}
-/* 카테고리 색 고르기: 고른 색에 체크 */
 .colors{display:flex;gap:.4rem;flex-wrap:wrap}
 .color{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--dot);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}
 .color[aria-pressed=true]::after{content:'✓'}
 @media (pointer:coarse) {.color{width:44px;height:44px} }
-@media (max-width:540px) {
-.record-garden .group{grid-template-columns:4rem minmax(0,1fr);gap:4px}
-.record-garden .day{min-height:63px}
-.record-garden .days{gap:4px}
-.record-garden .day .dots{gap:2px}
-.record-garden .day .ui-dot{width:5px;height:5px} }
-@media (max-width:375px) {.record-garden .category-total small{font-size:var(--type-label)} }
+
+/* 주제 한 줄: [이름 | 이번 주 월~일] + 오늘 버튼. 요일 줄과 칸 폭을 맞춘다. */
+.record-garden { --cell:1.15rem; --acts:5.9rem; }
+.record-garden [hidden] { display:none!important; }
+.topic-list ul { margin:0; padding:0; list-style:none; }
+.topic-days,.topic-row { display:grid; grid-template-columns:minmax(0,1fr) var(--acts); align-items:center; gap:.6rem; }
+.topic-days { grid-template-columns:minmax(0,1fr) auto var(--acts); }
+.topic-week { display:grid; grid-template-columns:repeat(7,var(--cell)); gap:3px; }
+.topic-week i { display:block; width:var(--cell); height:var(--cell); border-radius:4px; background:var(--field); font-style:normal; }
+.topic-days .topic-week i { height:auto; background:none; color:var(--quiet); font-size:var(--type-label); text-align:center; font-variant-numeric:tabular-nums; }
+.topic-days .topic-week i[data-today] { color:var(--ink); font-weight:700; }
+.topic-week i[data-ahead] { opacity:.4; }
+.topic-days .topic-week i span { display:block; line-height:1.35; }
+.topic-week i[data-mark=hand] { background:var(--ink); }
+.topic-week i[data-mark=auto] { background:var(--ok-mark); }
+.topic-group { margin-top:.9rem; }
+.topic-group-head { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
+.topic-group-head h2 { display:flex; align-items:center; gap:.45rem; min-width:0; margin:0; color:var(--quiet); font-size:var(--type-small); font-weight:600; overflow-wrap:anywhere; }
+.topic-group-head h2 small { font-weight:400; }
+.topic-link { min-height:36px; padding:0 .2rem; border:0; background:none; color:var(--quiet); font:inherit; font-size:var(--type-label); text-decoration:underline; cursor:pointer; }
+.topic-row { border-top:1px solid var(--line); min-height:54px; }
+.record-garden .topic-open { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.6rem; min-width:0; min-height:53px; padding:0; border:0; background:none; color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
+.topic-name { display:flex; flex-direction:column; min-width:0; font-size:var(--type-small); overflow-wrap:anywhere; }
+.topic-name small { color:var(--quiet); font-size:var(--type-label); }
+.topic-acts { display:flex; justify-content:flex-end; gap:.35rem; }
+.topic-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.4rem; margin-top:1rem; }
+.record-garden .topic-open:focus-visible,.topic-link:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media (min-width:640px) { .record-garden { --cell:1.6rem; } }
+@media (max-width:374px) { .record-garden { --cell:.9rem; --acts:5.4rem; } .topic-row,.topic-days,.record-garden .topic-open { gap:.4rem; } }
+
+/* 주제 창: 달 넘김, 달력, 고른 날, 트래커(.buy-switch) */
+.topic-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.topic-bar > .button { margin-inline-start:auto; }
+.topic-count { color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
+.topic-cal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; text-align:center; }
+.topic-weekday { color:var(--quiet); font-size:var(--type-label); }
+.topic-date { min-width:0; min-height:40px; padding:0; border:0; border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; font-size:var(--type-small); font-variant-numeric:tabular-nums; cursor:pointer; }
+.topic-date[data-mark=hand] { background:var(--ink); color:var(--bg); }
+.topic-date[data-mark=auto] { background:var(--ok-mark); color:var(--bg); }
+.topic-date[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:2px; }
+.topic-date:disabled { opacity:.35; cursor:default; }
+.topic-date:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.topic-day h3,.topic-sources h3 { margin:.4rem 0 .2rem; color:var(--quiet); font-size:var(--type-small); font-weight:600; }
+.topic-time { flex:none; width:3.6rem; color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.topic-auto { border-color:var(--ok); color:var(--ok); }
+.topic-line { display:flex; justify-content:flex-end; margin-top:.4rem; }
+.topic-sources .buy-switch { flex:none; }
+.topic-popup [hidden] { display:none!important; }

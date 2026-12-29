@@ -1,9 +1,5 @@
 export default {
   key:'tracker', label:'트래커', group:'관리', order:60, href:'/trackers/',
-  // 기록 잔디와 연동 설정은 같은 주소를 쓰고 쿼리로만 갈린다.
-  reloadOnQuery:true,
-  module:() => Promise.all([import('./record-garden.js'), import('./activity-tracker.js')]),
-  mount:([garden, settings], ctx) => ctx.params.get('view') === 'settings'
-    ? settings.mountActivityTracker(ctx.client, ctx.params.get('tracker'))
-    : garden.mountRecordGarden(ctx.client, ctx.params.get('tracker')),
+  module:() => import('./record-garden.js'),
+  mount:(garden, ctx) => garden.mountRecordGarden(ctx.client, ctx.params.get('tracker')),
 };
