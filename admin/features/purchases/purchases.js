@@ -128,7 +128,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   const past = []; // 되돌릴 것. {text, changes: 적은 앞뒤의 줄들(Promise), back: 창구가 아닌 곳에 적은 것을 되돌리기}
   function send(work) {
     waiting++;
-    const done = saving.then(work);
+    const done = saving.then(work).finally(categories.changed);
     saving = done.then(state => {
       waiting--;
       latest = state;
@@ -667,8 +667,9 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
           view.found = found;
           view.fill?.();
         } catch (error) { if (shown === view && !stop.signal.aborted) notice.bad(reason(error, '카테고리를 찾지 못했어요. 다시 검색해 주세요.')); }
-      }, 200);
+      }, categories.ready() ? 0 : 200);
     };
+    categories.warm();
     input.classList.add('buy-typing');
     input.maxLength = 40;
     input.value = shown.typed ??= '';

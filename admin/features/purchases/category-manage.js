@@ -22,6 +22,7 @@ export function categoryManage({client, categories, call, data, view, open, pres
     await Promise.all(rows.filter(row => !categories.text(row.category)).map(row => categories.find(call, row.name)));
   }
   async function load() {
+    categories.warm();
     notice.busy('불러오는 중…');
     try { await read(); notice.clear('busy'); redraw(); }
     catch { if (!stop.aborted) { notice.clear('busy'); notice.bad('카테고리를 불러오지 못했어요. 목록으로 갔다가 다시 눌러 주세요.'); } }
@@ -82,7 +83,7 @@ export function categoryManage({client, categories, call, data, view, open, pres
         found = keys;
         draw();
       } catch { if (!stop.aborted) notice.bad('카테고리를 찾지 못했어요. 다시 검색해 주세요.'); }
-    }, 200);
+    }, categories.ready() ? 0 : 200);
   });
 
   // 만든 뒤에는 만든 것의 목록을 다시 읽고, 위 갈래를 펼쳐 보인다
