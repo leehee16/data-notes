@@ -13,20 +13,22 @@ const line = z.string().trim().min(1).max(2000);
 // 작업일지의 입력은 모르는 칸을 거절한다(strictObject)
 const task = z.strictObject({
   key: z.string().trim().min(1).max(200).describe("내 기록 안에서 이 일을 가리키는 이름. 날짜가 아니라 일을 가리켜서, 같은 일은 늘 같은 key. 영어 소문자와 하이픈"),
-  title: title.describe("일의 이름"), result: line.describe("결과 한 문장"), done_on: day.describe("끝난 날. 한국 날짜, 2026-12-29"),
-  lesson: line.optional().describe("배울 것"), better_ask: line.optional().describe("다음에는 이렇게 시키면 좋다"),
+  title: title.optional().describe("일의 이름. 처음 적을 때 꼭 넣고, 바꾸지 않으면 다음부터 뺀다"),
+  log_date: day.describe("그 일을 한 날. 한국 날짜, 2026-12-29"), result: line.describe("그날의 결과 한 문장"),
+  lesson: line.optional().describe("그날의 배울 것"), better_ask: line.optional().describe("다음에는 이렇게 시키면 좋다"),
   requests: z.array(z.strictObject({said_on: day.describe("말한 날"), quote: line.describe("사용자가 말한 그대로")})).max(50).default([]).describe("요구사항"),
   facts: z.array(z.strictObject({
     kind: z.enum(["checked", "answered", "corrected", "decided", "made"]).describe("checked 확인, answered 답변, corrected 정정, decided 결정, made 제작"),
     subject: line.describe("대상"), value: line.describe("결과"), evidence: line.optional().describe("근거. 없으면 뺀다"),
     ref: z.int().min(1).optional().describe("이 호출 안에서 이 줄을 가리키는 번호"),
-    corrects: z.int().min(1).optional().describe("이 줄이 바로잡는 앞 줄의 ref"),
+    corrects: z.int().min(1).optional().describe("이 줄이 바로잡는, 이 호출 안 앞 줄의 ref"),
+    corrects_id: z.int().min(1).optional().describe("이 줄이 바로잡는, 앞서 적은 팩트의 id(list_tasks의 facts)"),
   })).max(100).default([]).describe("팩트. 확인하거나 답하거나 정한 것 하나에 한 줄"),
 });
 
 // deno-lint-ignore no-explicit-any
 export function workspaceServer(db: any) {
-  const server = new McpServer({name: "workspace", title: "작업공간", version: "0.2.0"}, {
+  const server = new McpServer({name: "workspace", title: "작업공간", version: "0.3.0"}, {
     instructions: "호진의 작업공간에 있는 글과 작업일지(끝난 일)를 읽고 쓴다. 쓴 사람은 로그인한 계정으로 저절로 적힌다. " +
       "저장한 글은 '나만 보기'이고 공개는 호진이 화면에서 한다. 글을 쓰거나 고치기 전에 get_writing_guide를 먼저 읽는다.",
   });
@@ -121,17 +123,18 @@ export function workspaceServer(db: any) {
     z.object({place: z.enum(["bubble", "billboard"]), content: z.record(z.string(), z.unknown())}), addHomePiece);
 
   tool("list_tasks", {title: "작업일지 찾기", annotations: reads,
-    description: "끝난 일을 끝난 날이 늦은 것부터 요구사항, 팩트와 함께 보여 준다. last_recorded_at은 writer(안 적으면 모두)가 마지막으로 기록한 때다."},
+    description: "일을 마지막으로 한 날이 늦은 것부터 날짜별 줄(days), 요구사항, 팩트와 함께 보여 준다. last_recorded_at은 writer(안 적으면 모두)가 마지막으로 기록한 때다."},
     z.strictObject({
       writer: z.string().optional().describe("맡은 곳 계정의 key. 예: claude, muse"),
-      from: day.optional().describe("끝난 날이 이 날부터"), to: day.optional().describe("끝난 날이 이 날까지"),
+      from: day.optional().describe("이 날부터 한 일"), to: day.optional().describe("이 날까지 한 일"),
       query: z.string().optional().describe("띄어 쓴 낱말이 이름, 결과, 요구사항, 팩트, 배울 것에 모두 있는 일만"),
       limit: z.int().min(1).max(100).default(20),
     }), listTasks);
 
   tool("log_task", {title: "작업일지 적기", annotations: {...writes, idempotentHint: true},
-    description: "끝난 일 하나를 요구사항, 팩트까지 한 번에 적는다. 맡은 곳은 로그인한 계정이다. 같은 key로 다시 부르면 title, result, done_on은 새 값으로 바꾸고 " +
-      "없던 요구사항과 팩트만 덧붙인다. 팩트는 지우지 않는다. 틀린 팩트를 바로잡을 때는 list_tasks에 보이는 그 줄을 ref를 달아 그대로 다시 보내고, 새 줄에 corrects로 그 ref를 적는다."},
+    description: "일 하나의 하루를 요구사항, 팩트까지 한 번에 적는다. 맡은 곳은 로그인한 계정이다. key는 일을 가리켜서 여러 날에 걸쳐도 같은 key를 쓴다. " +
+      "같은 날 다시 부르면 그날의 result를 새 값으로 바꾸고, 다른 log_date면 날짜 줄을 더한다. 요구사항과 팩트는 없는 줄만 덧붙이고 지우지 않는다. " +
+      "틀린 팩트는 새 줄에 corrects_id로 그 팩트의 id를 적어 바로잡는다."},
     task, logTask);
 
   return server;

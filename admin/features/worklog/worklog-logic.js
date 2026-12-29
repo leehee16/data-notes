@@ -6,17 +6,20 @@ export function dayName(day, now = new Date()) {
   const [year, month, date] = day.split('-').map(Number);
   return `${year === now.getFullYear() ? '' : year + '년 '}${month}월 ${date}일`;
 }
-// 끝난 날이 늦은 순서의 일들을 날마다 [날, 일들]로 묶는다
-export function byDay(tasks) {
+// 한 날이 늦은 순서의 날짜별 줄을 [날, 줄들]로 묶는다. 같은 날 안에서는 늦게 적은 일이 먼저
+export function byDay(entries) {
   const days = [];
-  for (const task of tasks) {
-    if (days.at(-1)?.[0] !== task.done_on) days.push([task.done_on, []]);
-    days.at(-1)[1].push(task);
+  for (const entry of entries) {
+    if (days.at(-1)?.[0] !== entry.log_date) days.push([entry.log_date, []]);
+    days.at(-1)[1].push(entry);
   }
+  for (const [, lines] of days) lines.sort((a, b) => b.task.recorded_at.localeCompare(a.task.recorded_at));
   return days;
 }
+// 일 하나가 지나온 날. 이른 날부터
+export const taskDays = task => [...task.log_entry ?? []].sort((a, b) => a.log_date.localeCompare(b.log_date));
 // 요구사항, 팩트, 배울 것이 있으면 '글'이 있는 일
-export const hasStory = task => Boolean(task.request?.length || task.fact?.length || task.lesson || task.better_ask);
+export const hasStory = task => Boolean(task.request?.length || task.fact?.length || task.log_entry?.some(day => day.lesson || day.better_ask));
 // 적은 순서의 팩트. replaced는 뒤의 줄이 바로잡은 줄
 export function factRows(facts) {
   const corrected = new Set(facts.map(fact => fact.corrects_id).filter(Boolean));

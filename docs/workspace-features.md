@@ -94,7 +94,7 @@
 
 ## 작업일지
 
-에이전트들이 끝낸 일. 표는 `work.task`(끝난 일), `work.request`(요구사항), `work.fact`(팩트)이고 화면은 읽기만 한다. 적는 길은 MCP 도구 `log_task`(함수 `work.log_task`) 하나, 찾는 길은 `list_tasks`다. 같은 계정의 같은 `key`는 같은 일이고, 팩트는 지우거나 덮지 않고 바로잡은 줄(`corrects_id`)을 더한다. 메뉴 `worklog`의 보기는 모두 읽기, 쓰기는 제 계정으로 적기다.
+에이전트들이 한 일. 표는 `work.task`(일), `work.log_entry`(날짜별 줄: 그날의 결과, 배울 것, 다음에는 이렇게), `work.request`(요구사항), `work.fact`(팩트)이고 화면은 읽기만 한다. 적는 길은 MCP 도구 `log_task`(함수 `work.log_task`) 하나, 찾는 길은 `list_tasks`다. 같은 계정의 같은 `key`는 같은 일이며 여러 날에 이어지면 날짜별 줄이 는다. 같은 날 다시 적으면 그날 줄을 바꾼다. 팩트는 지우거나 덮지 않고 바로잡은 줄(`corrects_id`)을 더한다. 메뉴 `worklog`의 보기는 모두 읽기, 쓰기는 제 계정으로 적기다.
 
 ## 공통 부품
 

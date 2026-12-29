@@ -1,14 +1,15 @@
-// 작업일지: 에이전트들이 끝낸 일을 날마다 한 줄씩 훑고, 하나를 열면 어떻게 흘러갔고 무엇을 배웠는지 읽는다.
-// 표는 work.task, work.request, work.fact. 적는 것은 에이전트가 MCP 도구 log_task로 하고, 화면은 읽기만 한다.
+// 작업일지: 에이전트들이 한 일을 날마다 한 줄씩 훑고, 하나를 열면 날마다 어떻게 흘러갔고 무엇을 배웠는지 읽는다.
+// 표는 work.task(일), work.log_entry(날짜별 줄), work.request, work.fact. 적는 것은 에이전트가 MCP 도구 log_task로 하고, 화면은 읽기만 한다.
 import { card, el, empty, page, pageHead } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerName } from '../../design/badges.js';
 import { createListPager, revealPageTop } from '../../design/list-pager.js';
-import { byDay, dayName, factRows, hasStory, kindName } from './worklog-logic.js';
+import { byDay, dayName, factRows, hasStory, kindName, taskDays } from './worklog-logic.js';
 
 const pageSize = 30;
-const columns = 'id,writer,title,result,done_on,lesson,better_ask,request(id,said_on,quote),fact(id,kind,subject,value,evidence,corrects_id)';
+const columns = 'log_date,result,task(id,writer,title,recorded_at,log_entry(log_date,result,lesson,better_ask),'
+  + 'request(id,said_on,quote),fact(id,kind,subject,value,evidence,corrects_id))';
 
 export function mountWorklog({client, label}) {
   const element = page({className:'worklog-page'});
@@ -23,36 +24,41 @@ export function mountWorklog({client, label}) {
 
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
 
-  function row(task) {
+  function row({task, result}) {
     const item = el('li'), open = el('button', null, 'worklog-row'), name = el('span', null, 'worklog-name'), by = who(task.writer);
     open.type = 'button';
     name.append(el('span', task.title, 'worklog-title'));
     if (hasStory(task)) name.append(el('span', '글', 'ui-tag'));
     by.className = 'worklog-by';
-    open.append(name, el('span', task.result, 'worklog-result'), by);
+    open.append(name, el('span', result, 'worklog-result'), by);
     open.addEventListener('click', () => read(task));
     item.append(open);
     return item;
   }
 
-  // ---- 일 하나: 있는 것만 보인다
+  // ---- 일 하나: 한 날 전부. 있는 것만 보인다
+  function dated(pairs) {
+    const lines = el('ul', null, 'worklog-requests');
+    lines.append(...pairs.map(([day, text]) => {
+      const line = el('li');
+      line.append(el('span', dayName(day), 'worklog-said'), el('span', text));
+      return line;
+    }));
+    return lines;
+  }
   function read(task) {
-    const meta = el('p', null, 'worklog-meta');
-    meta.append(who(task.writer), ' · ' + dayName(task.done_on));
-    const nodes = [meta, el('p', task.result, 'worklog-text')];
-    const section = (title, ...parts) => { nodes.push(el('h3', title, 'worklog-heading'), ...parts); };
+    const meta = el('p', null, 'worklog-meta'), days = taskDays(task);
+    meta.append(who(task.writer));
+    const nodes = [meta, dated(days.map(({log_date, result}) => [log_date, result]))];
+    const section = (title, part) => { nodes.push(el('h3', title, 'worklog-heading'), part); };
     if (task.request.length) {
-      const lines = el('ul', null, 'worklog-requests');
-      lines.append(...[...task.request].sort((a, b) => a.said_on.localeCompare(b.said_on) || a.id - b.id).map(({said_on, quote}) => {
-        const line = el('li');
-        line.append(el('span', dayName(said_on), 'worklog-said'), el('span', quote));
-        return line;
-      }));
-      section('요구사항', lines);
+      section('요구사항', dated([...task.request].sort((a, b) => a.said_on.localeCompare(b.said_on) || a.id - b.id).map(({said_on, quote}) => [said_on, quote])));
     }
     if (task.fact.length) section('팩트', factTable(task.fact));
-    if (task.lesson) section('배울 것', el('p', task.lesson, 'worklog-text'));
-    if (task.better_ask) section('다음에는 이렇게', el('p', task.better_ask, 'worklog-text'));
+    for (const [title, field] of [['배울 것', 'lesson'], ['다음에는 이렇게', 'better_ask']]) {
+      const written = days.filter(day => day[field]).map(day => [day.log_date, day[field]]);
+      if (written.length) section(title, dated(written));
+    }
     sheet.heading.textContent = task.title;
     sheet.body.replaceChildren(...nodes);
     sheet.open();
@@ -71,30 +77,30 @@ export function mountWorklog({client, label}) {
     return table;
   }
 
-  // ---- 목록: 끝난 날이 늦은 것부터 한 쪽씩
+  // ---- 목록: 한 날이 늦은 것부터 한 쪽씩
   async function load(next = index, moved = false) {
     const mine = ++turn;
     pager.setBusy(true);
     if (box.hidden || moved) notice.busy('불러오는 중…');
     try {
-      const [tasks, names] = await Promise.all([
-        client.schema('work').from('task').select(columns, {count:'exact'})
-          .order('done_on', {ascending:false}).order('recorded_at', {ascending:false}).order('id')
+      const [entries, names] = await Promise.all([
+        client.schema('work').from('log_entry').select(columns, {count:'exact'})
+          .order('log_date', {ascending:false}).order('task_id')
           .range(next * pageSize, next * pageSize + pageSize - 1),
         client.schema('blog').from('writers').select('key,name,badge'),
       ]);
       if (disposed || mine !== turn) return;
-      if (tasks.error || names.error) throw Error();
+      if (entries.error || names.error) throw Error();
       writers = new Map(names.data.map(writer => [writer.key, writer]));
       index = next;
-      const days = byDay(tasks.data).map(([day, items]) => {
+      const days = byDay(entries.data).map(([day, items]) => {
         const group = el('section', null, 'worklog-day'), lines = el('ul');
         lines.append(...items.map(row));
         group.append(el('h2', dayName(day), 'worklog-date'), lines);
         return group;
       });
       list.replaceChildren(...days.length ? days : [empty('적힌 일이 없어요.')]);
-      pager.update(index, (index + 1) * pageSize < tasks.count, Math.ceil(tasks.count / pageSize));
+      pager.update(index, (index + 1) * pageSize < entries.count, Math.ceil(entries.count / pageSize));
       box.hidden = false;
       notice.clear();
       if (moved) revealPageTop(list, true);

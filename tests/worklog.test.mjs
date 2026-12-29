@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { byDay, dayName, factRows, hasStory, kindName } from '../admin/features/worklog/worklog-logic.js';
+import { byDay, dayName, factRows, hasStory, kindName, taskDays } from '../admin/features/worklog/worklog-logic.js';
 
-test('일은 끝난 날마다 묶는다', () => {
-  const tasks = [{id:1, done_on:'2026-12-29'}, {id:2, done_on:'2026-12-29'}, {id:3, done_on:'2026-12-28'}];
-  assert.deepEqual(byDay(tasks).map(([day, items]) => [day, items.map(task => task.id)]), [['2026-12-29', [1, 2]], ['2026-12-28', [3]]]);
+test('날짜별 줄은 날마다 묶고, 같은 날은 늦게 적은 일이 먼저', () => {
+  const line = (id, log_date, recorded_at) => ({log_date, task:{id, recorded_at}});
+  const entries = [line(1, '2026-12-29', '2026-12-29T01:00:00+00:00'), line(2, '2026-12-29', '2026-12-29T02:00:00+00:00'), line(1, '2026-12-28', '2026-12-29T01:00:00+00:00')];
+  assert.deepEqual(byDay(entries).map(([day, lines]) => [day, lines.map(entry => entry.task.id)]), [['2026-12-29', [2, 1]], ['2026-12-28', [1]]]);
+  assert.deepEqual(taskDays({log_entry:[{log_date:'2026-12-29'}, {log_date:'2026-12-28'}]}).map(day => day.log_date), ['2026-12-28', '2026-12-29']);
   assert.equal(dayName('2026-12-09', new Date('2026-12-29T00:00:00')), '12월 9일');
   assert.equal(dayName('2025-12-31', new Date('2026-12-29T00:00:00')), '2025년 12월 31일');
 });
@@ -13,7 +15,7 @@ test('바로잡힌 팩트는 남겨 두고 표시만 한다', () => {
   assert.deepEqual(rows.map(row => [row.id, row.replaced, kindName(row.kind)]), [[1, true, '답변'], [2, false, '정정']]);
 });
 test('요구사항, 팩트, 배울 것이 있는 일만 글 표시', () => {
-  assert.equal(hasStory({request:[], fact:[], lesson:null}), false);
+  assert.equal(hasStory({request:[], fact:[], log_entry:[{lesson:null, better_ask:null}]}), false);
   assert.equal(hasStory({request:[], fact:[{id:1}]}), true);
-  assert.equal(hasStory({request:[], fact:[], lesson:'확인한다'}), true);
+  assert.equal(hasStory({request:[], fact:[], log_entry:[{lesson:null}, {lesson:'확인한다'}]}), true);
 });

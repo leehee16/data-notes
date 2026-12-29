@@ -109,7 +109,7 @@ test('코멘트는 문구가 든 문단 하나에, 앞뒤 글자와 함께 남�
   await assert.rejects(addComment(fakeDb({data:'claude'}).db, {content:'y'}), /reply_to/);
 });
 test('작업일지는 DB 함수 하나로 적고, 권한이 없으면 까닭을 알려 준다', async () => {
-  const task = {key:'deadline', title:'마감 확인', result:'3월 14일', done_on:'2026-12-29', requests:[], facts:[]};
+  const task = {key:'deadline', title:'마감 확인', result:'3월 14일', log_date:'2026-12-29', requests:[], facts:[]};
   const done = fakeDb({data:{id:'t1', created:true}});
   assert.equal((await logTask(done.db, task)).created, true);
   assert.ok(done.has('schema', 'work') && done.has('rpc', 'log_task', {p_task:task}));
