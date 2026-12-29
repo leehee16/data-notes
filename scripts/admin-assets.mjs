@@ -40,6 +40,11 @@ await writeFile(tex + 'katex.css', (await readFile(katex + 'dist/katex-swap.min.
 for (const name of (await readdir(katex + 'dist/fonts')).filter(n => n.endsWith('.woff2'))) await cp(katex + 'dist/fonts/' + name, tex + 'fonts/' + name);
 await cp(katex + 'LICENSE', tex + 'LICENSE');
 
+// 순서도(Mermaid): 수식처럼 여기서 내주고, 글에 그림이 있을 때만 불러온다. 그림 종류마다 조각이 나뉘어 필요한 것만 받는다.
+const flow = dest + '/vendor/mermaid';
+await build({entryPoints:{mermaid:'node_modules/mermaid/dist/mermaid.core.mjs'},outdir:flow,bundle:true,splitting:true,format:'esm',minify:true,target:'es2022',legalComments:'eof'});
+await cp('node_modules/mermaid/LICENSE', flow + '/LICENSE');
+
 // 글꼴(Pretendard): 페이지에 있는 글자가 든 조각만 받는다.
 // 주소에 버전이 있어 브라우저가 오래 저장해 둔다(next.config.mjs).
 const pretendard = 'node_modules/pretendard/dist/web/variable/', font = dest + '/vendor/pretendard-' + version + '/';

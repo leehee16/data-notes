@@ -1,6 +1,6 @@
 // 글에 넣는 요소의 누르는 동작과, 화면 폭에 맞춰 다시 그리는 일. 글을 그린 뒤 mountBlocks(그린 곳, popup)을 부른다.
 // popup은 부르는 쪽이 넘긴다: 작업공간과 공개 글이 design/popup.js를 서로 다른 자리에서 불러오기 때문이다.
-import { columnList, dataTable, drawErd, esc, drawLine, grid, inline, paintSql, readChart, readQuery, readSchema, readTable, record, renderBlock, useTex } from './blocks.js';
+import { columnList, dataTable, drawErd, esc, drawLine, flow, grid, inline, paintSql, readChart, readyFlow, readQuery, readSchema, readTable, record, renderBlock, useTex } from './blocks.js';
 
 const mounted = new WeakSet();
 
@@ -14,6 +14,11 @@ const loadTex = () => loading ??= import(/* webpackIgnore: true */ TEX + 'katex.
   document.head.append(link);
   useTex(module.default);
 }).catch(error => { loading = null; throw error; });
+
+// 순서도를 그리는 코드도 같은 방식이다. 공개 글은 서버가 이미 그렸다.
+const FLOW = '/admin-assets/vendor/mermaid/mermaid.js';
+let drawer = null;
+const loadFlow = () => drawer ??= import(/* webpackIgnore: true */ FLOW).then(module => module.default).catch(error => { drawer = null; throw error; });
 
 // 작업공간에서 이미지 주소를 넣는 함수(admin/images.js의 show). 공개 글은 서버가 이미 넣었다.
 let showImages = null;
@@ -161,6 +166,43 @@ export function mountBlocks(root, popup) {
     }
     mountBlocks(root, popup);
   }, () => {}); // 못 불러오면 적은 글자 그대로 남는다
+
+  const drawings = [...root.querySelectorAll('.flow-wait:not([data-failed])')];
+  if (drawings.length) loadFlow().then(async mermaid => {
+    await readyFlow(mermaid, drawings.map(node => node.dataset.source));
+    for (const node of drawings) {
+      if (!node.isConnected) continue;
+      const html = flow(node.dataset.source, {edit:Boolean(node.dataset.edit)});
+      if (html.startsWith('<div class="flow-wait"')) node.dataset.failed = '';
+      else node.outerHTML = html;
+    }
+    mountBlocks(root, popup);
+  }).catch(() => {}); // 못 불러오면 적은 글자 그대로 남는다
+
+  for (const button of root.querySelectorAll('.code-copy')) {
+    if (mounted.has(button)) continue;
+    mounted.add(button);
+    button.addEventListener('click', async () => {
+      const text = button.parentElement.querySelector('code').textContent.replace(/\n$/, '');
+      try { await navigator.clipboard.writeText(text); button.dataset.done = 'yes'; }
+      catch { button.dataset.done = 'no'; }
+      setTimeout(() => delete button.dataset.done, 2000);
+    });
+  }
+  // 그림은 누르면 제 크기로 팝업에 보인다.
+  for (const canvas of root.querySelectorAll('.flow-canvas')) {
+    if (mounted.has(canvas)) continue;
+    mounted.add(canvas);
+    const open = event => {
+      if ((event.type === 'keydown' && !['Enter', ' '].includes(event.key)) || !getSelection().isCollapsed) return;
+      event.preventDefault();
+      const box = show('그림', `<div class="flow-full">${canvas.innerHTML}</div>`, {wide:true}), svg = box.body.querySelector('svg');
+      svg.style.width = svg.viewBox.baseVal.width + 'px';
+      svg.style.maxWidth = 'none';
+    };
+    canvas.addEventListener('click', open);
+    canvas.addEventListener('keydown', open);
+  }
 
   for (const block of root.querySelectorAll('.blk:not([data-wait])')) {
     if (mounted.has(block)) continue;
