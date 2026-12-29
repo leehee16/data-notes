@@ -13,8 +13,12 @@
 .reader-para:has(> .ask) { padding-inline-end:0; }
 .reader-para[data-lit] { background:var(--active-surface); box-shadow:-.6rem 0 var(--active-surface); }
 .reader-para-text > :first-child { margin-top:0; }
-.reader-para-text > :last-child { margin-bottom:1.15rem; }
+.reader-para-text > :last-child { margin-bottom:1.5em; } /* 문단 사이는 줄 사이보다 뚜렷이 넓게 */
 .reader-para-text :is(h1,h2,h3,h4) { margin:1.4rem 0 .7rem; font-family:var(--sans); font-size:var(--type-section); line-height:1.35; letter-spacing:-.04em; }
+/* 제목은 문단 하나라 위 여백이 first-child에 지워진다. 앞 글이 있으면 위를 띄우고, 아래 글과는 붙인다. */
+.reader-para + .reader-para > .reader-para-text > :is(h1,h2,h3,h4):first-child,
+.reader-para-text + .reader-para-text > :is(h1,h2,h3,h4):first-child { margin-top:2.6rem; }
+.reader-para-text > :is(h1,h2,h3,h4):last-child { margin-bottom:.8rem; }
 .reader-para-text :is(h3,h4) { font-size:1.2rem; }
 .reader-para-text pre { overflow:auto; padding:.9rem 1rem; border-radius:var(--radius-control); background:var(--field); font-size:.9rem; line-height:1.6; }
 .reader-para-text table { display:block; overflow-x:auto; border-collapse:collapse; font-size:.95rem; line-height:1.5; }
@@ -22,6 +26,7 @@
 .reader-para-text th { color:var(--quiet); font-weight:500; }
 .reader-para-text blockquote { margin-inline:0; padding-inline-start:1rem; border-inline-start:2px solid var(--edge); color:var(--quiet); }
 .reader-para-text :is(ul,ol) { padding-inline-start:1.4rem; }
+.reader-para-text li + li { margin-top:.4em; }
 .reader-para-text a { color:inherit; text-underline-offset:3px; }
 
 /* 코멘트 판 고르기 */

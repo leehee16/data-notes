@@ -121,7 +121,12 @@ footer { margin-top: clamp(2rem,5vw,4rem); padding-bottom: 1.5rem; font-size: .8
 #workspace { max-width: var(--editor-width); }#workspace ul { padding-left: 1.4rem; }
 #editor { margin-top: 1.25rem;  }
 #editor legend { font-weight: 700; margin-bottom: 1rem; }#editor textarea { line-height: 1.65; resize: vertical; }
-#save-status { display: inline-block; margin-inline-start: .5rem; }#preview { line-height: 1.85; }
+#save-status { display: inline-block; margin-inline-start: .5rem; }#preview { line-height: var(--leading-reading); }
+/* 미리보기의 문단·목록·제목 간격은 글 읽기(design/reader.css)와 같게 */
+#preview > :is(p,ul,ol,blockquote) { margin-block: 0 1.5em; }
+#preview > :is(h1,h2,h3,h4) { margin-block: 2.6rem .8rem; }
+#preview > :first-child { margin-top: 0; }
+#preview li + li { margin-top: .4em; }
 .signed-in,body:has(#workspace:not([hidden])) .signed-out { display:none; }body:has(#workspace:not([hidden])) .signed-in { display:inline; }
 @media(max-width:53.99rem) {
  .bar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.55rem; padding-block:.75rem; }
