@@ -26,6 +26,7 @@ export function categoryTree() {
     isLeaf:key => standard.get(key)?.leaf !== false,
     setNames(rows) { named = new Map(rows.map(({key, name}) => [key, name])); },
     hasName:key => named.has(key),
+    isStandard:key => standard.has(key) && !isCustom(key),
     text,
     trail:key => line(key).map(text), // 맨 위 갈래부터 자신까지의 이름
     lineText:key => line(key).map(text).join(STEP),

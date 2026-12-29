@@ -1,11 +1,11 @@
-// 카테고리 나무 화면: 갈래를 펼쳐 보고, 마디를 누르면 이름 고치기, 아래에 만들기(담긴 프로덕트가 있으면 나누기), 프로덕트 옮기기.
-// 만들기와 옮기기는 구매 화면의 창구(data-fill)로, 이름은 표 purchase.product_categories에 적는다.
-import {button, el, empty, field, searchBox} from '../../design/ui.js';
+// 카테고리 나무 화면: 갈래를 펼쳐 보고, 마디를 누르면 아래에 만들기(담긴 프로덕트가 있으면 나누기), 프로덕트 옮기기.
+// 만들기와 옮기기는 구매 화면의 창구(data-fill)로 한다.
+import {button, el, empty, searchBox} from '../../design/ui.js';
 import {categoryLine} from './category-line.js';
 import {isCustom} from './category-tree.js';
 import {buildTree, sameName, treeRows} from './category-tree-model.js';
 
-export function categoryManage({client, categories, call, data, view, open, press, leaveToSave, picker, slow, send, latest, remember, redraw, notice, stop}) {
+export function categoryManage({client, categories, call, data, view, open, press, picker, slow, redraw, notice, stop}) {
   let custom = [];
   const opened = new Set();
   const search = searchBox('카테고리'), list = el('div', null, 'buy-tree');
@@ -27,14 +27,17 @@ export function categoryManage({client, categories, call, data, view, open, pres
   }
 
   const openNode = key => open({view:'node', key, typed:'', other:'', keep:null});
-  function nodeRow(key, many, depth, toggle) {
+  // 여기가 끝인지: 끝이면 '마지막 층', 아니면 '하위 있음'
+  const endText = key => categories.isLeaf(key) ? '마지막 층' : '하위 있음';
+  const many = count => count ? count.toLocaleString('ko-KR') : '';
+  // 한 줄: 펼침 자리, 이름, 끝인지, 프로덕트 수. 세로줄이 맞게 뒤의 두 칸은 폭이 같다
+  function nodeRow(key, count, name, {depth = 0, fold, end = endText(key)} = {}) {
     const row = el('div', null, 'buy-node');
     row.style.setProperty('--depth', depth);
-    const fold = toggle ?? el('span', null, 'buy-fold');
-    const name = press(null, 'buy-node-name', 'node ' + key, () => openNode(key));
-    name.append(toggle === undefined && depth === null ? categoryLine(categories.trail(key)) : el('span', categories.text(key)));
-    if (isCustom(key)) name.append(el('span', '직접', 'buy-by'));
-    row.append(fold, name, el('small', many ? many.toLocaleString('ko-KR') : ''));
+    const open_ = press(null, 'buy-node-name', 'node ' + key, () => openNode(key));
+    open_.append(...name);
+    if (isCustom(key)) open_.append(el('span', '직접', 'buy-by'));
+    row.append(fold ?? el('span'), open_, el('small', end, 'buy-end'), el('small', many(count), 'buy-count'));
     return row;
   }
   function draw() {
@@ -43,22 +46,20 @@ export function categoryManage({client, categories, call, data, view, open, pres
       // 찾기는 표준 분류 전체에서. 아직 아무것도 담기지 않은 갈래 아래에도 만들 수 있다
       if (!found) return;
       list.replaceChildren(...found.map(key => {
-        const row = el('div', null, 'buy-node');
-        const name = press(null, 'buy-node-name', 'node ' + key, () => openNode(key));
-        name.append(categoryLine(categories.trail(key)));
-        row.append(name, el('small', built.nodes.get(key)?.count ? built.nodes.get(key).count.toLocaleString('ko-KR') : ''));
+        const row = nodeRow(key, built.nodes.get(key)?.count, [categoryLine(categories.trail(key))]);
         row.dataset.found = '';
         return row;
       }), ...found.length ? [] : [empty('카테고리가 없어요.')]);
       return;
     }
     list.replaceChildren(...treeRows(built, opened).map(({node, depth}) => {
-      if (!node.children.length) return nodeRow(node.key, node.count, depth);
+      const name = [el('span', categories.text(node.key))];
+      if (!node.children.length) return nodeRow(node.key, node.count, name, {depth});
       const on = opened.has(node.key);
       const fold = press(on ? '▾' : '▸', 'buy-fold', 'fold ' + node.key, () => { if (on) opened.delete(node.key); else opened.add(node.key); redraw(); });
       fold.setAttribute('aria-expanded', String(on));
       fold.setAttribute('aria-label', categories.text(node.key) + ' 펼치기');
-      return nodeRow(node.key, node.count, depth, fold);
+      return nodeRow(node.key, node.count, name, {depth, fold, end:''}); // 펼침 표시가 있으면 끝이 아니다
     }));
   }
   search.addEventListener('input', () => {
@@ -77,18 +78,6 @@ export function categoryManage({client, categories, call, data, view, open, pres
     }, 200);
   });
 
-  function rename(key, value) {
-    const name = value.trim(), before = categories.text(key);
-    if (!name || name === before) return;
-    const put = next => send(async () => {
-      const {error} = await categories.names.rename(key, next);
-      if (error) throw error;
-      await categories.read();
-      return latest();
-    }).then(redraw, () => {});
-    put(name);
-    remember({text:'이름을 바꿨어요', back() { put(before); }});
-  }
   // 만든 뒤에는 만든 것의 목록을 다시 읽고, 위 갈래를 펼쳐 보인다
   async function make(parent, name, other, moving) {
     let first = null, second = null;
@@ -111,6 +100,10 @@ export function categoryManage({client, categories, call, data, view, open, pres
     label.append(box, el('span', product.name));
     return label;
   };
+  // 줄끼리는 사이를 두지 않는다
+  const block = (rows, className = 'buy-rows') => { const node = el('div', null, className); node.append(...rows); return node; };
+  const productRows = own => own.map(product => el('p', product.name, 'buy-row-name'));
+  const heading = text => el('h3', text, 'buy-category-head');
   function nameInput(label, key, mark) {
     const shown = view(), input = el('input', null, 'control buy-typing');
     input.maxLength = 40;
@@ -122,51 +115,53 @@ export function categoryManage({client, categories, call, data, view, open, pres
     input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
     return input;
   }
-  // 마디 창
+  // 마디 창. 이름은 여기서 바꾸지 않는다: 표준 분류의 원본은 그대로 둔다
   function panel() {
-    const shown = view(), key = shown.key, built = tree(), node = built.nodes.get(key), own = node?.own ?? [];
-    const rename_ = el('input', null, 'control buy-typing');
-    rename_.maxLength = 40;
-    rename_.value = categories.text(key);
-    rename_.dataset.mark = 'node-name';
-    const nodes = [categoryLine(categories.trail(key)), field('이름', leaveToSave(rename_, () => rename(key, rename_.value)))];
+    const shown = view(), key = shown.key, own = tree().nodes.get(key)?.own ?? [];
+    const where = el('div', null, 'buy-node-where');
+    where.append(categoryLine(categories.trail(key)), el('small', endText(key), 'buy-by'));
+    const nodes = [where], foot = [];
+    if (own.length) foot.push(button('프로덕트 옮기기', {onClick:() => open({view:'move', key, typed:'', chosen:new Set()})}));
+    const holding = () => [heading(`담긴 프로덕트 ${many(own.length)}`), block(productRows(own))];
+    shown.sync = null;
     // 직접 만든 것 아래에는 창구가 아직 만들지 못한다
-    if (!isCustom(key)) {
-      const split = own.length > 0 && categories.isLeaf(key);
-      shown.keep ??= new Set(own.map(product => product.id)); // 새 카테고리로 가는 것
-      const add = button(split ? '나누기' : '만들기', {onClick:() => {
-        const name = shown.typed.trim(), other = shown.other.trim(), moving = split ? own.filter(product => !shown.keep.has(product.id)).map(product => product.id) : [];
-        if (!name || (moving.length && !other)) return;
-        if (moving.length && sameName(name, other)) { notice.bad('두 이름이 같아요. 하나를 고쳐 주세요.'); return; }
-        void make(key, name, other, moving);
-      }});
-      const rest = el('div', null, 'buy-rest-name');
-      shown.sync = () => {
-        const left = split && own.some(product => !shown.keep.has(product.id));
-        rest.hidden = !left;
-        add.disabled = !shown.typed.trim() || (left && !shown.other.trim());
-      };
-      nodes.push(el('h3', '아래에 만들기', 'buy-category-head'), nameInput('새 카테고리 이름', 'typed', 'node-new'));
-      if (split) {
-        nodes.push(el('h3', '새 카테고리로 옮길 프로덕트', 'buy-category-head'),
-          ...own.map(product => checkRow(product, shown.keep.has(product.id), on => { if (on) shown.keep.add(product.id); else shown.keep.delete(product.id); shown.sync(); })));
-        rest.append(el('h3', '남은 프로덕트의 카테고리', 'buy-category-head'), nameInput('남은 것의 카테고리 이름', 'other', 'node-other'));
-        nodes.push(rest);
-      }
-      nodes.push(add);
-      shown.sync();
-    } else shown.sync = null;
-    // 나누기의 체크 칸이 이미 목록이라 두 번 보이지 않는다
-    if (own.length && (isCustom(key) || !categories.isLeaf(key))) nodes.push(el('h3', `담긴 프로덕트 ${own.length.toLocaleString('ko-KR')}`, 'buy-category-head'),
-      ...own.map(product => el('p', product.name, 'buy-ordered')));
-    if (own.length) nodes.push(button('프로덕트 옮기기', {onClick:() => open({view:'move', key, typed:'', chosen:new Set()})}));
-    return {title:categories.text(key), nodes};
+    if (isCustom(key)) {
+      if (own.length) nodes.push(...holding());
+      return {title:categories.text(key), nodes, foot};
+    }
+    const split = own.length > 0 && categories.isLeaf(key);
+    shown.keep ??= new Set(own.map(product => product.id)); // 새 카테고리로 가는 것
+    const add = button(split ? '나누기' : '만들기', {primary:true, onClick:() => {
+      const name = shown.typed.trim(), other = shown.other.trim(), moving = split ? own.filter(product => !shown.keep.has(product.id)).map(product => product.id) : [];
+      if (!name || (moving.length && !other)) return;
+      if (moving.length && sameName(name, other)) { notice.bad('두 이름이 같아요. 하나를 고쳐 주세요.'); return; }
+      void make(key, name, other, moving);
+    }});
+    nodes.push(heading('아래에 만들기'), nameInput('새 카테고리 이름', 'typed', 'node-new'));
+    // 이름을 치기 전에는 담긴 것을 보이고, 치면 새 카테고리로 옮길 것을 고른다
+    const before = block(own.length ? holding() : [], 'buy-part'), picking = block([], 'buy-part'), rest = block([], 'buy-part');
+    if (split) {
+      picking.append(heading('새 카테고리로 옮길 프로덕트'), block(own.map(product => checkRow(product, shown.keep.has(product.id), on => { if (on) shown.keep.add(product.id); else shown.keep.delete(product.id); shown.sync(); }))));
+      rest.append(heading('남는 프로덕트의 카테고리'), nameInput('남는 것의 카테고리 이름', 'other', 'node-other'));
+    }
+    nodes.push(before, rest, picking);
+    shown.sync = () => {
+      const named = Boolean(shown.typed.trim()), left = split && named && own.some(product => !shown.keep.has(product.id));
+      before.hidden = split && named;
+      picking.hidden = rest.hidden = !split || !named;
+      const other = rest.querySelector('input');
+      if (other) other.disabled = !left; // 누를 때 목록이 밀리지 않게 자리는 두고, 남는 것이 생기면 연다
+      add.disabled = !named || (left && !shown.other.trim());
+    };
+    shown.sync();
+    foot.push(add);
+    return {title:categories.text(key), nodes, foot};
   }
   // 옮길 프로덕트를 고른 뒤 마지막 층 하나를 누르면 옮긴다
   function movePanel() {
     const shown = view(), key = shown.key, own = tree().nodes.get(key)?.own ?? [];
-    const nodes = [...own.map(product => checkRow(product, shown.chosen.has(product.id), on => { if (on) shown.chosen.add(product.id); else shown.chosen.delete(product.id); redraw(); })),
-      el('h3', '옮길 카테고리', 'buy-category-head')];
+    const nodes = [block(own.map(product => checkRow(product, shown.chosen.has(product.id), on => { if (on) shown.chosen.add(product.id); else shown.chosen.delete(product.id); redraw(); }))),
+      heading('옮길 카테고리')];
     if (shown.chosen.size) nodes.push(...picker({
       now:() => null, near:() => categories.near(key).filter(categories.isLeaf), use:categories.isLeaf, leaf:true,
       pick:to => { if (to !== key) void slow(`${categories.text(to)}(으)로 옮겼어요`, [() => ['save', {answers:[...shown.chosen].map(id => ({product:id, category:to}))}]]); },

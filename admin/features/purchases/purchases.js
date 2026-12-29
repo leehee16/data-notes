@@ -69,7 +69,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     if (treeShown === on) return;
     treeShown = on;
     if (on) {
-      manage ??= categoryManage({client, categories, call, data:() => data, view:() => shown, open, press, leaveToSave, picker:categoryPicker, slow, send, latest:() => latest, remember, redraw, notice, stop:stop.signal});
+      manage ??= categoryManage({client, categories, call, data:() => data, view:() => shown, open, press, picker:categoryPicker, slow, redraw, notice, stop:stop.signal});
       treeHead.replaceChildren(press('‹ 목록', 'buy-link', 'tree-back', () => showTree(false)), manage.search, head.actions);
       treeBody.replaceChildren(manage.list);
       box.replaceChildren(treeHead, treeBody);

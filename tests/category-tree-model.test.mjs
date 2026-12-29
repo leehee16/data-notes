@@ -13,7 +13,7 @@ test('카테고리 나무: 담긴 프로덕트와 직접 만든 빈 카테고리
   assert.equal(built.nodes.get('se').count, 2);
   assert.equal(built.nodes.get('my-2').count, 0);
   assert.deepEqual(treeRows(built, new Set()).map(row => row.node.key), ['se']);
-  assert.deepEqual(treeRows(built, new Set(['se', 'se-4'])).map(row => [row.node.key, row.depth]), [['se', 0], ['se-4', 1], ['my-2', 2], ['se-4-1', 2]].sort((a, b) => a[1] - b[1] || categories.order(a[0], b[0])));
+  assert.deepEqual(treeRows(built, new Set(['se', 'se-4'])).map(row => [row.node.key, row.depth]), [['se', 0], ['se-4', 1], ['se-4-1', 2], ['my-2', 2]]); // 가나다순: 공연, 내 것
 });
 test('이름은 빈칸과 대소문자를 빼고 견준다', () => {
   assert.ok(sameName('영화 표', '영화표'));

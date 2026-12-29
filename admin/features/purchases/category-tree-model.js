@@ -23,7 +23,8 @@ export function buildTree({products, custom = [], categories}) {
     place(chainOf(product.category)).own.push(product);
   }
   for (const node of nodes.values()) for (let at = node; at; at = nodes.get(at.parent)) at.count += node.own.length;
-  const sorted = keys => keys.sort(categories.order);
+  // 형제끼리는 가나다순. 직접 만든 것도 섞여서 이름 차례로 선다
+  const sorted = keys => keys.sort((a, b) => categories.text(a).localeCompare(categories.text(b), 'ko'));
   for (const node of nodes.values()) { sorted(node.children); node.own.sort((a, b) => a.name.localeCompare(b.name, 'ko')); }
   return {nodes, roots:sorted(roots)};
 }

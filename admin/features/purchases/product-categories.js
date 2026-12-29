@@ -17,7 +17,8 @@ export function productCategories(client, {used, onChange} = {}) {
   }
   const names = {
     value:'product', label:'프로덕트 카테고리', word:'카테고리', unit:'개', maxLength:40,
-    items:() => counts && [...counts].map(([key, count]) => ({id:key, name:tree.text(key), count})).sort((a, b) => tree.order(a.id, b.id)),
+    // 표준 분류의 원본 이름은 바꾸지 않으므로 관리 창에 올리지 않는다
+    items:() => counts && [...counts].filter(([key]) => !tree.isStandard(key)).map(([key, count]) => ({id:key, name:tree.text(key), count})).sort((a, b) => tree.order(a.id, b.id)),
     async read() {
       const [found] = await Promise.all([used(), read()]);
       tree.take(found.categories);
