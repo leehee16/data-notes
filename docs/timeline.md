@@ -33,9 +33,9 @@
 ## hojin-dw 연결
 
 작업공간 로그인은 hojin-apps에만 있고 hojin-dw에는 사용자가 없다. 그래서 브라우저가 hojin-dw를 직접 읽지 않고, hojin-dw의 엣지 함수
-`timeline-events`(`_supabase/hojin-dw/functions/timeline-events/`)를 거친다. 새 키나 비밀 값은 쓰지 않는다.
+`timeline-events`(hojin-dw 레포의 `functions/timeline-events/`)를 거친다. 새 키나 비밀 값은 쓰지 않는다.
 **이 함수는 2026-12-26에 비워서 지금은 410(gone)만 답한다.** 그래서 주문·결제, 배송, 생활 기록, 메일은 보이지 않고 읽지 못했다는 안내가 나온다.
-비우기 전에는 hojin-apps 세션 토큰을 공개 JWKS로 확인한 뒤 `timeline_gold.list_events`(`_supabase/hojin-dw/migrations/`)만 불렀다. 그 코드는 git 기록에 있다.
+비우기 전에는 hojin-apps 세션 토큰을 공개 JWKS로 확인한 뒤 `timeline_gold.list_events`(hojin-dw 레포의 `backup/data-notes-2026-12-29/_supabase/hojin-dw/migrations/`)만 불렀다. 그 코드는 git 기록에 있다.
 
 ## 새 출처 붙이기
 

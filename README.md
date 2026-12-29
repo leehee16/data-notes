@@ -116,7 +116,7 @@
 | --- | --- | --- |
 | 공개 사이트 | [Next.js·React](app/) · [서버 로직](lib/) · [Markdown 글](_posts/) | [디자인 시스템](DESIGN_SYSTEM.md) |
 | 개인 작업공간 | [기능별 JavaScript 모듈](admin/features/) | [기능 구조](docs/workspace-features.md) · [클립보드](docs/clipboard.md) · [타임라인](docs/timeline.md) |
-| 개인 데이터 | [Supabase 마이그레이션](_supabase/migrations/) · [Edge Functions](_supabase/functions/) | [앱 데이터베이스](_supabase/README.md) · [데이터 웨어하우스](_supabase/hojin-dw/README.md) |
+| 개인 데이터 | [Supabase 마이그레이션](_supabase/migrations/) · [Edge Functions](_supabase/functions/) | [앱 데이터베이스](_supabase/README.md) · [데이터 웨어하우스와 그 함수](https://github.com/leehee16/hojin-dw)(비공개 레포) |
 | 자동화와 AI | [n8n](n8n/) · [MCP 서버](_supabase/functions/mcp/) | [파이프라인 수집](docs/pipeline-collector.md) · [에이전트 글쓰기](docs/agent-writing.md) |
 
 <details>

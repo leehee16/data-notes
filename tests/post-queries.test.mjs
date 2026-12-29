@@ -87,9 +87,7 @@ test('글 관리에서는 쿼리를 실행할 자리를, 공개한 글에서는 
   assert.doesNotMatch(shown([]), /data-blk/);
 });
 
-test('실행 함수는 주인 계정만 받고, 공개본에는 쿼리가 담기지 않는다', () => {
-  const run = read('_supabase/hojin-dw/functions/run-query/index.ts');
-  assert.match(run, /payload\.sub !== OWNER \|\| meta\?\.blog_admin !== true\) return json\(403/);
-  assert.match(read('_supabase/hojin-dw/functions/run-query/run.js'), /sql\.begin\("read only"/);
+// 실행 함수(run-query)가 주인만 받고 읽기 전용인지는 그 함수가 있는 hojin-dw 레포의 tests/run_query.mjs가 본다
+test('공개본에는 쿼리가 담기지 않는다', () => {
   assert.doesNotMatch(read('lib/posts.js'), /publication_query_results\([^)]*query/);
 });
