@@ -1,4 +1,4 @@
-// 방문자: 공개 사이트에 누가, 어디서 와서, 무엇을 읽었는지(방문자 탭)와 내가 작업공간의 어느 화면을 얼마나 여는지(작업공간 탭).
+// 통계: 공개 사이트에 누가, 어디서 와서, 무엇을 읽었는지(방문자 탭)와 내가 작업공간의 어느 화면을 얼마나 여는지(작업공간 탭).
 // 기록은 한 표 blog.page_events에 있고 public/visit-events.js가 보낸다. 숫자는 DB 함수 visitor_report·visitor_list·workspace_report가 뷰 blog.page_view_details에서 센다.
 import {card, chips, el, empty, page, pageHead} from '../../design/ui.js';
 import {createListPager, listPageSize, revealPageTop} from '../../design/list-pager.js';

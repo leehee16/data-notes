@@ -1,8 +1,8 @@
-// 방문자 화면의 계산. 세는 규칙(30분, 방문)은 DB의 뷰 blog.page_view_details에 있고, 여기는 보여 줄 모양만 만든다.
+// 통계 화면의 계산. 세는 규칙(30분, 방문)은 DB의 뷰 blog.page_view_details에 있고, 여기는 보여 줄 모양만 만든다.
 const DAY = 864e5;
 const names = [[/(^|\.)google\.[a-z.]+$/, '구글'], [/(^|\.)naver\.com$/, '네이버'], [/(^|\.)daum\.net$/, '다음'], [/(^|\.)bing\.com$/, '빙'], [/(^|\.)velog\.io$/, '벨로그'], [/(^|\.)tistory\.com$/, '티스토리']];
 
-export const sourceName = host => !host ? '바로 열기' : names.find(([pattern]) => pattern.test(host))?.[1] ?? host;
+export const sourceName = host => !host ? '직접 유입' : names.find(([pattern]) => pattern.test(host))?.[1] ?? host;
 
 // 나라 두 글자 → 한국어 이름
 const regions = new Intl.DisplayNames('ko', {type:'region', fallback:'none'});
