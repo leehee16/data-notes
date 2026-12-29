@@ -39,3 +39,11 @@ test('직접 만든 카테고리는 표준 분류의 갈래 아래에 있고, �
   assert.deepEqual([seen(tree.lineText('my-3')), tree.topOf('my-3'), tree.above('my-3')], ['전자기기 › 전자기기 부대용품 › 입력 장치 › 키보드 › 키보드 파우치', 'el', ['my-3', 'el-7-12-8', 'el-7-12', 'el-7', 'el']]);
   assert.deepEqual([tree.above(null), isCustom('my-3'), isCustom('el-7')], [[], true, false]);
 });
+
+test('아래에 다른 카테고리가 있는 층은 고르지 않는다. 창구가 알려 주지 않으면 막지 않는다', () => {
+  const tree = categoryTree();
+  tree.take([{...row('el', '전자기기'), leaf:false}, {...row('el-1', '리모컨', 'el'), leaf:true}, row('el-2', '충전기', 'el')]);
+  assert.deepEqual(['el', 'el-1', 'el-2', '없는 값', null].map(tree.isLeaf), [false, true, true, true, true]);
+  tree.take([{...row('el-1', '리모컨', 'el'), leaf:false}, {...row('my-1', '만능 리모컨', 'el-1'), leaf:true}]);
+  assert.deepEqual(['el-1', 'my-1'].map(tree.isLeaf), [false, true]);
+});

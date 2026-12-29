@@ -27,9 +27,9 @@ export function productCategories(client, {used, onChange} = {}) {
     // 처음 고치는 이름이면 줄이 아직 없다
     rename:(key, name) => (tree.hasName(key) ? table().update({name}).eq('key', key) : table().insert({key, name})).select('key'),
   };
-  // 이름으로 표준 분류 찾기. 찾은 key를 보일 순서대로 준다
-  async function find(call, name) {
-    const {found, categories} = await call('categories', {name});
+  // 이름으로 카테고리 찾기. 찾은 key를 보일 순서대로 준다. leaf: 마지막 층만
+  async function find(call, name, leaf = false) {
+    const {found, categories} = await call('categories', {name, ...leaf ? {leaf} : {}});
     tree.take(categories);
     return found;
   }

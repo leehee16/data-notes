@@ -565,8 +565,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     fill();
     return [input, names];
   }
-  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지
-  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true}) {
+  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지. leaf: 마지막 층만 찾기
+  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true, leaf = false}) {
     const input = searchBox('카테고리'), top = el('div', null, 'buy-category-now'), list = el('div');
     const row = key => {
       const one = press(null, 'buy-category', 'category ' + key, () => {
@@ -596,7 +596,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
       if (!name) { view.found = null; fill(); return; }
       view.wait = setTimeout(async () => {
         try {
-          const found = await categories.find(call, name);
+          const found = await categories.find(call, name, leaf);
           if (shown !== view || view.typed.trim() !== name) return;
           view.found = found;
           view.fill?.();
@@ -623,7 +623,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     const counts = countByCategory(data);
     return [...categoryPicker({
       count:key => counts.get(key) ?? 0,
-      now:() => product().category, near:() => [product().base_category, ...categories.near(product().category)], fixed:() => !product().input_category,
+      now:() => product().category, near:() => [product().base_category, ...categories.near(product().category)].filter(categories.isLeaf), use:categories.isLeaf, leaf:true, fixed:() => !product().input_category,
       mark:key => product().base_by && product().base_category === key ? [el('span', byText(product().base_by), 'buy-by')] : [],
       pick:key => chooseCategory(product(), key),
     }), links];

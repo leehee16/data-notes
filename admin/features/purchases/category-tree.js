@@ -8,7 +8,7 @@ export const isCustom = key => key.startsWith('my-');
 export const STEP = '\u00a0› ';
 
 export function categoryTree() {
-  const standard = new Map(); // key → {parent, name}
+  const standard = new Map(); // key → {parent, name, leaf}
   let named = new Map(); // key → 직접 고친 이름과 처음 값의 이름, 표의 차례대로
   const text = key => named.get(key) ?? standard.get(key)?.name ?? '';
   // 맨 위 갈래부터 자신까지
@@ -20,8 +20,10 @@ export function categoryTree() {
   const place = key => { const at = [...named.keys()].indexOf(key); return standard.has(key) || at < 0 ? Infinity : at; };
   const order = (one, other) => { const a = place(one), b = place(other); return a === b ? byKey(one, other) : a - b; };
   return {
-    // 창구가 보낸 [{category, parent, name_ko}]. 처음 값은 name_ko가 비어 있다
-    take(categories) { for (const {category, parent, name_ko:name} of categories ?? []) if (name) standard.set(category, {parent, name}); },
+    // 창구가 보낸 [{category, parent, name_ko, leaf}]. 처음 값은 name_ko가 비어 있다
+    take(categories) { for (const {category, parent, name_ko:name, leaf} of categories ?? []) if (name) standard.set(category, {parent, name, leaf}); },
+    // 프로덕트는 마지막 층에만 담는다. 창구가 leaf를 안 주면 막지 않는다
+    isLeaf:key => standard.get(key)?.leaf !== false,
     setNames(rows) { named = new Map(rows.map(({key, name}) => [key, name])); },
     hasName:key => named.has(key),
     text,
