@@ -1,5 +1,5 @@
 // 키 관리 창(design/name-list.js): 카테고리마다 먼저 뜨는 상세정보의 키. 표 purchase.category_attributes(한 줄 = 카테고리 하나의 키 하나).
-// 탭은 물건의 카테고리, 키가 있는 위 갈래, 모든 카테고리. 이름을 고치면 그 키를 쓰는 곳 모두에서 바뀌고, 지우면 여기에서만 빠지고 적은 값은 남는다.
+// 탭은 프로덕트의 카테고리, 키가 있는 위 갈래, 모든 카테고리. 이름을 고치면 그 키를 쓰는 곳 모두에서 바뀌고, 지우면 여기에서만 빠지고 적은 값은 남는다.
 import {nameList} from '../../design/name-list.js';
 import {EVERY, categoryLine, keysAt} from './things-model.js';
 

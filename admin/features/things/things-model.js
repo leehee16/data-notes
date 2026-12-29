@@ -91,21 +91,22 @@ export function categoryLine(category) {
   return [...parts.map((_, i) => parts.slice(0, parts.length - i).join('-')), EVERY];
 }
 export const keysAt = (details, category) => (details.byCategory.get(category) ?? []).map(row => row.attribute);
-// 이 물건에서 먼저 뜨는 키: 카테고리의 키부터 위 갈래의 키까지, 이미 적은 것은 빼고
-export function firstKeys(details, entry) {
-  const written = new Set(Object.values(detailsOf(details, entry)).flat().map(one => one.attribute));
-  return [...new Set(categoryLine(entry.product.category).flatMap(category => keysAt(details, category)))].filter(one => !written.has(one));
+// 프로덕트에서 먼저 뜨는 키: 카테고리의 키부터 위 갈래의 키까지, 이미 적은 것은 빼고. 카테고리가 없으면 없다
+export function firstKeys(details, {id, category}) {
+  const written = new Set((details.byProduct.get(id) ?? []).map(one => one.attribute));
+  return category ? [...new Set(categoryLine(category).flatMap(one => keysAt(details, one)))].filter(one => !written.has(one)) : [];
+}
+const byUse = (details, table) => details.attributes.filter(one => details.uses.get(one.attribute_id)[table])
+  .sort((a, b) => details.uses.get(b.attribute_id)[table] - details.uses.get(a.attribute_id)[table] || a.attribute_id - b.attribute_id);
+// 물건에서 먼저 뜨는 키: 다른 물건에 적어 본 것. 이 물건에 이미 적은 것은 뺀다
+export function firstThingKeys(details, {id}) {
+  const written = new Set((details.byThing.get(id) ?? []).map(one => one.attribute));
+  return byUse(details, THING).filter(one => !written.has(one));
 }
 
-// 뜨는 키. 치기 전에는 먼저 뜨는 키(first) 모두, 없으면 쓰고 있는 것. 치는 동안에는 맞는 것만, first부터 그다음은 많이 쓴 것부터. 다 치면 사라진다
+// 뜨는 키. 치기 전에는 먼저 뜨는 키(first) 모두. 치는 동안에는 맞는 것만, first부터 그다음은 많이 쓴 것부터. 다 치면 사라진다
 export function suggestKeys(details, typed, first = [], most = 5) {
-  const word = bare(typed), count = ({attribute_id}) => { const uses = details.uses.get(attribute_id); return uses[PRODUCT] + uses[THING]; };
-  if (!word && first.length) return first;
-  const used = details.attributes.filter(one => count(one) && !first.includes(one)).sort((a, b) => count(b) - count(a) || a.attribute_id - b.attribute_id);
-  return [...first, ...used].filter(one => bare(one.name) !== word && namesOf(one).some(name => bare(name).includes(word))).slice(0, most);
-}
-// 전에 이 키를 더 많이 적은 곳. 처음 쓰는 키는 이 물건
-export function usualTable(details, attribute) {
-  const uses = attribute && details.uses.get(attribute.attribute_id);
-  return uses && uses[PRODUCT] > uses[THING] ? PRODUCT : THING;
+  const word = bare(typed);
+  if (!word) return first;
+  return [...new Set([...first, ...byUse(details, PRODUCT), ...details.attributes])].filter(one => bare(one.name) !== word && namesOf(one).some(name => bare(name).includes(word))).slice(0, most);
 }
