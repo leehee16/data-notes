@@ -137,7 +137,7 @@ npm run build
 npm start
 ```
 
-`npm test`는 `tests/`와 `n8n/`의 테스트를 실행한다. 개발 서버 시작과 빌드 전에 [admin-assets.mjs](scripts/admin-assets.mjs)가 `admin/`을 `public/admin-assets/`로 복사하고 기능 목록과 CSS를 생성한 뒤 Markdown 편집기를 번들한다.
+`npm test`는 `tests/`와 `n8n/`의 테스트를 실행한다. 개발 서버 시작과 빌드 전에 [admin-assets.mjs](scripts/admin-assets.mjs)가 `admin/`을 `public/admin-assets/`로 복사하고 기능 목록과 CSS를 생성한 뒤 Markdown 편집기를 번들한다. 빌드 전에는 `npm test`가 먼저 돌고, 복사한 화면 JS를 [check-admin.mjs](scripts/check-admin.mjs)가 한 번 묶어 본다. 둘 중 하나라도 실패하면 빌드가 멈춰 배포되지 않는다. PR과 main에는 GitHub Actions([check.yml](.github/workflows/check.yml))가 같은 빌드를 돌려 결과를 PR에 표시한다.
 
 `admin/vendor/editor-deps.js`는 저장소에 포함된 번들이다. [의존성 버전](scripts/build-editor-deps.mjs)을 바꿀 때만 `npm run vendor:editor-deps`로 다시 만들고 로그인과 글 편집을 확인한다.
 
