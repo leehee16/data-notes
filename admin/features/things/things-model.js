@@ -116,16 +116,11 @@ export function recordRows(line, records, owned) {
   return rows.sort((a, b) => moment(b.at) - moment(a.at));
 }
 
-// 카테고리 자신부터 맨 위 갈래, 모든 카테고리까지. 표준 분류의 값은 위 갈래의 값에 번호를 이은 것이다(el-17-1 → el-17 → el)
-export function categoryLine(category) {
-  const parts = category ? category.split('-') : [];
-  return [...parts.map((_, i) => parts.slice(0, parts.length - i).join('-')), EVERY];
-}
 export const keysAt = (details, category) => (details.byCategory.get(category) ?? []).map(row => row.attribute);
-// 프로덕트에서 먼저 뜨는 키: 카테고리의 키부터 위 갈래의 키까지, 이미 적은 것은 빼고. 카테고리가 없으면 없다
-export function firstKeys(details, {id, category}) {
+// 프로덕트에서 먼저 뜨는 키: 카테고리의 키부터 위 갈래와 모든 카테고리의 키까지, 이미 적은 것은 빼고. 카테고리가 없으면 없다. line: 카테고리 자신부터 맨 위 갈래까지
+export function firstKeys(details, {id}, line) {
   const written = new Set((details.byProduct.get(id) ?? []).map(one => one.attribute));
-  return category ? [...new Set(categoryLine(category).flatMap(one => keysAt(details, one)))].filter(one => !written.has(one)) : [];
+  return line.length ? [...new Set([...line, EVERY].flatMap(one => keysAt(details, one)))].filter(one => !written.has(one)) : [];
 }
 const byUse = (details, table) => details.attributes.filter(one => details.uses.get(one.attribute_id)[table])
   .sort((a, b) => details.uses.get(b.attribute_id)[table] - details.uses.get(a.attribute_id)[table] || a.attribute_id - b.attribute_id);
