@@ -1,72 +1,101 @@
-# 데이터 작업 노트
+# hojinlee.com
 
-공개 블로그와 로그인한 소유자 전용 작업공간을 함께 담은 Next.js 앱이다. 주소는
-`https://hojinlee.com/data-notes/`이고(`/`는 이 주소로 넘어간다) 모든 경로는 `/data-notes` 아래에 있다.
-`www.hojinlee.com`은 `hojinlee.com`으로, `data-notes-peach.vercel.app`도 계속 같은 앱을 연다.
+일상에서 발생하는 데이터를 수집하고, 관리하고, 활용하기 위한 개인 데이터 플랫폼입니다.
 
-## 브랜치와 배포
+내가 가진 것, 내가 한 일, 내가 쓴 글을 서로 연결하며 세컨드 브레인과 개인 데이터 웨어하우스, 블로그를 한곳에 통합하는 실험을 하고 있습니다.
 
-- `main`이 실제 사이트의 원본이다. 작업 브랜치는 `main`에서 만들고 PR도 `main`으로 보낸다.
-- Vercel 프로젝트 `data-notes`가 `main`을 프로덕션으로 배포한다. Root Directory는 저장소 루트, Framework는 Next.js다.
-  Vercel 프로젝트가 이 저장소에 Git 연결되어 있어야 머지할 때 자동 배포된다. 연결이 없으면 Vercel 대시보드나 API로 `main`을 직접 배포한다.
-- 2026-12-29에 `production`을 `main`으로 합쳤다. 2026-12-12의 예전 Jekyll 사이트는 커밋 `8078ebc`에 있다.
+[홈](https://hojinlee.com/) · [전체 글](https://hojinlee.com/notes/) · [작업공간](https://hojinlee.com/workspace/)
 
-## 구조
+## 지금 집중하는 일
 
-| 경로 | 내용 |
+**지금 내가 가진 물건은 무엇이고, 그 물건에는 어떤 일이 있었을까?**
+
+같은 모델의 키보드를 두 번 샀다면 프로덕트는 하나, 물건은 두 개입니다. 하나를 다른 사람에게 줘도 두 번의 구매 기록은 그대로 남습니다.
+
+| 구분 | 기록하는 내용 | 키보드 예시 |
+| --- | --- | --- |
+| [물건](admin/features/things/) | 개별 물건의 별칭, 소유 여부, 시리얼 번호, 보증서 | 집에서 쓰는 키보드, 친구에게 준 키보드 |
+| [프로덕트](admin/features/purchases/) | 같은 제품이 공유하는 이름, 분류, 태그, 속성 | 모델명, 키 배열, 스위치 종류 |
+| [구매](admin/features/purchases/purchases-model.js) | 언제, 어디서, 얼마에 샀고 어떻게 받았는지 | 첫 주문과 두 번째 주문의 결제·배송 내역 |
+
+물건을 열면 주문·발송·도착과 소유 상태 변경 이력이 자동으로 표시됩니다. 수리한 날처럼 직접 남긴 기록과 사진도 시간순으로 함께 볼 수 있습니다.
+
+## 기능 트리
+
+- **물건과 구매**
+  - 물건 — 보유 목록, 내구재·소모품 구분, 수량, 개별 속성, 기록과 파일
+  - 프로덕트 — 같은 상품 연결·분리, 카테고리 트리, 태그, 공통 속성
+  - 구매 — 주문 검토, 결제·배송 내역, 수령 확인, 변경 이력과 되돌리기
+- **일상과 기록**
+  - 타임라인 — 주문·결제, 배송, 생활 기록, 메일, 클립보드, 활동, 글을 날짜별로 탐색
+  - 트래커 — 일별 기록, 잔디와 달력, 마지막 기록 이후 경과일, 결제 내역 연동
+  - 클립보드 — 텍스트·파일 저장, 분류, 검색, 보관과 복원
+  - 대시보드 — 새 글과 주문 수신함, 오늘의 활동, 이동 경로 지도, Claude 사용량
+- **글쓰기와 블로그**
+  - 편집기 — Markdown, 이미지, 표, 차트, 수식, ERD, SQL 조회 결과
+  - 글 관리 — 자동 저장, 버전, 문단별 코멘트와 답글, 글 묶음, 링크와 역링크
+  - 공개 블로그 — 글·코멘트 공개 범위, 검색, 카테고리 탐색, 홈에 글과 기능 고정
+- **데이터와 운영**
+  - DB 구조 — 테이블·컬럼 검색, 관계도, 데이터 흐름, 컬럼 값 조회
+  - 통계 — 방문자·봇·계정별 이용 현황, 유입 경로, 페이지별 조회
+  - 계정과 AI — 기능별 접근 권한, MCP를 통한 글 읽기·작성·수정과 코멘트 조회
+
+## 코드와 문서
+
+| 영역 | 코드 | 문서 |
+| --- | --- | --- |
+| 공개 사이트 | [Next.js·React](app/) · [서버 로직](lib/) · [Markdown 글](_posts/) | [디자인 시스템](DESIGN_SYSTEM.md) |
+| 개인 작업공간 | [기능별 JavaScript 모듈](admin/features/) | [기능 구조](docs/workspace-features.md) · [클립보드](docs/clipboard.md) · [타임라인](docs/timeline.md) |
+| 개인 데이터 | [Supabase 마이그레이션](_supabase/migrations/) · [Edge Functions](_supabase/functions/) | [앱 데이터베이스](_supabase/README.md) · [데이터 웨어하우스](_supabase/hojin-dw/README.md) |
+| 자동화와 AI | [n8n](n8n/) · [MCP 서버](_supabase/functions/mcp/) | [파이프라인 수집](docs/pipeline-collector.md) · [에이전트 글쓰기](docs/agent-writing.md) |
+
+<details>
+<summary>로컬 실행과 테스트</summary>
+
+Node.js 22 이상에서 실행합니다.
+
+```sh
+npm ci
+npm run dev
+```
+
+[로컬 홈](http://localhost:3000/)에서 확인합니다. 테스트와 프로덕션 빌드는 아래 명령으로 실행합니다.
+
+```sh
+npm test
+npm run build
+npm start
+```
+
+`npm test`는 `tests/`와 `n8n/`의 테스트를 실행합니다. 개발 서버 시작과 빌드 전에 [admin-assets.mjs](scripts/admin-assets.mjs)가 `admin/`을 `public/admin-assets/`로 복사하고 기능 목록과 CSS를 생성한 뒤 Markdown 편집기를 번들합니다.
+
+`admin/vendor/editor-deps.js`는 저장소에 포함된 번들입니다. [의존성 버전](scripts/build-editor-deps.mjs)을 바꿀 때만 `npm run vendor:editor-deps`로 다시 만들고 로그인과 글 편집을 확인합니다.
+
+</details>
+
+<details>
+<summary>환경 변수와 로그인</summary>
+
+| 환경 변수 | 용도 |
 | --- | --- |
-| `app/` | 공개 홈·글 페이지(React), 작업공간·관리자·클립보드·트래커·타임라인·DB 구조 화면(라우트 핸들러) |
-| `_posts/` | 공개 글 원본 Markdown. `YYYY-MM-DD-슬러그.md`로 추가한다 |
-| `admin/` | 관리자·작업공간 화면의 브라우저 모듈과 `index.html` 템플릿(Liquid). 작업공간 화면은 `admin/features/<기능>/`에 하나씩 있다([작업공간 기능 폴더](docs/workspace-features.md)). 빌드 전에 `public/admin-assets/`로 복사된다 |
-| `admin/vendor/` | Supabase 클라이언트와 markdown-it 번들(`editor-deps.js`)과 라이선스 |
-| `lib/` | 서버 쪽 설정, 글 읽기, 공개 URL, Google 로그인, 작업공간 틀 |
-| `_config.yml` | 관리자 화면이 쓰는 Supabase 공개 설정(URL과 publishable 키) |
-| `_supabase/migrations/` | hojin-apps에 적용된 마이그레이션. 파일 이름은 DB에 기록된 버전과 같다 |
-| `_supabase/hojin-dw/` | hojin-dw에 적용·배포할 SQL과 엣지 함수 |
-| `n8n/` | n8n 파이프라인 관제 수집 워크플로와 테스트 |
-| `scripts/` | 빌드 보조 스크립트 |
-| `docs/` | 기능별 설명: [작업공간](docs/personal-workspace.md), [클립보드](docs/clipboard.md), [파이프라인 수집](docs/pipeline-collector.md), [타임라인](docs/timeline.md) |
+| `BLOG_SUPABASE_URL`, `BLOG_SUPABASE_PUBLISHABLE_KEY` | [기본 공개 설정](_config.yml) 대신 사용할 Supabase 프로젝트입니다. 두 값을 함께 지정합니다. |
+| `DATA_NOTES_SITE_ORIGIN` | 공개 사이트의 기본 주소입니다. 기본값은 `https://hojinlee.com`입니다. |
+| `BLOG_GOOGLE_CALLBACK_URL` | Google 로그인 콜백 전체 주소입니다. 설정하지 않으면 Google 버튼을 숨깁니다. |
 
-화면 토큰과 부품은 [디자인 시스템](DESIGN_SYSTEM.md)에 있다.
+운영 환경 변수는 Vercel에 설정합니다. 서비스 역할 키와 Google Client Secret은 프런트엔드나 저장소에 넣지 않습니다.
 
-## 실행과 테스트
+- 공개 회원가입은 꺼 둡니다. Supabase 사용자 UUID와 RLS로 초안 접근을 제한하고, 에이전트에는 기능별 권한을 부여합니다.
+- 이메일 로그인과 비밀번호 복구는 `/admin/`에서 합니다. Supabase Auth의 Redirect URLs에 `https://hojinlee.com/admin/`을 등록합니다.
+- Google 로그인은 Supabase에서 공급자를 켜고 OAuth 클라이언트 정보를 설정합니다. Google Cloud에는 `https://wdbkbzholdoenplilwni.supabase.co/auth/v1/callback`을 승인된 리디렉션 URI로 등록합니다.
+- Supabase Redirect URLs와 `BLOG_GOOGLE_CALLBACK_URL`에는 `https://hojinlee.com/admin/google/callback/`을 사용합니다. Google 버튼은 등록한 출처에서만 표시됩니다. 관리자 로그인에는 기존 관리자 이메일과 일치하는 Google 인증 이메일을 사용합니다.
 
-Node.js 22 이상.
+</details>
 
-    npm ci
-    npm run dev        # http://localhost:3000/data-notes/
-    npm test           # tests, scripts, n8n 아래 *.test.mjs 전부
-    npm run build && npm start
+<details>
+<summary>브랜치와 배포</summary>
 
-`dev`와 `build`는 먼저 `scripts/admin-assets.mjs`로 `admin/` 파일을 `public/admin-assets/`에 복사하고, 기능 폴더를 모아 작업공간 메뉴(`features/registry.js`)와 `workspace.css`를 만든 뒤 Markdown 편집기를 번들한다.
+작업 브랜치와 PR의 기준은 `main`입니다. Vercel 프로젝트 `data-notes`는 저장소 루트에서 Next.js 앱을 빌드합니다. Git 연결 시 `main`에 병합하면 자동 배포되며, 연결하지 않은 경우 Vercel 대시보드나 API에서 직접 배포합니다.
 
-`admin/vendor/editor-deps.js`는 커밋된 번들이다. 버전을 바꿀 때만 `npm run vendor:editor-deps`로 다시 만들고(`scripts/build-editor-deps.mjs`에 버전 고정), 로그인과 글 편집을 확인한 뒤 커밋한다.
+기존 `/data-notes/` 주소는 [리디렉션 설정](next.config.mjs)에 따라 루트 경로로 이동합니다. 2026년 12월 29일에 `production`을 `main`으로 합쳤고, 이전 Jekyll 사이트는 [8078ebc](https://github.com/leehee16/hojinlee.com/tree/8078ebc)에 남아 있습니다.
 
-## 환경 변수
-
-값은 Vercel에만 둔다. 저장소에는 이름만 적는다.
-
-| 이름 | 용도 |
-| --- | --- |
-| `BLOG_GOOGLE_CALLBACK_URL` | 관리자 Google 로그인 콜백 전체 URL. 없으면 Google 버튼을 숨긴다 |
-| `BLOG_SUPABASE_URL`, `BLOG_SUPABASE_PUBLISHABLE_KEY` | `_config.yml` 대신 쓸 Supabase 프로젝트. 둘 다 지정해야 한다 |
-| `DATA_NOTES_SITE_ORIGIN` | 공개 주소의 origin. 기본값은 `https://hojinlee.com` |
-
-서비스 역할 키, Google Client Secret 같은 비밀 값은 프런트엔드와 저장소에 넣지 않는다.
-
-## 관리자 로그인
-
-기존 관리자의 Supabase 사용자 UUID를 기준으로 초안 소유권과 RLS가 적용된다. 공개 회원가입은 끈 상태로 둔다.
-
-- 이메일·비밀번호 로그인과 비밀번호 복구는 `/data-notes/admin/`에서 한다. 복구 메일은 같은 페이지로 돌아오므로
-  Supabase Auth의 Redirect URLs에 `https://hojinlee.com/data-notes/admin/`이 있어야 한다.
-  없으면 Supabase가 Site URL로 보낸다.
-- Google 로그인: Supabase에서 Google 공급자를 켜고 OAuth 클라이언트 정보는 Supabase Dashboard에만 넣는다.
-  Google Cloud의 승인된 리디렉션 URI는 `https://wdbkbzholdoenplilwni.supabase.co/auth/v1/callback`,
-  Supabase Redirect URLs에는 `https://hojinlee.com/data-notes/admin/google/callback/`을 등록하고
-  같은 URL을 `BLOG_GOOGLE_CALLBACK_URL`에 넣는다. Google 버튼은 이 URL과 같은 도메인에서만 보인다. Google에서 검증된 이메일은 기존 관리자 이메일과 같아야 한다.
-
-## 마이그레이션
-
-`_supabase/migrations/`의 파일은 hojin-apps의 `supabase_migrations.schema_migrations`에 기록된 SQL과 바이트 단위로 같다.
-자세한 내용은 [`_supabase/README.md`](_supabase/README.md).
+</details>
