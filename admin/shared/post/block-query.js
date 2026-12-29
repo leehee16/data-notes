@@ -1,11 +1,10 @@
 // 글에 넣는 요소 중 쿼리(query)와 데이터(data): SQL 칠하기, 읽기, 그리기. 실행은 query-run.js가 한다.
 import { esc, figure, more } from './block-text.js';
 import { MANY, readTable, table, tableBody } from './block-table.js';
+import { paintCode } from './block-code.js';
 
 // ---- 쿼리: SQL, --- 한 줄, 결과 표. 결과가 있고 SQL이 열 줄을 넘으면 SQL은 팝업에 둔다.
-const WORDS = /\b(with|recursive|select|distinct|from|join|left|right|inner|outer|full|cross|lateral|on|using|where|and|or|not|in|is|null|as|case|when|then|else|end|group|by|having|order|asc|desc|limit|offset|union|all|insert|into|values|update|set|delete|create|alter|add|constraint|table|view|index|primary|foreign|key|references|unique|check|default|returning|over|partition|window|filter|between|exists|like|interval|conflict|do|nothing|if)\b/gi;
-export const paintSql = sql => '<pre class="blk-sql" tabindex="0">' + sql.split(/(--[^\n]*|'(?:[^']|'')*')/)
-  .map((part, i) => i % 2 ? (part.startsWith('--') ? `<i>${esc(part)}</i>` : esc(part)) : esc(part).replace(WORDS, '<b>$1</b>')).join('') + '</pre>';
+export const paintSql = sql => '<pre class="blk-sql" tabindex="0">' + paintCode(sql, 'sql') + '</pre>';
 export function readQuery(text) {
   const lines = text.split('\n'), at = lines.findIndex(line => /^---+\s*$/.test(line));
   const sql = (at < 0 ? text : lines.slice(0, at).join('\n')).replace(/^\s*\n|\s+$/g, '');

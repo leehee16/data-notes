@@ -18,6 +18,8 @@ export { dataQuery, dataTable, isData, paintSql, readQuery } from './block-query
 export { columnList, drawErd, fitErd, readSchema } from './block-schema.js';
 export { day, drawLine, paintNames, readChart, seriesOf, shade, tonesOf } from './block-chart.js';
 export { hasMath, plainWords, useTex } from './block-math.js';
+export { codeBox, paintCode } from './block-code.js';
+export { flow, flowSources, hasFlow, paintRoles, readyFlow } from './block-flow.js';
 
 // ---- 콜아웃
 const icons = {note:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>', warn:'<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/>'};

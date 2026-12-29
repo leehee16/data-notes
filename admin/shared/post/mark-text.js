@@ -5,7 +5,8 @@ export function wrapText(root, start, end, make) {
   const nodes = [];
   for (let node = walker.nextNode(), at = 0; node; node = walker.nextNode()) {
     const from = Math.max(start - at, 0), to = Math.min(end - at, node.length);
-    if (from < to) nodes.push([node, from, to]);
+    // 그림(SVG) 속 글자는 셈만 하고 밑줄은 긋지 않는다. <mark>를 넣으면 글자가 사라진다.
+    if (from < to && !node.parentElement.closest('svg')) nodes.push([node, from, to]);
     at += node.length;
   }
   for (const [node, from, to] of nodes) {

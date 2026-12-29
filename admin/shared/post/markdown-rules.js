@@ -1,7 +1,7 @@
 // 글을 그리는 규칙 하나. 편집 미리보기·글 읽기(브라우저)와 공개 글(서버)이 같이 쓴다.
 import { askName } from './comment-logic.js';
 import { linkPattern, titlePattern } from './post-link.js';
-import { isData, paintNames, plainTable, renderBlock, tonesOf } from './blocks.js';
+import { codeBox, flow, isData, paintNames, plainTable, renderBlock, tonesOf } from './blocks.js';
 
 // edit: 글 관리에서 그릴 때. 요소를 잘못 적은 곳을 알려 준다.
 export function applyRules(markdown, base, {edit = false} = {}) {
@@ -12,14 +12,14 @@ export function applyRules(markdown, base, {edit = false} = {}) {
     catch { return false; }
   };
   // ```ask 이름 → 질문과 답을 쓰는 줄. 답은 글 읽기 화면에서 쓴다.
-  // ```종류 제목 → 글에 넣는 요소(blocks.js). 나머지는 보통 코드 상자다.
-  const fence = markdown.renderer.rules.fence;
-  markdown.renderer.rules.fence = (tokens, index, options, env, self) => {
-    const token = tokens[index];
+  // ```종류 제목 → 글에 넣는 요소(blocks.js). ```mermaid → 그림. 나머지는 보통 코드 상자다.
+  markdown.renderer.rules.fence = (tokens, index, options, env) => {
+    const token = tokens[index], fence = () => codeBox(token.info, token.content);
     if (askName(token.info)) return `<div class="ask"><p class="ask-question">${markdown.utils.escapeHtml(token.content.trim())}</p><div class="ask-line"></div></div>\n`;
-    if (isData(token.info) && !token.meta?.alone) return fence(tokens, index, options, env, self) + (edit ? '<p class="blk-hint">데이터는 앞뒤로 한 줄씩 비우고, 다른 상자나 목록 밖에 넣어요.</p>\n' : '');
+    if (/^ *mermaid(\s|$)/.test(token.info)) return flow(token.content, {edit});
+    if (isData(token.info) && !token.meta?.alone) return fence() + (edit ? '<p class="blk-hint">데이터는 앞뒤로 한 줄씩 비우고, 다른 상자나 목록 밖에 넣어요.</p>\n' : '');
     const block = renderBlock(token.info, token.content, {edit, md:text => markdown.render(text, {...env, inside:true}), images:env?.images, tones:env?.tones, result:env?.result});
-    return block?.html ?? fence(tokens, index, options, env, self) + (block?.hint ?? '');
+    return block?.html ?? fence() + (block?.hint ?? '');
   };
   // 데이터 상자가 혼자 한 문단인지. 문단을 나누는 규칙은 DB의 blog.split_paragraphs와 같다.
   markdown.core.ruler.push('data_alone', state => {

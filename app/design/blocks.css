@@ -73,10 +73,8 @@ a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn);
 .blk-record dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 
 /* 쿼리 */
-.blk .blk-sql, .blk-popup .blk-sql { margin:0; padding:.9rem 1rem; overflow-x:auto; border-radius:var(--radius-control); background:var(--field); color:color-mix(in srgb, var(--ink) 80%, var(--field)); font:var(--type-small)/1.65 var(--mono); tab-size:2; }
+.blk .blk-sql, .blk-popup .blk-sql { margin:0; padding:.9rem 1rem; overflow-x:auto; border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:var(--type-small)/1.65 var(--mono); tab-size:2; }
 .blk-sql + :is(.blk-scroll, .blk-record) { margin-top:1rem; }
-.blk-sql b { color:var(--accent); font-weight:650; }
-.blk-sql i { color:var(--quiet); font-style:normal; }
 
 /* 데이터: 쿼리를 고치고 '실행'을 누르기 전에는 앞의 결과를 흐리게 둔다 */
 .blk[data-old] > :not(.blk-foot, .blk-data-hint) { opacity:.45; }
@@ -190,3 +188,44 @@ a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn);
   .blk-erd { margin-inline:-.6rem; }
   .blk-scroll .blk-table :is(th, td) { padding-inline-end:.9rem; }
 }
+
+/* 코드 상자: 언어 이름 줄과 복사, 그 아래 코드. 이름과 버튼 글자는 CSS가 그려서 보이는 글자는 코드뿐이다(코멘트 자리) */
+.code-box { position:relative; margin:1.5rem 0; border-radius:var(--radius-control); background:var(--field); }
+.code-box::before { content:attr(data-lang); display:block; box-sizing:border-box; height:2.75rem; padding:0 1rem; border-bottom:1px solid var(--edge); color:var(--quiet); font:var(--type-label)/2.75rem var(--sans); }
+.code-copy { position:absolute; top:0; inset-inline-end:0; min-width:44px; height:2.75rem; padding:0 .55rem; border:0; background:none; cursor:pointer; }
+.code-copy::after { content:"복사"; padding:.3rem .65rem; border-radius:.4rem; background:var(--hover); color:var(--ink); font:var(--type-label)/1.4 var(--sans); }
+.code-copy[data-done="yes"]::after { content:"복사했어요"; }
+.code-copy[data-done="no"]::after { content:"복사하지 못했어요"; }
+figure.code-box > pre { margin:0; padding:.8rem 1rem .9rem; overflow-x:auto; border-radius:0; background:none; color:var(--ink); font:var(--type-small)/1.65 var(--mono); tab-size:2; }
+.code-box.code-box > pre > code { padding:0; border-radius:0; background:none; font:inherit; overflow-wrap:normal; }
+.hl-c { color:var(--syntax-comment); }
+.hl-s { color:var(--syntax-string); }
+.hl-k { color:var(--syntax-keyword); font-weight:650; }
+.hl-f { color:var(--syntax-function); }
+.hl-n { color:var(--syntax-number); }
+
+/* 순서도: 칸 색은 block-flow.js가 적은 data-role을 따른다. 밝은 화면과 어두운 화면은 토큰이 바꾼다 */
+.flow { margin:1.8rem 0; }
+/* 시작 초록, 단계 파랑, 갈림 빨강, 끝 보라 */
+:is(.flow, .flow-full) [data-role="start"] { --role:var(--syntax-tag); }
+:is(.flow, .flow-full) [data-role="step"] { --role:var(--syntax-number); }
+:is(.flow, .flow-full) [data-role="branch"] { --role:var(--syntax-keyword); }
+:is(.flow, .flow-full) [data-role="end"] { --role:var(--syntax-function); }
+.flow-legend { display:flex; flex-wrap:wrap; gap:.4rem 1rem; margin-bottom:.8rem; color:var(--quiet); font-size:var(--type-label); line-height:1.4; }
+.flow-legend > span { display:flex; align-items:center; gap:.35rem; }
+.flow-legend > span::before { content:""; width:.85rem; height:.85rem; border:1.5px solid var(--role); border-radius:.2rem; background:color-mix(in srgb, var(--role) 16%, var(--field)); }
+.flow-legend > [data-role="start"]::after { content:"시작"; }
+.flow-legend > [data-role="step"]::after { content:"단계"; }
+.flow-legend > [data-role="branch"]::after { content:"갈림"; }
+.flow-legend > [data-role="end"]::after { content:"끝"; }
+:is(.flow-canvas, .flow-full) {
+  --mermaid-fontFamily:var(--sans); --mermaid-background:var(--panel); --mermaid-textColor:var(--ink); --mermaid-lineColor:var(--quiet);
+  --mermaid-mainBkg:var(--field); --mermaid-nodeBorder:var(--edge); --mermaid-nodeTextColor:var(--ink);
+  --mermaid-primaryColor:var(--field); --mermaid-primaryTextColor:var(--ink); --mermaid-primaryBorderColor:var(--edge);
+  --mermaid-secondaryColor:var(--panel); --mermaid-tertiaryColor:var(--panel);
+  --mermaid-edgeLabelBackground:var(--panel); --mermaid-flowchartEdgeLabelColor:var(--ink);
+}
+.flow-canvas { cursor:zoom-in; }
+.flow-full { overflow:auto; }
+:is(.flow-canvas, .flow-full) > svg { display:block; height:auto; margin-inline:auto; }
+:is(.flow-canvas, .flow-full) g.node[data-role] > :first-child { fill:color-mix(in srgb, var(--role) 16%, var(--field)); stroke:var(--role); stroke-width:1.5px; }
