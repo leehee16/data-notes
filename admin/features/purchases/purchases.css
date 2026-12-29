@@ -10,16 +10,10 @@
 .buy-body > :first-child > .buy-title:first-child { margin-top:0; }
 .buy-rest { scroll-margin-top:var(--header-offset, 5rem); }
 .buy-row { align-items:start; padding:.35rem 0; }
-/* 날짜는 굵은 줄로 가르고, 그날의 주문은 가는 줄로 가른다. 가장 진한 글자는 프로덕트 이름 */
+/* 날짜는 굵은 줄로 가른다. 가장 진한 글자는 프로덕트 이름 */
 .buy-day { margin:2rem 0 0; padding-bottom:.5rem; border-bottom:2px solid var(--ink); font-size:1.25rem; font-weight:700; letter-spacing:0; }
 .buy-title + .buy-day { margin-top:1.1rem; }
 .buy-day:first-child { margin-top:0; }
-.buy-order { padding:.35rem 0 .5rem; }
-.buy-order:not(:has(+ .buy-order)) { padding-bottom:0; }
-.buy-order + .buy-order { border-top:1px solid var(--line); }
-.buy-from { align-items:center; padding:0; color:var(--quiet); font-size:var(--type-small); }
-.buy-from > .buy-main { justify-self:start; font-size:var(--type-small); line-height:1.5; word-break:keep-all; }
-.buy-from > .buy-main:only-child { grid-column:1 / -1; }
 .buy-main { grid-column:1; grid-row:1; min-width:0; }
 .buy-name { display:block; padding-top:.55rem; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
 .buy-link.buy-name { padding:.55rem 0 .15rem; color:var(--ink); font-size:1.1rem; font-weight:650; text-decoration:none; }
