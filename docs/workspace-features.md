@@ -24,7 +24,7 @@
 - 대시보드 맨 위의 '수신함'(`dashboard/inbox-card.js`)은 카드 배치와 따로다. 저절로 들어왔고 아직 열지 않은 것(다른 이가 쓴 글, 최근 30일의 주문)을 새것부터 세 줄 보여 준다. 열면 `blog.inbox_views`에 종류(`kind`)와 번호로 한 줄이 생기고, 제목 옆 '보관됨' 팝업으로 옮겨 간다. 거기서 '수신함으로'를 누르면 그 줄이 지워지고 되돌아온다. 둘 다 비어 있으면 자리도 없다. 새 종류는 `kind`의 목록과 `inbox-logic.js`에 더한다. 주문은 hojin-dw의 함수 `recent-orders`가 읽어 준다. 주문을 열면 뜨는 팝업(`dashboard/inbox-order.js`)에서 인식·소유·받음을 정하고, 구매 화면과 같은 창구(`purchases/purchases-api.js`)로 적는다.
 - `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
-- `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다(기록 잔디 ↔ 연동 설정).
+- `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다
 - `match(url)`: 주소 판별을 직접 할 때(글 관리 `/admin/?view=editor`).
 - `teardown(mod)`: 로그아웃할 때 정리(클립보드 실시간 채널).
 

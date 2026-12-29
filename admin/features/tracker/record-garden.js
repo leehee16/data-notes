@@ -1,34 +1,33 @@
-import {button,chips,dot,el,empty,field,fold,page,pageHead,pager,pick} from '../../design/ui.js';
+// 트래커 화면: 주제 한 줄에 지난 7일과 오늘 버튼. 줄을 누르면 주제 창(topic-popup.js)에서 달력·기록·트래커를 본다.
+// 표: trackers = 묶음, categories = 주제, sources = 주제에 붙인 트래커, entries = 기록.
+import {button,dot,el,empty,field,page,pageHead,pick} from '../../design/ui.js';
 import {popup} from '../../design/popup.js';
 import {createNotice} from '../../design/notice.js';
 import {daysSince} from './days-since.js';
-import {topicSources} from './topic-sources.js';
-import {colorKeys,pickColor,shade,trackChip,trackerPalette} from './today-checks.js';
+import {mark,weekEnding} from './topic-model.js';
+import {sourceAdder} from './topic-sources.js';
+import {topicPopup} from './topic-popup.js';
+import {colorKeys,pickColor,trackerPalette} from './today-checks.js';
 
 export function mountRecordGarden(client,initialTracker){
 const root=page({width:'wide',className:'record-garden'});
-root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="record-split">\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 누적 체크 기록" id="rg-plot"></svg></div>\n<div class="record-entry">\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</div>\n</div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="ui-fold archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n';
+const board=el('section',null,'ui-card topic-board'),list=el('div',null,'topic-list');
+const actions=el('div',null,'topic-actions');
+const newGroup=button('+ 묶음',{small:true,onClick:()=>openEditor('group',null,null)});
+const newTopic=button('+ 주제',{small:true,onClick:()=>openEditor('topic',validGroups()[0],null)});
+const archiveOpen=button('보관함',{small:true,onClick:()=>openArchive()});
+actions.append(archiveOpen,newGroup,newTopic);
+board.append(list,actions);
+root.append(pageHead('트래커').element,board);
 
-const logView=[...root.children];
-const tabs=chips([{value:'log',label:'기록'},{value:'topics',label:'주제'}],{tabs:true,label:'보기',onChange:showTab});
-root.prepend(pageHead('트래커').element,tabs.element);
-const $=id=>root.querySelector('#rg-'+id);
-const dates=pager({prevLabel:'이전 7일',nextLabel:'다음 7일',onPrev:()=>jump(-7),onToday:()=>jump(null),onNext:()=>jump(7)});
-$('range').after(dates.element);
-const newGroup=button('+ 카테고리',{small:true,onClick:()=>openEditor('group',null,null)});
-root.querySelector('.manager-head').append(newGroup);
 const palette=trackerPalette();
-let groups=[];
-const dateFmt=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
-const getDate=()=>{const p=Object.fromEntries(dateFmt.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
-const today=getDate(), shift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+86400000*n).toISOString().slice(0,10);
+let groups=[],rows=[],byTopic=new Map(),sources=[];
+const dateFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+const today=dateFmt.format(new Date()),week=weekEnding(today);
 const fmt=(d,o)=>new Intl.DateTimeFormat('ko-KR',{...o,timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
-const short=d=>fmt(d,{month:'numeric',day:'numeric'});
-let center=today,selected=today,editing=null;
-const expanded=new Set();
-let logs=new Map(),entries=new Map(),generation=0,writing=false,reading=false,recordsReady=false;
-const controller=new AbortController(), signal=controller.signal;
-const bubble=createNotice(root),loadBubble=createNotice(root);
+let editing=null,writing=false,ready=false,generation=0;
+const controller=new AbortController(),signal=controller.signal;
+const bubble=createNotice(root);
 const check=res=>{if(res.error)throw res.error;return res.data??[]};
 async function readAll(makePage){
  const items=[];
@@ -38,360 +37,283 @@ async function readAll(makePage){
  }
  return items;
 }
-async function loadCatalog(){
- const [roots,children]=await Promise.all([
+// 주제 번호. 주제 없이 남은 옛 기록은 묶음마다 '이전 기록' 한 줄로 모은다.
+const topicOf=row=>row.category_id??'legacy-'+row.tracker_id;
+async function load(){
+ const request=++generation;
+ const [roots,children,entries,attached]=await Promise.all([
   readAll(()=>client.schema('tracker').from('trackers').select('id,name,color,parent_tracker_id').is('parent_tracker_id',null).order('name').order('id')),
   readAll(()=>client.schema('tracker').from('categories').select('id,tracker_id,name,archived_at,unit,unit_price').order('name').order('id')),
+  // 마지막 기록일(D+)과 달력 때문에 처음부터 오늘까지 읽는다.
+  readAll(()=>client.schema('tracker').from('entries').select('id,tracker_id,category_id,record_date,source_id,amount,occurred_at,occurred_at_estimated')
+   .lte('record_date',today).order('record_date').order('created_at').order('id')),
+  readAll(()=>client.schema('tracker').from('sources').select('source_id,category_id,event_kind,event_name,starts_on,state').order('created_at').order('source_id')),
  ]);
- groups=roots.map((g,index)=>({id:g.id,name:g.name,color:pickColor(palette,g.color,index),tracks:[]}));
+ if(request!==generation||signal.aborted)return;
+ groups=roots.map((g,index)=>({id:g.id,name:g.name,color:pickColor(palette,g.color,index),topics:[]}));
  const byId=new Map(groups.map(g=>[g.id,g]));
- for(const row of children)byId.get(row.tracker_id)?.tracks.push({id:row.id,name:row.name,archived:Boolean(row.archived_at),unit:row.unit??'',size:row.unit_price??1});
- if(!expanded.size&&groups.length)expanded.add(initialTracker&&byId.has(initialTracker)?initialTracker:groups[0].id);
-}
-function indexRecords(rows){
- for(const g of groups)g.tracks=g.tracks.filter(t=>!t.historical);
- const byId=new Map(groups.map(g=>[g.id,g]));
- const indexed=new Map(), nextLogs=new Map();
+ for(const c of children)byId.get(c.tracker_id)?.topics.push({id:c.id,group:c.tracker_id,name:c.name,closed:Boolean(c.archived_at),unit:c.unit??'',size:c.unit_price??1});
+ rows=entries;sources=attached;byTopic=new Map();
  for(const r of rows){
   const g=byId.get(r.tracker_id);if(!g)continue;
-  const track=r.category_id??'legacy-'+r.tracker_id;
-  if(!g.tracks.some(t=>t.id===track))g.tracks.push({id:track,name:r.category_id?'이전 기록':g.name,archived:true,historical:true});
-  const key=r.record_date+'/'+track;
-  (indexed.get(key)??(indexed.set(key,[]),indexed.get(key))).push(r);
-  if(!nextLogs.has(r.record_date))nextLogs.set(r.record_date,new Set());
-  nextLogs.get(r.record_date).add(track);
+  const id=topicOf(r);
+  if(!g.topics.some(t=>t.id===id))g.topics.push({id,group:g.id,name:'이전 기록',closed:true,legacy:true,unit:'',size:1});
+  (byTopic.get(id)??(byTopic.set(id,[]),byTopic.get(id))).push(r);
  }
- entries=indexed;logs=nextLogs;
+ ready=true;
 }
-async function loadRecords({catalog=false}={}){
- const request=++generation;
- reading=true;renderRecord();
- try{
-  if(!recordsReady)loadBubble.busy('불러오는 중…');
-  if(catalog)await loadCatalog();
-  if(request!==generation||signal.aborted)return;
-  // space 화면이 누적 집계라 처음부터 오늘까지 읽는다.
-  const rows=await readAll(()=>client.schema('tracker').from('entries').select('id,tracker_id,category_id,record_date,source_id,amount')
-   .lte('record_date',today).order('record_date').order('created_at').order('id'));
-  if(request!==generation||signal.aborted)return;
-  indexRecords(rows);reading=false;recordsReady=true;renderRecord();renderManage();topics.draw(topicList());loadBubble.clear();return true;
- }catch{
-  if(request===generation&&!signal.aborted){reading=false;recordsReady=false;renderRecord();loadBubble.bad('기록을 불러오지 못했어요. 새로고침해 주세요.');}
-  return false;
- }
+async function reload(){
+ await load();
+ if(signal.aborted)return;
+ draw();sheet.draw();drawArchive();
 }
-async function write(work,after){
- if(writing||signal.aborted)return;
+// 저장은 한 번에 하나. 끝나면 다시 읽어 그린다. 성공 여부를 준다.
+async function write(work){
+ if(writing||signal.aborted)return false;
  writing=true;
- try{await work();if(!signal.aborted)await after()}
- catch{if(!signal.aborted)bubble.bad('저장하지 못했어요. 다시 눌러 주세요.')}
- finally{writing=false}
-}
-const validGroups=()=>groups.filter(g=>!g.archived);
-// '주제' 탭: 주제는 보관하지 않은 트래커 항목 하나다. 색은 기록과 같게 쓴다.
-const topicList=()=>validGroups().flatMap(g=>trackDots(g).filter(t=>!t.archived&&!t.historical).map(t=>({id:t.id,name:t.name,group:g.name,color:t.color})));
-const topics=topicSources({client,signal,notice:bubble,today});
-topics.element.hidden=true;
-root.append(topics.element,topics.popup);
-function showTab(tab){
- for(const node of logView)node.hidden=tab!=='log';
- topics.element.hidden=tab!=='topics';
- if(tab!=='topics')return;
- topics.draw(topicList());
- if(!loadedTopics)loadTopics();
-}
-let loadedTopics=false;
-async function loadTopics(){
- loadBubble.busy('불러오는 중…');
+ let saved=false;
  try{
-  await topics.load();if(signal.aborted)return;
-  loadedTopics=true;loadBubble.clear();topics.draw(topicList());
- }catch{if(!signal.aborted)loadBubble.bad('주제를 불러오지 못했어요. 새로고침해 주세요.')}
+  await work();saved=true;
+  if(!signal.aborted)await reload();
+  return !signal.aborted;
+ }catch{
+  if(!signal.aborted)bubble.bad(saved?'저장했는데 다시 불러오지 못했어요. 새로고침해 주세요.':'저장하지 못했어요. 다시 눌러 주세요.');
+  return false;
+ }finally{writing=false}
 }
-const validTracks=g=>g.tracks.filter(t=>!t.archived);
-const getLogs=d=>logs.get(d)||new Set();
-const trackDots=g=>g.tracks.map((t,i)=>({...t,color:shade(g.color,i)}));
-const all=()=>groups.flatMap(trackDots);
-const make=el;
-function renderDates(focus){
- const start=shift(center,-3),end=shift(center,3);
- $('range').textContent=short(start)+' – '+short(end);
- dates.next.disabled=center===today;
- $('days').replaceChildren(...Array.from({length:7},(_,i)=>{
-   const day=shift(start,i),list=all().filter(t=>getLogs(day).has(t.id));
-   const control=make('button',null,'day');
-   control.type='button';control.setAttribute('aria-label',day+' · '+list.length+'개 기록');control.onclick=()=>{selected=day;renderRecord('day:'+day)};
-   control.dataset.day=day;control.disabled=day>today;control.setAttribute('aria-pressed',String(day===selected));
-   if(day===today)control.setAttribute('aria-current','date');
-   const dots=make('span',null,'dots');dots.append(...list.map(t=>dot(t.color)));
-   control.append(make('span',fmt(day,{weekday:'short'}),'weekday'),make('strong',Number(day.slice(-2))),dots);
-   return control;
+const validGroups=()=>groups;
+const dayRows=(topic,date)=>(byTopic.get(topic.id)??[]).filter(r=>r.record_date===date);
+const findTopic=id=>{for(const g of groups)for(const t of g.topics)if(t.id===id)return t;return null};
+const entries=()=>client.schema('tracker').from('entries');
+const addEntry=(topic,date)=>async()=>check(await entries().insert({tracker_id:topic.group,category_id:topic.id,record_date:date,amount:topic.size}).abortSignal(signal));
+
+// ---------- 목록 ----------
+function control(key,text,label,off,work){
+ const node=el('button',text,'ui-toggle');
+ node.type='button';node.dataset.key=key;node.disabled=off;node.setAttribute('aria-label',label);
+ node.onclick=async()=>{
+  if(writing)return;
+  node.disabled=true;
+  if(!await write(work)&&node.isConnected)node.disabled=off;
+ };
+ return node;
+}
+function topicRow(topic){
+ const row=el('li',null,'topic-row'),all=byTopic.get(topic.id)??[],saved=dayRows(topic,today);
+ const open=el('button',null,'topic-open'),name=el('span',null,'topic-name'),cells=el('span',null,'topic-week');
+ open.type='button';open.dataset.key='open:'+topic.id;
+ name.append(el('span',topic.name));
+ const auto=sources.filter(s=>s.category_id===topic.id&&s.state==='on').length;
+ const sum=saved.reduce((total,r)=>total+(r.amount??1),0);
+ const notes=[];
+ if(topic.unit)notes.push(saved.length?'오늘 '+sum.toLocaleString('ko-KR')+topic.unit:'+'+topic.size.toLocaleString('ko-KR')+topic.unit);
+ if(auto)notes.push('자동 '+auto);
+ if(topic.closed&&!topic.legacy)notes.push('보관됨');
+ if(notes.length)name.append(el('small',notes.join(' · ')));
+ let recorded=0;
+ cells.setAttribute('aria-hidden','true');
+ cells.append(...week.map(date=>{
+  const cell=el('i'),got=all.filter(r=>r.record_date===date);
+  cell.dataset.mark=mark(got);if(got.length)recorded++;
+  return cell;
  }));
- if(focus?.startsWith('day:')) $('days').querySelector('[data-day="'+selected+'"]')?.focus({preventScroll:true});
-}
-const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e};
-function aggregates(){
- const start=shift(selected,-6), groupsWithStats=[];
- for(const group of groups){
-  const tracks=trackDots(group), lookup=new Map(tracks.map(t=>[t.id,t]));
-  const points=[];const days=new Set();let last;
-  for(const [day,ids] of logs){
-   // 마지막 기록일은 집계 기간과 상관없이 오늘까지의 모든 기록에서 찾는다.
-   if(!(last>=day)&&[...ids].some(id=>lookup.has(id)))last=day;
-   if(day<start||day>selected)continue;
-   for(const id of ids)if(lookup.has(id)){for(const _ of entries.get(day+'/'+id)??[])points.push({day,t:lookup.get(id)});days.add(day)}
-  }
-  if(!group.archived||points.length)groupsWithStats.push({group,points,days:days.size,since:daysSince(last,today)});
+ open.append(name,cells);
+ open.setAttribute('aria-label',topic.name+' 열기, 지난 7일 중 '+recorded+'일 기록');
+ open.onclick=()=>sheet.open(topic.id);
+ const acts=el('span',null,'topic-acts');
+ if(!topic.unit){
+  // 단위가 없으면 했음/안 함. 끄면 저절로 들어온 것까지 오늘 기록을 모두 지운다.
+  const done=control(topic.id+':done',saved.length?'✓':'',topic.name+' 오늘 했음',!saved.length&&topic.closed,saved.length
+   ?async()=>check(await entries().delete().eq('record_date',today).eq('category_id',topic.id).abortSignal(signal))
+   :addEntry(topic,today));
+  done.classList.add('track-done');done.setAttribute('aria-pressed',String(saved.length>0));
+  acts.append(done);
+ }else{
+  // −는 오늘 기록이 있을 때만. 손으로 넣은 마지막 줄부터, 없으면 저절로 들어온 마지막 줄을 뺀다.
+  const last=saved.filter(r=>!r.source_id).at(-1)??saved.at(-1);
+  if(last)acts.append(control(topic.id+':minus','−',topic.name+' 한 번 빼기',false,
+   async()=>check(await entries().delete().eq('record_date',today).eq('id',last.id).abortSignal(signal))));
+  const plus=control(topic.id+':plus','+',topic.name+' 한 번 더하기',topic.closed,addEntry(topic,today));
+  if(saved.length)plus.classList.add('track-on');
+  acts.append(plus);
  }
- return groupsWithStats;
+ if(topic.legacy)acts.replaceChildren();
+ row.append(open,acts);
+ return row;
 }
-function renderTotals(stats){
- $('totals-range').textContent=short(shift(selected,-6))+' – '+short(selected);
- const rows=stats.map(({group,points,days,since})=>{
-  const li=make('li',null,'category-total');li.dataset.category=group.id;
-  li.append(dot(group.color),make('strong',group.name),make('small','기록 '+days+'일 · 체크 '+points.length+'개'+(since==null?'':' · D+'+since)));
-  return li;
+function draw(){
+ const focused=list.contains(document.activeElement)?document.activeElement.dataset.key:null;
+ const head=el('div',null,'topic-days');head.setAttribute('aria-hidden','true');
+ const numbers=el('span',null,'topic-week');
+ numbers.append(...week.map(date=>{const n=el('i',String(Number(date.slice(-2))));if(date===today)n.dataset.today='';return n}));
+ head.append(el('span'),numbers,el('span'));
+ const sections=validGroups().map(group=>{
+  const section=el('section',null,'topic-group'),line=el('div',null,'topic-group-head'),name=el('h2');
+  name.append(dot(group.color),el('span',group.name));
+  // 마지막 기록일에서 며칠 지났는지
+  let last='';
+  for(const t of group.topics)for(const r of byTopic.get(t.id)??[])if(r.record_date>last)last=r.record_date;
+  const since=daysSince(last,today);
+  if(since!=null)name.append(el('small','D+'+since));
+  const edit=el('button','고치기','topic-link');edit.type='button';edit.dataset.key='group:'+group.id;
+  edit.setAttribute('aria-label',group.name+' 묶음 고치기');edit.onclick=()=>openEditor('group',group,null);
+  line.append(name,edit);
+  // 보관한 것과 이전 기록은 지난 7일에 기록이 있을 때만 보인다.
+  const shown=group.topics.filter(t=>!t.closed||week.some(date=>dayRows(t,date).length));
+  const body=el('ul');body.append(...shown.map(topicRow));
+  section.append(line,shown.length?body:empty('아직 주제가 없어요.'));
+  return section;
  });
- if(!rows.length)rows.push(make('li','카테고리를 추가하면 여기에 집계돼요.','ui-empty'));
- $('totals').replaceChildren(...rows);
+ list.replaceChildren(...(sections.length?[head,...sections]:[empty(ready?'아직 묶음이 없어요.':'')]));
+ newTopic.disabled=!ready||!groups.length;newGroup.disabled=!ready;
+ archiveOpen.hidden=!archived().length;
+ archiveOpen.textContent='보관함 '+archived().length;
+ if(focused)list.querySelector('[data-key="'+focused+'"]')?.focus({preventScroll:true});
 }
-// space 화면: 고른 날짜와 상관없이 모든 기록을 카테고리별 점 무리로 쌓아 가운데로 모은다.
-const DOT=3.2,STEP=9,GAP=16;
-function clusters(){
- return groups.map(group=>{
-  const tracks=new Map(trackDots(group).map(t=>[t.id,t])),points=[];
-  for(const [day,ids] of logs)for(const id of ids)if(tracks.has(id))
-   for(let n=(entries.get(day+'/'+id)??[]).length;n>0;n--)points.push({day,t:tracks.get(id)});
-  points.sort((p,q)=>p.day.localeCompare(q.day)||p.t.id.localeCompare(q.t.id));
-  return {group,points,r:STEP*Math.sqrt(Math.max(0,points.length-1))+DOT};
- }).filter(c=>c.points.length).sort((a,b)=>b.points.length-a.points.length);
-}
-// 큰 무리를 가운데 두고, 나머지는 겹치지 않는 가장 가까운 자리에 둔다.
-function pack(list,stretch){
- const placed=[];
- for(const c of list){
-  for(let k=0;;k++){
-   const angle=k*.5,far=k*.9;c.x=Math.cos(angle)*far*stretch;c.y=Math.sin(angle)*far/stretch;
-   if(placed.every(o=>Math.hypot(c.x-o.x,c.y-o.y)>=c.r+o.r+GAP))break;
-  }
-  placed.push(c);
- }
- return placed;
-}
-function renderPlot(){
- const plot=$('plot'),board=plot.parentElement,split=getComputedStyle(plot).position==='absolute',width=Math.max(232,Math.floor(board.clientWidth||760));
- const base=width<540?240:280;
- board.style.setProperty('--plot-height',base+'px');
- const height=split?board.clientHeight:base;
- plot.setAttribute('viewBox','0 0 '+width+' '+height);
- const field=svg('g',{'data-gravity-field':''});
- const list=pack(clusters(),Math.sqrt(Math.min(2,Math.max(.6,width/height))));
- if(list.length){
-  const lo=k=>Math.min(...list.map(c=>c[k]-c.r)),hi=k=>Math.max(...list.map(c=>c[k]+c.r));
-  const left=lo('x'),right=hi('x'),top=lo('y'),bottom=hi('y');
-  // 기록이 적으면 조금 키우고, 많으면 화면 안에 들어가게 줄인다.
-  const scale=Math.min(1.6,(width-40)/(right-left),(height-40)/(bottom-top));
-  const cx=width/2-(left+right)/2*scale,cy=height/2-(top+bottom)/2*scale;
-  for(const {group,points,x,y} of list){
-   const cluster=svg('g',{'data-category':group.id});
-   points.forEach(({day,t},j)=>{
-    const angle=j*2.399963-.7,far=STEP*Math.sqrt(j);
-    const spot=svg('circle',{cx:cx+(x+Math.cos(angle)*far)*scale,cy:cy+(y+Math.sin(angle)*far)*scale,r:Math.max(1,DOT*scale),fill:t.color,
-      class:'spot'+(day===selected?' current':''),'data-track':t.id,'data-date':day});
-    const label=svg('title',{});label.textContent=short(day)+' '+t.name;spot.append(label);cluster.append(spot);
-   });
-   field.append(cluster);
-  }
- }
- plot.replaceChildren(field);
-}
-function renderRecord(focus){
- renderDates(focus);renderPlot();renderTotals(aggregates());
- const hits=getLogs(selected);
- $('selected').dateTime=selected;$('selected').textContent=fmt(selected,{month:'long',day:'numeric',weekday:'short'});
- const visibleGroups=groups.map(g=>({g,items:trackDots(g).filter(t=>(!g.archived&&!t.archived)||hits.has(t.id))})).filter(x=>x.items.length);
- const none=empty(recordsReady?'아직 트래커가 없어요.':'');
- $('checks').replaceChildren(...(visibleGroups.length?visibleGroups.map(({g,items})=>{
-   const box=make('section',null,'group'),rows=make('div',null,'track-list');box.append(make('h3',g.name),rows);
-   for(const t of items){
-     const date=selected,closed=g.archived||t.archived;
-     const saved=entries.get(date+'/'+t.id)??[];
-     // −는 손으로 넣은 마지막 줄부터, 손으로 넣은 것이 없으면 저절로 들어온 마지막 줄을 뺀다.
-     const last=saved.filter(r=>!r.source_id).at(-1)??saved.at(-1);
-     const {row,minus,plus,done}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit},saved);
-     const step=(action,sign,off,work)=>{
-       action.addEventListener('click',()=>{
-         if(writing||reading||!recordsReady)return;
-         action.disabled=true;
-         void write(work,async()=>{await loadRecords();if(selected===date)renderRecord(action.dataset.key)}).finally(()=>{if(action.isConnected)action.disabled=off||reading||!recordsReady});
-       });
-       action.dataset.key=t.id+sign;action.disabled=off||reading||!recordsReady;
-     };
-     const add=amount=>async()=>check(await client.schema('tracker').from('entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount}).abortSignal(signal));
-     if(done){
-       // 단위가 없으면 했음/안 함. 끄면 저절로 들어온 것까지 그날 기록을 모두 지운다.
-       step(done,'✓',saved.length?false:closed,saved.length?async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',date).eq('category_id',t.id).abortSignal(signal)):add(1));
-     }else{
-       // 누를 때의 규모를 기록에 남겨 나중에 규모를 바꿔도 지난 기록은 그대로다.
-       step(minus,'−',!last,async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',date).eq('id',last.id).abortSignal(signal)));
-       step(plus,'+',closed,add(t.size??1));
-     }
-     rows.append(row);
-   }
-   return box;
- }):[none]));
- if(focus&&!focus.startsWith('day:')) $('checks').querySelector('[data-key="'+focus+'"]')?.focus({preventScroll:true});
-}
-function renderManage(){
- const roots=validGroups();
- $('manage').replaceChildren(...roots.map(g=>{
-  const active=trackDots(g).filter(t=>!t.archived&&!t.historical);
-  const box=fold([dot(g.color),make('strong',g.name),make('span','트래커 '+active.length+'개','muted')],{open:expanded.has(g.id),className:'tree-group'});
-  box.firstElementChild.dataset.group=g.id;
-  box.addEventListener('toggle',()=>{if(box.open)expanded.add(g.id);else expanded.delete(g.id)});
-  const small=(text,label,onClick)=>{const b=button(text,{small:true,onClick});b.setAttribute('aria-label',label);return b};
-  const body=make('div',null,'tree-body'),actions=make('div',null,'tree-actions');
-  actions.append(small('카테고리 고치기',g.name+' 카테고리 고치기',()=>openEditor('group',g,null)),
-    small('+ 트래커',g.name+'에 트래커 추가',()=>openEditor('child',g,null)));
-  body.append(actions);
-  if(!active.length)body.append(empty('아직 트래커가 없어요.'));
-  for(const t of active){
-   const row=make('div',null,'tree-child'),name=make('span',null,'track-name');name.append(dot(t.color),make('span',t.name));
-   const setting=t.unit?'+'+(t.size??1).toLocaleString('ko-KR')+t.unit:'';
-   if(setting)name.append(make('span',setting,'muted'));
-   row.append(name,small('고치기',g.name+'의 '+t.name+' 고치기',()=>openEditor('child',g,t)));body.append(row);
-  }
-  box.append(body);return box;
- }));
- if(!roots.length)$('manage').append(empty('아직 카테고리가 없어요.'));
- const archived=[];
- for(const g of groups){
-  if(g.archived)archived.push({g,t:null});
-  for(const t of g.tracks)if(t.archived&&!t.historical)archived.push({g,t});
- }
- $('archive').hidden=!archived.length;
- $('archive-title').textContent='보관함 · '+archived.length+'개';
- $('archived').replaceChildren(...archived.map(({g,t})=>{
-  const row=make('div',null,'archive-row'),name=t?.name??g.name;
-  const label=make('span',t?g.name+' / '+name:name+' · 카테고리','track-name');
-  const restore=button('되살리기',{small:true,onClick(){
-   if(t&&g.archived){bubble.info(g.name+' 카테고리를 먼저 되살려 주세요.');return}
-   if(t)void restoreTrack(g,t);
-  }});
-  restore.setAttribute('aria-label',name+' 되살리기');
-  row.append(label,restore);return row;
+
+// ---------- 주제 창 ----------
+const sheet=topicPopup({today,
+ read(id){
+  const topic=findTopic(id);
+  return topic&&{topic,rows:byTopic.get(id)??[],sources:sources.filter(s=>s.category_id===id)};
+ },
+ on:{
+  add:(topic,date)=>void write(addEntry(topic,date)),
+  // 기록은 휴지통이 없어 되살릴 수 없으므로 먼저 묻는다.
+  async remove(topic,row){
+   if(!await sheet.ask(fmt(row.record_date,{month:'long',day:'numeric'})+' '+topic.name+' 기록을 지울까요?','지우기')||signal.aborted)return;
+   void write(async()=>check(await entries().delete().eq('id',row.id).select('id').single().abortSignal(signal)));
+  },
+  async toggle(source,on,node){
+   node.disabled=true;
+   const ok=await write(async()=>check(await client.schema('tracker').from('sources').update({state:on?'on':'off'}).eq('source_id',source.source_id).select('source_id').single().abortSignal(signal)));
+   if(!ok&&node.isConnected)node.disabled=false;
+  },
+  attach:(topic,attached)=>void adder.open(topic,attached),
+  edit:topic=>openEditor('topic',groups.find(g=>g.id===topic.group),topic),
+ },
+});
+const adder=sourceAdder({client,signal,notice:bubble,today,save:write});
+
+// ---------- 보관함 ----------
+const archived=()=>groups.flatMap(g=>g.topics.filter(t=>t.closed&&!t.legacy).map(t=>({g,t})));
+const archive=popup({title:'보관함'});
+const archiveList=el('ul',null,'tracker-rows');
+archive.body.append(archiveList);
+function drawArchive(){
+ if(!archive.isOpen)return;
+ const items=archived();
+ if(!items.length){archive.close();return}
+ archiveList.replaceChildren(...items.map(({g,t})=>{
+  const row=el('li'),words=el('span',null,'tracker-row-name');
+  words.append(el('span',t.name),el('small',g.name,'ui-label'));
+  const restore=button('되살리기',{small:true,onClick:()=>void restoreTopic(t)});
+  restore.setAttribute('aria-label',t.name+' 되살리기');
+  row.append(words,restore);return row;
  }));
 }
-function setArchived(t,on){return async()=>check(await client.schema('tracker').from('categories').update({archived_at:on?new Date().toISOString():null}).eq('id',t.id).select('id').single().abortSignal(signal))}
-const restoreTrack=(g,t)=>write(setArchived(t,false),()=>apply(g.id,t.name+' 되살렸어요.'));
-async function apply(groupId,msg){
- expanded.add(groupId);const loaded=await loadRecords({catalog:true});if(signal.aborted||!loaded)return;
- if(msg)bubble.ok(msg);
- const anchor=$('manage').querySelector('[data-group="'+groupId+'"]');
- (anchor??newGroup).focus({preventScroll:true});
- return true;
+function openArchive(){
+ if(!archive.element.open)document.body.append(archive.element);
+ archive.open();drawArchive();
 }
+const setArchived=(t,on)=>async()=>check(await client.schema('tracker').from('categories').update({archived_at:on?new Date().toISOString():null}).eq('id',t.id).select('id').single().abortSignal(signal));
+async function restoreTopic(t){if(await write(setArchived(t,false)))bubble.ok(t.name+' 되살렸어요.')}
 // 보관은 되살릴 수 있어서 묻지 않고 하고, 5초 동안 되돌리기를 띄운다.
 let undoTimer;
 function endUndo(){clearTimeout(undoTimer);bubble.endUndo()}
 signal.addEventListener('abort',endUndo,{once:true});
 
-// 카테고리·트래커 추가·고치기 창
+// ---------- 묶음·주제 추가·고치기 창 ----------
 const paletteNames=['연두','파랑','보라','주황','분홍','청록','빨강','회색'];
-const nameInput=make('input',null,'control'),sizeInput=make('input',null,'control'),unitInput=make('input',null,'control');
+const nameInput=el('input',null,'control'),sizeInput=el('input',null,'control'),unitInput=el('input',null,'control');
 Object.assign(nameInput,{autocomplete:'off',maxLength:30});
 Object.assign(sizeInput,{type:'number',inputMode:'numeric',min:1,max:100000000,step:1,placeholder:'1'});
 Object.assign(unitInput,{autocomplete:'off',maxLength:10,placeholder:'개'});
 let before='';
 const editorState=()=>JSON.stringify([nameInput.value,sizeInput.value,unitInput.value,editing?.parent?.value,editing?.color]);
 const editor=popup({changed:()=>editorState()!==before,onSubmit:saveEditor,onClose(){editing=null;bubble.clear('bad')}});
-root.append(editor.element);
 function openEditor(kind,g,t){
  const existing=kind==='group'?g:t;
  editing={kind,g,t,existing,color:existing?.color??g?.color??palette[0]};
- editor.heading.textContent=(kind==='group'?'카테고리':'트래커')+' '+(existing?'고치기':'추가');
+ editor.heading.textContent=(kind==='group'?'묶음':'주제')+' '+(existing?'고치기':'추가');
  nameInput.value=existing?.name??'';sizeInput.value=t?.size??1;unitInput.value=t?.unit??'';
  const parts=[field('이름',nameInput)];
  if(kind==='group'){
-  const colors=make('div',null,'colors');
-  colors.setAttribute('role','group');colors.setAttribute('aria-label','카테고리 색');
+  const colors=el('div',null,'colors');
+  colors.setAttribute('role','group');colors.setAttribute('aria-label','묶음 색');
   colors.append(...palette.map((color,i)=>{
-   const b=make('button',null,'color');
+   const b=el('button',null,'color');
    b.type='button';b.setAttribute('aria-label',paletteNames[i]);b.style.setProperty('--dot',color);
    b.setAttribute('aria-pressed',String(editing.color===color));
    b.onclick=()=>{editing.color=color;for(const item of colors.children)item.setAttribute('aria-pressed',String(item===b))};
    return b;
   }));
-  const box=make('div',null,'ui-field');box.append(make('span','색'),colors);parts.push(box);
+  const box=el('div',null,'ui-field');box.append(el('span','색'),colors);parts.push(box);
  }else{
-  editing.parent=pick(validGroups().map(parent=>[parent.id,parent.name]),{value:g?.id});
+  editing.parent=pick(groups.map(parent=>[parent.id,parent.name]),{value:g?.id});
   editing.parent.disabled=Boolean(t);
-  const units=make('div',null,'unit-fields');units.append(field('규모',sizeInput),field('단위',unitInput));
-  parts.push(field('카테고리',editing.parent),units);
+  const units=el('div',null,'unit-fields');units.append(field('규모',sizeInput),field('단위',unitInput));
+  parts.push(field('묶음',editing.parent),units);
  }
  editor.body.replaceChildren(...parts);
- const keep=button('보관',{className:'ui-popup-start',onClick:archiveTrack});
- editor.foot.replaceChildren(...(kind==='child'&&t?[keep]:[]),button('취소',{onClick:editor.requestClose}),button('저장',{primary:true,submit:true}));
+ const keep=button('보관',{className:'ui-popup-start',onClick:archiveTopic});
+ editor.foot.replaceChildren(...(kind==='topic'&&t&&!t.closed?[keep]:[]),button('취소',{onClick:editor.requestClose}),button('저장',{primary:true,submit:true}));
  before=editorState();
+ if(!editor.element.open)document.body.append(editor.element); // 뒤에 연 창이 위에 오게
  editor.open(existing?null:nameInput);
 }
-// 트래커는 화면용 복사본이 넘어오므로 id로 자기 자신을 뺀다.
-function duplicate(list,name,except){return list.some(x=>x.id!==except?.id&&x.name.trim().toLocaleLowerCase('ko-KR')===name.toLocaleLowerCase('ko-KR'))}
-function saveEditor(){
+// 화면용 복사본이 넘어오므로 id로 자기 자신을 뺀다.
+function duplicate(items,name,except){return items.some(x=>x.id!==except?.id&&x.name.trim().toLocaleLowerCase('ko-KR')===name.toLocaleLowerCase('ko-KR'))}
+async function saveEditor(){
  if(!editing||writing)return;
  const {kind,g,t,color}=editing,name=nameInput.value.trim();
  if(!name){bubble.bad('이름을 적어 주세요.');nameInput.focus();return}
- if(kind==='group'&&duplicate(groups,name,g)){bubble.bad('같은 이름의 카테고리가 있어요.');return}
- const target=kind==='child'?validGroups().find(x=>x.id===editing.parent.value):g;
- if(kind==='child'&&(!target||duplicate(target.tracks.filter(x=>!x.historical),name,t))){
-  bubble.bad(target?'이 카테고리에 같은 이름의 트래커가 있어요.':'카테고리를 골라 주세요.');return;
+ if(kind==='group'&&duplicate(groups,name,g)){bubble.bad('같은 이름의 묶음이 있어요.');return}
+ const target=kind==='topic'?groups.find(x=>x.id===editing.parent.value):g;
+ if(kind==='topic'&&(!target||duplicate(target.topics.filter(x=>!x.legacy),name,t))){
+  bubble.bad(target?'이 묶음에 같은 이름의 주제가 있어요.':'묶음을 골라 주세요.');return;
  }
  const unit=unitInput.value.trim()||null,size=Number(sizeInput.value.trim()||1);
- if(kind==='child'&&(sizeInput.validity.badInput||!(Number.isInteger(size)&&size>=1&&size<=100000000))){bubble.bad('규모는 1 이상의 정수로 적어 주세요.');return}
- let groupId=target?.id??null,colorWarning=false;
+ if(kind==='topic'&&(sizeInput.validity.badInput||!(Number.isInteger(size)&&size>=1&&size<=100000000))){bubble.bad('규모는 1 이상의 정수로 적어 주세요.');return}
+ let colorWarning=false;
  editor.setBusy(true);bubble.busy('저장 중…');
- void write(async()=>{
+ const ok=await write(async()=>{
   if(kind==='group'){
    const colorKey=colorKeys[palette.indexOf(color)]??'green';
    if(g)check(await client.schema('tracker').from('trackers').update({name,color:colorKey}).eq('id',g.id).select('id').single().abortSignal(signal));
    else{
     const newRow=check(await client.schema('tracker').from('trackers').insert({name}).select('id').single().abortSignal(signal));
-    groupId=newRow.id;
-    const res=await client.schema('tracker').from('trackers').update({color:colorKey}).eq('id',groupId).select('id').single().abortSignal(signal);
+    const res=await client.schema('tracker').from('trackers').update({color:colorKey}).eq('id',newRow.id).select('id').single().abortSignal(signal);
     colorWarning=Boolean(res.error);
    }
   }else if(t)check(await client.schema('tracker').from('categories').update({name,unit,unit_price:size}).eq('id',t.id).select('id').single().abortSignal(signal));
-  else check(await client.schema('tracker').from('categories').insert({tracker_id:groupId,name,unit,unit_price:size}).abortSignal(signal));
- },async()=>{editor.close();bubble.clear();await apply(groupId,colorWarning?name+' 추가했어요. 색은 다시 골라 주세요.':name+' 저장했어요.')}).finally(()=>editor.setBusy(false));
-}
-function archiveTrack(){
- if(writing||!editing?.t)return;
- const {g,t}=editing;
- editor.setBusy(true);bubble.busy('저장 중…');
- void write(setArchived(t,true),async()=>{
-  editor.close();bubble.clear();
-  if(!await apply(g.id))return;
-  endUndo();
-  bubble.undo(t.name+' 보관했어요.',()=>{endUndo();void restoreTrack(g,t)});
-  undoTimer=setTimeout(endUndo,5000);
- }).finally(()=>editor.setBusy(false));
-}
-function jump(offset){
- if(writing||reading)return;
- const next=offset===null?today:shift(center,offset);
- if(next>today)return;
- center=next;selected=next;void loadRecords({catalog:!groups.length});
-}
-renderRecord();renderManage();void loadRecords({catalog:true});
-if('ResizeObserver' in window){
- let lastSize='';
- const observer=new ResizeObserver(([e])=>{
-   const size=Math.round(e.contentRect.width)+'x'+Math.round(e.contentRect.height);
-   if(size!==lastSize){lastSize=size;renderPlot()}
+  else check(await client.schema('tracker').from('categories').insert({tracker_id:target.id,name,unit,unit_price:size}).abortSignal(signal));
  });
- observer.observe($('plot').parentElement);
- signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+ editor.setBusy(false);
+ if(ok){editor.close();bubble.ok(colorWarning?name+' 추가했어요. 색은 다시 골라 주세요.':name+' 저장했어요.')}
+}
+async function archiveTopic(){
+ if(writing||!editing?.t)return;
+ const {t}=editing;
+ editor.setBusy(true);bubble.busy('저장 중…');
+ const ok=await write(setArchived(t,true));
+ editor.setBusy(false);
+ if(!ok)return;
+ editor.close();sheet.close();bubble.clear();
+ endUndo();
+ bubble.undo(t.name+' 보관했어요.',()=>{endUndo();void restoreTopic(t)});
+ undoTimer=setTimeout(endUndo,5000);
 }
 
-return {element:root,dispose(){editor.close();topics.close();controller.abort()}};
+draw();
+bubble.busy('불러오는 중…');
+load().then(()=>{
+ if(signal.aborted)return;
+ bubble.clear();draw();
+ // 예전 주소(?tracker=묶음)로 들어오면 그 묶음 자리로 간다.
+ const wanted=groups.findIndex(g=>g.id===initialTracker);
+ if(wanted>0)list.querySelectorAll('.topic-group')[wanted]?.scrollIntoView({block:'nearest'});
+}).catch(()=>{if(!signal.aborted)bubble.bad('기록을 불러오지 못했어요. 새로고침해 주세요.')});
+
+return {element:root,dispose(){sheet.close();adder.close();editor.close();editor.element.remove();archive.close();archive.element.remove();controller.abort()}};
 }
