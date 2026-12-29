@@ -1,17 +1,16 @@
-// 물건: 가진 물건 하나를 열면 어떤 물건인지, 언제 어디서 샀는지를 한곳에서 보고 상세정보를 바로 적는다.
+// 물건: 가진 물건 하나를 열면 어떤 물건인지, 언제 어디서 샀는지를 한곳에서 본다. 상세정보는 프로덕트의 것이라 여기서는 보기만 하고(적는 곳은 프로덕트 팝업), 이 물건에만 맞는 키와 값만 적는다.
 // 산 기록과 소유는 구매 화면과 같은 창구(purchases-api.js)로 읽고 적는다. 상세정보는 hojin-apps의 purchase 스키마에 적는다(attributes.js).
-import {addButton, button, card, chips, controls, el, empty, field, page, pageHead, searchBox} from '../../design/ui.js';
+import {addButton, card, chips, controls, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
 import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {writerName} from '../../design/badges.js';
 import {productCategories} from '../purchases/product-categories.js';
 import {ORDERS, createApi, reason} from '../purchases/purchases-api.js';
-import {connect, extraText, moneyText, platformText, tagNumber} from '../purchases/purchases-model.js';
+import {connect, extraText, moneyText, platformText} from '../purchases/purchases-model.js';
 import {thingAliases} from '../purchases/thing-aliases.js';
 import {attributeStore} from './attributes.js';
-import {categoryKeys} from './category-keys.js';
-import {PRODUCT, THING, connectDetails, detailsOf, findKey, findRows, firstKeys, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, usualTable, valueText} from './things-model.js';
+import {detailForm, detailRows} from './details-view.js';
+import {THING, connectDetails, detailsOf, findRows, firstThingKeys, nameOf, siblings, thingEntries, thingRows, topCategories, valueText} from './things-model.js';
 
 const PAGE = 30; // 한 쪽의 줄 수
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'long', day:'numeric'});
@@ -105,38 +104,21 @@ export function mountThings({client, label, hrefOf}) {
     sheet.heading.textContent = nameOf(entry);
     const owned = el('div', null, 'thing-line');
     owned.append(el('span', '소유'), ownSwitch(entry));
-    const plus = addButton('상세정보 추가');
+    const plus = addButton('이 물건에 추가');
     plus.setAttribute('aria-expanded', String(Boolean(shown.form)));
-    plus.addEventListener('click', () => { shown.form = shown.form ? null : detailForm(entry); paint(); shown.form?.focus(); });
-    sheet.body.replaceChildren(owned, section('상세정보', plus),
-      ...shown.form ? [shown.form.element] : [],
-      ...own.length ? [el('p', '이 물건', 'thing-sub'), ...facts(entry, THING, own)] : [],
-      ...shared.length ? [el('p', '같은 프로덕트 모두', 'thing-sub'), ...facts(entry, PRODUCT, shared)] : [],
-      ...!own.length && !shared.length && !shown.form ? [empty('상세정보가 없어요.')] : [],
+    plus.addEventListener('click', () => { shown.form = shown.form ? null : formOf(entry); paint(); shown.form?.focus(); });
+    sheet.body.replaceChildren(owned,
+      section('상세정보'), ...shared.length ? detailRows(shared) : [empty('상세정보가 없어요.')],
+      section('이 물건', plus), ...shown.form ? [shown.form.element] : [],
+      ...detailRows(own, one => { shown.form = formOf(entry, one); paint(); shown.form.focus(); }),
       ...line ? [section('구매'), bought(line)] : [],
       ...others.length ? [section(`같은 프로덕트의 물건 ${others.length.toLocaleString('ko-KR')}`), ...others.map(other)] : []);
-    sheet.body.scrollTop = shown.form ? 0 : scrollTop;
+    sheet.body.scrollTop = scrollTop;
   }
   function section(title, action) {
     const node = el('div', null, 'thing-head');
     node.append(el('h3', title), ...action ? [action] : []);
     return node;
-  }
-  // 키와 값. 누르면 고친다. 쓴 사람과 출처가 같은 것이 이어지면 맨 아래에 한 번만
-  function facts(entry, table, values) {
-    return values.flatMap((one, i) => {
-      const node = press(null, 'thing-fact', () => { shown.form = detailForm(entry, {table, value:one}); paint(); shown.form.focus(); }), next = values[i + 1];
-      node.append(el('span', one.attribute.name), el('b', valueText(one)));
-      if (next?.written_by === one.written_by && next.source_url === one.source_url) return [node];
-      const by = el('small', null, 'thing-by');
-      by.append(writerName(one.writer?.name ?? '', one.writer?.badge));
-      if (one.source_url) {
-        const link = el('a', new URL(one.source_url).hostname.replace(/^www\./, ''));
-        Object.assign(link, {href:one.source_url, target:'_blank', rel:'noopener'});
-        by.append(' · ', link);
-      }
-      return [node, by];
-    });
   }
   function bought(line) {
     const node = el('div', null, 'thing-line'), words = el('div'), link = el('a', '주문', 'buy-link');
@@ -159,16 +141,6 @@ export function mountThings({client, label, hrefOf}) {
     words.append(press(nameOf(entry), 'buy-link', () => { shown = {id:thing.id}; paint(); sheet.body.scrollTop = 0; }), ...small ? [el('small', small)] : []);
     node.append(words, ownSwitch(entry, small));
     return node;
-  }
-
-  // ── 키 관리 ──
-  let manager = null;
-  function manageKeys({product}) {
-    manager = categoryKeys(client, {
-      notice, category:product.category, nameOf:categories.text, details:() => details,
-      async reload() { written = await store.read(); take(); shown?.form?.refresh(); },
-      onClosed() { manager = null; },
-    });
   }
 
   // ── 적기 ──
@@ -202,80 +174,30 @@ export function mountThings({client, label, hrefOf}) {
       done.then(({change}) => send(() => call('undo', {change}))).catch(() => {});
     });
   }
-  async function setValue(table, ids, name, value) {
-    await store.save(table, ids, name, value);
-    written = await store.read();
-  }
-  // 상세정보 하나를 적는 칸. editing이 있으면 그 값을 고치고(키와 적는 곳은 그대로), 없으면 새로 적는다
-  function detailForm(entry, editing = null) {
-    const node = el('div', null, 'thing-form'), key = el('input', null, 'control'), value = el('input', null, 'control');
-    const found = el('div', null, 'ui-chips'), places = el('div', null, 'buy-kinds thing-places'), start = editing ? editing.value.value : '';
-    let table = editing?.table ?? THING, picked = false, busy = false;
-    Object.assign(key, {maxLength:40, autocomplete:'off', name:'attribute'});
-    Object.assign(value, {maxLength:500, autocomplete:'off', name:'value', value:start});
-    const unitText = unit => unit ? ` (${unit})` : '';
-    const valueField = field(editing ? editing.value.attribute.name + unitText(editing.value.attribute.unit) : '값', value);
-    const attribute = () => editing?.value.attribute ?? findKey(details, key.value);
-    const choices = [[THING, '이 물건'], [PRODUCT, '같은 프로덕트 모두']].map(([kind, text]) => [kind, press(text, 'button buy-kind', () => { picked = true; place(kind); })]);
-    const place = kind => { table = kind; for (const [one, node] of choices) node.setAttribute('aria-pressed', String(one === kind)); };
-    const settle = () => {
-      valueField.firstChild.textContent = '값' + unitText(attribute()?.unit);
-      if (!picked) place(usualTable(details, attribute()));
-    };
-    const suggest = () => {
-      found.replaceChildren(...suggestKeys(details, key.value, firstKeys(details, entry)).map(one => press(one.name, 'ui-chip', () => { key.value = one.name; suggest(); value.focus(); })));
-      if (attribute()) found.replaceChildren(); // 있는 키를 다 쳤다
-      settle();
-    };
-    key.addEventListener('input', suggest);
-    places.append(...choices.map(([, node]) => node));
-    const actions = el('div', null, 'thing-actions');
-    if (editing?.value.mine) actions.append(button('지우기', {className:'button-quiet', onClick:() => void save('')}));
-    if (!editing) actions.append(button('키 관리', {className:'button-quiet', onClick:() => manageKeys(entry)}));
-    actions.append(button('저장', {primary:true, submit:true}));
-    node.append(...editing ? [] : [field('키', key), found], valueField, ...editing ? [] : [places], actions);
-    if (!editing) suggest();
-
-    async function save(text) {
-      if (busy) return;
-      const {product, thing} = entry, name = attribute()?.name ?? key.value.trim();
-      const now = (table === THING ? details.byThing.get(thing.id) : details.byProduct.get(product.id))?.find(one => one.attribute.name === name);
-      const ids = table === THING ? [thing.id] : [...new Set([tagNumber(data, product), ...now?.ids ?? []])], before = now?.mine ? now.value : '';
-      busy = true;
-      notice.busy('저장 중…');
-      try {
-        await setValue(table, ids, name, text);
-        notice.clear('busy');
-      } catch (error) {
-        busy = false;
-        if (stop.signal.aborted) return;
-        notice.endUndo(); // 떠 있던 되돌리기가 안내를 가리지 않게
-        const misfit = error.code === 'PT422' && attribute();
-        notice.bad(misfit ? misfitText(misfit) : '저장하지 못했어요. 다시 눌러 주세요.');
-        return;
-      }
-      if (shown?.form === form) shown.form = null;
-      take();
-      notice.undo(text ? '저장했어요' : '지웠어요', async () => {
-        notice.endUndo();
-        try { await setValue(table, ids, name, before); take(); } catch { if (!stop.signal.aborted) notice.bad('되돌리지 못했어요. 다시 적어 주세요.'); }
-      });
-    }
-    const form = {
-      element:node,
-      changed:() => Boolean(key.value.trim()) || value.value.trim() !== start,
-      refresh:() => { if (!editing) suggest(); },
-      focus:() => (editing ? value : key).focus({preventScroll:true}),
-      submit() {
-        const text = value.value.trim();
-        if (!editing && !key.value.trim()) { key.focus(); return; }
-        if (!text) { value.focus(); return; }
-        return save(text);
+  // 이 물건의 값 하나를 적는 칸. editing이 있으면 그 값을 고친다
+  function formOf({thing}, editing = null) {
+    let name = '', before = '';
+    const put = async text => { await store.save(THING, [thing.id], name, text); written = await store.read(); };
+    const form = detailForm({
+      details:() => details, first:() => firstThingKeys(details, thing), editing, notice,
+      save(typed, text) {
+        const now = details.byThing.get(thing.id)?.find(one => one.attribute.name === typed);
+        name = typed;
+        before = now?.mine ? now.value : '';
+        return put(text);
       },
-    };
+      onSaved(text) {
+        if (shown?.form === form) shown.form = null;
+        take();
+        notice.undo(text ? '저장했어요' : '지웠어요', async () => {
+          notice.endUndo();
+          try { await put(before); take(); } catch { if (!stop.signal.aborted) notice.bad('되돌리지 못했어요. 다시 적어 주세요.'); }
+        });
+      },
+    });
     return form;
   }
 
   void load();
-  return {element, dispose() { stop.abort(); notice.endUndo(); manager?.close(); sheet.close(); sheet.element.remove(); }};
+  return {element, dispose() { stop.abort(); notice.endUndo(); sheet.close(); sheet.element.remove(); }};
 }
