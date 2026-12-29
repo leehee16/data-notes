@@ -19,5 +19,5 @@ export function proxy(request, event) {
   return response;
 }
 
-// 화면을 이루는 우리 파일과 기록을 받는 /visit/은 빼고 모든 주소
-export const config = {matcher:['/((?!_next/|admin-assets/|covers/|images/|sign-in/|visit/|[^/]+\\.(?:js|css|woff2)$).*)']};
+// 화면을 이루는 우리 파일, 기록을 받는 /visit/, Vercel이 받는 /_vercel/(속도 측정)은 빼고 모든 주소
+export const config = {matcher:['/((?!_next/|_vercel/|admin-assets/|covers/|images/|sign-in/|visit/|[^/]+\\.(?:js|css|woff2)$).*)']};
