@@ -1,4 +1,4 @@
-// 글과 물건이 같이 쓰는 이미지. 파일은 비공개 버킷 images에, 목록은 표 images에 둔다.
+// 글에 쓰는 이미지. 파일은 비공개 버킷 images에, 목록은 표 images에 둔다.
 // 화면에는 <img data-image="번호">를 그려 두고 show(그린 곳)를 부르면 잠깐 쓰는 주소(1시간)를 넣는다.
 import { pastedFiles } from './features/clipboard/clipboard-files.js';
 
@@ -41,6 +41,17 @@ async function prepare(file) {
     const small = Math.max(width, height) > SMALL ? await draw(picture, fitWithin(width, height, SMALL), clear) : null;
     return {full, small, ...size};
   } finally { URL.revokeObjectURL(url); }
+}
+// 목록에 보일 작은 그림. 이미지가 아니거나, 이미 작거나, 이 브라우저가 못 여는 것이면 null
+export async function shrink(file, most = SMALL) {
+  if (!isImageFile(file)) return null;
+  const url = URL.createObjectURL(file), picture = new Image();
+  try {
+    picture.src = url;
+    await picture.decode();
+    const {naturalWidth:width, naturalHeight:height} = picture;
+    return Math.max(width, height) > most ? await draw(picture, fitWithin(width, height, most), seeThrough(file.type)) : null;
+  } catch { return null; } finally { URL.revokeObjectURL(url); }
 }
 const extension = type => ({'image/jpeg':'jpg', 'image/svg+xml':'svg'})[type] ?? type.split('/')[1];
 

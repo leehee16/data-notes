@@ -59,7 +59,7 @@ export function connect({products, lines, things, orders = []}, aliases = new Ma
   return {lines:all, lineById, productById, thingById};
 }
 
-// 내구재, 소모품, 아직 구분이 없는 것. 서비스는 받거나 가질 것이 없고 카테고리도 없다
+// 내구재, 소모품, 아직 구분이 없는 것. 서비스는 받거나 가질 것이 없다
 export const isGoods = product => product.kind !== 'service';
 export const isOpen = line => line.recognized && !line.product?.kind;
 export const pieces = line => (line.quantity ?? 1) * (line.item_count ?? 1);
@@ -70,7 +70,7 @@ export const thingsOf = product => product.kind && isGoods(product)
 // 카테고리마다 인식한 프로덕트가 몇 개인지
 export function countByCategory({productById}) {
   const counts = new Map();
-  for (const product of productById.values()) if (product.category && isGoods(product) && ordersOf(product).length) counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
+  for (const product of productById.values()) if (product.category && ordersOf(product).length) counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
   return counts;
 }
 // 고른 줄이 든 주문들. 같이 산 상품과 제외한 줄까지 주문의 줄이 모두 있다
@@ -192,11 +192,11 @@ export function setCategory(product, category) {
 // ── 바꾼 기록 ──
 const onOff = value => value === 'true' ? '켬' : '끔';
 const FIELDS = {
-  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value) || value], kind:['구분', kindText], recognized:['인식', onOff], confirmed:['배지', value => value === 'true' ? '붙임' : '뗌'], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['상세정보', value => value, '비움'], memo:['메모', value => value, '비움'],
+  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value) || value], kind:['구분', kindText], recognized:['인식', onOff], confirmed:['배지', value => value === 'true' ? '붙임' : '뗌'], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['속성', value => value, '비움'], memo:['메모', value => value, '비움'],
   item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
   parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
 };
-// 한 번에 바꾼 것(주문 통째로 끄기)은 한 줄로 모은다. 비어 있는 뒤의 값은 규칙이 정한 처음 값으로 돌아간 것(별칭, 태그, 상세정보, 메모는 처음 값이 없다)
+// 한 번에 바꾼 것(주문 통째로 끄기)은 한 줄로 모은다. 비어 있는 뒤의 값은 규칙이 정한 처음 값으로 돌아간 것(별칭, 태그, 속성, 메모는 처음 값이 없다)
 // categoryText(값): 카테고리의 이름(product-categories.js)
 export function changeRows(changes, categoryText) {
   const rows = [];

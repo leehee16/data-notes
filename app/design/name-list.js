@@ -1,11 +1,13 @@
 // 이름 목록을 관리하는 창(클립보드의 분류, 글과 프로덕트의 카테고리, 글의 태그): 만들기, 이름 바꾸기(이름을 눌러 고침), 순서(손잡이를 끌거나 ↑↓), 합치기, 지우기.
 import { button, chips, el, empty, iconButton } from './ui.js';
 import { popup } from './popup.js';
+// 받침이 있으면 앞의 것, 없으면 뒤의 것을 붙인다
+const withTail = (word, closed, open) => word + ((word.charCodeAt(word.length - 1) - 0xAC00) % 28 ? closed : open);
 
 const gripIcon = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
 
 // lists: 창에서 고칠 목록들. 둘 이상이면 탭으로 나눈다. 목록 하나는
-// value · label: 탭의 값과 이름. word: 이름의 종류(받침 없는 말). items(): 지금 목록 [{id, name, count}] — count가 있으면 unit(편, 개)을 붙여 보인다. 아직 못 읽었으면 null.
+// value · label: 탭의 값과 이름. word: 이름의 종류. items(): 지금 목록 [{id, name, count}] — count가 있으면 unit(편, 개)을 붙여 보인다. 아직 못 읽었으면 null.
 // read(다시 그리기): 창이나 탭을 열 때 목록을 새로 읽는다(없어도 된다). reload(): 저장한 뒤 목록을 다시 읽는다.
 // add(이름) · rename(id, 이름) · order([id]) · remove(id) · merge(id, 받을 id): 저장할 요청을 돌려준다. add, order, remove가 없으면 만들기, 손잡이, 지우기가 보이지 않는다. merge가 있으면 있는 이름으로 고칠 때 합칠지 묻는다. same(이름, 이름): 같은 이름으로 볼지(없으면 글자가 똑같을 때만)
 // askRemove(항목) · askMerge(항목, 받을 항목): 지우거나 합치기 전에 물을 말
@@ -43,7 +45,7 @@ export function nameList({title, notice, lists}) {
         if (Array.isArray(data) && !data.length) throw new Error('nothing changed');
         saved = true;
       } catch (error) {
-        notice.bad(error?.code === '23505' ? `이미 있는 ${from.word}예요.` : '저장하지 못했어요. 다시 해 주세요.');
+        notice.bad(error?.code === '23505' ? `이미 있는 ${withTail(from.word, '이에요', '예요')}.` : '저장하지 못했어요. 다시 해 주세요.');
       }
       await from.reload().catch(() => {});
       draw();
@@ -142,7 +144,7 @@ export function nameList({title, notice, lists}) {
       return entry.element;
     });
     for (const id of made.keys()) if (!items.some(item => item.id === id)) made.delete(id);
-    none.textContent = `아직 ${from.word}가 없어요.`;
+    none.textContent = `아직 ${withTail(from.word, '이', '가')} 없어요.`;
     none.hidden = !read || items.length > 0;
     // 끄는 중이면 순서는 놓은 뒤에 맞춘다.
     if (list.querySelector('[data-dragging]')) return;
