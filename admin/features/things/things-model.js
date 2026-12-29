@@ -4,7 +4,7 @@ import {matchesWords, normalizeSearch, searchWords} from '../../search.js';
 import {holderOf} from '../purchases/purchases-model.js';
 
 export const OWNER = 'hojin';
-export const PRODUCT = 'product', THING = 'thing';
+export const PRODUCT = 'product', THING = 'thing', EVERY = 'every'; // EVERY: 모든 카테고리(표에는 빈 글)
 // 띄어쓰기, 대소문자, 전각 차이만 있으면 같은 키다(DB의 purchase.attribute_key와 같은 셈)
 const bare = name => normalizeSearch(name).replace(/\s/g, '');
 export const sameKey = (one, other) => bare(one) === bare(other);
@@ -22,7 +22,7 @@ function shownValues(rows, id) {
 }
 const group = (rows, keyOf) => { const groups = new Map(); for (const row of rows) { const key = keyOf(row); if (key) groups.set(key, [...groups.get(key) ?? [], row]); } return groups; };
 // rows: attributes.js의 read가 준 것. 프로덕트의 값은 적은 번호가 지금 든 프로덕트를 따라간다
-export function connectDetails(data, {attributes, products, things, writers}) {
+export function connectDetails(data, {attributes, categories = [], products, things, writers}) {
   const byId = new Map(attributes.map(one => [one.attribute_id, one])), writerByKey = new Map(writers.map(one => [one.key, one]));
   const put = (rows, id) => shownValues(rows, id).map(row => ({...row, attribute:byId.get(row.attribute_id), writer:writerByKey.get(row.written_by), mine:row.written_by === OWNER}));
   const uses = new Map(attributes.map(one => [one.attribute_id, {[PRODUCT]:0, [THING]:0}]));
@@ -30,6 +30,7 @@ export function connectDetails(data, {attributes, products, things, writers}) {
   for (const row of things) uses.get(row.attribute_id)[THING]++;
   return {
     attributes, uses,
+    byCategory:group([...categories].sort((a, b) => a.position - b.position).map(row => ({category:row.category || EVERY, attribute:byId.get(row.attribute_id)})), row => row.category),
     byProduct:new Map([...group(products, row => holderOf(data, row.product_number)?.id)].map(([key, rows]) => [key, put(rows, 'product_number')])),
     byThing:new Map([...group(things, row => row.thing_id)].map(([key, rows]) => [key, put(rows, 'thing_id')])),
   };
@@ -84,11 +85,24 @@ export function findRows(rows, details, {category = '', typed = '', topOf = key 
     nameOf(row), row.product.name, categoryText(row.product.category), ...Object.values(detailsOf(details, row)).flat().flatMap(one => [...namesOf(one.attribute), one.value, valueText(one)])], words)));
 }
 
-// 치는 동안 뜨는 키: 쓰고 있는 것만, 많이 쓴 것부터. 다 치면 사라진다
-export function suggestKeys(details, typed, most = 5) {
+// 카테고리 자신부터 맨 위 갈래, 모든 카테고리까지. 표준 분류의 값은 위 갈래의 값에 번호를 이은 것이다(el-17-1 → el-17 → el)
+export function categoryLine(category) {
+  const parts = category ? category.split('-') : [];
+  return [...parts.map((_, i) => parts.slice(0, parts.length - i).join('-')), EVERY];
+}
+export const keysAt = (details, category) => (details.byCategory.get(category) ?? []).map(row => row.attribute);
+// 이 물건에서 먼저 뜨는 키: 카테고리의 키부터 위 갈래의 키까지, 이미 적은 것은 빼고
+export function firstKeys(details, entry) {
+  const written = new Set(Object.values(detailsOf(details, entry)).flat().map(one => one.attribute));
+  return [...new Set(categoryLine(entry.product.category).flatMap(category => keysAt(details, category)))].filter(one => !written.has(one));
+}
+
+// 뜨는 키. 치기 전에는 먼저 뜨는 키(first) 모두, 없으면 쓰고 있는 것. 치는 동안에는 맞는 것만, first부터 그다음은 많이 쓴 것부터. 다 치면 사라진다
+export function suggestKeys(details, typed, first = [], most = 5) {
   const word = bare(typed), count = ({attribute_id}) => { const uses = details.uses.get(attribute_id); return uses[PRODUCT] + uses[THING]; };
-  return details.attributes.filter(one => count(one) && bare(one.name) !== word && namesOf(one).some(name => bare(name).includes(word)))
-    .sort((a, b) => count(b) - count(a) || a.attribute_id - b.attribute_id).slice(0, most);
+  if (!word && first.length) return first;
+  const used = details.attributes.filter(one => count(one) && !first.includes(one)).sort((a, b) => count(b) - count(a) || a.attribute_id - b.attribute_id);
+  return [...first, ...used].filter(one => bare(one.name) !== word && namesOf(one).some(name => bare(name).includes(word))).slice(0, most);
 }
 // 전에 이 키를 더 많이 적은 곳. 처음 쓰는 키는 이 물건
 export function usualTable(details, attribute) {
