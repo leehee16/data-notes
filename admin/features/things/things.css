@@ -52,6 +52,7 @@
 .note-write + .file-chips { padding-bottom:.7rem; }
 .note { display:grid; grid-template-columns:5.6rem minmax(0,1fr) auto; gap:.6rem; align-items:start; padding:.65rem 0; border-top:1px solid var(--line); line-height:1.55; }
 .note > time { color:var(--quiet); font-size:var(--type-small); line-height:1.75; }
+.note > time > span { display:block; line-height:1.4; }
 .note > div { display:grid; gap:.35rem; min-width:0; color:var(--quiet); overflow-wrap:anywhere; }
 .note b { color:var(--ink); font-weight:600; }
 .note small { font-size:var(--type-small); }

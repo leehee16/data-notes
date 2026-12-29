@@ -107,7 +107,7 @@ const seoulDay = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul'});
 export function recordRows(line, records, owned) {
   const {box} = boughtOf(line), rows = [], days = new Map();
   const put = (at, text, small) => { if (at) rows.push({at, text, small}); };
-  put(line?.at, '주문', line && platformText(line));
+  put(line?.at && line.platform === 'manual' ? seoulDay.format(new Date(line.at)) : line?.at, '주문', line && platformText(line)); // 직접 넣은 주문은 날짜까지만 안다
   put(box?.shipped_at, '발송', box?.carrier);
   put(box?.delivered_at, '도착', box?.carrier);
   for (const one of owned) { const key = seoulDay.format(new Date(one.changed_at)), day = days.get(key); if (day) day.last = one; else days.set(key, {first:one, last:one}); }

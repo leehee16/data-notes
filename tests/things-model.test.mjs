@@ -82,6 +82,8 @@ test('기록: 직접 적은 것과 주문·발송·도착·소유가 최근 것�
   const owned = [own('2026-03-04T01:00:00Z', true, false), own('2026-03-04T01:00:05Z', false, true), own('2026-03-06T01:00:00Z', true, false)];
   assert.deepEqual(recordRows({...line('2', 1, '2-1', '2026-03-01T00:00:00Z'), order}, notes, owned).map(one => [one.text, one.small ?? '', Boolean(one.record)]),
     [['소유 끔', '', false], ['물걸레 갈았음', '', true], ['도착', 'CJ대한통운', false], ['발송', 'CJ대한통운', false], ['주문', '쿠팡', false]]);
+  // 시각은 그대로 두고, 직접 넣은 주문은 날짜만
+  assert.deepEqual(['coupang', 'manual'].map(platform => recordRows({...line('2', 1, '2-1', '2026-03-01T01:02:03Z'), platform}, [], [])[0].at), ['2026-03-01T01:02:03Z', '2026-03-01']);
   // 산 기록 없이 타임라인에서 넣은 물건
   assert.deepEqual(recordRows(null, [notes[1]], []).map(one => [one.text, Boolean(one.record)]), [['구매', false]]);
 });

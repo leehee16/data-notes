@@ -21,6 +21,7 @@ const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'long
 const fullDay = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'long', day:'numeric'});
 const moment = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'long', day:'numeric', hour:'numeric', minute:'2-digit'});
 const dayText = at => { const date = new Date(at.length === 10 ? at + 'T00:00:00+09:00' : at); return Number.isNaN(+date) ? at : (year.format(date) === year.format(new Date()) ? day : fullDay).format(date); };
+const clock = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'numeric', minute:'2-digit'});
 const known = words => words.filter(Boolean).join(' · ');
 const num = count => count.toLocaleString('ko-KR');
 // 산 개수(1개면 비운다)와, 그것을 뺀 옵션
@@ -210,7 +211,9 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
     if (text) words.append(el(record ? 'b' : 'span', text));
     if (small) words.append(el('small', small));
     if (attached.length) words.append(files.chips(attached));
-    node.append(el('time', dayText(when)), words);
+    const time = el('time', dayText(when));
+    if (when.length > 10) time.append(el('span', clock.format(new Date(when)))); // 날짜까지만 아는 것은 날짜만
+    node.append(time, words);
     if (record) {
       node.dataset.mine = '';
       const cross = press(null, 'note-cross', () => removeNote(record));
