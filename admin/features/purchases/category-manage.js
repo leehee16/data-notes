@@ -1,4 +1,4 @@
-// 카테고리 나무 화면: 갈래를 펼쳐 보고, 마디를 누르면 만들기(마지막 층이면 같은 층에, 아니면 아래에)와 프로덕트 옮기기.
+// 카테고리 나무 화면: 갈래를 펼쳐 보고, 마디를 누르면 만들기(마지막 층이면 같은 층에. 5층 전이면 아래에도)와 프로덕트 옮기기.
 // 창의 갈래 줄은 층마다 눌러 그 층의 창으로 간다. 직접 만든 것은 이름도 고친다(원본 purchase.custom_category).
 // 만들기와 옮기기는 구매 화면의 창구(data-fill)로 한다.
 import {button, el, empty, field, searchBox} from '../../design/ui.js';
@@ -18,6 +18,7 @@ export function categoryManage({client, categories, call, data, view, open, pres
     const {data:rows, error} = await client.schema('purchase').from('custom_category').select('category,name,parent').abortSignal(AbortSignal.timeout(10000));
     if (error) throw error;
     custom = rows;
+    categories.setOwn(rows); // 직접 만든 것 아래에 만든 것의 갈래를 알려면 먼저 넣어 둔다
     // 빈 카테고리의 위 갈래 이름은 읽은 것에 없을 수 있다
     await Promise.all(rows.filter(row => !categories.text(row.category)).map(row => categories.find(call, row.name)));
   }
@@ -105,16 +106,20 @@ export function categoryManage({client, categories, call, data, view, open, pres
   // 줄끼리는 사이를 두지 않는다
   const block = rows => { const node = el('div', null, 'buy-rows'); node.append(...rows); return node; };
   const heading = text => el('h3', text, 'buy-category-head');
-  function nameInput() {
-    const shown = view(), input = el('input', null, 'control buy-typing');
+  // 새 이름 칸과 만들기. 친 글은 창(shown)의 kept에 남는다
+  function maker(head, parent, mark, kept) {
+    const shown = view(), input = el('input', null, 'control buy-typing'), line = el('div', null, 'buy-category-make');
+    const add = button('만들기', {primary:true, onClick:() => { const name = (shown[kept] ?? '').trim(); if (name) void make(parent, name); }});
     input.maxLength = 40;
-    input.value = shown.typed;
+    input.value = shown[kept] ?? '';
     input.placeholder = '새 카테고리 이름';
-    input.dataset.mark = 'node-new';
-    input.setAttribute('aria-label', '새 카테고리 이름');
-    input.addEventListener('input', () => { shown.typed = input.value; shown.sync?.(); });
+    input.dataset.mark = mark;
+    input.setAttribute('aria-label', head === '같은 층에 만들기' ? '같은 층의 새 카테고리 이름' : '아래의 새 카테고리 이름');
+    input.addEventListener('input', () => { shown[kept] = input.value; add.disabled = !input.value.trim(); });
     input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
-    return input;
+    add.disabled = !input.value.trim();
+    line.append(input, add);
+    return [heading(head), line];
   }
   // 마디 창. 표준 분류의 원본 이름은 바꾸지 않는다
   function panel() {
@@ -129,20 +134,14 @@ export function categoryManage({client, categories, call, data, view, open, pres
       input.dataset.mark = 'node-name';
       nodes.push(field('이름', leaveToSave(input, () => rename(key, input.value))));
     }
-    // 마지막 층 아래에는 층을 더하지 않고 옆에 만든다. 맨 위층의 마지막 층은 옆자리의 갈래가 없어 창구가 못 만든다
-    const last = categories.isLeaf(key), parent = last ? categories.above(key)[1] : key;
-    shown.sync = null;
+    // 같은 층(마지막 층일 때)과 아래. 맨 위층의 마지막 층은 옆자리의 갈래가 없어 아래에만 만든다
+    const beside = categories.isLeaf(key) ? categories.above(key)[1] : null;
+    if (beside) nodes.push(...maker('같은 층에 만들기', beside, 'node-new', 'typed'));
+    if (categories.canHold(key)) nodes.push(...maker('아래에 만들기', key, 'node-below', 'below'));
+    // 담긴 것이 많아도 만들 칸이 먼저 보인다
     if (own.length) {
       nodes.push(heading(`담긴 프로덕트 ${many(own.length)}`), block(own.map(product => el('p', product.name, 'buy-row-name'))));
       foot.push(button('프로덕트 옮기기', {onClick:() => open({view:'move', key, typed:'', chosen:new Set()})}));
-    }
-    if (parent) {
-      const add = button('만들기', {primary:true, onClick:() => { const name = shown.typed.trim(); if (name) void make(parent, name); }});
-      shown.sync = () => { add.disabled = !shown.typed.trim(); };
-      shown.sync();
-      // 담긴 것이 많아도 만들 칸이 먼저 보인다
-      nodes.splice(isCustom(key) ? 2 : 1, 0, heading(last ? '같은 층에 만들기' : '아래에 만들기'), nameInput());
-      foot.push(add);
     }
     return {title:categories.text(key), nodes, foot};
   }

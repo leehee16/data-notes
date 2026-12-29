@@ -687,17 +687,17 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     fill();
     return [top, input, list];
   }
-  // 지금 카테고리의 갈래. 층을 누르면 그 아래에 칸이 열린다: 만들기(마지막 층이면 같은 층에, 아니면 아래에), 직접 만든 것은 이름도. 만들면 이 프로덕트를 거기에 넣는다
+  // 지금 카테고리의 갈래. 층을 누르면 그 아래에 칸이 열린다: 만들기(마지막 층이면 같은 층에. 5층 전이면 아래에도), 직접 만든 것은 이름도. 만들면 이 프로덕트를 거기에 넣는다
   // 지금 카테고리와 다른 갈래의 층을 누르면(검색해서 나온 줄) 그 층의 갈래를 대신 보인다. 다시 누르면 지금 카테고리로 돌아온다
   function categoryNow(product, counts) {
     const current = product.category ? categories.above(product.category) : [], at = shown.step ?? null;
     const key = at && !current.includes(at) ? at : product.category, chain = categories.above(key).reverse(), count = counts.get(key);
     if (!key) return [];
-    const under = one => categories.isLeaf(one) ? categories.above(one)[1] : one; // 만들 자리의 위 갈래. 맨 위층의 마지막 층은 없다
+    const beside = one => categories.isLeaf(one) ? categories.above(one)[1] : null; // 같은 층에 만들 때의 위 갈래. 맨 위층의 마지막 층은 없다
     const box = el('div', null, 'buy-category-at'), where = el('div', null, 'buy-node-where');
     const crumbs = categoryCrumbs(chain, categoryText, one => {
-      if (!under(one) && !isCustom(one) || isMaking(one)) return null;
-      const step = press(null, 'buy-crumb', 'step ' + one, () => { Object.assign(shown, {step:at === one ? null : one, stepName:'', seen:null}); paint(); });
+      if (!beside(one) && !categories.canHold(one) && !isCustom(one) || isMaking(one)) return null;
+      const step = press(null, 'buy-crumb', 'step ' + one, () => { Object.assign(shown, {step:at === one ? null : one, stepName:'', belowName:'', seen:null}); paint(); });
       step.setAttribute('aria-pressed', String(at === one));
       return step;
     });
@@ -705,7 +705,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
       ...product.base_by && product.base_category === key ? [el('span', byText(product.base_by), 'buy-by')] : []);
     box.append(where, ...count ? [el('small', count.toLocaleString('ko-KR'))] : []);
     if (!at) return [box];
-    const nodes = [box], parent = under(at);
+    const nodes = [box];
     if (isCustom(at)) {
       const input = el('input', null, 'control buy-typing');
       input.maxLength = 40;
@@ -713,21 +713,24 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
       input.dataset.mark = 'step-rename';
       nodes.push(field('이름', leaveToSave(input, () => renameCategory(at, input.value))));
     }
-    if (parent) {
-      const input = el('input', null, 'control buy-typing'), line = el('div', null, 'buy-category-make');
-      const add = button('만들기', {primary:true, onClick:() => { if (createCategory(input.value, parent)) add.disabled = true; }});
-      input.maxLength = 40;
-      input.value = shown.stepName ?? '';
-      input.placeholder = '새 카테고리 이름';
-      input.dataset.mark = 'step-new';
-      input.setAttribute('aria-label', '새 카테고리 이름');
-      input.addEventListener('input', () => { shown.stepName = input.value; add.disabled = !input.value.trim(); });
-      input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
-      add.disabled = !input.value.trim();
-      line.append(input, add);
-      nodes.push(el('h3', categories.isLeaf(at) ? '같은 층에 만들기' : '아래에 만들기', 'buy-category-head'), line);
-    }
+    if (beside(at)) nodes.push(...maker('같은 층에 만들기', beside(at), 'step-new', 'stepName'));
+    if (categories.canHold(at)) nodes.push(...maker('아래에 만들기', at, 'step-below', 'belowName'));
     return nodes;
+  }
+  // 새 이름 칸과 만들기. 친 글은 shown[kept]에 남는다
+  function maker(head, parent, mark, kept) {
+    const input = el('input', null, 'control buy-typing'), line = el('div', null, 'buy-category-make');
+    const add = button('만들기', {primary:true, onClick:() => { if (createCategory(input.value, parent)) add.disabled = true; }});
+    input.maxLength = 40;
+    input.value = shown[kept] ?? '';
+    input.placeholder = '새 카테고리 이름';
+    input.dataset.mark = mark;
+    input.setAttribute('aria-label', head === '같은 층에 만들기' ? '같은 층의 새 카테고리 이름' : '아래의 새 카테고리 이름');
+    input.addEventListener('input', () => { shown[kept] = input.value; add.disabled = !input.value.trim(); });
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+    add.disabled = !input.value.trim();
+    line.append(input, add);
+    return [el('h3', head, 'buy-category-head'), line];
   }
   // 치지 않으면 같은 갈래의 것(층을 누르면 그 아래에서 프로덕트가 담긴 것과 직접 만든 것)이고, 직접 고른 뒤에는 바탕의 것이 맨 앞에 남아 누르면 돌아간다. 바탕의 것이 없으면 '처음 카테고리로'
   function categoryPanel({id}, line) {
@@ -764,7 +767,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
         },
         press(one) {
           clearTimeout(shown.wait);
-          Object.assign(shown, {step:one, stepName:'', seen:shown.typed.trim() ? shown.found : shown.seen, typed:'', found:null});
+          Object.assign(shown, {step:one, stepName:'', belowName:'', seen:shown.typed.trim() ? shown.found : shown.seen, typed:'', found:null});
           paint();
           sheet.body.scrollTop = 0; // 누른 층의 갈래와 만들 칸이 위에 있다
         },
@@ -827,11 +830,11 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     },
     // 이름과 상위 카테고리. 상위는 표준 분류에서만 고른다
     newCategory(line) {
-      const input = el('input', null, 'control buy-typing'), above = categories.above(line.product.category).filter(key => !isCustom(key)), heading = el('h3', '상위 카테고리', 'buy-category-head');
+      const input = el('input', null, 'control buy-typing'), parents = key => !isCustom(key) || categories.canHold(key), above = categories.above(line.product.category).filter(parents), heading = el('h3', '상위 카테고리', 'buy-category-head');
       input.value = shown.name;
       input.maxLength = 40;
       input.addEventListener('input', () => { shown.name = input.value; });
-      const picker = categoryPicker({now:() => shown.parent, near:() => above.length ? above : categories.near(null), use:key => !isCustom(key), pick:key => { shown.parent = key; shown.fill(); }});
+      const picker = categoryPicker({now:() => shown.parent, near:() => above.length ? above : categories.near(null), use:parents, pick:key => { shown.parent = key; shown.fill(); }});
       return {title:'새 카테고리', nodes:[field('이름', input), heading, ...picker],
         foot:[button('취소', {onClick:() => open({view:'product', tab:'category', line:line.id})}), button('저장', {primary:true, submit:true})]};
     },

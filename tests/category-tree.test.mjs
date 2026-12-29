@@ -74,3 +74,15 @@ test('만드는 중인 카테고리는 이름과 갈래만 보이고 고르는 �
   assert.deepEqual([tree.text('my-making-1'), tree.trail('my-making-1'), isMaking('my-making-1'), isMaking('my-1')], ['조립 도구', ['전자기기', '조립 도구'], true, false]);
   assert.deepEqual([tree.below('el'), tree.near('el-2')], [['el-2'], []]);
 });
+
+test('직접 만든 것과 마지막 층 아래에는 5층까지 만든다. 표준의 위 층 아래는 몇 층이든 된다', () => {
+  const tree = categoryTree();
+  const chain = ['el', 'el-1', 'el-1-1', 'el-1-1-1', 'el-1-1-1-1', 'el-1-1-1-1-1'];
+  tree.take(chain.map((category, i) => ({category, parent:chain[i - 1] ?? null, name_ko:'층' + (i + 1), leaf:i === chain.length - 1})));
+  tree.take([{category:'se', parent:null, name_ko:'서비스', leaf:false}]);
+  tree.setOwn([{category:'my-1', name:'영화', parent:'se'}, {category:'my-2', name:'극장', parent:'my-1'}, {category:'my-3', name:'상영관', parent:'my-2'}, {category:'my-4', name:'좌석', parent:'my-3'}]);
+  assert.deepEqual([tree.isLeaf('my-1'), tree.isLeaf('my-4')], [false, true]); // 아래에 직접 만든 것이 있으면 위 층
+  assert.deepEqual(['my-1', 'my-3', 'my-4'].map(tree.canHold), [true, true, false]); // my-4는 5층
+  assert.deepEqual(['el-1-1-1-1', 'el-1-1-1-1-1', 'my-9'].map(tree.canHold), [true, false, false]); // 6층의 마지막 층 아래와 모르는 것은 안 됨
+  assert.deepEqual(tree.below('se').sort(), ['my-4']);
+});
