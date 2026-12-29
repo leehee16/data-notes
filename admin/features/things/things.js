@@ -6,9 +6,10 @@ import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {clip, createFiles, heldChips} from '../../files.js';
 import {categoryLine} from '../purchases/category-line.js';
+import {countRows} from '../purchases/count-rows.js';
 import {productCategories} from '../purchases/product-categories.js';
 import {ORDERS, createApi, reason} from '../purchases/purchases-api.js';
-import {DURABLE, connect, extraText, kindText, moneyText, platformText} from '../purchases/purchases-model.js';
+import {DURABLE, connect, extraText, kindText, moneyText, pieces, platformText} from '../purchases/purchases-model.js';
 import {thingAliases} from '../purchases/thing-aliases.js';
 import {attributeFacts, attributeRows} from './attribute-rows.js';
 import {attributeStore} from './attributes.js';
@@ -135,7 +136,7 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
     return node;
   }
 
-  // ── 팝업 ── shown: {id: 물건 번호, tab, rows: 속성 줄, draft·held: 쓰던 기록, owned: 소유를 바꾼 기록}
+  // ── 팝업 ── shown: {id: 물건 번호, line: 그 물건을 산 줄, tab, rows: 속성 줄, draft·held: 쓰던 기록, owned: 소유를 바꾼 기록}
   let shown = null, inner = null;
   const sheet = popup({className:'thing-sheet', changed:() => Boolean(shown?.rows?.changed() || shown?.draft.trim() || shown?.held.length), onSubmit:() => { if (shown?.tab === 'log') void writeNote(); },
     onClose() { shown = null; if (only) void saving.then(() => onClose?.()); }});
@@ -145,13 +146,16 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
   element.append(jump);
   const entryOf = id => entries.find(({thing}) => thing.id === id);
   function open(id, tab = 'thing') {
-    shown = {id, tab, draft:'', held:[], owned:null};
+    shown = {id, line:entryOf(id)?.line?.id ?? null, tab, draft:'', held:[], owned:null};
     paint();
     sheet.open();
   }
   function paint() {
-    const entry = entryOf(shown.id), {scrollTop} = sheet.body;
+    let entry = entryOf(shown.id);
+    const {scrollTop} = sheet.body;
     stale = false;
+    // 물건 수를 줄여 이 물건이 없어지면 같은 줄의 첫 물건을 보인다
+    if (!entry && shown.line && (entry = entries.find(one => one.line?.id === shown.line))) Object.assign(shown, {id:entry.thing.id, rows:null, owned:null});
     if (!entry) { sheet.heading.textContent = ''; sheet.body.replaceChildren(empty('그사이 기록이 바뀌었어요. 닫고 다시 골라 주세요.')); return; }
     const mine = (notes.get(shown.id) ?? []).filter(one => one.type !== 'buy').length;
     const {element:tabs} = chips([['thing', '물건'], ['log', mine ? `기록 ${num(mine)}` : '기록'], ['product', '프로덕트'], ...entry.line ? [['order', '주문']] : []].map(([value, text]) => ({value, label:text})),
@@ -174,7 +178,8 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
       alias.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); alias.blur(); } });
       owned.append(el('span', '소유'), ownSwitch(entry));
       shown.rows ??= rowsOf(entry.thing.id);
-      return [field('별칭', alias), owned, shown.rows.element];
+      const {line} = entry;
+      return [field('별칭', alias), owned, ...line ? countRows(line, count => setCount(line, count)) : [], shown.rows.element];
     },
     log(entry) {
       const view = shown, text = el('input', null, 'control'), line = el('div', null, 'note-write'), cell = el('div', null, 'attr-value');
@@ -249,7 +254,7 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
   }
 
   // ── 적기 ──
-  let saving = Promise.resolve();
+  let saving = Promise.resolve(), waiting = 0;
   function ownSwitch(entry, small = '') {
     const node = press(null, 'buy-switch', () => setOwned(entry.thing, !entry.thing.owned));
     node.setAttribute('role', 'switch');
@@ -259,8 +264,14 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
   }
   // 차례대로 하나씩 보내고, 화면에는 먼저 보인다
   function send(work) {
+    waiting++;
     const done = saving.then(work);
-    saving = done.then(result => { state = result.state; if (shown) shown.owned = null; take(); }, async error => {
+    saving = done.then(result => {
+      state = result.state;
+      if (shown) shown.owned = null;
+      if (!--waiting) take(); // 뒤에 더 누른 것이 있으면 마지막 결과만 옮긴다
+    }, async error => {
+      waiting--;
       if (stop.signal.aborted) return;
       notice.endUndo();
       try { state = await call('read'); take(); } catch { /* 아래 안내가 다시 누르라고 알린다 */ }
@@ -275,6 +286,16 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
     done.catch(() => {});
     redraw();
     notice.undo(owned ? '소유를 켰어요' : '소유를 껐어요', () => {
+      notice.endUndo();
+      done.then(({change}) => send(() => call('undo', {change}))).catch(() => {});
+    });
+  }
+  function setCount(line, count) {
+    Object.assign(line, {item_count:count, item_count_by:'input'});
+    const done = send(() => call('save', {answers:[{order_id:line.order_id, line_no:line.line_no, item_count:count}]}));
+    done.catch(() => {});
+    redraw();
+    notice.undo(`물건 ${num(pieces(line))}개로 고쳤어요`, () => {
       notice.endUndo();
       done.then(({change}) => send(() => call('undo', {change}))).catch(() => {});
     });

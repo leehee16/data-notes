@@ -55,6 +55,7 @@
 .buy-panel > :first-child, .buy-heads + .buy-entry { border-top:0; }
 .buy-heads { display:flex; justify-content:space-between; color:var(--quiet); font-size:var(--type-small); }
 .buy-heads > :last-child { width:50px; text-align:center; }
+.buy-count-head { margin:.6rem 0 0; color:var(--quiet); font-size:var(--type-small); font-weight:400; letter-spacing:0; overflow-wrap:anywhere; }
 .buy-parcel { display:grid; place-items:center; width:28px; height:44px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer; }
 .buy-parcel[aria-pressed="true"] { color:var(--ok); }
 .buy-parcel > svg { width:26px; height:26px; }

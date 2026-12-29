@@ -12,6 +12,7 @@ import {postCategories} from '../editor/categories.js';
 import {postTags} from '../editor/tags.js';
 import {categoryCrumbs, categoryLevel, categoryLine} from './category-line.js';
 import {categoryManage} from './category-manage.js';
+import {countRows} from './count-rows.js';
 import {isCustom, isMaking} from './category-tree.js';
 import {productCategories} from './product-categories.js';
 import {attributeStore} from '../things/attributes.js';
@@ -324,7 +325,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     redraw();
   }
   function setCount(line, count) {
-    line.item_count = count;
+    Object.assign(line, {item_count:count, item_count_by:'input'});
     save(`물건 ${pieces(line).toLocaleString('ko-KR')}개로 고쳤어요`, [{...key(line), item_count:count}]);
     redraw();
   }
@@ -564,17 +565,23 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); input.blur(); } });
     return input;
   }
-  // 물건 하나: 별칭 칸(비어 있으면 프로덕트명이 흐리게 보인다), 옵션과 산 때, 소유
-  function thingEntry(thing, product, small) {
+  // 물건 탭의 산 상품 한 줄: 산 때와 옵션, 물건 수, 그 줄의 물건들
+  function countedLine(line, product) {
+    const when = known([extraText(line), whenWhere(line)]), many = line.things.length > 1;
+    return [el('h4', when, 'buy-count-head'), ...countRows(line, count => setCount(line, count)),
+      ...line.things.map((thing, i) => thingEntry(thing, product, many ? i + 1 + '번' : '', known([when, many && i + 1 + '번'])))];
+  }
+  // 물건 하나: 별칭 칸(비어 있으면 프로덕트명이 흐리게 보인다), 소유. label: 읽어 주는 이름에 붙는 말
+  function thingEntry(thing, product, small, label = small) {
     const node = el('div', null, 'buy-entry'), words = el('div'), input = el('input', null, 'control buy-alias');
     input.value = thing.alias ?? '';
     input.placeholder = product.name;
     input.maxLength = 100;
     input.dataset.mark = 'alias ' + thing.id;
-    input.setAttribute('aria-label', `${small} 별칭`);
+    input.setAttribute('aria-label', `${label} 별칭`);
     leaveToSave(input, () => setAlias(thing, input.value));
     words.append(input, ...small ? [el('small', small)] : []);
-    node.append(words, ownSwitch(thing, `${product.name} ${small} 소유`));
+    node.append(words, ownSwitch(thing, `${product.name} ${label} 소유`));
     return node;
   }
   function tabBar(tabs, tab) {
@@ -812,7 +819,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
         tags:() => tagsPanel(product),
         badge:() => badgePanel(from),
         orders:() => wholeOrders(data, linked).map(lines => wholeOrder(lines, product)),
-        things:() => [heads('별칭', '소유'), ...things.map(({thing, line:bought, number}) => thingEntry(thing, product, bought ? known([extraText(bought), whenWhere(bought), number && number + '번']) : '직접 등록'))],
+        things:() => [heads('별칭', '소유'), ...ordersOf(product).flatMap(bought => countedLine(bought, product)), ...product.things.map(thing => thingEntry(thing, product, '직접 등록'))],
       };
       const panel = el('div', null, 'buy-panel');
       panel.append(...panels[tab]());
@@ -865,13 +872,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
       return {title:'다른 프로덕트로 바꾸기', nodes:[input, names]};
     },
     things(line) {
-      const count = line.item_count ?? 1, many = (line.quantity ?? 1) > 1, step = el('div', null, 'buy-step');
-      const less = button('−', {onClick:() => { if (count > 1) setCount(line, count - 1); }}), more = button('+', {onClick:() => setCount(line, count + 1)});
-      less.setAttribute('aria-label', '하나 줄이기'); less.dataset.mark = 'less';
-      more.setAttribute('aria-label', '하나 늘리기'); more.dataset.mark = 'more';
-      step.append(less, el('b', count.toLocaleString('ko-KR')), more);
       return {title:orderedText(line), nodes:[
-        ...many ? [fact('산 개수', el('b', line.quantity.toLocaleString('ko-KR') + '개'))] : [], fact(many ? '한 개에 든 물건' : '물건', step),
+        ...countRows(line, count => setCount(line, count)),
         ...line.things.length > 1 ? line.things.map((thing, i) => fact(`${thing.alias ?? i + 1 + '번'} 소유`, ownSwitch(thing, `${thing.alias ?? i + 1 + '번'} 소유`))) : [],
       ]};
     },
