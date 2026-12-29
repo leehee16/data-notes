@@ -5,7 +5,7 @@ import {matchesWords, searchWords} from '../../search.js';
 import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {createFiles} from '../../files.js';
-import {writerName} from '../../design/badges.js';
+import {badgeDrawing, writerName} from '../../design/badges.js';
 import {nameList} from '../../design/name-list.js';
 import {popup} from '../../design/popup.js';
 import {postCategories} from '../editor/categories.js';
@@ -338,10 +338,18 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   function categoryLink(product, mark, line, otherwise) {
     const node = press(product.category ? null : otherwise, 'buy-link', mark, () => open({view:'product', tab:'category', line:line.id}));
     const name = pickedBy(product);
-    if (product.category) node.append(categoryLine(categories.trail(product.category)));
+    if (product.category) node.append(categoryLine(categories.trail(product.category).slice(-1))); // 목록에는 맨 아래 이름만. 전체 갈래는 창에
     if (name) node.append(el('span', name, 'buy-by'));
     return node;
   }
+  // 택배 상자 옆(상자가 없으면 이름 아래 맨 앞)에 있고, 누르면 창을 열지 않고 내 배지를 붙인다. 검토 대기의 줄에만 있다
+  function mine(line, name) {
+    const node = press(null, 'buy-mine', 'mine ' + line.id, () => setBadge(line, true));
+    node.append(writerName(badgeDrawing(badge) ? '' : '배지', badge));
+    node.setAttribute('aria-label', name + ' 내 배지 붙이기');
+    return node;
+  }
+  const mineOf = line => line.product.kind && line.confirmed === false ? [mine(line, line.product.name)] : []; // 구분을 고르기 전에는 붙일 수 없다
   // 주문에서 답할 것 가운데 글자 줄에 놓는 것: 받음, 물건 수
   const parcelOf = (line, name) => hasParcel(line) ? [parcel(line, name)] : [];
   const countOf = line => line.product.kind === DURABLE ? [press(`물건 ${pieces(line).toLocaleString('ko-KR')}개`, 'buy-link', 'count ' + line.id, () => open({view:'things', line:line.id}))] : [];
@@ -361,7 +369,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     links.append(categoryLink(product, 'category ' + line.id, line, '카테고리'));
     if (!todo) links.append(press(kindText(product.kind), 'buy-link', 'kind ' + line.id, () => open({view:'product', line:line.id})));
     links.append(...countOf(line));
-    links.prepend(...parcelOf(line, product.name));
+    links.prepend(...parcelOf(line, product.name), ...mineOf(line));
     if (links.childElementCount) node.append(links);
     if (product.kind && isGoods(product) && line.things.length === 1) node.append(ownSwitch(line.things[0], product.name + ' 소유'));
     else if (product.kind && isGoods(product) && line.things.length) {
