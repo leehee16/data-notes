@@ -142,10 +142,10 @@
 .buy-fold { width:28px; min-height:44px; padding:0; border:0; background:transparent; color:var(--quiet); font:inherit; cursor:pointer; }
 .buy-node-name { min-width:0; min-height:44px; padding:.4rem 0; border:0; background:transparent; color:var(--ink); font:inherit; line-height:1.45; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
 .buy-node-where { line-height:1.55; overflow-wrap:anywhere; }
-.buy-part:not([hidden]) { display:grid; gap:.5rem; }
-.buy-part:empty { display:none; }
 .buy-rows > .buy-check, .buy-rows > .buy-row-name { display:flex; align-items:center; gap:.6rem; min-height:44px; margin:0; padding:.35rem 0; border-top:1px solid var(--line); line-height:1.45; overflow-wrap:anywhere; }
 .buy-check { cursor:pointer; }
 .buy-check > input { flex:none; width:20px; height:20px; margin:0; }
 @media (max-width:600px) { .buy-node { grid-template-columns:24px minmax(0,1fr) 2rem; column-gap:.35rem; padding-left:calc(var(--depth, 0) * .8rem); } .buy-node[data-found] { grid-template-columns:0 minmax(0,1fr) 2rem; } .buy-fold { width:24px; } }
-.buy-part > input:disabled { opacity:.45; }
+.buy-crumb { padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:4px; }
+.buy-crumb:hover, .buy-crumb:focus-visible { text-decoration-color:currentColor; }
+.buy-node-path { min-width:0; padding:.6rem 0; line-height:2; overflow-wrap:anywhere; }

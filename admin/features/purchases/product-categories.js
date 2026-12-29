@@ -11,9 +11,10 @@ export function productCategories(client, {used, onChange} = {}) {
   let counts = null;
   const table = () => client.schema('purchase').from('product_categories');
   async function read() {
-    const {data, error} = await table().select('key,name').order('position').order('name');
-    if (error) throw error;
+    const [{data, error}, made] = await Promise.all([table().select('key,name').order('position').order('name'), client.schema('purchase').from('custom_category').select('category,name')]);
+    if (error ?? made.error) throw error ?? made.error;
     tree.setNames(data);
+    tree.setOwn(made.data ?? []);
   }
   const names = {
     value:'product', label:'프로덕트 카테고리', word:'카테고리', unit:'개', maxLength:40,
@@ -34,7 +35,14 @@ export function productCategories(client, {used, onChange} = {}) {
     tree.take(categories);
     return found;
   }
-  return {...tree, names, read, find};
+  // 직접 만든 것의 이름은 원본(custom_category)을 고친다. 전에 덮어쓴 줄이 있으면 화면이 그것을 먼저 보이므로 같이 맞춘다
+  async function renameOwn(key, name) {
+    const {error} = await client.schema('purchase').from('custom_category').update({name}).eq('category', key).select('category').single();
+    if (error) throw error;
+    if (tree.hasName(key)) { const over = await names.rename(key, name); if (over.error) throw over.error; }
+    await read();
+  }
+  return {...tree, names, read, find, renameOwn};
 }
 
 // 구매 화면이 아닌 곳에서 쓰는 카테고리 세기: 기록 DB에서 한 번만 읽는다

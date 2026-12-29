@@ -10,7 +10,8 @@ export const STEP = '\u00a0› ';
 export function categoryTree() {
   const standard = new Map(); // key → {parent, name, leaf}
   let named = new Map(); // key → 직접 고친 이름과 처음 값의 이름, 표의 차례대로
-  const text = key => named.get(key) ?? standard.get(key)?.name ?? '';
+  let own = new Map(); // key → 직접 만든 카테고리의 원본 이름. 창구의 복사본은 다음에 적을 때 맞춰져서 그때까지는 이 이름이 새것이다
+  const text = key => named.get(key) ?? own.get(key) ?? standard.get(key)?.name ?? '';
   // 맨 위 갈래부터 자신까지
   function line(key) {
     const keys = [];
@@ -26,6 +27,7 @@ export function categoryTree() {
     isLeaf:key => standard.get(key)?.leaf !== false,
     setNames(rows) { named = new Map(rows.map(({key, name}) => [key, name])); },
     hasName:key => named.has(key),
+    setOwn(rows) { own = new Map(rows.map(({category, name}) => [category, name])); },
     isStandard:key => standard.has(key) && !isCustom(key),
     text,
     trail:key => line(key).map(text), // 맨 위 갈래부터 자신까지의 이름
