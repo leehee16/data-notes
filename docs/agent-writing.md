@@ -102,7 +102,7 @@ select * from blog.write_draft(
 - 글을 고칠 때 본문에 있는 `[[글 번호 제목]]`은 그대로 둔다.
 - 방문자에게는 아직 제목만 글자로 보인다.
 
-그리는 규칙은 `admin/features/editor/blocks.js`, 모양은 `app/design/blocks.css` 한 곳이다. 공개한 글도 글자로 저장돼 열 때마다 그리므로, 모양을 고치면 이미 공개한 글도 바뀐다. 그래서 문법은 더하기만 하고 뜻을 바꾸지 않는다.
+그리는 규칙은 `admin/shared/post/blocks.js`, 모양은 `app/design/blocks.css` 한 곳이다. 공개한 글도 글자로 저장돼 열 때마다 그리므로, 모양을 고치면 이미 공개한 글도 바뀐다. 그래서 문법은 더하기만 하고 뜻을 바꾸지 않는다.
 
 ### 읽기 좋게 쓰기
 

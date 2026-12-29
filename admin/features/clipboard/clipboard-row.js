@@ -1,5 +1,5 @@
 // 목록의 한 줄: 누르면 복사, 마우스를 올리면 미리보기, 연필은 상세 창, 밀면 보관·휴지통.
-import { fileSize, isImage, takeFile } from './clipboard-files.js';
+import { fileSize, isImage, takeFile } from '../../shared/files/clipboard-files.js';
 import { categoryOf } from './clipboard-data.js';
 import { whereOf } from './browser-details.js';
 import { relativeTime, time } from './clipboard-time.js';

@@ -2,8 +2,8 @@
 import { button, el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { postCard } from '../../design/glass-card.js';
-import { cardOf, summaryOf } from './post-summary.js';
-import { queriesIn, queryProblem, sameResults } from './query-run.js';
+import { cardOf, summaryOf } from '../../shared/post/post-summary.js';
+import { queriesIn, queryProblem, sameResults } from '../../shared/post/query-run.js';
 import { countNotes, notesLine, publicLabel, saveLabel, sharedState, shows, toSave } from './public-logic.js';
 
 const columns = 'id,title,categories(name),revision,created_at,cover_image_id,writers!blog_drafts_writer_fkey(name,badge),draft_paragraphs(position,content,saved_by,comments(id)),publications(comments_public,published_at,publication_query_results(n,columns,rows))';

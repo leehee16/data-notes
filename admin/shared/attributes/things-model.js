@@ -1,7 +1,7 @@
 // 물건 화면의 계산. 구매 화면이 읽은 것(connect의 결과)에 속성과 기록을 붙인다.
 // 속성은 프로덕트와 물건에 따로 적히고, 물건은 프로덕트의 것을 베끼지 않고 비춰 보인다.
 import {matchesWords, normalizeSearch, searchWords} from '../../search.js';
-import {KINDS, holderOf, isGoods, platformText} from '../purchases/purchases-model.js';
+import {KINDS, holderOf, isGoods, platformText} from '../purchase/purchases-model.js';
 
 export const OWNER = 'hojin';
 export const PRODUCT = 'product', THING = 'thing', EVERY = 'every'; // EVERY: 모든 카테고리(표에는 빈 글)

@@ -1,6 +1,6 @@
 // 속성과 기록에 붙이는 파일. 확장자를 가리지 않는다. 파일은 비공개 버킷 files에, 목록은 표 life.file(한 줄 = 파일 하나)에 둔다.
 // 화면에는 chips(파일들)를 그려 두고 show(그린 곳)를 부르면 잠깐 쓰는 주소(1시간)를 넣는다. 모양은 features/things/things.css
-import {fileSize} from './features/clipboard/clipboard-files.js';
+import {fileSize} from './shared/files/clipboard-files.js';
 import {shrink} from './images.js';
 
 export const fileBucket = 'files', MAX_BYTES = 50 * 1024 * 1024;

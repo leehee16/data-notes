@@ -1,7 +1,7 @@
 // 프로덕트 팝업의 태그 탭: 찾고, 누르면 붙이거나 떼고, 없는 이름은 새로 붙인다.
 import {el, searchBox} from '../../design/ui.js';
 import {matchesWords, searchWords} from '../../search.js';
-import {sameTag, tagNumbers, tagOrder} from './purchases-model.js';
+import {sameTag, tagNumbers, tagOrder} from '../../shared/purchase/purchases-model.js';
 import {press} from './view-parts.js';
 
 // data(): 지금 읽어 둔 것. shown(): 지금 열린 창의 상태(친 글, 태그의 차례). setTag(프로덕트, 이름, 붙일지)

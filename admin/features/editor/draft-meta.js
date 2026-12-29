@@ -1,7 +1,7 @@
 // 글 하나의 '카테고리·태그 고치기' 팝업
 import { button, el, field } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
-import { validTags, tagLimitMessage } from './draft-taxonomy.js';
+import { validTags, tagLimitMessage } from '../../shared/taxonomy/draft-taxonomy.js';
 
 // isBusy(): 다른 것을 저장하는 중인지. update: draft-manager.js의 저장. onSaved(글): 저장하고 창이 닫힌 뒤
 export function mountDraftMeta({notice, categories, isBusy, update, onSaved}) {

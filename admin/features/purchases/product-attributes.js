@@ -1,10 +1,10 @@
 // 프로덕트 팝업에서 적는 속성: 읽어 둔 것, 적는 줄들, 항목 관리 창. 물건 화면의 부품을 쓴다.
 import {createFiles} from '../../files.js';
-import {attributeStore} from '../things/attributes.js';
-import {attributeRows} from '../things/attribute-rows.js';
-import {categoryKeys} from '../things/category-keys.js';
-import {PRODUCT, connectDetails, firstKeys} from '../things/things-model.js';
-import {tagNumber} from './purchases-model.js';
+import {attributeStore} from '../../shared/attributes/attributes.js';
+import {attributeRows} from '../../shared/attributes/attribute-rows.js';
+import {categoryKeys} from '../../shared/attributes/category-keys.js';
+import {PRODUCT, connectDetails, firstKeys} from '../../shared/attributes/things-model.js';
+import {tagNumber} from '../../shared/purchase/purchases-model.js';
 
 // data(): 지금 읽어 둔 구매. shown(): 지금 열린 창의 상태. remember({text, back}): 되돌리기를 띄운다. redraw(): 화면 다시 그리기
 export function productAttributes({client, categories, notice, data, shown, remember, redraw}) {

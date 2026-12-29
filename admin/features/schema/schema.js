@@ -7,7 +7,7 @@ import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {goTo, takeSeat} from '../../back.js';
 import {readFunction} from '../../shared/warehouse.js';
-import {layoutFlow} from './flow-layout.js';
+import {layoutFlow} from '../../shared/diagram/flow-layout.js';
 import {createFinder} from './finder.js';
 import {downstream, flowGraph, flowSteps, readFlow, scopeFlow, upstream} from './flow-logic.js';
 import {createPicture, svg} from './picture.js';

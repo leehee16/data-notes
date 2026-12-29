@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {categoryTree, sameName} from '../admin/features/purchases/category-tree.js';
+import {categoryTree, sameName} from '../admin/shared/purchase/category-tree.js';
 import {buildTree, treeRows} from '../admin/features/purchases/category-tree-model.js';
 
 const categories = categoryTree();

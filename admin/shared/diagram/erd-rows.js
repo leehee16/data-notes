@@ -1,9 +1,9 @@
 // 폭에 안 들어가는 구조 그림: 표를 한 줄에 하나씩 놓고 이어짐은 왼쪽에 세로줄로 지나간다. 몇 단계로 이어지든, 표가 몇 개든 옆으로 넘치지 않는다.
 // 가리켜지는 표가 위, 가리키는 표가 아래. 표 하나를 여럿이 가리키면 세로줄 하나를 같이 쓴다. 'DB 구조' 화면의 흐름과 같은 모양이다.
 //   tables: [{id, schema, name, note}]   links: [{from, to, one}]  from이 to를 가리킨다
-import { linkedTables, nameLines } from '../schema/erd-layout.js';
-import { rowOrder } from '../schema/flow-layout.js';
-import { roundedPath } from '../schema/graph-layout.js';
+import { linkedTables, nameLines } from './erd-layout.js';
+import { rowOrder } from './flow-layout.js';
+import { roundedPath } from './graph-layout.js';
 
 const LANE = 8, END = 14, GAP = 10, PORT = 12; // 세로줄 사이, 줄 끝 모양 자리, 칸 사이, 한 칸에 들어오는 선 사이
 const NAME = 8.3, HANGUL = 1.65;               // 고정폭 이름(--type-small)

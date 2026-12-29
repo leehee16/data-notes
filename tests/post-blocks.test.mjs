@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import MarkdownIt from 'markdown-it';
-import { applyRules } from '../admin/features/editor/markdown-rules.js';
+import { applyRules } from '../admin/shared/post/markdown-rules.js';
 import katex from 'katex';
-import { blockLabel, drawLine, fitErd, hasMath, plainWords, readChart, readQuery, readSchema, readTable, useTex } from '../admin/features/editor/blocks.js';
+import { blockLabel, drawLine, fitErd, hasMath, plainWords, readChart, readQuery, readSchema, readTable, useTex } from '../admin/shared/post/blocks.js';
 import { blockList, insertion, placeFor } from '../admin/features/editor/block-list.js';
-import { brief } from '../admin/features/editor/comment-logic.js';
+import { brief } from '../admin/shared/post/comment-logic.js';
 
 const make = edit => applyRules(new MarkdownIt({html:false}), 'https://site.test/', {edit});
 const write = make(true), open = make(false);

@@ -9,7 +9,7 @@ import { mountPlannedPosts } from './planned-posts.js';
 import { draftTiles, shapes, trashRow } from './draft-tiles.js';
 import { mountDraftMeta } from './draft-meta.js';
 import { mountDraftMenu } from './draft-menu.js';
-import { summaryOf, summaryPart } from './post-summary.js';
+import { summaryOf, summaryPart } from '../../shared/post/post-summary.js';
 import { keepShown, pickAll } from './pick-logic.js';
 import { bodyPattern, isFound, isPicked } from './find-logic.js';
 import { shows } from './public-logic.js';

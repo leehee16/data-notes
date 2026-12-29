@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {connect} from '../admin/features/purchases/purchases-model.js';
-import {NO_TOP, connectDetails, countByTop, detailsOf, findKey, findRows, firstKeys, firstThingKeys, keysAt, kindTabs, nameOf, recordRows, recordsByThing, siblings, suggestKeys, thingEntries, thingRows} from '../admin/features/things/things-model.js';
+import {connect} from '../admin/shared/purchase/purchases-model.js';
+import {NO_TOP, connectDetails, countByTop, detailsOf, findKey, findRows, firstKeys, firstThingKeys, keysAt, kindTabs, nameOf, recordRows, recordsByThing, siblings, suggestKeys, thingEntries, thingRows} from '../admin/shared/attributes/things-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const thing = (id, owned = true, more) => { const [, order_id, line_no, unit] = /^(\w+)-(\d+)#(\d+)$/.exec(id) ?? []; return {id, order_id:order_id ?? null, line_no:line_no ? +line_no : null, unit:+(unit ?? 1), owned, ...more}; };

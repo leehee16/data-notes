@@ -1,7 +1,7 @@
 // 글 읽기의 코멘트 쓰기: 새 코멘트, 답글, 좁은 화면의 팝업. 쓰는 중인 칸은 한 번에 하나이고, 그 상태는 여기만 바꾼다.
 import { button, el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
-import { threads } from './comment-logic.js';
+import { threads } from '../../shared/post/comment-logic.js';
 import { grow, noteBox, saveKey, textarea } from './reader-parts.js';
 
 // 아래는 모두 reader.js의 함수다. shown(자리): 보이는 코멘트들. writable(), narrow(): 쓸 수 있는지, 좁은 화면인지. save(자리, 문구, 글, 답글이면 그 위 코멘트 id): 저장한 코멘트 또는 null

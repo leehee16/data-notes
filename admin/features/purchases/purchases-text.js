@@ -1,5 +1,5 @@
 // 구매 화면의 날짜와 이어 적는 글
-import {platformText} from './purchases-model.js';
+import {platformText} from '../../shared/purchase/purchases-model.js';
 
 const year = new Intl.DateTimeFormat('en', {timeZone:'Asia/Seoul', year:'numeric'});
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'long', day:'numeric'});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {postTags, replaceTag, sameTag} from '../admin/features/editor/tags.js';
+import {postTags, replaceTag, sameTag} from '../admin/shared/taxonomy/tags.js';
 
 test('대소문자와 전각만 다르면 같은 태그다', () => {
   assert.ok(sameTag('PostgreSQL', ' postgresql'));

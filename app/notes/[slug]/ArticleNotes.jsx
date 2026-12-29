@@ -2,10 +2,10 @@
 // 코멘트까지 공개한 글: 왼쪽 글, 오른쪽 같은 높이의 코멘트, 글 왼쪽에 길(post-road.js). 좁은 화면은 문단 옆 숫자를 눌러 연다. 방문자는 읽기만 한다.
 // 모양은 app/design/reader.css, 자리 찾는 셈은 작업공간의 글 읽기와 같은 것을 쓴다.
 import {useEffect,useRef,useState} from 'react';
-import {findQuote,stackCards,stamp} from '../../../admin/features/editor/comment-logic.js';
-import {wrapText} from '../../../admin/features/editor/mark-text.js';
-import {mountBlocks} from '../../../admin/features/editor/blocks-view.js';
-import {mountRoad} from '../../../admin/features/editor/post-road.js';
+import {findQuote,stackCards,stamp} from '../../../admin/shared/post/comment-logic.js';
+import {wrapText} from '../../../admin/shared/post/mark-text.js';
+import {mountBlocks} from '../../../admin/shared/post/blocks-view.js';
+import {mountRoad} from '../../../admin/shared/post/post-road.js';
 import WriterName from '../../WriterName';
 import {popup} from '../../design/popup.js';
 import {handBox,handCard} from '../../design/hand-card.js';

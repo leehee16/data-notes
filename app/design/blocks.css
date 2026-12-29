@@ -1,5 +1,5 @@
 /* 글에 넣는 요소(콜아웃·구조·쿼리·표·그래프·숫자). 편집 미리보기, 글 읽기, 공개 글이 같이 쓴다. theme.css가 불러온다.
-   그리는 규칙은 admin/features/editor/blocks.js. 배경을 깔지 않아 카드 안에서도 바탕 위에서도 같다. */
+   그리는 규칙은 admin/shared/post/blocks.js. 배경을 깔지 않아 카드 안에서도 바탕 위에서도 같다. */
 :root {
   --blk-surface:var(--bg); /* 옆으로 미는 표의 붙박이 열과 그래프 점 둘레가 쓰는 바탕 */
   --blk-shade-1:var(--ink);

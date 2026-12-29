@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keyColumns, layoutErd, linkedTables, nameLines } from '../admin/features/schema/erd-layout.js';
+import { keyColumns, layoutErd, linkedTables, nameLines } from '../admin/shared/diagram/erd-layout.js';
 
 // 지어낸 구조. 이름은 아무 뜻이 없다.
 const table = (name, key, ...others) => ({id:'zoo.' + name, schema:'zoo', name, key, columns:[...key, ...others].map(name => ({name}))});

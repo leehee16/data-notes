@@ -4,7 +4,7 @@
 //   add_category {name, parent} → {category, categories, change, state}: 표준 분류의 한 갈래 아래에 카테고리 만들기
 //   save {answers} / split {order_id, line_no} / same {a, b, answer} / undo {change} → {change, state}
 // 주문의 값은 edge function purchase-orders가 준다: 번호, 금액, 모든 줄, 결제, 배송, 기록이 온 곳
-import {askFunction, functionUrl} from '../../shared/warehouse.js';
+import {askFunction, functionUrl} from '../warehouse.js';
 
 const FILL = functionUrl('data-fill');
 export const ORDERS = functionUrl('purchase-orders');

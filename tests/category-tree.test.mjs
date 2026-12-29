@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {categoryTree, isCustom, isMaking} from '../admin/features/purchases/category-tree.js';
-import {byText, pickedBy} from '../admin/features/purchases/purchases-model.js';
+import {categoryTree, isCustom, isMaking} from '../admin/shared/purchase/category-tree.js';
+import {byText, pickedBy} from '../admin/shared/purchase/purchases-model.js';
 
 const row = (category, name_ko, parent = null) => ({category, parent, name_ko});
 const seen = text => text.replaceAll('\u00a0', ' '); // 붙는 빈칸을 보통 빈칸으로

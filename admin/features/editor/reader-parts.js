@@ -2,7 +2,7 @@
 import { el } from '../../design/ui.js';
 import { writerName } from '../../design/badges.js';
 import { handBox, handCard } from '../../design/hand-card.js';
-import { stamp } from './comment-logic.js';
+import { stamp } from '../../shared/post/comment-logic.js';
 
 export const grow = area => { area.style.height = 'auto'; if (area.scrollHeight) area.style.height = area.scrollHeight + 'px'; };
 export function textarea(label, className) {

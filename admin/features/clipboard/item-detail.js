@@ -1,5 +1,5 @@
 // 상세 창: 타이틀·분류·원문 고치기, 복사, 보관, 휴지통. 휴지통·보관본은 읽기만.
-import { isImage, takeFile } from './clipboard-files.js';
+import { isImage, takeFile } from '../../shared/files/clipboard-files.js';
 import { categoryOf, uncategorized } from './clipboard-data.js';
 import { tooLong } from './clipboard-writes.js';
 import { whereOf } from './browser-details.js';

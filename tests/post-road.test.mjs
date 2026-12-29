@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { jamLevels, lettersIn, minutesLeft, nearness, readingLine, roadFor, roadParts, roadTicks } from '../admin/features/editor/road-logic.js';
+import { jamLevels, lettersIn, minutesLeft, nearness, readingLine, roadFor, roadParts, roadTicks } from '../admin/shared/post/road-logic.js';
 
 const long = '가나다 '.repeat(300);
 

@@ -1,6 +1,6 @@
 // 글에 넣는 요소 중 구조(schema): 표와 칼럼 읽기, 칼럼 목록, 폭에 맞춘 ERD.
-import { COMPACT_BELOW, layoutErd } from '../schema/erd-layout.js';
-import { layoutRows } from './erd-rows.js';
+import { COMPACT_BELOW, layoutErd } from '../diagram/erd-layout.js';
+import { layoutRows } from '../diagram/erd-rows.js';
 import { esc, figure, foot, inline, more } from './block-text.js';
 import { FEW, MANY } from './block-table.js';
 

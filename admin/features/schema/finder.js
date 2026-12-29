@@ -2,7 +2,7 @@
 // 넣는 규칙은 query-insert.js, 찾는 규칙은 column-index.js. 실행과 값 읽기는 글의 데이터 상자와 같은 함수(hojin-dw의 run-query)라 주인 로그인으로만 된다.
 import {button, card, chips, el, empty, searchBox} from '../../design/ui.js';
 import {popup} from '../../design/popup.js';
-import {createQueries, queryProblem} from '../editor/query-run.js';
+import {createQueries, queryProblem} from '../../shared/post/query-run.js';
 import {buildIndex, columnOf, everything, find, meanings, neighbors, tableOf} from './column-index.js';
 import {insertInto, tablesIn, usesColumn} from './query-insert.js';
 import {readRange, readTop, valuesQuery} from './column-values.js';
