@@ -6,6 +6,7 @@ import { isData, paintNames, plainTable, renderBlock, tonesOf } from './blocks.j
 // edit: 글 관리에서 그릴 때. 요소를 잘못 적은 곳을 알려 준다.
 export function applyRules(markdown, base, {edit = false} = {}) {
   markdown.disable('image');
+  markdown.set({breaks:true}); // 줄바꿈 하나는 문단 안 줄바꿈으로 보인다. 문단은 빈 줄에서 나뉜다.
   markdown.validateLink = href => {
     try { return ['https:', 'http:'].includes(new URL(href, base).protocol); }
     catch { return false; }

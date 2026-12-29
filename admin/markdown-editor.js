@@ -1,5 +1,5 @@
 import { basicSetup } from 'codemirror';
-import { Compartment, EditorState, StateEffect } from '@codemirror/state';
+import { Compartment, EditorState, Prec, StateEffect } from '@codemirror/state';
 import { Decoration, EditorView, keymap, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view';
 import { imagesIn } from './images.js';
 import { undo, redo } from '@codemirror/commands';
@@ -9,6 +9,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { GFM } from '@lezer/markdown';
 import { popup } from '../app/design/popup.js';
 import { blockList, insertion, placeFor } from './features/editor/block-list.js';
+import { lineBreak } from './features/editor/line-breaks.js';
 import { linkPattern, linkText, titlePattern } from './shared/post/post-link.js';
 
 function make(tag, className, text) {
@@ -54,6 +55,16 @@ function titlesToLinks(view, titles) {
   }
   if (changes.length) view.dispatch({changes, userEvent:'input'});
 }
+
+// Enter는 새 문단, Shift+Enter는 문단 안 줄바꿈. 나누는 규칙은 features/editor/line-breaks.js.
+const breakLine = soft => view => {
+  const {state} = view, {main} = state.selection;
+  if (view.composing || state.selection.ranges.length > 1) return false;
+  const change = lineBreak(state.doc.toString(), main.from, main.to, {soft});
+  if (!change) return false;
+  view.dispatch({changes:change, selection:{anchor:change.from + change.insert.length}, scrollIntoView:true, userEvent:'input'});
+  return true;
+};
 
 // images: 글에 넣을 이미지를 고르거나(choose) 올리는(add) 함수. 둘 다 이미지 번호들을 돌려준다.
 // titles: 이을 수 있는 글들(features/editor/post-titles.js)
@@ -123,6 +134,8 @@ export function mountMarkdownEditor(form, images, titles) {
     basicSetup, markdown({extensions: GFM}), theme.of(themeNow()), EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'마크다운 본문',autocapitalize:'sentences',spellcheck:'true'}),
     keymap.of([{key:'Mod-s',run:view => { if (!view.composing) form.requestSubmit(); return true; },preventDefault:true}]),
+    // 마크다운의 Enter(목록 이어 쓰기)보다 먼저 보고, 해당 없으면 넘긴다. 글 링크 목록의 Enter는 basicSetup이 앞에 있어 그대로 먼저다.
+    Prec.highest(keymap.of([{key:'Enter',run:breakLine(false),shift:breakLine(true)}])),
     EditorView.domEventHandlers({
       paste:event => takeImages(event, event.clipboardData, view.state.selection.main.to),
       drop:event => takeImages(event, event.dataTransfer, view.posAtCoords({x:event.clientX, y:event.clientY}) ?? view.state.selection.main.to),
