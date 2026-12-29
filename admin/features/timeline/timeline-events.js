@@ -87,12 +87,6 @@ export function timeLabel(event) {
   if (event.precision === 'month' || event.precision === 'year') return '';
   return '시각 없음';
 }
-export function amountLabel(amount, currency) {
-  const n = Number(amount);
-  if (amount == null || !Number.isFinite(n) || n === 0) return '';
-  if (!currency || currency === 'KRW') return n.toLocaleString('ko-KR') + '원';
-  return n.toLocaleString('ko-KR') + ' ' + currency;
-}
 
 function make(event) {
   const day = event.day ?? kstDay(event.at);

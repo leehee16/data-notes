@@ -4,20 +4,14 @@
 //   add_category {name, parent} → {category, categories, change, state}: 표준 분류의 한 갈래 아래에 카테고리 만들기
 //   save {answers} / split {order_id, line_no} / same {a, b, answer} / undo {change} → {change, state}
 // 주문의 값은 edge function purchase-orders가 준다: 번호, 금액, 모든 줄, 결제, 배송, 기록이 온 곳
-const FUNCTIONS = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/';
-const FILL = FUNCTIONS + 'data-fill';
-export const ORDERS = FUNCTIONS + 'purchase-orders';
+import {askFunction, functionUrl} from '../../shared/warehouse.js';
+
+const FILL = functionUrl('data-fill');
+export const ORDERS = functionUrl('purchase-orders');
 
 export function createApi(client, signal, url = FILL) {
   return async function call(op, body = {}) {
-    const {data} = await client.auth.getSession();
-    const token = data?.session?.access_token;
-    if (!token) throw Object.assign(new Error('no session'), {code:'auth'});
-    const response = await fetch(url, {method:'POST', cache:'no-store', signal:AbortSignal.any([signal, AbortSignal.timeout(30000)]),
-      headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'}, body:JSON.stringify({op, ...body})});
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error('request ' + response.status), {code:result.error ?? 'query'});
-    return result;
+    return askFunction(client, url, {signal:() => AbortSignal.any([signal, AbortSignal.timeout(30000)]), body:{op, ...body}});
   };
 }
 

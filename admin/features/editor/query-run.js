@@ -1,8 +1,9 @@
 // 글의 데이터 상자에 적은 쿼리를 실행한다. 실행은 hojin-dw의 함수 run-query가 주인 로그인으로만 한다.
 // 글을 쓰는 동안에는 '실행'을 눌러야 실행한다. 읽기와 공개에서는 주인이 저장한 쿼리만 저절로 실행하고, 에이전트가 쓴 것은 '실행'을 눌러야 한다.
+import { askFunction, functionUrl } from '../../shared/warehouse.js';
 import { dataQuery } from './blocks.js';
 
-const RUN = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/run-query';
+const RUN = functionUrl('run-query');
 const reasons = {
   auth:'로그인이 풀렸어요. 다시 로그인해 주세요.',
   owner:'이 계정은 쿼리를 실행할 수 없어요.',
@@ -27,15 +28,7 @@ export function createQueries(client, owner, {url = RUN} = {}) {
   let writing = false, kept = new WeakMap(); // writing: 글을 쓰는 화면
   const key = sql => sql.replace(/\s+/g, ' ').trim(); // 들여쓰기나 줄바꿈이 달라도 같은 쿼리로 본다
   const isHeld = sql => !allowed.has(key(sql)) && held.has(key(sql));
-  async function ask(sql) {
-    const {data} = await client.auth.getSession(), token = data?.session?.access_token;
-    if (!token) throw Object.assign(new Error('no session'), {code:'auth'});
-    const response = await fetch(url, {method:'POST', cache:'no-store', signal:AbortSignal.timeout(30000),
-      headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'}, body:JSON.stringify({sql})});
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(result.message ?? 'request ' + response.status), {code:result.error ?? 'query'});
-    return result;
-  }
+  const ask = sql => askFunction(client, url, {signal:() => AbortSignal.timeout(30000), body:{sql}, message:result => result.message});
   // 새로 실행한다. 같은 쿼리가 도는 중이면 그 답을 같이 기다린다.
   function run(sql) {
     if (isHeld(sql)) return Promise.reject(Object.assign(new Error('held'), {code:'held'}));

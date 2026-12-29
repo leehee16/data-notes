@@ -213,15 +213,13 @@ async function showWorkspace() {
   let initial = locationView() || home;
   try {
     const returnTo = sessionStorage.getItem(returnKey);
-    const oldClipboard = sessionStorage.getItem('data-notes-return-to-clipboard') === '1';
     sessionStorage.removeItem(returnKey);
-    sessionStorage.removeItem('data-notes-return-to-clipboard');
     if (initial === home && returnTo === 'new') {
       location.replace('/admin/?view=new');
       return;
     }
-    if (initial === home && features.some(feature => feature.key === (returnTo || (oldClipboard ? 'clipboard' : '')))) {
-      initial = returnTo || 'clipboard';
+    if (initial === home && features.some(feature => feature.key === returnTo)) {
+      initial = returnTo;
       history.replaceState(history.state, '', hrefOf(initial));
     }
   } catch {}

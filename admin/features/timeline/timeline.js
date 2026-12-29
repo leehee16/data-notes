@@ -1,13 +1,15 @@
 import {
-  SOURCES, SOURCE_LABEL, WAREHOUSE_SOURCES, addDays, amountLabel, countBySource, dayHeading, fromClipboard,
+  SOURCES, SOURCE_LABEL, WAREHOUSE_SOURCES, addDays, countBySource, dayHeading, fromClipboard,
   fromDrafts, fromTracker, fromWarehouse, groupByDay, kindLabel, kstDay, mergeEvents, originLabel,
   sortEvents, timeLabel,
 } from './timeline-events.js';
 import { card, controls, filter, page, pageHead, sorter, status as statusLine, summary as summaryLine } from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
+import {amountLabel} from '../../shared/amount.js';
+import {accessToken, functionUrl, post} from '../../shared/warehouse.js';
 
 // hojin-dw의 읽기 창구. 배포 전이면 404가 오고, 화면은 작업공간 출처만 보여 준다.
-const WAREHOUSE_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/timeline-events';
+const WAREHOUSE_URL = functionUrl('timeline-events');
 const WINDOW_DAYS = 30;
 // v2: 기본이 최신 순(맨 위가 최신)으로 바뀌어서 예전 저장값은 읽지 않는다
 const orderKey = 'data-notes-timeline-order-v2';
@@ -111,7 +113,6 @@ export function mountTimeline(client) {
   }
 
   function render({keepScroll = null} = {}) {
-    head.setNote(from + ' ~ ' + addDays(to, -1) + ' · KST');
     const visible = sortEvents(events.filter(e => !hidden.has(e.source)), newestFirst);
     const groups = groupByDay(visible);
     renderFilters(visible.length);
@@ -165,16 +166,11 @@ export function mountTimeline(client) {
 
   async function readWarehouse(f, t) {
     if (warehouse === 'missing') return [];
-    const {data} = await client.auth.getSession();
-    const token = data?.session?.access_token;
+    const token = await accessToken(client);
     if (!token) throw new Error('session');
     let response;
     try {
-      response = await fetch(WAREHOUSE_URL, {
-        method:'POST', signal, cache:'no-store',
-        headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
-        body:JSON.stringify({from:f, to:t}),
-      });
+      response = await post(WAREHOUSE_URL, token, {signal:() => signal, body:{from:f, to:t}});
     } catch (error) {
       if (signal.aborted) throw error;
       // 네트워크 오류는 연결 전(404)과 달리 다음 조회에서 다시 시도한다.

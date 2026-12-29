@@ -3,9 +3,9 @@
 // 결제 이름은 hojin-dw 읽기 함수 timeline이 주는 결제에서 모은다. gold.event.event_name과 같은 값(가게 이름, 없으면 받는 곳)이다.
 import {button,el,field,pick} from '../../design/ui.js';
 import {popup} from '../../design/popup.js';
+import {readFunction} from '../../shared/warehouse.js';
 import {paymentNames} from './topic-names.js';
 
-const DW='https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/timeline';
 const KINDS=[['payment','결제']];
 export const kindLabel=Object.fromEntries(KINDS);
 
@@ -23,12 +23,8 @@ export function sourceAdder({client,signal,notice,today,save}){
  box.foot.append(button('취소',{onClick:box.requestClose}),button('추가',{primary:true,submit:true}));
 
  async function readNames(){
-  const token=(await client.auth.getSession()).data?.session?.access_token;
-  if(!token)throw new Error('session');
-  const response=await fetch(DW,{method:'POST',signal,cache:'no-store',
-   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op:'events',from:'2000-01-01',to:today})});
-  if(!response.ok)throw new Error('timeline '+response.status);
-  return paymentNames((await response.json()).payments);
+  const answer=await readFunction(client,'timeline',{signal:()=>signal,body:{op:'events',from:'2000-01-01',to:today},missing:'session'});
+  return paymentNames(answer.payments);
  }
  // 이미 붙인 이름은 고를 수 없다. 닫은 제안(closed)은 다시 붙일 수 있다.
  function fillNames(){

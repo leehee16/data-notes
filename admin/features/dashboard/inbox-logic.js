@@ -1,6 +1,6 @@
 // '수신함'의 계산. 화면 없이 Node에서 시험한다.
 import {PLATFORM_LABEL, hasParcel, isGoods} from '../purchases/purchases-model.js';
-import {amountLabel} from '../timeline/timeline-events.js';
+import {amountLabel} from '../../shared/amount.js';
 
 const korea = options => new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', ...options});
 const date = korea({month:'long', day:'numeric'}), clock = korea({hour:'2-digit', minute:'2-digit', hourCycle:'h23'});

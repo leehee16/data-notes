@@ -25,7 +25,6 @@ const featureOf = path => /^admin\/features\/([^/]+)\//.exec(path)?.[1];
 const known = [
   'dashboard/dashboard-layout.js -> tracker/today-checks.js',
   'dashboard/inbox-logic.js -> purchases/purchases-model.js',
-  'dashboard/inbox-logic.js -> timeline/timeline-events.js',
   'dashboard/inbox-order.js -> purchases/purchases-api.js',
   'dashboard/inbox-order.js -> purchases/purchases-model.js',
   'dashboard/inbox-order.js -> purchases/receive-icon.js',

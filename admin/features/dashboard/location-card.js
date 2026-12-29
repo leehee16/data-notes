@@ -1,20 +1,13 @@
 // 대시보드 카드 '발자취': 휴대폰이 보낸 최근 30일의 위치를 옅은 지도 위에 길로 잇는다. 아래 날짜 띠에서 고른 날의 길만 짙고, 그날만 크게 볼 수 있다. 빨간 점은 기록된 가장 새 위치다.
 import {button, el, empty, icon, iconButton} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
+import {readFunction} from '../../shared/warehouse.js';
 import {dayOf, dayPlaces, dayStart, dayStrip, firstDay, fitView, movedDay, trace, viewBetween} from './location-logic.js';
 import {drawMap, unpackMap, unpackNear} from './location-map.js';
 
-const DW_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/location-path';
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'long', day:'numeric'});
 
-async function readPoints(client, signal) {
-  const {data} = await client.auth.getSession();
-  const token = data?.session?.access_token;
-  if (!token) throw new Error('no session');
-  const response = await fetch(DW_URL, {method:'POST', signal, cache:'no-store', headers:{Authorization:'Bearer ' + token}});
-  if (!response.ok) throw new Error('location-path ' + response.status);
-  return (await response.json()).points;
-}
+const readPoints = async (client, signal) => (await readFunction(client, 'location-path', {signal:() => signal})).points;
 
 async function readJson(name, signal) {
   const response = await fetch(new URL(name, import.meta.url), {signal});

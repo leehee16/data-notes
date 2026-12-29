@@ -25,7 +25,7 @@
 | 클립보드 | hojin-apps `clipboard.items`(휴지통 제외), `clipboard.archive` | 브라우저, 소유자 RLS |
 | 기록 잔디 | hojin-apps `tracker.entries` | 브라우저, 소유자 RLS |
 | 글 | hojin-apps `blog.drafts`(휴지통 제외)의 만든 때 | 브라우저, 소유자 RLS |
-| 주문·결제 | hojin-dw 결제 표: `purchase_members`의 대표 주문 하나가 구매 한 건, 금액과 결제수단은 `payment_events`, 환불은 돌아온 날의 따로 사건. 결제 표에 아직 없는 Gmail 거래 메일(`mail_triage`)은 같은 결제의 메일을 하나로 묶어 '거래'로 | 엣지 함수 `timeline-events` |
+| 주문·결제 | hojin-dw 결제 표: `purchase_members`의 대표 주문 하나가 구매 한 건, 금액과 결제수단은 `payment_events`, 환불은 돌아온 날의 따로 사건. 결제 표에 아직 없는 Gmail 거래 메일(`mail_triage`)은 같은 결제의 메일을 하나로 묶어 '거래'로 | 엣지 함수 `timeline-events`(2026-12-26에 비움, 아래 참고) |
 | 배송 | hojin-dw `order_events`. 같은 구매의 같은 날 같은 사건은 하나 | 엣지 함수 |
 | 생활 기록 | hojin-dw `timeline_silver.facts` | 엣지 함수 |
 | 메일 | hojin-dw `mail_triage`의 계정 일(가입·탈퇴·해지·비밀번호·등록)만. 로그인 경고·인증 코드·채용 추천·확인 필요 알림은 뺀다 | 엣지 함수 |
@@ -33,9 +33,9 @@
 ## hojin-dw 연결
 
 작업공간 로그인은 hojin-apps에만 있고 hojin-dw에는 사용자가 없다. 그래서 브라우저가 hojin-dw를 직접 읽지 않고, hojin-dw의 엣지 함수
-`timeline-events`(`_supabase/hojin-dw/functions/timeline-events/`)가 hojin-apps 세션 토큰을 공개 JWKS로 확인한 뒤
-`timeline_gold.list_events`(`_supabase/hojin-dw/migrations/`)만 부른다. 새 키나 비밀 값은 쓰지 않는다.
-함수가 배포되기 전에는 주문·결제, 배송, 생활 기록, 메일 필터를 `연결 전`으로 보여 준다.
+`timeline-events`(`_supabase/hojin-dw/functions/timeline-events/`)를 거친다. 새 키나 비밀 값은 쓰지 않는다.
+**이 함수는 2026-12-26에 비워서 지금은 410(gone)만 답한다.** 그래서 주문·결제, 배송, 생활 기록, 메일은 보이지 않고 읽지 못했다는 안내가 나온다.
+비우기 전에는 hojin-apps 세션 토큰을 공개 JWKS로 확인한 뒤 `timeline_gold.list_events`(`_supabase/hojin-dw/migrations/`)만 불렀다. 그 코드는 git 기록에 있다.
 
 ## 새 출처 붙이기
 

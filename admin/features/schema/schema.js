@@ -6,24 +6,16 @@ import {button, card, chips, el, empty, page} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {goTo, takeSeat} from '../../back.js';
+import {readFunction} from '../../shared/warehouse.js';
 import {layoutFlow} from './flow-layout.js';
 import {createFinder} from './finder.js';
 import {downstream, flowGraph, flowSteps, readFlow, scopeFlow, upstream} from './flow-logic.js';
 import {createPicture, svg} from './picture.js';
 import {planErd, schemaOrder, scopeLinks} from './scope.js';
 
-const DW_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/schema-map';
-
 // 프로젝트마다 구조를 읽는 창구. 둘 다 {tables, links, flows?}를 준다. 스키마는 창구가 알아서 다 보내므로 여기에 적지 않는다.
 const projects = [
-  {key:'hojin-dw', async read(client, signal) {
-    const {data} = await client.auth.getSession();
-    const token = data?.session?.access_token;
-    if (!token) throw new Error('no session');
-    const response = await fetch(DW_URL, {method:'POST', signal, cache:'no-store', headers:{Authorization:'Bearer ' + token}});
-    if (!response.ok) throw new Error('schema-map ' + response.status);
-    return response.json();
-  }},
+  {key:'hojin-dw', read:(client, signal) => readFunction(client, 'schema-map', {signal:() => signal})},
   {key:'hojin-apps', async read(client, signal) {
     const {data, error} = await client.rpc('schema_map').abortSignal(signal);
     if (error) throw error;
