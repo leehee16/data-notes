@@ -1,32 +1,43 @@
-// 프로덕트 카테고리의 이름과 순서. 표 purchase.product_categories(한 줄 = 카테고리 하나). 프로덕트에 적힌 값(key)은 규칙도 쓰므로 여기서 만들거나 지우지 않는다.
+// 프로덕트 카테고리의 이름. 표준 분류의 이름과 갈래는 기록 DB의 창구가 주고, 직접 고친 이름은 표 purchase.product_categories(한 줄 = 카테고리 하나)에 적는다.
+// 프로덕트에 적힌 값(key)은 규칙도 쓰므로 여기서 만들거나 지우지 않는다.
+import {categoryTree} from './category-tree.js';
 import {createApi} from './purchases-api.js';
 import {connect, countByCategory} from './purchases-model.js';
 
-// 목록과, 관리 창(design/name-list.js)에 넣을 탭 names. count(): 카테고리마다 프로덕트 수 Map(약속도 된다). onChange(): 창에서 바꾼 뒤
-export function productCategories(client, {count = () => null, onChange} = {}) {
-  let list = [], counts = null;
-  const purchase = () => client.schema('purchase');
+// 카테고리의 이름과 갈래(category-tree.js)와, 관리 창(design/name-list.js)에 넣을 탭 names.
+// used(): 쓰는 카테고리마다 프로덕트 수 {counts:Map, categories:창구가 준 이름}(약속도 된다). onChange(): 창에서 바꾼 뒤
+export function productCategories(client, {used, onChange} = {}) {
+  const tree = categoryTree();
+  let counts = null;
+  const table = () => client.schema('purchase').from('product_categories');
   async function read() {
-    const {data, error} = await purchase().from('product_categories').select('key,name').order('position').order('name');
+    const {data, error} = await table().select('key,name').order('position').order('name');
     if (error) throw error;
-    list = data;
+    tree.setNames(data);
   }
   const names = {
     value:'product', label:'프로덕트 카테고리', word:'카테고리', unit:'개', maxLength:40,
-    items:() => list.map(({key, name}) => ({id:key, name, count:counts ? counts.get(key) ?? 0 : undefined})),
-    async read(draw) {
-      await read();
-      Promise.resolve(count()).then(found => { counts = found; draw(); }, () => {}); // 못 세면 수 없이 보인다
+    items:() => counts && [...counts].map(([key, count]) => ({id:key, name:tree.text(key), count})).sort((a, b) => tree.order(a.id, b.id)),
+    async read() {
+      const [found] = await Promise.all([used(), read()]);
+      tree.take(found.categories);
+      counts = found.counts;
     },
     async reload() { await read(); onChange?.(); },
-    rename:(key, name) => purchase().from('product_categories').update({name}).eq('key', key).select('key'),
-    order:keys => purchase().rpc('order_categories', {p_keys:keys}),
+    // 처음 고치는 이름이면 줄이 아직 없다
+    rename:(key, name) => (tree.hasName(key) ? table().update({name}).eq('key', key) : table().insert({key, name})).select('key'),
   };
-  return {names, read, get list() { return list; }, text:key => list.find(one => one.key === key)?.name ?? ''};
+  // 이름으로 표준 분류 찾기. 찾은 key를 보일 순서대로 준다
+  async function find(call, name) {
+    const {found, categories} = await call('categories', {name});
+    tree.take(categories);
+    return found;
+  }
+  return {...tree, names, read, find};
 }
 
-// 구매 화면이 아닌 곳에서 세기: 기록 DB에서 한 번만 읽는다
-export function countedProducts(client, signal) {
+// 구매 화면이 아닌 곳에서 쓰는 카테고리 세기: 기록 DB에서 한 번만 읽는다
+export function usedCategories(client, signal) {
   let found;
-  return () => found ??= createApi(client, signal)('read').then(state => countByCategory(connect(state)), error => { found = null; throw error; });
+  return () => found ??= createApi(client, signal)('read').then(state => ({counts:countByCategory(connect(state)), categories:state.categories}), error => { found = null; throw error; });
 }
