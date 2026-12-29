@@ -1,14 +1,17 @@
-import {button,dot,el,empty,field,fold,page,pageHead,pager,pick} from '../../design/ui.js';
+import {button,chips,dot,el,empty,field,fold,page,pageHead,pager,pick} from '../../design/ui.js';
 import {popup} from '../../design/popup.js';
 import {createNotice} from '../../design/notice.js';
 import {daysSince} from './days-since.js';
+import {topicSources} from './topic-sources.js';
 import {colorKeys,pickColor,shade,trackChip,trackerPalette} from './today-checks.js';
 
 export function mountRecordGarden(client,initialTracker){
 const root=page({width:'wide',className:'record-garden'});
 root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="record-split">\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 누적 체크 기록" id="rg-plot"></svg></div>\n<div class="record-entry">\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</div>\n</div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="ui-fold archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n';
 
-root.prepend(pageHead('트래커').element);
+const logView=[...root.children];
+const tabs=chips([{value:'log',label:'기록'},{value:'topics',label:'주제'}],{tabs:true,label:'보기',onChange:showTab});
+root.prepend(pageHead('트래커').element,tabs.element);
 const $=id=>root.querySelector('#rg-'+id);
 const dates=pager({prevLabel:'이전 7일',nextLabel:'다음 7일',onPrev:()=>jump(-7),onToday:()=>jump(null),onNext:()=>jump(7)});
 $('range').after(dates.element);
@@ -71,7 +74,7 @@ async function loadRecords({catalog=false}={}){
   const rows=await readAll(()=>client.schema('tracker').from('entries').select('id,tracker_id,category_id,record_date,source_id,amount')
    .lte('record_date',today).order('record_date').order('created_at').order('id'));
   if(request!==generation||signal.aborted)return;
-  indexRecords(rows);reading=false;recordsReady=true;renderRecord();renderManage();loadBubble.clear();return true;
+  indexRecords(rows);reading=false;recordsReady=true;renderRecord();renderManage();topics.draw(topicList());loadBubble.clear();return true;
  }catch{
   if(request===generation&&!signal.aborted){reading=false;recordsReady=false;renderRecord();loadBubble.bad('기록을 불러오지 못했어요. 새로고침해 주세요.');}
   return false;
@@ -85,6 +88,26 @@ async function write(work,after){
  finally{writing=false}
 }
 const validGroups=()=>groups.filter(g=>!g.archived);
+// '주제' 탭: 주제는 보관하지 않은 트래커 항목 하나다. 색은 기록과 같게 쓴다.
+const topicList=()=>validGroups().flatMap(g=>trackDots(g).filter(t=>!t.archived&&!t.historical).map(t=>({id:t.id,name:t.name,group:g.name,color:t.color})));
+const topics=topicSources({client,signal,notice:bubble,today});
+topics.element.hidden=true;
+root.append(topics.element,topics.popup);
+function showTab(tab){
+ for(const node of logView)node.hidden=tab!=='log';
+ topics.element.hidden=tab!=='topics';
+ if(tab!=='topics')return;
+ topics.draw(topicList());
+ if(!loadedTopics)loadTopics();
+}
+let loadedTopics=false;
+async function loadTopics(){
+ loadBubble.busy('불러오는 중…');
+ try{
+  await topics.load();if(signal.aborted)return;
+  loadedTopics=true;loadBubble.clear();topics.draw(topicList());
+ }catch{if(!signal.aborted)loadBubble.bad('주제를 불러오지 못했어요. 새로고침해 주세요.')}
+}
 const validTracks=g=>g.tracks.filter(t=>!t.archived);
 const getLogs=d=>logs.get(d)||new Set();
 const trackDots=g=>g.tracks.map((t,i)=>({...t,color:shade(g.color,i)}));
@@ -193,7 +216,8 @@ function renderRecord(focus){
    for(const t of items){
      const date=selected,closed=g.archived||t.archived;
      const saved=entries.get(date+'/'+t.id)??[];
-     const manual=saved.filter(r=>!r.source_id);
+     // −는 손으로 넣은 마지막 줄부터, 손으로 넣은 것이 없으면 저절로 들어온 마지막 줄을 뺀다.
+     const last=saved.filter(r=>!r.source_id).at(-1)??saved.at(-1);
      const {row,minus,plus,done}=trackChip({name:t.name+(closed?' · 보관됨':''),color:t.color,unit:t.unit},saved);
      const step=(action,sign,off,work)=>{
        action.addEventListener('click',()=>{
@@ -205,11 +229,11 @@ function renderRecord(focus){
      };
      const add=amount=>async()=>check(await client.schema('tracker').from('entries').insert({tracker_id:g.id,category_id:t.id,record_date:date,amount}).abortSignal(signal));
      if(done){
-       // 단위가 없으면 했음/안 함. 끄면 그날 손으로 넣은 기록을 모두 지우고, 자동 기록만 있으면 끌 수 없다.
-       step(done,'✓',saved.length?!manual.length:closed,saved.length?async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',date).is('source_id',null).eq('category_id',t.id).abortSignal(signal)):add(1));
+       // 단위가 없으면 했음/안 함. 끄면 저절로 들어온 것까지 그날 기록을 모두 지운다.
+       step(done,'✓',saved.length?false:closed,saved.length?async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',date).eq('category_id',t.id).abortSignal(signal)):add(1));
      }else{
-       // −는 손으로 넣은 마지막 한 번만 뺀다. 누를 때의 규모를 기록에 남겨 나중에 규모를 바꿔도 지난 기록은 그대로다.
-       step(minus,'−',!manual.length,async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',date).is('source_id',null).eq('id',manual.at(-1).id).abortSignal(signal)));
+       // 누를 때의 규모를 기록에 남겨 나중에 규모를 바꿔도 지난 기록은 그대로다.
+       step(minus,'−',!last,async()=>check(await client.schema('tracker').from('entries').delete().eq('record_date',date).eq('id',last.id).abortSignal(signal)));
        step(plus,'+',closed,add(t.size??1));
      }
      rows.append(row);
@@ -369,5 +393,5 @@ if('ResizeObserver' in window){
  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
 }
 
-return {element:root,dispose(){editor.close();controller.abort()}};
+return {element:root,dispose(){editor.close();topics.close();controller.abort()}};
 }

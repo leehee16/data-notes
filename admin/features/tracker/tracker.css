@@ -100,3 +100,11 @@
 .record-garden .day .dots{gap:2px}
 .record-garden .day .ui-dot{width:5px;height:5px} }
 @media (max-width:375px) {.record-garden .category-total small{font-size:var(--type-label)} }
+
+/* '주제' 탭: 주제 하나가 카드 하나. 안의 줄은 .tracker-rows, 켜고 끄기는 .buy-switch */
+.topic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:12px;align-items:start}
+.topic-grid[hidden]{display:none}
+.topic-grid>.ui-card{margin:0;min-width:0}
+.topic-head{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.topic-card .tracker-rows{margin-bottom:.6rem}
+.topic-card .buy-switch{flex:none}
