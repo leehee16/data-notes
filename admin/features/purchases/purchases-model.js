@@ -63,6 +63,24 @@ export function connect({products, lines, things, orders = []}, aliases = new Ma
 export const isGoods = product => product.kind !== 'service';
 export const isOpen = line => line.recognized && !line.product?.kind;
 export const pieces = line => (line.quantity ?? 1) * (line.item_count ?? 1);
+// 직접 적은 수를 저장이 끝나기 전에도 물건 줄에 보인다. 서버의 답이 오면 그것으로 바뀐다.
+// 11개부터는 묶음 하나(DB의 rules.classification_threshold와 같은 값). 있다고 직접 적은 물건은 수를 줄여도 남는다
+const SPLIT_MAX = 10;
+export function setItemCount(data, line, count) {
+  Object.assign(line, {item_count:count, item_count_by:'input'});
+  const total = pieces(line), want = total > SPLIT_MAX ? 1 : total, bought = total > SPLIT_MAX ? total : null;
+  const owned = line.things.find(thing => thing.owned_by === 'rule')?.owned ?? false, product = line.things[0]?.product ?? line.product?.id;
+  const kept = line.things.filter(thing => thing.unit <= want || thing.owned && thing.owned_by === 'input');
+  for (const thing of line.things) if (!kept.includes(thing)) data.thingById.delete(thing.id);
+  for (let unit = 1; unit <= want; unit++) {
+    if (kept.some(thing => thing.unit === unit)) continue;
+    const thing = {id:`${line.id}#${unit}`, order_id:line.order_id, line_no:line.line_no, unit, product, owned, owned_by:'rule', alias:null};
+    kept.push(thing);
+    data.thingById.set(thing.id, thing);
+  }
+  line.things = kept.sort((a, b) => a.unit - b.unit);
+  for (const thing of line.things) thing.bought = thing.unit === 1 ? bought : null;
+}
 // 프로덕트에 이어진 주문(인식한 줄)과 물건. 물건은 산 순서대로이고 직접 등록한 것이 뒤에 온다. 소유는 구분을 정한 뒤에 묻는다
 export const ordersOf = product => product.lines.filter(line => line.recognized);
 export const thingsOf = product => product.kind && isGoods(product)

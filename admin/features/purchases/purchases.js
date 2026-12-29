@@ -23,7 +23,7 @@ import {ORDERS, createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
 import {productTags} from './product-tags.js';
 import {thingAliases} from './thing-aliases.js';
-import {DURABLE, KINDS, SAME, TABS, byDay, byText, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, methodText, moneyText, orderLines, orderMoney, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, pickedBy, pieces, place, platformText, sameTag, sections, sellerText, setCategory, setKind, setReceived, stateText, tabOf, tagNumber, tagNumbers, tagOrder, thingsOf, wholeOrders} from './purchases-model.js';
+import {DURABLE, KINDS, SAME, TABS, byDay, byText, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, methodText, moneyText, orderLines, orderMoney, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, pickedBy, pieces, place, platformText, sameTag, sections, sellerText, setCategory, setItemCount, setKind, setReceived, stateText, tabOf, tagNumber, tagNumbers, tagOrder, thingsOf, wholeOrders} from './purchases-model.js';
 
 const PAGE = 20;  // 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
@@ -325,7 +325,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     redraw();
   }
   function setCount(line, count) {
-    Object.assign(line, {item_count:count, item_count_by:'input'});
+    setItemCount(data, line, count);
     save(`물건 ${pieces(line).toLocaleString('ko-KR')}개로 고쳤어요`, [{...key(line), item_count:count}]);
     redraw();
   }

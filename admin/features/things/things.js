@@ -9,7 +9,7 @@ import {categoryLine} from '../purchases/category-line.js';
 import {countRows} from '../purchases/count-rows.js';
 import {productCategories} from '../purchases/product-categories.js';
 import {ORDERS, createApi, reason} from '../purchases/purchases-api.js';
-import {DURABLE, connect, extraText, kindText, moneyText, pieces, platformText} from '../purchases/purchases-model.js';
+import {DURABLE, connect, extraText, kindText, moneyText, pieces, platformText, setItemCount} from '../purchases/purchases-model.js';
 import {thingAliases} from '../purchases/thing-aliases.js';
 import {attributeFacts, attributeRows} from './attribute-rows.js';
 import {attributeStore} from './attributes.js';
@@ -291,7 +291,8 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
     });
   }
   function setCount(line, count) {
-    Object.assign(line, {item_count:count, item_count_by:'input'});
+    setItemCount(data, line, count);
+    entries = thingEntries(data);
     const done = send(() => call('save', {answers:[{order_id:line.order_id, line_no:line.line_no, item_count:count}]}));
     done.catch(() => {});
     redraw();

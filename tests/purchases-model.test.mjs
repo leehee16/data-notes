@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, stateText, sameTag, tabOf, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
+import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setItemCount, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, stateText, sameTag, tabOf, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -179,4 +179,17 @@ test('태그는 붙인 번호가 지금 든 프로덕트를 따라간다', () =>
   assert.equal(tagNumber(cancelled, cancelled.productById.get('0-1')), '1-1');
   assert.equal(sameTag('Coffee', ' ｃｏｆｆｅｅ'), true);
   assert.deepEqual(changeRows([{at:'2026-12-28T10:00:00Z', name:'잔', field:'tag', before:'커피', after:null}]).map(row => [row.label, row.before, row.after]), [['태그', '커피', '뺌']]);
+});
+
+test('직접 적은 수는 저장 전에도 물건 줄에 보인다. 11개부터는 묶음 하나이고, 있다고 직접 적은 것은 남는다', () => {
+  const data = connect(state()), desk = data.lineById.get('2-1');
+  setItemCount(data, desk, 4);
+  assert.deepEqual([desk.item_count_by, desk.things.map(t => t.unit), desk.things.map(t => t.id).slice(1)], ['input', [1, 2, 3, 4], ['2-1#2', '2-1#3', '2-1#4']]);
+  assert.equal(data.thingById.get('2-1#3').product, 'a');
+  Object.assign(desk.things[3], {owned:true, owned_by:'input'});
+  setItemCount(data, desk, 2);
+  assert.deepEqual([desk.things.map(t => t.unit), data.thingById.has('2-1#3')], [[1, 2, 4], false]);
+  Object.assign(desk.things[2], {owned:false});
+  setItemCount(data, desk, 12);
+  assert.deepEqual([desk.things.map(t => t.unit), desk.things[0].bought], [[1], 12]);
 });
