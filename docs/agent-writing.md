@@ -6,8 +6,8 @@
 
 SQL 대신 에이전트가 제 계정으로 로그인해 도구로 읽고 쓰는 길이다. 서버는 hojin-apps의 엣지 함수 `mcp`(`_supabase/functions/mcp/`)이고, 앱에 넣는 주소는 `https://wdbkbzholdoenplilwni.supabase.co/functions/v1/mcp`다. 로그인과 허용은 사이트의 `/oauth/consent/`에서 한다.
 
-- 도구는 `get_writing_guide`, `list_posts`, `read_post`, `list_comments`, `create_post`, `update_post`다. 무엇을 할 수 있는지는 `account_access`와 표의 정책이 화면과 똑같이 정하고, 공개와 지우기는 도구에 없다.
-- 이미지, 표지, 묶음, 코멘트 남기기는 아직 아래의 SQL로 한다.
+- 도구는 `get_writing_guide`, `list_posts`, `read_post`, `list_comments`, `create_post`, `update_post`, `group_post`, `plan_post`, `add_image`, `add_comment`, `add_home_piece`다. 무엇을 할 수 있는지는 `account_access`와 표의 정책이 화면과 똑같이 정하고, 공개와 지우기는 도구에 없다.
+- 에이전트 계정은 작업공간 '계정 관리'에서 켠 도구만 쓸 수 있다.
 - 아래 '질문 칸'과 '글에 넣는 요소'를 고치면 `node scripts/mcp-guide.mjs`를 돌리고 함수를 다시 올린다. `get_writing_guide`가 그 두 부분을 그대로 내준다.
 
 ## 글 쓰기

@@ -1,7 +1,7 @@
 // 도구의 이름, 설명, 받는 값. 하는 일은 posts.ts에 있다.
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import { allowed, createPost, listComments, listPosts, readPost, Refusal, updatePost, writingGuide } from "./posts.ts";
+import { addComment, addHomePiece, addImage, allowed, createPost, groupPost, listComments, listPosts, planPost, readPost, Refusal, updatePost, writingGuide } from "./posts.ts";
 
 const title = z.string().trim().min(1).max(200);
 const category = z.string().trim().min(1).describe("get_writing_guide가 알려 준 카테고리 이름. 처음 보는 이름이면 새로 생긴다");
@@ -34,7 +34,7 @@ export function workspaceServer(db: any) {
     z.object({}), writingGuide);
 
   tool("list_posts", {title: "글 목록", annotations: reads,
-    description: "글을 새것부터 보여 준다. 본문은 read_post로 읽는다. state는 private 나만 보기, post 글만 공개, post_and_comments 글과 코멘트 공개. " +
+    description: "글을 새것부터 보여 준다. 본문은 read_post로 읽는다. state는 private 나만 보기, post 글만 공개, post_and_comments 글과 코멘트 공개. planned가 true면 예약글(쓸 글의 제목과 메모)이다. " +
       "published_revision이 revision보다 작으면 공개한 뒤에 바뀐 글이다."},
     z.object({
       query: z.string().optional().describe("찾을 낱말. 띄어 쓴 낱말이 제목, 카테고리, 본문에 모두 있는 글만"),
@@ -72,6 +72,37 @@ export function workspaceServer(db: any) {
       id: post, revision: z.int().min(1).describe("read_post가 준 revision"),
       title: title.optional(), body: z.string().min(1).optional(), category: category.optional(), tags: tags.optional(),
     }), updatePost);
+
+  const writes = {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false};
+
+  tool("group_post", {title: "묶음에 넣기", annotations: {...writes, idempotentHint: true},
+    description: "글을 이미 있는 묶음에 넣는다. 묶음은 만들지 않는다. 이름이 틀리면 있는 묶음을 알려 준다."},
+    z.object({post_id: post, group: z.string().trim().min(1).max(60).describe("묶음 이름")}), groupPost);
+
+  tool("plan_post", {title: "예약글 쓰기", annotations: {...writes, destructiveHint: true},
+    description: "내 예약글(list_posts에서 planned가 true)에 본문을 써서 보통 글로 만든다. 화면의 '글쓰기'와 같고, 글은 '나만 보기'다. 제목을 안 적으면 예약글의 제목 그대로다."},
+    z.object({
+      id: post, revision: z.int().min(1).describe("read_post가 준 revision"), body: z.string().min(1).describe("마크다운 본문"),
+      title: title.optional(), category: category.optional(), tags: tags.optional(),
+    }), planPost);
+
+  tool("add_image", {title: "이미지와 표지", annotations: writes,
+    description: "https 주소의 그림이나 data:image 글자(SVG 등)를 작업공간에 넣고 이미지 번호를 돌려준다. 파일은 몇 초 뒤에 들어온다. 글에는 `image` 상자에 번호를 적고, cover_of를 적으면 내가 쓴 그 글의 표지가 된다. " +
+      "표지는 정사각형 SVG(viewBox=\"0 0 100 100\"): 밝은 바탕색 네모를 먼저 채우고, 아래쪽 절반에 도형 몇 개로 핵심을 그리고, 글자는 넣지 않는다."},
+    z.object({source: z.string().min(1).max(200000).describe("https://… 또는 data:image/…. data: 안의 #은 %23"), cover_of: post.optional()}), addImage);
+
+  tool("add_comment", {title: "코멘트 남기기", annotations: writes,
+    description: "글의 문구에 코멘트를 남기거나(post_id, quote), 코멘트에 답글을 단다(reply_to). quote는 화면에 보이는 글자 그대로이고 글에서 한 곳만 가리켜야 한다."},
+    z.object({
+      content: z.string().trim().min(1).max(4000).describe("남길 말"), post_id: post.optional(),
+      quote: z.string().min(1).max(500).optional().describe("코멘트를 붙일 문구"),
+      reply_to: z.uuid().optional().describe("답글을 달 코멘트 번호. list_comments의 id"),
+    }), addComment);
+
+  tool("add_home_piece", {title: "홈 조각 넣기", annotations: writes,
+    description: "홈에 조각을 넣는다. 방문자에게 바로 보인다. place가 bubble이면 content는 {\"text\": \"60자까지의 글\"}, billboard면 {\"show\": 조각, \"states\"?: {…}, \"every\"?: {…}}이고 " +
+      "조각의 is는 box, text, dots, draw, image, block 가운데 하나다(예: {\"is\": \"text\", \"text\": \"안녕\"}). 틀리면 쓸 수 있는 칸을 알려 준다."},
+    z.object({place: z.enum(["bubble", "billboard"]), content: z.record(z.string(), z.unknown())}), addHomePiece);
 
   return server;
 }

@@ -31,4 +31,4 @@ export { default as MarkdownIt } from 'markdown-it';
 
 글마다 하나인 **카테고리**는 표 `blog.categories`에 있고 글·공개본·묶음은 `category_id`로 가리킵니다(`20261228100058_blog_categories.sql`). 옛 글자 칸 `category`는 옛 화면을 위해 남아 있고 트리거가 늘 맞춥니다. 복수 **태그**는 `topics` 열을 사용합니다. `20261215102846_blog_draft_insert_tags.sql` 적용 후 새 글을 처음 임시저장할 때도 태그를 함께 저장합니다. 두 필드 모두 선택 사항입니다.
 
-계정과 권한은 표 `account`와 `account_access`에 있습니다(`20261228104625_accounts.sql`). 메뉴의 규칙은 `account_area`에 있습니다(`20261229123646_account_permissions.sql`). `blog_writers`는 옛 이름을 위한 뷰입니다. `functions/account-password`는 '계정 관리'에서 다른 계정의 비밀번호를 정합니다. 새 키는 쓰지 않습니다.
+계정과 권한은 표 `account`와 `account_access`에 있습니다(`20261228104625_accounts.sql`). 메뉴의 규칙은 `account_area`에 있습니다(`20261229123646_account_permissions.sql`). MCP 도구는 `mcp_tool`, 에이전트에 켜 둔 것은 `account_tool`에 있습니다(`20261229123841_account_tools.sql`, `20261229124218_agent_writing_tools.sql`). `functions/account-create`는 '계정 관리'의 '계정 추가'입니다. 새 키는 쓰지 않습니다. `blog_writers`는 옛 이름을 위한 뷰입니다. `functions/account-password`는 '계정 관리'에서 다른 계정의 비밀번호를 정합니다. 새 키는 쓰지 않습니다.

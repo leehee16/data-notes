@@ -10,6 +10,8 @@ export class Refusal extends Error {}
 const noAccount = "이 계정은 작업공간을 쓸 수 없어요.";
 function check(error: {code?: string; message?: string} | null) {
   if (!error) return;
+  // DB의 함수와 트리거가 까닭을 한국어로 적어 던진다
+  if (error.code === "22023" && /[가-힣]/.test(error.message ?? "")) throw new Refusal(error.message!);
   if (error.code === "42501") throw new Refusal("이 계정에는 글 관리 쓰기 권한이 없어요.");
   if (error.code === "23514") throw new Refusal("제목은 1~200자, 태그는 10개까지, 태그 하나는 40자까지예요.");
   throw new Error(`${error.code ?? ""} ${error.message ?? ""}`);
@@ -57,10 +59,10 @@ export function question(paragraph: string) {
   return rest.join("\n").trim();
 }
 
-const columns = "id,title,category,topics,writer,revision,created_at,updated_at,publications(comments_public,revision,published_at)";
+const columns = "id,title,category,topics,writer,revision,is_planned,created_at,updated_at,publications(comments_public,revision,published_at)";
 // deno-lint-ignore no-explicit-any
-const summary = ({publications: shown, topics, created_at, updated_at, ...row}: any) => ({
-  ...row, tags: topics, state: !shown ? "private" : shown.comments_public ? "post_and_comments" : "post",
+const summary = ({publications: shown, topics, created_at, updated_at, is_planned, ...row}: any) => ({
+  ...row, tags: topics, ...is_planned && {planned: true}, state: !shown ? "private" : shown.comments_public ? "post_and_comments" : "post",
   created_at: korean(created_at), updated_at: korean(updated_at),
   ...shown && {published_at: korean(shown.published_at), published_revision: shown.revision},
 });
@@ -101,7 +103,7 @@ export async function readPost(db: Db, {id}: {id: string}) {
 export async function listComments(db: Db, {post_id, since, writer, limit}: {post_id?: string; since?: string; writer?: string; limit: number}) {
   await me(db);
   let found = db.schema("blog").from("comments")
-    .select("created_at,writer,quote,content,draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))", {count: "exact"})
+    .select("id,created_at,writer,quote,content,draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))", {count: "exact"})
     .is("draft_paragraphs.drafts.trashed_at", null);
   if (post_id) found = found.eq("draft_paragraphs.draft_id", post_id);
   if (since) found = found.gte("created_at", moment(since));
@@ -109,9 +111,9 @@ export async function listComments(db: Db, {post_id, since, writer, limit}: {pos
   const {data, count, error} = await found.order("created_at", {ascending: false}).order("id").limit(limit);
   check(error);
   // deno-lint-ignore no-explicit-any
-  return {total: count, comments: data.map(({draft_paragraphs: place, created_at, writer, quote, content}: any) => {
+  return {total: count, comments: data.map(({id, draft_paragraphs: place, created_at, writer, quote, content}: any) => {
     const asked = question(place.content);
-    return {post_id: place.draft_id, post_title: place.drafts.title, writer, created_at: korean(created_at), in_post: place.position !== null,
+    return {id, post_id: place.draft_id, post_title: place.drafts.title, writer, created_at: korean(created_at), in_post: place.position !== null,
       ...asked === null ? {kind: "comment", paragraph: place.content, quote} : {kind: "answer", question: asked}, content};
   })};
 }
@@ -156,4 +158,75 @@ export async function updatePost(db: Db, {id, revision, ...fields}: Fields & {id
   if (now.data.writer !== key) throw new Refusal(`쓴 계정(${now.data.writer})만 고칠 수 있는 글이에요.`);
   if (now.data.revision !== revision) throw new Refusal(`그 사이에 글이 바뀌었어요(지금 revision ${now.data.revision}). read_post로 다시 읽고 고쳐 주세요.`);
   throw new Refusal("이 계정에는 글 관리 쓰기 권한이 없어요.");
+}
+
+// 예약글(planned)에 글을 써서 보통 글로. 화면의 '글쓰기'와 같다
+export async function planPost(db: Db, {id, revision, ...fields}: Fields & {id: string; revision: number}) {
+  if (!fields.body) throw new Refusal("예약글에 쓸 본문(body)이 있어야 해요.");
+  const key = await me(db), drafts = () => db.schema("blog").from("drafts");
+  const changes = {...written({...fields, body: await linked(db, fields.body)}), is_planned: false};
+  const {data, error} = await drafts().update(changes).eq("id", id).eq("writer", key).eq("revision", revision).eq("is_planned", true).is("trashed_at", null).select(columns).maybeSingle();
+  check(error);
+  if (data) return summary(data);
+  const now = await drafts().select("writer,revision,trashed_at,is_planned").eq("id", id).maybeSingle();
+  check(now.error);
+  if (!now.data) throw new Refusal("그 번호의 글이 없어요. list_posts로 번호를 확인해 주세요.");
+  if (now.data.trashed_at) throw new Refusal("휴지통에 있는 글이에요.");
+  if (now.data.writer !== key) throw new Refusal(`제(${key}) 예약글에만 쓸 수 있어요.`);
+  if (!now.data.is_planned) throw new Refusal("이미 쓴 글이에요. 고치려면 update_post를 쓰세요.");
+  if (now.data.revision !== revision) throw new Refusal(`그 사이에 글이 바뀌었어요(지금 revision ${now.data.revision}). read_post로 다시 읽고 써 주세요.`);
+  throw new Refusal("이 계정에는 글 관리 쓰기 권한이 없어요.");
+}
+
+export async function groupPost(db: Db, {post_id, group}: {post_id: string; group: string}) {
+  const {error} = await db.schema("blog").rpc("agent_group_post", {p_draft: post_id, p_group: group});
+  check(error);
+  return {post_id, group};
+}
+
+export async function addImage(db: Db, {source, cover_of}: {source: string; cover_of?: string}) {
+  const {data, error} = await db.schema("blog").rpc("agent_add_image", {p_source: source, p_cover_of: cover_of ?? null});
+  check(error);
+  return {image: data as string, ...cover_of && {cover_of}};
+}
+
+// 본문 글자를 화면에 보이는 글자로. SQL의 blog.plain과 같은 규칙
+export const plain = (content: string) => content
+  .replace(/\[\[[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12} ([^\]\[\n]+)\]\]/g, "$1")
+  .replace(/\[([^\]\[]*)\]\([^()\s]*\)/g, "$1")
+  .replace(/==([^=`\s]|[^=`\s][^=`\n]*[^=`\s])==/g, "$1")
+  .replace(/(\*\*|~~|`)/g, "")
+  .replace(/\*(\S|\S[^*\n]*\S)\*/g, "$1")
+  .replace(/^(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "");
+
+export async function addComment(db: Db, {content, post_id, quote, reply_to}: {content: string; post_id?: string; quote?: string; reply_to?: string}) {
+  await me(db);
+  const blog = db.schema("blog");
+  let row: Record<string, unknown>;
+  if (reply_to) {
+    // 문단은 DB 트리거가 위 코멘트에 맞춘다. 칸은 비울 수 없어서 위 코멘트의 문단을 적는다
+    const parent = await blog.from("comments").select("paragraph_id").eq("id", reply_to).maybeSingle();
+    check(parent.error);
+    if (!parent.data) throw new Refusal("그 번호의 코멘트가 없어요. list_comments로 번호를 확인해 주세요.");
+    row = {reply_to, paragraph_id: parent.data.paragraph_id, content};
+  } else {
+    if (!post_id || !quote?.trim()) throw new Refusal("코멘트를 남길 글(post_id)과 문구(quote), 또는 답글이면 reply_to를 적어 주세요.");
+    const {data, error} = await blog.from("draft_paragraphs").select("id,content").eq("draft_id", post_id).not("position", "is", null).order("position");
+    check(error);
+    const found = (data as {id: string; content: string}[]).map(({id, content}) => ({id, text: plain(content)})).filter(({text}) => text.includes(quote));
+    if (!found.length) throw new Refusal("그 문구가 든 문단이 없어요. read_post의 본문에 화면에 보이는 글자 그대로 적어 주세요.");
+    if (found.length > 1) throw new Refusal(`그 문구가 ${found.length}곳에 있어요. 한 곳만 가리키게 더 길게 적어 주세요.`);
+    const at = found[0].text.indexOf(quote);
+    row = {paragraph_id: found[0].id, quote, before_text: found[0].text.slice(Math.max(0, at - 32), at), after_text: found[0].text.slice(at + quote.length, at + quote.length + 32), content};
+  }
+  const {data, error} = await blog.from("comments").insert(row).select("id").single();
+  check(error);
+  return {id: data.id as string};
+}
+
+export async function addHomePiece(db: Db, {place, content}: {place: "bubble" | "billboard"; content: Record<string, unknown>}) {
+  const writer = await me(db);
+  const {data, error} = await db.schema("home").from("pieces").insert({place, content, writer}).select("id").single();
+  check(error);
+  return {id: data.id as string};
 }

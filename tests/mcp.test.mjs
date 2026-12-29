@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { askBlock } from '../admin/features/editor/comment-logic.js';
 import { guideFile } from '../scripts/mcp-guide.mjs';
-import { allowed, createPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../_supabase/functions/mcp/posts.ts';
+import { addComment, allowed, createPost, groupPost, plain, planPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../_supabase/functions/mcp/posts.ts';
 
 // 부른 순서를 적고, 준비한 답을 차례로 돌려주는 DB
 function fakeDb(...answers) {
@@ -46,10 +46,10 @@ test('목록은 휴지통을 빼고, 낱말이 모두 든 글만 찾는다', asy
   assert.equal(calls.filter(([name]) => name === 'or').length, 2);
 });
 test('코멘트와 답을 가른다', async () => {
-  const place = {position:3, draft_id:'p1', drafts:{title:'제목'}}, at = {created_at:'2026-12-28T08:30:00Z', writer:'hojin', content:'이거는 다른게 좋을듯'};
+  const place = {position:3, draft_id:'p1', drafts:{title:'제목'}}, at = {id:'c1', created_at:'2026-12-28T08:30:00Z', writer:'hojin', content:'이거는 다른게 좋을듯'};
   const {db} = fakeDb({data:'claude'}, {count:2, data:[{...at, quote:'문구', draft_paragraphs:{...place, content:'문단'}}, {...at, quote:null, draft_paragraphs:{...place, position:null, content:'```ask 표본\n어느 쪽?\n```'}}]});
   const {comments} = await listComments(db, {limit:50});
-  assert.deepEqual(comments[0], {post_id:'p1', post_title:'제목', writer:'hojin', created_at:'2026-12-28T17:30:00+09:00', in_post:true, kind:'comment', paragraph:'문단', quote:'문구', content:at.content});
+  assert.deepEqual(comments[0], {id:'c1', post_id:'p1', post_title:'제목', writer:'hojin', created_at:'2026-12-28T17:30:00+09:00', in_post:true, kind:'comment', paragraph:'문단', quote:'문구', content:at.content});
   assert.deepEqual([comments[1].kind, comments[1].question, comments[1].in_post], ['answer', '어느 쪽?', false]);
 });
 test('같은 key로 다시 부르면 이미 있는 글을 알려 준다', async () => {
@@ -88,4 +88,22 @@ test('도구는 DB가 써도 된다고 할 때만 돌고, 아니면 까닭을 �
   assert.ok(on.has('rpc', 'tool_allowed', {p_tool:'create_post'}));
   await assert.rejects(allowed(fakeDb({data:false}).db, 'create_post'), Refusal);
   await assert.rejects(allowed(fakeDb({data:null, error:{code:'X', message:'down'}}).db, 'create_post'), /down/);
+});
+test('예약글 쓰기는 내 예약글만 보통 글로 바꾼다', async () => {
+  const done = fakeDb({data:'claude'}, {data:{...row, is_planned:false}});
+  assert.equal((await planPost(done.db, {id:'p1', revision:1, body:'본문'})).planned, undefined);
+  assert.ok(done.has('update', {body:'본문', is_planned:false}) && done.has('eq', 'is_planned', true) && done.has('eq', 'writer', 'claude'));
+  await assert.rejects(planPost(fakeDb({data:'claude'}, {data:null}, {data:{writer:'claude', revision:1, is_planned:false, trashed_at:null}}).db, {id:'p1', revision:1, body:'본문'}), /이미 쓴 글/);
+});
+test('DB가 한국어로 적은 까닭은 그대로 알려 준다', async () => {
+  const no = fakeDb({error:{code:'22023', message:'그 이름의 묶음이 없어요. 있는 묶음: SQL 공부'}});
+  await assert.rejects(groupPost(no.db, {post_id:'p1', group:'x'}), /SQL 공부/);
+});
+test('코멘트는 문구가 든 문단 하나에, 앞뒤 글자와 함께 남긴다', async () => {
+  assert.equal(plain('## **표본**이 [크면](/a) ==믿어도 될까=='), '표본이 크면 믿어도 될까');
+  const made = fakeDb({data:'claude'}, {data:[{id:'a', content:'**표본**이 크면 믿어도 될까'}, {id:'b', content:'다른 문단'}]}, {data:{id:'c1'}});
+  assert.deepEqual(await addComment(made.db, {post_id:'p1', quote:'크면', content:'왜?'}), {id:'c1'});
+  assert.ok(made.has('insert', {paragraph_id:'a', quote:'크면', before_text:'표본이 ', after_text:' 믿어도 될까', content:'왜?'}));
+  await assert.rejects(addComment(fakeDb({data:'claude'}, {data:[{id:'a', content:'x x'}, {id:'b', content:'x'}]}).db, {post_id:'p1', quote:'x', content:'y'}), /2곳/);
+  await assert.rejects(addComment(fakeDb({data:'claude'}).db, {content:'y'}), /reply_to/);
 });

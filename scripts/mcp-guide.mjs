@@ -10,6 +10,6 @@ export async function guideFile() {
   // 저장소를 고치는 사람에게만 필요한 문단은 뺀다
   const text = from.join('').split('\n\n').filter(part => !part.startsWith('그리는 규칙은 ')).join('\n\n').replace(" 아래 '이미지 넣기'", '').trim();
   return '// scripts/mcp-guide.mjs가 docs/agent-writing.md에서 만든다. 직접 고치지 않는다.\nexport const guide = ' + JSON.stringify(
-    '이미지와 표지는 아직 이 도구로 올리지 못한다. `image`에는 이미 있는 이미지 번호만 쓴다.\n\n' + text) + ';\n';
+    '이미지와 표지는 add_image 도구로 넣고, `image`에는 거기서 받은 번호를 쓴다.\n\n' + text) + ';\n';
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await writeFile(made, await guideFile());
