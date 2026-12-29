@@ -1,4 +1,4 @@
-/* 방문자: 숫자 둘과 막대, 그 아래 글·들어온 곳·방문자 줄 */
+/* 통계: 숫자 둘과 막대, 그 아래 글·들어온 곳·방문자 줄 */
 .visit-numbers { display:flex; gap:2rem; margin:.9rem 0 0; }
 .visit-numbers dt { color:var(--quiet); font-size:var(--type-small); }
 .visit-numbers dd { margin:0; font-size:2.1rem; font-weight:650; line-height:1.15; }
@@ -19,3 +19,4 @@ button.visit-row { cursor:pointer; }
 .visit-people { scroll-margin-top:var(--header-offset, 5rem); }
 .visit-title { margin:1.1rem 0 .1rem; font-size:var(--type-body); font-weight:650; }
 .visit-title:first-child { margin-top:0; }
+.visit-agent { margin:0 0 1.1rem; color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
