@@ -1,6 +1,7 @@
 {
   "name": "data-notes",
   "private": true,
+  "type": "module",
   "scripts": {
     "predev": "node scripts/admin-assets.mjs",
     "dev": "next dev",

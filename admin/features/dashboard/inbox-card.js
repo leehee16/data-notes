@@ -6,10 +6,10 @@ import {writerName} from '../../design/badges.js';
 import {button, el, empty} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
+import {readFunction} from '../../shared/warehouse.js';
 import {arrivedText, rowKey, splitInbox} from './inbox-logic.js';
 import {createOrderSheet} from './inbox-order.js';
 
-const ORDERS_URL = 'https://fdlkifewgzkaadplfxmp.supabase.co/functions/v1/recent-orders';
 const shown = 3; // 한 번에 보이는 줄 수. 하나가 빠지면 다음 것이 올라온다
 const KIND = {post:'글', order:'구매'};
 const POST = 'id,title,created_at,writer_name,writer_badge';
@@ -47,11 +47,7 @@ export function createInbox({client, owner, hrefOf}) {
     return [...new Map(results.flatMap(({data}) => data).map(post => [post.id, post])).values()];
   }
   async function readOrders() {
-    const {data:{session}} = await client.auth.getSession();
-    if (!session) throw new Error('no session');
-    const response = await fetch(ORDERS_URL, {method:'POST', cache:'no-store', signal:signal(), headers:{Authorization:'Bearer ' + session.access_token}});
-    if (!response.ok) throw new Error('recent-orders ' + response.status);
-    const list = (await response.json()).orders;
+    const list = (await readFunction(client, 'recent-orders', {signal})).orders;
     if (!list.length) return list;
     const {data, error} = await blog().from('inbox_views').select('item_id,viewed_at').eq('kind', 'order').in('item_id', list.map(order => order.id)).abortSignal(signal());
     if (error) throw error;

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
-  addDays, amountLabel, dayHeading, fromClipboard, fromDrafts, fromTracker, fromWarehouse,
+  addDays, dayHeading, fromClipboard, fromDrafts, fromTracker, fromWarehouse,
   groupByDay, kstDay, mergeEvents, sortEvents, timeLabel,
 } from '../admin/features/timeline/timeline-events.js';
+import {amountLabel} from '../admin/shared/amount.js';
 
 test('KST day boundary', () => {
   assert.equal(kstDay('2026-12-19T14:59:59Z'), '2026-12-19');

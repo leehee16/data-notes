@@ -26,7 +26,7 @@ export function page({className = '', width = 'narrow'} = {}) {
 }
 
 // 제목 줄 자리: 화면 이름은 화면에 보이지 않게(읽기 프로그램용) 두고, 설명 문구는 쓰지 않는다.
-// 오른쪽 동작·새로고침 버튼만 메뉴 줄 바로 아래 오른쪽에 남는다. note·setNote는 예전 호출을 위해 받기만 한다.
+// 오른쪽 동작·새로고침 버튼만 메뉴 줄 바로 아래 오른쪽에 남는다.
 export function pageHead(title, {actions = [], onRefresh, refreshLabel} = {}) {
   const element = el('header', null, 'ui-page-head');
   const heading = el('h1', title, 'quota-sr-only');
@@ -39,7 +39,7 @@ export function pageHead(title, {actions = [], onRefresh, refreshLabel} = {}) {
     right.append(refresh.element);
   }
   element.append(heading, right);
-  return {element, heading, actions:right, setBusy:busy => refresh?.setBusy(busy), setNote() {}};
+  return {element, heading, actions:right, setBusy:busy => refresh?.setBusy(busy)};
 }
 
 export function card(title, {className = ''} = {}) {

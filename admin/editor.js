@@ -16,45 +16,15 @@ markdown.validateLink = href => {
 let client, owner, current;
 let dirty = false;
 const { url, key, app } = document.body.dataset;
+// Next 앱에서 이 파일은 로그인만 맡고, 로그인하면 작업공간으로 간다.
+// 글 목록과 편집은 next_app 없이 그린 admin/index.html(GitHub Pages의 Jekyll)에서만 닿는다.
 const isNext = app === 'next';
-const destination = new URLSearchParams(location.search).get('view');
-const stayInEditor = destination === 'editor' || destination === 'new';
-if (isNext && stayInEditor) document.body.dataset.editorView = destination;
- 
-let markdownControl, markdownLoading;
-async function enhanceMarkdown() {
-  if (!isNext || !stayInEditor || !owner || !current) return;
-  if (markdownControl) {
-    markdownControl.setBody(editor.elements.body.value);
-    return;
-  }
-  if (markdownLoading) return;
-  const account = owner;
-  const pending = import('./markdown-editor.js');
-  markdownLoading = pending;
-  try {
-    const { mountMarkdownEditor } = await pending;
-    if (owner === account && current && markdownLoading === pending) {
-      markdownControl = mountMarkdownEditor(editor);
-    }
-  } catch { /* The existing textarea and preview remain usable. */ }
-  finally { if (markdownLoading === pending) markdownLoading = null; }
-}
-
-// A history restore can bring back editor HTML rendered before another tab logged out.
-if (isNext && stayInEditor) {
-  window.addEventListener('pagehide', () => { element('workspace').style.visibility = 'hidden'; });
-  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-}
 
 function clearEditor() {
   delete saveStatus.dataset.state;
   saveStatus.textContent = '';
   current = null;
   dirty = false;
-  markdownControl?.destroy();
-  markdownControl = null;
-  markdownLoading = null;
   editor.reset();
   editor.hidden = true;
   element('preview').replaceChildren();
@@ -68,7 +38,6 @@ function showDraft(row) {
   dirty = false;
   editor.hidden = false;
   editor.elements.title.focus();
-  void enhanceMarkdown();
 }
 const canLeave = () => !dirty || confirm('저장하지 않은 변경을 닫을까요?');
 window.addEventListener('beforeunload', event => {
@@ -104,7 +73,7 @@ async function loadList() {
 async function sessionChanged(session) {
   const user = session?.user;
   const next = workspaceOf(user);
-  if (next && isNext && !stayInEditor) {
+  if (next && isNext) {
     location.replace('/workspace/');
     return;
   }
@@ -116,7 +85,6 @@ async function sessionChanged(session) {
   login.hidden = Boolean(owner);
   status(user && !owner ? '이 계정은 작업공간을 쓸 수 없어요.' : '');
   if (owner) {
-    if (isNext && destination === 'new') element('fresh').click();
     try { await loadList(); }
     catch { status('목록을 불러오지 못했습니다. 새로고침해 주세요.'); }
   }
