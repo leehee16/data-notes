@@ -3,7 +3,7 @@ import { nameList } from '../../design/name-list.js';
 import { pick } from '../../design/ui.js';
 import { parseTags } from './draft-taxonomy.js';
 import { postTags, replaceTag, sameTag } from './tags.js';
-import { countedProducts, productCategories } from '../purchases/product-categories.js';
+import { productCategories, usedCategories } from '../purchases/product-categories.js';
 
 const makeNew = 'new'; // 고르는 칸의 마지막 줄
 
@@ -51,7 +51,7 @@ export function mountCategories(client, {notice, canManage, onChange, onMoved, o
     onMoved?.(id, into);
   }});
   const stop = new AbortController();
-  const products = productCategories(client, {count:countedProducts(client, stop.signal)});
+  const products = productCategories(client, {used:usedCategories(client, stop.signal)});
   const tagFields = new Set();
   const tags = postTags(client, {onChange, onMoved(from, to) {
     for (const move of tagFields) move(from, to);

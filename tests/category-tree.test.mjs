@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {categoryTree} from '../admin/features/purchases/category-tree.js';
+import {byText, pickedBy} from '../admin/features/purchases/purchases-model.js';
+
+const row = (category, name_ko, parent = null) => ({category, parent, name_ko});
+const names = [{key:'kitchen', name:'주방'}, {key:'computer', name:'컴퓨터·주변기기'}];
+const standard = [row('el', '전자기기'), row('hg', '가정/원예 용품'), row('el-7', '전자기기 부대용품', 'el'), row('el-7-12', '입력 장치', 'el-7'), row('el-7-9', '메모리', 'el-7'), row('el-7-12-8', '키보드', 'el-7-12'), row('kitchen', null)];
+
+test('처음 값은 표의 이름과 차례로 보이고 갈래가 없다', () => {
+  const tree = categoryTree();
+  tree.setNames(names);
+  tree.take([row('kitchen', null), row('computer', null)]);
+  assert.deepEqual([tree.text('kitchen'), tree.path('kitchen'), tree.topOf('kitchen'), tree.fullText('kitchen')], ['주방', '', 'kitchen', '주방']);
+  assert.deepEqual([tree.near('kitchen'), tree.near(null)], [['computer'], ['kitchen', 'computer']]);
+  assert.deepEqual([tree.text('el-7'), tree.text(null), tree.topOf(null)], ['', '', null]);
+});
+
+test('표준 분류는 위 갈래까지 이름이 보이고, 직접 고친 이름이 먼저다', () => {
+  const tree = categoryTree();
+  tree.setNames([...names, {key:'el-7', name:'컴퓨터 용품'}]);
+  tree.take(standard);
+  assert.deepEqual([tree.text('el-7-12-8'), tree.path('el-7-12-8'), tree.topOf('el-7-12-8')], ['키보드', '전자기기 › 컴퓨터 용품 › 입력 장치', 'el']);
+  assert.equal(tree.fullText('el-7-9'), '전자기기 컴퓨터 용품 메모리');
+  assert.deepEqual([tree.near('el-7-12'), tree.near('el'), tree.near(null), tree.near('kitchen')], [['el-7-9'], ['hg'], ['el', 'hg'], ['computer']]);
+  assert.deepEqual(['hg', 'el-7-12', 'computer', 'el-7-9', 'kitchen'].sort(tree.order), ['kitchen', 'computer', 'el-7-9', 'el-7-12', 'hg']);
+});
+
+test('규칙이 고른 카테고리에는 규칙이라고 붙는다', () => {
+  assert.deepEqual([byText('rule'), byText('어떤 에이전트'), byText(null)], ['규칙', '어떤 에이전트', '']);
+  assert.equal(pickedBy({category:'el', input_category:null, base_by:'rule'}), '규칙');
+});

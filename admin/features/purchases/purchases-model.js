@@ -184,9 +184,11 @@ export function otherProducts(data, product, typed) {
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 }
 
-// 카테고리는 직접 고른 것(input_category)이 먼저이고, 없으면 바탕의 것(base_category). 고른 것을 한 번 더 누르면 바탕으로 돌아간다.
-// 바탕은 에이전트가 고른 것이고, 아직 고르지 않았으면 임시 값이다. 화면에는 고른 에이전트의 이름(base_by)만 붙고 임시 값에는 이름이 없다
-export const pickedBy = product => product.category && !product.input_category ? product.base_by ?? null : null;
+// 카테고리는 직접 고른 것(input_category)이 먼저이고, 없으면 바탕의 것(base_category). 고른 것이나 바탕의 것을 누르면 바탕으로 돌아간다.
+// 바탕은 에이전트나 규칙이 고른 것이고 화면에 그 이름(base_by)이 붙는다. 임시 값에는 이름이 없다
+// 규칙이 고른 것이면 base_by가 rule이다
+export const byText = by => by === 'rule' ? '규칙' : by ?? '';
+export const pickedBy = product => product.category && !product.input_category ? byText(product.base_by) || null : null;
 export function setCategory(product, category) {
   product.input_category = category;
   product.category = category ?? product.base_category;
@@ -195,7 +197,7 @@ export function setCategory(product, category) {
 // ── 바꾼 기록 ──
 const onOff = value => value === 'true' ? '켬' : '끔';
 const FIELDS = {
-  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value)], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['상세정보', value => value, '비움'],
+  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value) || value], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['상세정보', value => value, '비움'],
   item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
   parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
 };

@@ -70,10 +70,17 @@ export function thingRows(entries, details) {
   const at = ({line}) => Date.parse(line?.at) || 0;
   return rows.sort((a, b) => at(b) - at(a));
 }
-// 이름, 카테고리, 키와 값까지 찾는다
-export function findRows(rows, details, {category = '', typed = '', categoryText = () => ''}) {
+// 줄이 든 맨 위 갈래, 물건이 많은 것부터
+export function topCategories(rows, topOf) {
+  const counts = new Map();
+  for (const {product, count} of rows) { const top = topOf(product.category); if (top) counts.set(top, (counts.get(top) ?? 0) + count); }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([top]) => top);
+}
+// 이름, 카테고리와 그 위 갈래, 키와 값까지 찾는다
+// topOf(값): 맨 위 갈래. categoryText(값): 위 갈래까지 이은 이름
+export function findRows(rows, details, {category = '', typed = '', topOf = key => key, categoryText = () => ''}) {
   const words = searchWords(typed);
-  return rows.filter(row => (!category || row.product.category === category) && (!words.length || matchesWords([
+  return rows.filter(row => (!category || topOf(row.product.category) === category) && (!words.length || matchesWords([
     nameOf(row), row.product.name, categoryText(row.product.category), ...Object.values(detailsOf(details, row)).flat().flatMap(one => [...namesOf(one.attribute), one.value, valueText(one)])], words)));
 }
 
