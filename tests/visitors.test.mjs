@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barLabel, bySource, countryName, deviceName, pageName, screenRows, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {barLabel, botName, bySource, countryName, deviceName, pageName, screenRows, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '직접 유입');
@@ -20,9 +20,9 @@ test('날짜와 시각은 한국 시각', () => {
 });
 
 test('한 사람의 기록은 방문마다 묶고 최근 방문이 먼저', () => {
-  const at = (id, visit_id, path, counted = true, referrer_host = null) => ({id, visit_id, path, counted, referrer_host, viewed_at:`2026-12-28T0${id}:00:00Z`});
-  const visits = visitsOf([at(1, 1, '/', true, 'google.com'), at(2, 1, '/notes/a/'), at(3, 1, '/', false), at(5, 5, '/notes/a/')]);
-  assert.deepEqual(visits.map(({source, pages}) => [source, pages.map(page => page.path)]), [['직접 유입', ['/notes/a/']], ['구글', ['/', '/notes/a/']]]);
+  const at = (id, visit_id, path, referrer_host = null) => ({id, visit_id, path, referrer_host, viewed_at:`2026-12-28T0${id}:00:00Z`});
+  const visits = visitsOf([at(1, 1, '/', 'google.com'), at(2, 1, '/notes/a/'), at(3, 1, '/'), at(5, 5, '/notes/a/')]);
+  assert.deepEqual(visits.map(({source, pages}) => [source, pages.map(page => page.path)]), [['직접 유입', ['/notes/a/']], ['구글', ['/', '/notes/a/', '/']]]);
   assert.equal(pageName('/notes/a/', new Map([['/notes/a/', '가']])), '가');
   assert.equal(pageName('/', new Map()), '홈');
 });
@@ -38,4 +38,10 @@ test('나라와 기기는 한국어 이름으로, 모르면 비운다', () => {
   const agents = ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Mozilla/5.0 (X11; Linux x86_64)', 'Mozilla/5.0', null];
   assert.deepEqual(agents.map(deviceName), ['아이폰', '안드로이드', '윈도우', '맥', '리눅스', '', '']);
+});
+
+test('봇은 이름표에서 밝힌 이름으로', () => {
+  const agents = ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-Agent/1.0) Chrome/159.0.0.0 Safari/537.36', 'Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/159.0.8154.107 Safari/537.36',
+    'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'curl/8.5.0', 'Something/1', null];
+  assert.deepEqual(agents.map(botName), ['Claude-Agent', 'HeadlessChrome', 'Googlebot', 'curl', 'Something/1', '이름표 없음']);
 });

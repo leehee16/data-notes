@@ -1,10 +1,10 @@
-// 통계: 공개 사이트에 누가, 어디서 와서, 무엇을 읽었는지(방문자 탭)와 내가 작업공간의 어느 화면을 얼마나 여는지(작업공간 탭).
-// 기록은 한 표 blog.page_events에 있고 public/visit-events.js가 보낸다. 숫자는 DB 함수 visitor_report·visitor_list·workspace_report가 뷰 blog.page_view_details에서 센다.
+// 통계: 공개 사이트에 누가, 어디서 와서, 무엇을 읽었는지(방문자 탭, 봇은 봇 탭)와 내가 작업공간의 어느 화면을 얼마나 여는지(작업공간 탭).
+// 기록은 한 표 blog.page_events에 있고 public/visit-events.js가 보낸다. 숫자는 DB 함수 visit_report·visit_list·workspace_views가 뷰 blog.page_view_details에서 연 만큼 그대로 센다. 빼는 것은 미리보기 주소에서 연 것뿐이다.
 import {card, chips, el, empty, page, pageHead} from '../../design/ui.js';
 import {createListPager, listPageSize, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {barLabel, bySource, clock, countryName, deviceName, pageName, screenRows, sourceName, visitsOf, whenText} from './visitors-logic.js';
+import {barLabel, botName, bySource, clock, countryName, deviceName, pageName, screenRows, sourceName, visitsOf, whenText} from './visitors-logic.js';
 
 const count = value => value.toLocaleString('ko-KR');
 
@@ -18,7 +18,7 @@ function numbers(pairs) {
   }
   return element;
 }
-const visitorNumbers = ({visitors, views}) => numbers([['방문자', visitors], ['조회', views]]);
+const visitorNumbers = (kind, {visitors, views}) => numbers([[kind, visitors], ['조회', views]]);
 
 // 이름, 숫자, 그 아래 가는 막대. note는 이름 아래 작은 글, onClick이 있으면 누르는 줄
 function amount(name, value, top, {note, onClick} = {}) {
@@ -65,17 +65,18 @@ export function mountVisitors({client, label, features}) {
   const titles = new Map();
 
   const top = card(), figures = el('div');
-  const tabs = chips([{value:'visitors', label:'방문자'}, {value:'workspace', label:'작업공간'}],
+  const tabs = chips([{value:'visitors', label:'방문자'}, {value:'bots', label:'봇'}, {value:'workspace', label:'작업공간'}],
     {selected:tab, label:'보기', tabs:true, onChange:value => { tab = value; at = 0; hideAll(); void load(); }});
   const range = chips([{value:'7', label:'7일'}, {value:'30', label:'30일'}, {value:'all', label:'전체'}],
     {selected:'7', label:'기간', onChange:value => { days = value === 'all' ? null : Number(value); at = 0; void load(); }});
   top.append(tabs.element, range.element, figures);
-  const posts = card('글'), sources = card('들어온 곳'), people = card('방문자'), screens = card('화면');
+  const posts = card('글'), sources = card('들어온 곳'), people = card(), screens = card('화면');
+  const kind = () => tab === 'bots' ? '봇' : '방문자', peopleTitle = el('h2', null, 'ui-card-title');
   const postRows = el('div'), sourceBox = el('div'), personRows = el('div', null, 'visit-people'), screenBox = el('div');
-  const pager = createListPager(personRows, '방문자 페이지', step => void turnPage(step));
+  const pager = createListPager(personRows, '방문 목록 페이지', step => void turnPage(step));
   posts.append(postRows);
   sources.append(sourceBox);
-  people.append(personRows, pager.element);
+  people.append(peopleTitle, personRows, pager.element);
   screens.append(screenBox);
   const hideAll = () => { figures.replaceChildren(); for (const box of [posts, sources, people, screens]) box.hidden = true; };
   hideAll();
@@ -87,7 +88,7 @@ export function mountVisitors({client, label, features}) {
     return data;
   };
   // 한 줄 더 읽어서 다음 쪽이 있는지 안다.
-  const readPeople = index => read(blog.rpc('visitor_list', {p_days:days}).range(index * listPageSize, (index + 1) * listPageSize));
+  const readPeople = index => read(blog.rpc('visit_list', {p_days:days, p_bot:tab === 'bots'}).range(index * listPageSize, (index + 1) * listPageSize));
   async function readTitles() {
     const [drafts, files] = await Promise.all([read(blog.from('drafts').select('id,title')), fetch('/home-manage/posts/', {cache:'no-store'}).then(response => response.ok ? response.json() : [])]);
     for (const {slug, title} of files) titles.set(`/notes/${encodeURIComponent(slug)}/`, title);
@@ -99,13 +100,13 @@ export function mountVisitors({client, label, features}) {
     notice.busy('불러오는 중…');
     try {
       if (tab === 'workspace') {
-        const report = await read(blog.rpc('workspace_report', {p_days:days}));
+        const report = await read(blog.rpc('workspace_views', {p_days:days}));
         if (disposed || mine !== turn) return;
         drawWorkspace(report);
         notice.clear();
         return;
       }
-      const [report, rows] = await Promise.all([read(blog.rpc('visitor_report', {p_days:days})), readPeople(0), titles.size || readTitles()]);
+      const [report, rows] = await Promise.all([read(blog.rpc('visit_report', {p_days:days, p_bot:tab === 'bots'})), readPeople(0), titles.size || readTitles()]);
       if (disposed || mine !== turn) return;
       drawReport(report);
       drawPeople(rows);
@@ -124,7 +125,7 @@ export function mountVisitors({client, label, features}) {
       drawPeople(rows);
       revealPageTop(people);
     } catch {
-      if (!disposed && mine === turn) notice.bad('방문자를 불러오지 못했어요. 다시 눌러 주세요.');
+      if (!disposed && mine === turn) notice.bad('목록을 불러오지 못했어요. 다시 눌러 주세요.');
     } finally { pager.setBusy(false); }
   }
 
@@ -132,7 +133,7 @@ export function mountVisitors({client, label, features}) {
     const any = report.views > 0;
     for (const box of [sources, people]) box.hidden = !any;
     posts.hidden = !report.posts.length;
-    figures.replaceChildren(...any ? [visitorNumbers(report), chart(report.bars, bar => bar.visitors, bar => `방문자 ${count(bar.visitors)} · 조회 ${count(bar.views)}`)] : [empty('아직 방문 기록이 없어요.')]);
+    figures.replaceChildren(...any ? [visitorNumbers(kind(), report), chart(report.bars, bar => bar.visitors, bar => `${kind()} ${count(bar.visitors)} · 조회 ${count(bar.views)}`)] : [empty('아직 방문 기록이 없어요.')]);
     postRows.replaceChildren(...report.posts.map(post => amount(pageName(post.path, titles), post.views, report.posts[0].views, {onClick:() => openPost(post)})));
     sourceBox.replaceChildren(...sourceRows(report.sources));
   }
@@ -144,9 +145,11 @@ export function mountVisitors({client, label, features}) {
     screenBox.replaceChildren(...rows.map(screen => amount(screen.name, screen.views, rows[0].views || 1,
       screen.views ? {note:whenText(screen.last), onClick:() => void openScreen(screen)} : {})));
   }
+  const personName = person => person.is_bot ? botName(person.user_agent) : `방문자 ${person.visitor_number}`;
   function drawPeople(rows) {
+    peopleTitle.textContent = kind();
     personRows.replaceChildren(...rows.slice(0, listPageSize).map(person => {
-      const row = el('button', null, 'visit-row'), main = el('span'), name = el('span', `방문자 ${person.visitor_number}`);
+      const row = el('button', null, 'visit-row'), main = el('span'), name = el('span', personName(person));
       row.type = 'button';
       main.append(name);
       if (person.visits > 1) main.append(' ', el('span', `${person.visits}번째`, 'ui-tag'));
@@ -163,12 +166,12 @@ export function mountVisitors({client, label, features}) {
     box.body.append(...nodes);
     box.open();
   }
-  const openPost = post => show(pageName(post.path, titles), [visitorNumbers(post), el('h3', '들어온 곳', 'visit-title'), ...sourceRows(post.sources)]);
-  // 이 화면을 연 때, 최근 것부터 50번. 숫자(workspace_report)처럼 미리보기 주소에서 연 것은 뺀다.
+  const openPost = post => show(pageName(post.path, titles), [visitorNumbers(kind(), post), el('h3', '들어온 곳', 'visit-title'), ...sourceRows(post.sources)]);
+  // 이 화면을 연 때, 최근 것부터 50번. 숫자(workspace_views)처럼 미리보기 주소에서 연 것은 뺀다.
   async function openScreen(screen) {
     notice.busy('불러오는 중…');
     try {
-      const rows = await read(blog.from('page_view_details').select('id,viewed_at').eq('path', screen.path).eq('host', 'hojinlee.com').eq('counted', true).not('user_id', 'is', null)
+      const rows = await read(blog.from('page_view_details').select('id,viewed_at').eq('path', screen.path).eq('host', 'hojinlee.com').not('user_id', 'is', null)
         .order('viewed_at', {ascending:false}).limit(50));
       if (disposed) return;
       notice.clear();
@@ -184,11 +187,11 @@ export function mountVisitors({client, label, features}) {
   async function openPerson(person) {
     notice.busy('불러오는 중…');
     try {
-      const rows = await read(blog.from('page_view_details').select('id,viewed_at,visit_id,path,referrer_host,counted')
-        .eq('visitor_id', person.visitor_id).order('viewed_at', {ascending:false}).order('id', {ascending:false}));
+      const rows = await read(blog.from('page_view_details').select('id,viewed_at,visit_id,path,referrer_host')
+        .eq('visitor_id', person.visitor_id).eq('host', 'hojinlee.com').order('viewed_at', {ascending:false}).order('id', {ascending:false}));
       if (disposed) return;
       notice.clear();
-      show(`방문자 ${person.visitor_number}`, visitsOf(rows.reverse()).flatMap(visit => {
+      show(personName(person), [el('p', person.user_agent, 'visit-agent'), ...visitsOf(rows.reverse()).flatMap(visit => {
         const head = el('h3', whenText(visit.at), 'visit-title');
         head.append(' ', el('small', visit.source));
         return [head, ...visit.pages.map(({path, at:time}) => {
@@ -196,7 +199,7 @@ export function mountVisitors({client, label, features}) {
           row.append(el('span', pageName(path, titles)), el('small', clock(time)));
           return row;
         })];
-      }));
+      })]);
     } catch {
       if (!disposed) notice.bad('방문 기록을 불러오지 못했어요. 다시 눌러 주세요.');
     }
