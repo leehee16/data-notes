@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {connect} from '../admin/features/purchases/purchases-model.js';
-import {categoryLine, connectDetails, detailsOf, findKey, findRows, firstKeys, keysAt, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, usualTable, valueText} from '../admin/features/things/things-model.js';
+import {categoryLine, connectDetails, detailsOf, findKey, findRows, firstKeys, firstThingKeys, keysAt, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, valueText} from '../admin/features/things/things-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const thing = (id, owned = true, more) => { const [, order_id, line_no, unit] = /^(\w+)-(\d+)#(\d+)$/.exec(id) ?? []; return {id, order_id:order_id ?? null, line_no:line_no ? +line_no : null, unit:+(unit ?? 1), owned, ...more}; };
@@ -55,15 +55,18 @@ test('검색은 이름, 카테고리, 키와 값, 키의 다른 이름까지 찾
   assert.deepEqual(topCategories([...all].reverse(), one => one), ['bath', 'computer']);
 });
 
-test('키는 띄어쓰기와 다른 이름까지 견주고, 쓰고 있는 것을 많이 쓴 순서로 권한다', () => {
+test('키는 띄어쓰기와 다른 이름까지 견주고, 치는 동안 맞는 것을 많이 쓴 순서로 권한다', () => {
   const details = connectDetails(data(), rows);
   assert.equal(findKey(details, ' 화면크기 ').name, '화면 크기');
   assert.equal(findKey(details, '중량').name, '무게');
   assert.equal(findKey(details, '무'), undefined);
-  assert.deepEqual(suggestKeys(details, '').map(one => one.name), ['무게', '색', '화면 크기', '산 뒤 바꾼 날']);
+  assert.deepEqual(suggestKeys(details, ''), []);
+  assert.deepEqual(suggestKeys(details, '크').map(one => one.name), ['화면 크기']);
+  assert.deepEqual(suggestKeys(details, '키').map(one => one.name), ['안 쓰는 키']);
   assert.deepEqual(suggestKeys(details, '중').map(one => one.name), ['무게']);
   assert.deepEqual(suggestKeys(details, '무게'), []);
-  assert.deepEqual([usualTable(details, attributes[0]), usualTable(details, attributes[3]), usualTable(details, undefined)], ['product', 'thing', 'thing']);
+  // 물건에서는 다른 물건에 적어 본 키가 먼저 뜬다
+  assert.deepEqual([firstThingKeys(details, {id:'1-1#1'}), firstThingKeys(details, {id:'3-1#1'})].map(list => list.map(one => one.name)), [['색', '산 뒤 바꾼 날'], ['산 뒤 바꾼 날']]);
 });
 
 test('값은 키의 종류에 맞게 보인다', () => {
@@ -78,12 +81,13 @@ test('카테고리의 키가 먼저 뜬다: 자신의 키, 위 갈래의 키, �
   const now = connect({...state, products:state.products.map(one => ({...one, category:one.id === '2-1' ? 'el-17-1' : one.category && 'hg'}))}, new Map());
   const first = (category, attribute_id, position) => ({category, attribute_id, position});
   const details = connectDetails(now, {...rows, categories:[first('', 3, 1), first('', 5, 2), first('el-17', 4, 1), first('el-17-1', 5, 2), first('el-17-1', 2, 1), first('el-1', 1, 1)]});
-  const names = list => list.map(one => one.name), entries = thingEntries(now), monitor = entries.find(one => one.thing.id === '2-1#1'), cup = entries.find(one => one.thing.id === 'input-2');
+  const names = list => list.map(one => one.name), entries = thingEntries(now), {product:monitor} = entries.find(one => one.thing.id === '2-1#1'), {product:towel} = entries.find(one => one.thing.id === '1-1#1'), {product:cup} = entries.find(one => one.thing.id === 'input-2');
   assert.deepEqual(names(keysAt(details, 'el-17-1')), ['화면 크기', '안 쓰는 키']);
   // 이미 적은 화면 크기와 색은 빠지고, 이름이 비슷한 갈래(el-1)의 키는 섞이지 않는다
   assert.deepEqual(names(firstKeys(details, monitor)), ['안 쓰는 키', '산 뒤 바꾼 날']);
-  assert.deepEqual(names(firstKeys(details, cup)), ['색', '안 쓰는 키']);
-  assert.deepEqual(names(suggestKeys(details, '', firstKeys(details, cup))), ['색', '안 쓰는 키']);
-  assert.deepEqual(names(suggestKeys(details, '키', firstKeys(details, cup))), ['안 쓰는 키']);
-  assert.deepEqual(names(suggestKeys(details, '무', firstKeys(details, cup))), ['무게']);
+  assert.deepEqual(names(firstKeys(details, towel)), ['색', '안 쓰는 키']);
+  assert.deepEqual(firstKeys(details, cup), []); // 카테고리가 없는 프로덕트
+  assert.deepEqual(names(suggestKeys(details, '', firstKeys(details, towel))), ['색', '안 쓰는 키']);
+  assert.deepEqual(names(suggestKeys(details, '키', firstKeys(details, towel))), ['안 쓰는 키']);
+  assert.deepEqual(names(suggestKeys(details, '무', firstKeys(details, towel))), ['무게']);
 });

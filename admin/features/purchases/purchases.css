@@ -120,3 +120,5 @@
   .buy-row > .buy-kinds, .buy-row > .buy-links:not(:has(~ .buy-kinds)) { grid-column:2; grid-row:1; padding:0; }
   .buy-row > .buy-switch { margin-inline:auto; }
 }
+.buy-details-head { display:grid; grid-template-columns:7.2rem minmax(0,1fr) auto; gap:0 .75rem; align-items:center; min-height:44px; border-bottom:1px solid var(--line); color:var(--quiet); font-size:var(--type-small); }
+.buy-panel:has(> .buy-details-head) { gap:0; }
