@@ -8,6 +8,12 @@ const badges = {
   toby:ground('#3c7d66') + `<g transform="translate(12 12.2) scale(.34) translate(-131.2 -539)" fill="#fff" stroke="#fff" stroke-width=".5">${brandStrokes}</g>`,
   // 홈 말풍선의 물결
   wave:ground('#d97757') + '<path d="M4.6 12c1.25 -4.6 2.45 -4.6 3.7 0s2.45 4.6 3.7 0 2.45 -4.6 3.7 0 2.45 4.6 3.7 0" fill="none" stroke="#fff" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  // 뮤즈: 파랑에 물결 두 번
+  muse: ground('#0d6ae8') + '<path d="M5.4 14.4a3.3 3.9 0 0 1 6.6 0 3.3 3.9 0 0 1 6.6 0" fill="none" stroke="#fff" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  // 피클: 초록에 동그라미 넷
+  pickle: ground('#0ad84c') + '<g fill="#fff"><circle cx="12" cy="12" r="2"/><circle cx="9" cy="9" r="3.9"/><circle cx="15" cy="9" r="3.9"/><circle cx="9" cy="15" r="3.9"/><circle cx="15" cy="15" r="3.9"/></g>',
+  // 닷: 산호색에 구름과 나비넥타이
+  dot: ground('#ff856a') + '<g fill="#fff"><circle cx="12" cy="8" r="3.9"/><circle cx="8" cy="9.4" r="3.1"/><circle cx="16" cy="9.4" r="3.1"/><circle cx="6.9" cy="12.8" r="2.8"/><circle cx="17.1" cy="12.8" r="2.8"/><circle cx="9.4" cy="14.2" r="2.9"/><circle cx="14.6" cy="14.2" r="2.9"/><circle cx="12" cy="11.4" r="4.6"/></g><path d="M12 18.3 8.2 16.2v4.3zM12 18.3l3.8-2.1v4.3z" fill="#fff" stroke="#ff856a" stroke-width="2.2" stroke-linejoin="round" paint-order="stroke"/><path d="M12 18.3 8.2 16.2v4.3zM12 18.3l3.8-2.1v4.3z" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/>',
 };
 export const badgeBox = '0 0 24 24';
 export const badgeDrawing = name => Object.hasOwn(badges, name ?? '') ? badges[name] : '';
