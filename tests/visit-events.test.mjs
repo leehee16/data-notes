@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recordVisits} from '../public/visit-events.js';
+import {browserValues, recordVisits} from '../public/visit-events.js';
 
 // 브라우저 흉내. at: 주소, saved: 저장된 로그인
 function browser({at = '/', workspace = false, saved = null, visible = true, height = 3000} = {}) {
@@ -28,7 +28,7 @@ function browser({at = '/', workspace = false, saved = null, visible = true, hei
     see(value) { win.document.visibilityState = value ? 'visible' : 'hidden'; fire('visibilitychange'); }};
 }
 const owner = (token = 'me', minutes = 30) => ({access_token:token, expires_at:Date.now() / 1000 + minutes * 60, user:{app_metadata:{blog_admin:true}}});
-const brief = sent => sent.map(({event, url, detail}) => [event, url.replace('https://hojinlee.com', ''), detail && [detail.visible_seconds, detail.scroll_percent]]);
+const brief = sent => sent.map(({event, url, detail}) => [event, url.replace('https://hojinlee.com', ''), event === 'leave' ? [detail.visible_seconds, detail.scroll_percent] : undefined]);
 
 test('열면 view, 사라지면 leave. 돌아왔다 떠나면 이어서 더한다', () => {
   const b = browser({at:'/notes/a/?utm=1'});
@@ -88,4 +88,15 @@ test('에이전트 계정과 로그인한 브라우저의 공개 페이지는 �
     recordVisits(b.win); b.pass(3); b.fire('pagehide');
     assert.equal(b.sent.length, 0);
   }
+});
+
+test('열 때 기기·화면·언어를 같이 적고, 못 읽는 값은 뺀다', () => {
+  const b = browser();
+  Object.assign(b.win, {Intl, innerWidth:390, devicePixelRatio:3, screen:{width:390, height:844}, matchMedia:() => ({matches:true})});
+  Object.assign(b.win.navigator, {languages:['ko-KR', 'en'], maxTouchPoints:5, platform:'iPhone', webdriver:false});
+  recordVisits(b.win);
+  const {time_zone, ...detail} = b.sent[0].detail;
+  assert.equal(typeof time_zone, 'string');
+  assert.deepEqual(detail, {languages:['ko-KR', 'en'], screen_width:390, screen_height:844, viewport_width:390, viewport_height:1000, pixel_ratio:3, touch_points:5, color_scheme:'dark', platform:'iPhone', webdriver:false});
+  assert.equal(browserValues(browser().win).screen_width, undefined);
 });
