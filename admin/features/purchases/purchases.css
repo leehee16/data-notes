@@ -59,10 +59,15 @@
 .buy-parcel[aria-pressed="true"] { color:var(--ok); }
 .buy-parcel > svg { width:26px; height:26px; }
 .buy-by { display:inline-block; margin-left:.35rem; padding:0 .3rem; border:1px solid currentColor; border-radius:.3rem; font-size:var(--type-label); font-weight:500; line-height:1.35; }
-.buy-category { display:block; width:100%; min-height:48px; padding:.6rem 0; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
-.buy-category > b { font-weight:600; }
-.buy-category > small { display:block; color:var(--quiet); font-size:var(--type-small); line-height:1.45; }
-.buy-category:hover:enabled > b { text-decoration:underline; text-underline-offset:4px; }
+.category-line { min-width:0; color:var(--quiet); font-weight:400; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere; }
+.category-line > b { color:var(--ink); font-weight:600; }
+.buy-link:has(> .category-line) { text-decoration:none; }
+.buy-link > .category-line > b { text-decoration:underline; text-decoration-color:var(--edge); text-underline-offset:4px; }
+.buy-fact:has(> .category-line) { grid-template-columns:auto minmax(0,1fr); }
+.buy-fact > .category-line { text-align:end; }
+.buy-category { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:.75rem; align-items:center; width:100%; min-height:48px; padding:.6rem 0; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
+.buy-category > small { color:var(--quiet); font-size:var(--type-small); }
+.buy-category:hover:enabled b { text-decoration:underline; text-underline-offset:4px; }
 .buy-category:disabled { cursor:default; }
 .buy-category:first-child { border-top:0; }
 .buy-category-now:empty { display:none; }

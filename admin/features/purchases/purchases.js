@@ -10,6 +10,7 @@ import {nameList} from '../../design/name-list.js';
 import {popup} from '../../design/popup.js';
 import {postCategories} from '../editor/categories.js';
 import {postTags} from '../editor/tags.js';
+import {categoryLine} from './category-line.js';
 import {isCustom} from './category-tree.js';
 import {productCategories} from './product-categories.js';
 import {attributeStore} from '../things/attributes.js';
@@ -335,8 +336,9 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     return node;
   }
   function categoryLink(product, mark, line, otherwise) {
-    const node = press(categoryText(product.category) || otherwise, 'buy-link', mark, () => open({view:'product', tab:'category', line:line.id}));
+    const node = press(product.category ? null : otherwise, 'buy-link', mark, () => open({view:'product', tab:'category', line:line.id}));
     const name = pickedBy(product);
+    if (product.category) node.append(categoryLine(categories.trail(product.category)));
     if (name) node.append(el('span', name, 'buy-by'));
     return node;
   }
@@ -563,8 +565,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     fill();
     return [input, names];
   }
-  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. mark(key): 이름 옆 표시. fixed(): 지금 것을 눌러도 바뀔 것이 없는지
-  function categoryPicker({now, near, pick, use = () => true, mark = () => [], fixed = () => true}) {
+  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지
+  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true}) {
     const input = searchBox('카테고리'), top = el('div', null, 'buy-category-now'), list = el('div');
     const row = key => {
       const one = press(null, 'buy-category', 'category ' + key, () => {
@@ -573,9 +575,9 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
         shown.found = null;
         pick(key);
       });
-      const name = el('b', categoryText(key)), path = categories.path(key), on = now() === key;
+      const name = categoryLine(categories.trail(key)), many = count(key), on = now() === key;
       name.append(...mark(key));
-      one.append(name, ...path ? [el('small', path)] : []);
+      one.append(name, ...many ? [el('small', many.toLocaleString('ko-KR'))] : []);
       one.setAttribute('aria-pressed', String(on));
       one.disabled = on && fixed();
       return one;
@@ -618,7 +620,9 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
       const [key, above] = categories.above(product().category); // 처음에는 지금 카테고리의 옆자리
       open({view:'newCategory', line:line.id, name:shown.typed.trim(), typed:'', parent:above ?? key ?? null});
     }), press('관리', 'buy-link buy-other', 'manage', () => manager.open('product')));
+    const counts = countByCategory(data);
     return [...categoryPicker({
+      count:key => counts.get(key) ?? 0,
       now:() => product().category, near:() => [product().base_category, ...categories.near(product().category)], fixed:() => !product().input_category,
       mark:key => product().base_by && product().base_category === key ? [el('span', byText(product().base_by), 'buy-by')] : [],
       pick:key => chooseCategory(product(), key),
@@ -648,11 +652,11 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   function badgePanel(line) {
     const {product, things} = line, goods = isGoods(product), owned = ownedCount(line);
     const own = !product.kind || !goods || !things.length || things.every(thing => thing.owned === null) ? '' : things.length > 1 ? `${owned}/${things.length}` : owned ? '소유' : '무소유';
-    const values = [['산 때', whenWhere(line)], ['이름', product.name], ['카테고리', categoryText(product.category)], ['구분', product.kind && kindText(product.kind)], ['소유', own]];
+    const values = [['산 때', whenWhere(line)], ['이름', product.name], ['카테고리', product.category && categoryLine(categories.trail(product.category))], ['구분', product.kind && kindText(product.kind)], ['소유', own]];
     const attach = press(null, 'button buy-attach', 'badge', () => setBadge(line, !line.confirmed));
     attach.append(writerName(line.confirmed ? '배지 떼기' : '내 배지 붙이기', badge));
     attach.disabled = !product.kind || line.confirmed === undefined; // 창구가 아직 배지를 모르면 confirmed가 오지 않는다
-    return [facts(null, values.filter(([, value]) => value).map(([name, value]) => fact(name, el('b', value)))), ...product.kind ? [] : [kinds(product, 'badge-kind', product.name)], attach];
+    return [facts(null, values.filter(([, value]) => value).map(([name, value]) => fact(name, typeof value === 'string' ? el('b', value) : value))), ...product.kind ? [] : [kinds(product, 'badge-kind', product.name)], attach];
   }
   const VIEWS = {
     // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분, 속성 / 주문: 인식, 받음, 물건 수, 나누기, 메모 / 물건: 별칭, 소유 / 카테고리 / 태그 / 배지
@@ -698,7 +702,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     log() {
       const {changes, more} = shown, nodes = [];
       let date = '';
-      for (const row of changeRows(changes ?? [], categoryText)) {
+      for (const row of changeRows(changes ?? [], categories.lineText)) {
         const at = new Date(row.at), on = dayText(at);
         if (on !== date) nodes.push(el('h3', date = on, 'buy-date'));
         const node = el('div', null, 'buy-change'), text = el('p');

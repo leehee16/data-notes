@@ -5,6 +5,7 @@ import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {clip, createFiles, heldChips} from '../../files.js';
+import {categoryLine} from '../purchases/category-line.js';
 import {productCategories} from '../purchases/product-categories.js';
 import {ORDERS, createApi, reason} from '../purchases/purchases-api.js';
 import {DURABLE, connect, extraText, kindText, moneyText, platformText} from '../purchases/purchases-model.js';
@@ -120,7 +121,7 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
   function listRow(row) {
     const node = el('div', null, 'thing-row'), name = press(null, 'thing-name', () => open(row.thing.id)), many = row.things.length > 1;
     const last = notes.get(row.thing.id)?.find(one => one.type !== 'buy');
-    name.append(el('b', nameOf(row)), el('small', known([row.thing.alias && row.product.name, categories.text(row.product.category), last && `${noteText(last)} ${dayText(last.date)}`])));
+    name.append(el('b', nameOf(row)), el('small', known([row.thing.alias && row.product.name, categories.lineText(row.product.category), last && `${noteText(last)} ${dayText(last.date)}`])));
     if (!many) { node.append(name, ownSwitch(row)); return node; }
     const owned = row.things.filter(thing => thing.owned).length, some = press(`${num(owned)}/${num(row.things.length)}`, 'buy-link', () => open(row.thing.id, 'product'));
     some.setAttribute('aria-label', `${nameOf(row)} 소유 ${row.things.length}개 중 ${owned}개`);
@@ -187,7 +188,7 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
     },
     product(entry) {
       const {product, line, thing} = entry, others = siblings(entries, entry), name = line ? press(product.name, 'buy-link', () => void openProduct(line)) : product.name;
-      return [fact('프로덕트명', name), ...product.kind ? [fact('구분', kindText(product.kind))] : [], ...product.category ? [fact('카테고리', categories.text(product.category))] : [],
+      return [fact('프로덕트명', name), ...product.kind ? [fact('구분', kindText(product.kind))] : [], ...product.category ? [fact('카테고리', categoryLine(categories.trail(product.category)))] : [],
         ...attributeFacts(detailsOf(details, {thing, product}).shared, files),
         ...others.length ? [section(`다른 물건 ${num(others.length)}`), ...others.map(other)] : []];
     },
