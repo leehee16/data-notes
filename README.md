@@ -6,10 +6,10 @@
 
 ## 브랜치와 배포
 
-- `production`이 실제 사이트의 원본이다. 작업 브랜치는 `production`에서 만들고 PR도 `production`으로 보낸다.
-- Vercel 프로젝트 `data-notes`가 `production`을 프로덕션으로 배포한다. Root Directory는 저장소 루트, Framework는 Next.js다.
-  Vercel 프로젝트가 이 저장소에 Git 연결되어 있어야 머지할 때 자동 배포된다. 연결이 없으면 Vercel 대시보드나 API로 `production`을 직접 배포한다.
-- `main`은 2026-12-12의 예전 Jekyll 사이트다. GitHub Pages(`leehee16.github.io/data-notes`)가 아직 이 브랜치를 게시한다. 비밀번호 복구 메일이 Supabase Site URL로 돌아갈 때를 대비해 남겨 둔다.
+- `main`이 실제 사이트의 원본이다. 작업 브랜치는 `main`에서 만들고 PR도 `main`으로 보낸다.
+- Vercel 프로젝트 `data-notes`가 `main`을 프로덕션으로 배포한다. Root Directory는 저장소 루트, Framework는 Next.js다.
+  Vercel 프로젝트가 이 저장소에 Git 연결되어 있어야 머지할 때 자동 배포된다. 연결이 없으면 Vercel 대시보드나 API로 `main`을 직접 배포한다.
+- 2026-12-29에 `production`을 `main`으로 합쳤다. 2026-12-12의 예전 Jekyll 사이트는 커밋 `8078ebc`에 있다.
 
 ## 구조
 
