@@ -27,17 +27,23 @@ export function categoryManage({client, categories, call, data, view, open, pres
   }
 
   const openNode = key => open({view:'node', key, typed:'', other:'', keep:null});
-  // 여기가 끝인지: 끝이면 '마지막 층', 아니면 '하위 있음'
-  const endText = key => categories.isLeaf(key) ? '마지막 층' : '하위 있음';
+  // 이름 오른쪽 위의 층 번호(맨 위가 1). 마지막 층은 번호를 칠한다
+  function level(key) {
+    const depth = categories.above(key).length, last = categories.isLeaf(key);
+    const node = el('sup', String(depth), 'buy-level');
+    node.dataset.last = String(last);
+    node.setAttribute('aria-label', `${depth}층${last ? ', 마지막 층' : ''}`);
+    return node;
+  }
   const many = count => count ? count.toLocaleString('ko-KR') : '';
-  // 한 줄: 펼침 자리, 이름, 끝인지, 프로덕트 수. 세로줄이 맞게 뒤의 두 칸은 폭이 같다
-  function nodeRow(key, count, name, {depth = 0, fold, end = endText(key)} = {}) {
+  // 한 줄: 펼침 자리, 이름과 층 번호, 프로덕트 수
+  function nodeRow(key, count, name, {depth = 0, fold} = {}) {
     const row = el('div', null, 'buy-node');
     row.style.setProperty('--depth', depth);
     const open_ = press(null, 'buy-node-name', 'node ' + key, () => openNode(key));
-    open_.append(...name);
+    open_.append(...name, level(key));
     if (isCustom(key)) open_.append(el('span', '직접', 'buy-by'));
-    row.append(fold ?? el('span'), open_, el('small', end, 'buy-end'), el('small', many(count), 'buy-count'));
+    row.append(fold ?? el('span'), open_, el('small', many(count), 'buy-count'));
     return row;
   }
   function draw() {
@@ -56,10 +62,14 @@ export function categoryManage({client, categories, call, data, view, open, pres
       const name = [el('span', categories.text(node.key))];
       if (!node.children.length) return nodeRow(node.key, node.count, name, {depth});
       const on = opened.has(node.key);
-      const fold = press(on ? '▾' : '▸', 'buy-fold', 'fold ' + node.key, () => { if (on) opened.delete(node.key); else opened.add(node.key); redraw(); });
+      // 아래가 하나뿐인 갈래는 이어서 같이 펼친다
+      const unfold = () => {
+        for (let at = node; at?.children.length; at = at.children.length === 1 ? built.nodes.get(at.children[0]) : null) opened.add(at.key);
+      };
+      const fold = press(on ? '▾' : '▸', 'buy-fold', 'fold ' + node.key, () => { if (on) opened.delete(node.key); else unfold(); redraw(); });
       fold.setAttribute('aria-expanded', String(on));
       fold.setAttribute('aria-label', categories.text(node.key) + ' 펼치기');
-      return nodeRow(node.key, node.count, name, {depth, fold, end:''}); // 펼침 표시가 있으면 끝이 아니다
+      return nodeRow(node.key, node.count, name, {depth, fold});
     }));
   }
   search.addEventListener('input', () => {
@@ -119,7 +129,7 @@ export function categoryManage({client, categories, call, data, view, open, pres
   function panel() {
     const shown = view(), key = shown.key, own = tree().nodes.get(key)?.own ?? [];
     const where = el('div', null, 'buy-node-where');
-    where.append(categoryLine(categories.trail(key)), el('small', endText(key), 'buy-by'));
+    where.append(categoryLine(categories.trail(key)), level(key));
     const nodes = [where], foot = [];
     if (own.length) foot.push(button('프로덕트 옮기기', {onClick:() => open({view:'move', key, typed:'', chosen:new Set()})}));
     const holding = () => [heading(`담긴 프로덕트 ${many(own.length)}`), block(productRows(own))];

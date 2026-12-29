@@ -134,18 +134,18 @@
 /* 카테고리 나무: 펼침 표시, 이름, 프로덕트 수. 깊이만큼 안으로 */
 .buy-tree-head { display:flex; align-items:center; gap:.75rem; padding:.35rem 1.1rem; border-bottom:1px solid var(--line); }
 .buy-tree-head > .ui-search { flex:1; min-width:0; }
-.buy-node { display:grid; grid-template-columns:28px minmax(0,1fr) 4.75rem 2.5rem; align-items:center; column-gap:.5rem; min-height:44px; padding-left:calc(var(--depth, 0) * 1.25rem); border-bottom:1px solid var(--line); }
-.buy-node[data-found] { grid-template-columns:0 minmax(0,1fr) 4.75rem 2.5rem; }
-.buy-node > .buy-end, .buy-node > .buy-count { color:var(--quiet); font-size:var(--type-small); white-space:nowrap; }
-.buy-node > .buy-count { text-align:end; font-variant-numeric:tabular-nums; }
+.buy-node { display:grid; grid-template-columns:28px minmax(0,1fr) 2.5rem; align-items:center; column-gap:.5rem; min-height:44px; padding-left:calc(var(--depth, 0) * 1.25rem); border-bottom:1px solid var(--line); }
+.buy-node[data-found] { grid-template-columns:0 minmax(0,1fr) 2.5rem; }
+.buy-node > .buy-count { color:var(--quiet); font-size:var(--type-small); text-align:end; font-variant-numeric:tabular-nums; }
+.buy-level { display:inline-block; min-width:1.15rem; margin-left:.25rem; padding:0 .25rem; border-radius:.3rem; color:var(--quiet); font-size:var(--type-label); font-weight:600; line-height:1.35; text-align:center; font-variant-numeric:tabular-nums; vertical-align:super; }
+.buy-level[data-last="true"] { background:var(--ink); color:var(--bg); }
 .buy-fold { width:28px; min-height:44px; padding:0; border:0; background:transparent; color:var(--quiet); font:inherit; cursor:pointer; }
 .buy-node-name { min-width:0; min-height:44px; padding:.4rem 0; border:0; background:transparent; color:var(--ink); font:inherit; line-height:1.45; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
 .buy-node-where { line-height:1.55; overflow-wrap:anywhere; }
-.buy-node-where > .buy-by { margin-left:.5rem; color:var(--quiet); }
 .buy-part:not([hidden]) { display:grid; gap:.5rem; }
 .buy-part:empty { display:none; }
 .buy-rows > .buy-check, .buy-rows > .buy-row-name { display:flex; align-items:center; gap:.6rem; min-height:44px; margin:0; padding:.35rem 0; border-top:1px solid var(--line); line-height:1.45; overflow-wrap:anywhere; }
 .buy-check { cursor:pointer; }
 .buy-check > input { flex:none; width:20px; height:20px; margin:0; }
-@media (max-width:600px) { .buy-node { grid-template-columns:24px minmax(0,1fr) 4.25rem 2rem; column-gap:.35rem; padding-left:calc(var(--depth, 0) * .8rem); } .buy-node[data-found] { grid-template-columns:0 minmax(0,1fr) 4.25rem 2rem; } .buy-fold { width:24px; } }
+@media (max-width:600px) { .buy-node { grid-template-columns:24px minmax(0,1fr) 2rem; column-gap:.35rem; padding-left:calc(var(--depth, 0) * .8rem); } .buy-node[data-found] { grid-template-columns:0 minmax(0,1fr) 2rem; } .buy-fold { width:24px; } }
 .buy-part > input:disabled { opacity:.45; }
