@@ -10,7 +10,7 @@ import {ORDERS, createApi, reason} from '../purchases/purchases-api.js';
 import {connect, extraText, moneyText, platformText, tagNumber} from '../purchases/purchases-model.js';
 import {thingAliases} from '../purchases/thing-aliases.js';
 import {attributeStore} from './attributes.js';
-import {PRODUCT, THING, connectDetails, detailsOf, findKey, findRows, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, usualTable, valueText} from './things-model.js';
+import {PRODUCT, THING, connectDetails, detailsOf, findKey, findRows, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, usualTable, valueText} from './things-model.js';
 
 const PAGE = 30; // 한 쪽의 줄 수
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'long', day:'numeric'});
@@ -50,6 +50,7 @@ export function mountThings({client, label, hrefOf}) {
   }
   function take() {
     if (stop.signal.aborted) return;
+    categories.take(state.categories);
     data = connect({...state, orders}, aliases.list);
     details = connectDetails(data, written);
     entries = thingEntries(data);
@@ -60,14 +61,14 @@ export function mountThings({client, label, hrefOf}) {
   // ── 목록 ──
   function draw() {
     if (!data) return;
-    const rows = thingRows(entries, details), used = new Set(rows.map(row => row.product.category));
-    const choices = [{value:'', label:'전체'}, ...categories.list.filter(({key}) => used.has(key)).map(({key, name}) => ({value:key, label:name}))];
+    const rows = thingRows(entries, details), tops = topCategories(rows, categories.topOf);
+    const choices = [{value:'', label:'전체'}, ...tops.map(key => ({value:key, label:categories.text(key)}))];
     if (!choices.some(one => one.value === category)) category = '';
     if (chipBox.dataset.shown !== JSON.stringify(choices)) {
       chipBox.dataset.shown = JSON.stringify(choices);
       chipBox.replaceChildren(chips(choices, {selected:category, label:'카테고리', scroll:true, onChange(value) { category = value; at = 0; draw(); }}).element);
     }
-    const found = findRows(rows, details, {category, typed:search.value, categoryText:categories.text}), pages = Math.max(Math.ceil(found.length / PAGE), 1);
+    const found = findRows(rows, details, {category, typed:search.value, topOf:categories.topOf, categoryText:categories.fullText}), pages = Math.max(Math.ceil(found.length / PAGE), 1);
     at = Math.min(at, pages - 1);
     list.replaceChildren(...found.slice(at * PAGE, (at + 1) * PAGE).map(listRow), ...found.length ? [] : [empty('물건이 없어요.')]);
     pager.update(at, at < pages - 1, pages);

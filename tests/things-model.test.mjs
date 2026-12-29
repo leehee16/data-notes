@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {connect} from '../admin/features/purchases/purchases-model.js';
-import {connectDetails, detailsOf, findKey, findRows, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, usualTable, valueText} from '../admin/features/things/things-model.js';
+import {connectDetails, detailsOf, findKey, findRows, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, usualTable, valueText} from '../admin/features/things/things-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const thing = (id, owned = true, more) => { const [, order_id, line_no, unit] = /^(\w+)-(\d+)#(\d+)$/.exec(id) ?? []; return {id, order_id:order_id ?? null, line_no:line_no ? +line_no : null, unit:+(unit ?? 1), owned, ...more}; };
@@ -50,6 +50,9 @@ test('검색은 이름, 카테고리, 키와 값, 키의 다른 이름까지 찾
   assert.deepEqual(find('중량 5,400'), ['2-1#1', '3-1#1']);
   assert.deepEqual(find('욕실'), ['1-1#1', '1-1#2']);
   assert.deepEqual(find('', 'computer'), ['2-1#1', '3-1#1']);
+  const topOf = one => one && 'home';
+  assert.deepEqual(findRows(all, details, {category:'home', topOf}).map(row => row.thing.id), ['2-1#1', '3-1#1', '1-1#1', '1-1#2']);
+  assert.deepEqual(topCategories([...all].reverse(), one => one), ['bath', 'computer']);
 });
 
 test('키는 띄어쓰기와 다른 이름까지 견주고, 쓰고 있는 것을 많이 쓴 순서로 권한다', () => {
