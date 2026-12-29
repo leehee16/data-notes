@@ -34,3 +34,9 @@ test('같이 배포하는 표준 분류 파일은 위 갈래가 모두 있다', 
   assert.ok(all.length > 14000);
   assert.deepEqual(all.filter(([key, name]) => !name || key.startsWith('my-') || key.includes('-') && !keys.has(key.slice(0, key.lastIndexOf('-')))), []);
 });
+
+test('직접 만든 것의 층은 parent를 따라 센다. 얕은 층이 먼저 온다', () => {
+  const index = categoryIndex([['se', '서비스', 'Services'], ['se-1', '여가', ''], ['se-1-1', '상영 공간', '']], [{category:'my-1', name:'상영관', parent:'se-1'}, {category:'my-2', name:'상영실', parent:'my-1'}]);
+  assert.deepEqual(['my-1', 'my-2'].map(key => index.nodes.get(key).depth), [3, 4]);
+  assert.deepEqual(searchCategories(index, '상영'), ['my-1', 'se-1-1', 'my-2']);
+});

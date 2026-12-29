@@ -19,7 +19,7 @@ const byCode = (one, other) => one < other ? -1 : one > other ? 1 : 0;
 // rows: 표준 분류 [번호, 이름, 영어 이름]. own: 직접 만든 것 [{category, name, parent}]
 export function categoryIndex(rows, own = []) {
   const nodes = new Map();
-  const add = (key, name, en, parent) => { const ko = plain(name); nodes.set(key, {key, name, parent, ko, en:plain(en), letters:jamo(ko), depth:key.split('-').length, leaf:true}); };
+  const add = (key, name, en, parent) => { const ko = plain(name); nodes.set(key, {key, name, parent, ko, en:plain(en), letters:jamo(ko), leaf:true}); };
   for (const [key, name, en] of rows) add(key, name, en, key.includes('-') ? key.slice(0, key.lastIndexOf('-')) : null);
   for (const {category, name, parent} of own) add(category, name, '', parent);
   for (const {parent} of nodes.values()) { const up = nodes.get(parent); if (up) up.leaf = false; }
@@ -29,6 +29,7 @@ export function categoryIndex(rows, own = []) {
     if (!node || seen.has(node.key)) return;
     seen.add(node.key);
     visit(nodes.get(node.parent));
+    node.depth = (nodes.get(node.parent)?.depth ?? 0) + 1; // 창구처럼 parent를 따라 센다
     ordered.push(node);
   };
   nodes.forEach(visit);
