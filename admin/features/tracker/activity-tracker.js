@@ -19,7 +19,7 @@ function fill(select,choices,value){const keep=value??select.value;select.replac
 export function mountActivityTracker(client,initialTracker){
  const element=page({className:'tracker-settings'}),body=card(null,{className:'tracker-view'}),manage=card('관리',{className:'tracker-manage'});
  const notice=createNotice(element);
- const head=pageHead('기록 잔디 연동 설정');
+ const head=pageHead('트래커 연동 설정');
  // 카드 첫 줄: 트래커 고르기, 카테고리 고르기, 트래커 추가
  const tracker=pick([],{label:'트래커'}),filter=pick([],{label:'카테고리'}),create=addButton('트래커 추가');
  const top=controls(tracker,filter,create);top.classList.add('ui-card-top');

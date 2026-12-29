@@ -8,7 +8,7 @@ export function mountRecordGarden(client,initialTracker){
 const root=page({width:'wide',className:'record-garden'});
 root.innerHTML='\n<section class="ui-card record-card" aria-labelledby="rg-record-title">\n<div class="title-row"><h2 class="ui-card-title" id="rg-record-title">기록</h2></div>\n<div class="record-split">\n<div class="board"><svg viewBox="0 0 760 210" role="img" aria-label="카테고리별 누적 체크 기록" id="rg-plot"></svg></div>\n<div class="record-entry">\n<div class="date-area">\n<div class="section-title"><span class="muted" id="rg-range"></span></div>\n<div id="rg-days" role="group" aria-label="날짜 선택" class="days"></div></div>\n<div class="day-heading"><time id="rg-selected"></time></div>\n<div class="groups" id="rg-checks"></div>\n</div>\n</div>\n</section>\n<section class="ui-card category-totals" aria-labelledby="rg-totals-title"><div class="section-title"><h2 class="ui-card-title" id="rg-totals-title">집계</h2><span id="rg-totals-range" class="muted"></span></div><ul id="rg-totals"></ul></section>\n<section class="ui-card" aria-labelledby="rg-manage-title">\n<header class="manager-head"><h2 class="ui-card-title" id="rg-manage-title">트래커 관리</h2></header>\n<div id="rg-manage" class="tree"></div>\n<details id="rg-archive" class="ui-fold archive" hidden><summary id="rg-archive-title">보관함</summary><div class="archive-list" id="rg-archived"></div></details>\n<a class="record-settings" href="/trackers/?view=settings">연동 설정</a>\n</section>\n';
 
-root.prepend(pageHead('기록 잔디').element);
+root.prepend(pageHead('트래커').element);
 const $=id=>root.querySelector('#rg-'+id);
 const dates=pager({prevLabel:'이전 7일',nextLabel:'다음 7일',onPrev:()=>jump(-7),onToday:()=>jump(null),onNext:()=>jump(7)});
 $('range').after(dates.element);

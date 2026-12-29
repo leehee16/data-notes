@@ -12,7 +12,7 @@ const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
 const { url, key } = document.body.dataset;
 const signIn = '/admin/';
-const groups = ['관리'];
+const groups = ['관리'], accountGroup = '계정';
 // 로그인한 계정이 볼 수 있는 메뉴. 로그인을 확인하면 정해진다.
 let features = allFeatures;
 const byKey = new Map(allFeatures.map(feature => [feature.key, feature]));
@@ -140,28 +140,26 @@ function requireLogin(remember = true) {
   location.replace(remember ? signIn : signIn + '?signed_out=1');
 }
 
-function gridIcon() {
-  return icon('M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z');
+function item(feature) {
+  const a = link(feature.label, feature.href);
+  a.dataset.workspaceView = feature.key;
+  menu.push(a);
+  return a;
 }
-// 메뉴(왼쪽 사이드바): 대시보드는 아이콘과 선으로 따로 두고, 묶음 없는 화면을 그 아래에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
+// 메뉴(왼쪽 사이드바): 맨 위 화면(top)은 아이콘과 선으로 따로 두고, 묶음 없는 화면을 그 아래에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
+// '계정' 묶음은 여기서 그리지 않고 메뉴 맨 아래 계정 자리에 로그아웃과 같이 둔다.
 function buildNav() {
   const nav = el('nav', null, 'workspace-nav');
   nav.setAttribute('aria-label', '작업공간 메뉴');
   menu = [];
-  const item = feature => {
-    const a = link(feature.label, feature.href);
-    a.dataset.workspaceView = feature.key;
-    menu.push(a);
-    return a;
-  };
-  for (const feature of features) {
-    if (feature.group) continue;
+  for (const feature of features.filter(feature => !feature.group && feature.top)) {
     const entry = item(feature);
+    entry.classList.add('workspace-nav-top');
+    entry.prepend(icon(feature.icon));
     nav.append(entry);
-    if (feature.key !== 'dashboard') continue;
-    entry.prepend(gridIcon());
-    nav.append(el('hr', null, 'workspace-nav-line'));
   }
+  if (nav.childElementCount) nav.append(el('hr', null, 'workspace-nav-line'));
+  for (const feature of features) if (!feature.group && !feature.top) nav.append(item(feature));
   for (const name of groups) {
     const members = features.filter(feature => feature.group === name);
     if (!members.length) continue;
@@ -174,6 +172,15 @@ function buildNav() {
     nav.append(group);
   }
   return nav;
+}
+
+// 이 로그인이 패스키를 등록할 수 있으면 {email, register}. 주인이 운영 주소에서 계속 로그인한 때만. 버튼은 계정 관리의 내 계정에 둔다.
+function passkeyFor() {
+  if (owner !== account || location.origin !== 'https://hojinlee.com' || !window.PublicKeyCredential || isOneTime()) return null;
+  return {email:user.email, register:async () => {
+    const result = await client.auth.registerPasskey();
+    if (result.error || !result.data) throw Error();
+  }};
 }
 
 async function showWorkspace() {
@@ -223,25 +230,14 @@ async function showWorkspace() {
   side.id = 'workspace-side';
   const out = button('로그아웃');
   const nav = buildNav();
-  const passkey = owner === account && location.origin === 'https://hojinlee.com' && window.PublicKeyCredential && !isOneTime() ? button('패스키 등록') : null;
-  // 계정 동작은 메뉴 맨 아래
+  // 계정 화면과 로그아웃은 메뉴 맨 아래
   const actions = el('div', null, 'workspace-account');
-  if (passkey) actions.append(passkey);
-  actions.append(out);
+  actions.append(...features.filter(feature => feature.group === accountGroup).map(item), out);
   side.append(nav, actions);
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   if (isOneTime()) note.textContent = '일회용 로그인 · 이 탭에서만 유지';
   const notice = createNotice(side);
-  if (passkey) passkey.onclick = async () => {
-    passkey.disabled = true;
-    try {
-      const result = await client.auth.registerPasskey();
-      if (result.error || !result.data) throw Error();
-      notice.ok('패스키를 등록했어요.');
-    } catch { notice.bad('패스키를 등록하지 못했어요. 다시 눌러 주세요.'); }
-    finally { passkey.disabled = false; }
-  };
   out.onclick = async () => {
     out.disabled = true;
     try {
@@ -340,7 +336,7 @@ async function showView(view, force = false) {
     try {
       const mod = await loadModule(feature);
       if (ticket !== navigation) return;
-      const ctx = {client, owner, access:accessTo(user, view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams};
+      const ctx = {client, owner, access:accessTo(user, view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams, passkey:passkeyFor()};
       const instance = await feature.mount(mod, ctx);
       if (ticket !== navigation || current !== placeholder) { try { instance?.dispose?.(); } catch {} return; }
       placeholder.instance = instance;

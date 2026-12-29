@@ -13,7 +13,7 @@ export async function GET(request){
   const params = new URL(request.url).searchParams;
   const view = params.get('view');
   if (view === 'new') return renderWorkspace('새 글', {compose:true});
-  if (view === 'editor') return renderWorkspace('글 관리');
+  if (view === 'editor') return renderWorkspace('글');
   const site={blog_admin:await publicSettings(), next_app:true, header_html:siteHeader('로그인')};
   // Recovery mail returns to this app's admin page, which handles the implicit recovery hash.
   // The URL must be listed in Supabase Auth Redirect URLs; otherwise Supabase falls back to its Site URL.

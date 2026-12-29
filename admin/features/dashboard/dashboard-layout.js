@@ -40,7 +40,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
    const w=options.get(key);const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':''));
    if(editing){
     const row=node('div',null,'dashboard-layout-controls');
-    const name=w?.name??'기록 잔디';
+    const name=w?.name??'트래커';
     const up=iconButton(name+' 위로','M12 19V5m-6 6 6-6 6 6',{hint:'위로',onClick:()=>move(key,index-1,key+'-up')}),down=iconButton(name+' 아래로','M12 5v14m-6-6 6 6 6-6',{hint:'아래로',onClick:()=>move(key,index+1,key+'-down')});
     up.dataset.layoutFocus=key+'-up';down.dataset.layoutFocus=key+'-down';
     up.disabled=writing||index===0;down.disabled=writing||index===layout.length-1;
