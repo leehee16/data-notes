@@ -1,6 +1,6 @@
 // 글을 쓸 때 고르는 요소 목록: 이름, 언제 쓰는지, 넣을 글, 작은 그림. 그리는 규칙은 blocks.js.
 // text: 상자 안에 들어갈 예시. title: 제목을 다는 요소인지. wrap: 고른 글이 있으면 그 글을 상자에 담는지
-import { newAskName } from './comment-logic.js';
+import { newAskName } from '../../shared/post/comment-logic.js';
 
 const bar = (x, y, w, h, tone, rx = 1.5) => `<rect class="${tone}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>`;
 const box = (x, y, w, h, tone = 'box') => bar(x, y, w, h, tone, 4);

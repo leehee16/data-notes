@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import MarkdownIt from 'markdown-it';
 import { fitWithin, keepsFile, createImages } from '../admin/images.js';
-import { applyRules } from '../admin/features/editor/markdown-rules.js';
+import { applyRules } from '../admin/shared/post/markdown-rules.js';
 import { insertion } from '../admin/features/editor/block-list.js';
-import { brief } from '../admin/features/editor/comment-logic.js';
+import { brief } from '../admin/shared/post/comment-logic.js';
 import { publishedBody } from '../lib/published.js';
 
 const id = '3f0c1a52-7b1e-4c55-9d0a-6f2f5c1d2e90', fence = (body, title = '') => '```image' + title + '\n' + body + '\n```';

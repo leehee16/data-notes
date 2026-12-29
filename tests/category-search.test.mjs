@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {categoryIndex, categoryRows, jamo, searchCategories} from '../admin/features/purchases/category-search.js';
+import {categoryIndex, categoryRows, jamo, searchCategories} from '../admin/shared/purchase/category-search.js';
 
 const rows = [['fb', '식품/음료/담배', 'Food'], ['fb-1', '음료', 'Beverages'], ['fb-1-3', '커피', 'Coffee'], ['fb-1-3-1', '커피 원두/분쇄 커피', 'Coffee Beans'], ['hg', '가정/원예 용품', 'Home'], ['hg-1', '컵/잔', 'Cups'], ['hg-2', '커버', 'Covers']];
 const index = categoryIndex(rows, [{category:'my-2', name:'핸드 드립', parent:'fb-1-3'}]);
@@ -28,7 +28,7 @@ test('마지막 층만 찾으면 위 갈래의 이름이 맞는 것도 나온다
 });
 
 test('같이 배포하는 표준 분류 파일은 위 갈래가 모두 있다', async () => {
-  const all = JSON.parse(await readFile(new URL('../admin/features/purchases/category-index.json', import.meta.url), 'utf8'));
+  const all = JSON.parse(await readFile(new URL('../admin/shared/purchase/category-index.json', import.meta.url), 'utf8'));
   const keys = new Set(all.map(([key]) => key));
   assert.equal(keys.size, all.length);
   assert.ok(all.length > 14000);

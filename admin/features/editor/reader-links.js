@@ -1,7 +1,7 @@
 // 글 읽기의 글 링크: 이 글이 이은 글과 백링크를 읽고, 백링크 목록을 그린다.
 import { el } from '../../design/ui.js';
-import { plain } from './comment-logic.js';
-import { linkingSentence, postAddress } from './post-link.js';
+import { plain } from '../../shared/post/comment-logic.js';
+import { linkingSentence, postAddress } from '../../shared/post/post-link.js';
 
 // backlinks: 이 글을 이은 글들 [{id, title, sentence}]
 export function backlinkList(backlinks) {

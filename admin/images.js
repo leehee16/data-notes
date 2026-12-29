@@ -1,6 +1,6 @@
 // 글에 쓰는 이미지. 파일은 비공개 버킷 images에, 목록은 표 images에 둔다.
 // 화면에는 <img data-image="번호">를 그려 두고 show(그린 곳)를 부르면 잠깐 쓰는 주소(1시간)를 넣는다.
-import { pastedFiles } from './features/clipboard/clipboard-files.js';
+import { pastedFiles } from './shared/files/clipboard-files.js';
 
 export const imageBucket = 'images';
 const FULL = 2048, SMALL = 480; // 긴 쪽 픽셀

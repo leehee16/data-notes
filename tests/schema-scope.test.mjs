@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { flowGraph, readFlow, scopeFlow } from '../admin/features/schema/flow-logic.js';
-import { layoutFlow } from '../admin/features/schema/flow-layout.js';
+import { layoutFlow } from '../admin/shared/diagram/flow-layout.js';
 import { planErd, schemaOrder, scopeLinks } from '../admin/features/schema/scope.js';
 
 // 지어낸 구조. 이름은 아무 뜻이 없다.

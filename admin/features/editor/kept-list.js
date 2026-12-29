@@ -2,7 +2,7 @@
 import { createListPager, listPageSize, revealPageTop } from '../../design/list-pager.js';
 import { writerName } from '../../design/badges.js';
 import { el, empty as emptyText } from '../../design/ui.js';
-import { askBlock, brief, stamp } from './comment-logic.js';
+import { askBlock, brief, stamp } from '../../shared/post/comment-logic.js';
 
 const columns = 'id,quote,content,created_at,reply_to,writers(name,badge),draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))';
 

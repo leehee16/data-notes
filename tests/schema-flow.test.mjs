@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { downstream, flowGraph, flowSteps, readFlow, upstream } from '../admin/features/schema/flow-logic.js';
-import { layoutFlow, rowOrder } from '../admin/features/schema/flow-layout.js';
+import { layoutFlow, rowOrder } from '../admin/shared/diagram/flow-layout.js';
 
 // 지어낸 구조. 이름은 아무 뜻이 없다.
 const table = (id, view = false) => ({id, schema:id.split('.')[0], name:id.split('.')[1], view});

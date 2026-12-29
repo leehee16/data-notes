@@ -1,6 +1,6 @@
 // 붙여넣기 버튼(Ctrl V, 맥은 ⌘ V). 다른 버튼과 같은 버튼 하나. Ctrl을 누르면 테두리가 켜지고, V를 누르면 일반 버튼처럼 눌린다.
 // 버튼과 Ctrl V는 같은 동작: 붙여넣고 바로 저장하고, 저장되면 버튼이 초록 체크로 바뀐다. 휴대폰에서는 글자 대신 아이콘.
-import { pastedFiles } from './clipboard-files.js';
+import { pastedFiles } from '../../shared/files/clipboard-files.js';
 import { icon } from '../../design/ui.js';
 import { tip } from '../../design/tip.js';
 

@@ -3,7 +3,7 @@ import { nameList } from '../../design/name-list.js';
 import { pick } from '../../design/ui.js';
 import { parseTags } from './draft-taxonomy.js';
 import { postTags, replaceTag, sameTag } from './tags.js';
-import { productCategories, usedCategories } from '../purchases/product-categories.js';
+import { productCategories, usedCategories } from '../purchase/product-categories.js';
 
 const makeNew = 'new'; // 고르는 칸의 마지막 줄
 

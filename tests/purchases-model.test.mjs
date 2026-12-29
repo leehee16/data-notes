@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setItemCount, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, stateText, sameTag, tabOf, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
+import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setItemCount, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, stateText, sameTag, tabOf, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/shared/purchase/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({

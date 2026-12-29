@@ -1,6 +1,6 @@
 // 글의 데이터 상자에 적은 쿼리를 실행한다. 실행은 hojin-dw의 함수 run-query가 주인 로그인으로만 한다.
 // 글을 쓰는 동안에는 '실행'을 눌러야 실행한다. 읽기와 공개에서는 주인이 저장한 쿼리만 저절로 실행하고, 에이전트가 쓴 것은 '실행'을 눌러야 한다.
-import { askFunction, functionUrl } from '../../shared/warehouse.js';
+import { askFunction, functionUrl } from '../warehouse.js';
 import { dataQuery } from './blocks.js';
 
 const RUN = functionUrl('run-query');

@@ -1,6 +1,6 @@
 // 공개 고르기의 셈: 상태 이름, 함께 보일 개수, 버튼 이름. 화면 없이 Node 테스트로 확인한다.
 // 공개한 뒤에 바뀌었는지는 DB 함수 changed_publications가 정한다.
-import { askBlock } from './comment-logic.js';
+import { askBlock } from '../../shared/post/comment-logic.js';
 
 export const shows = [['private', '나만 보기'], ['post', '글만 공개'], ['post_and_comments', '글과 코멘트 공개']];
 // publication: drafts에 딸려 온 publications(없으면 null)

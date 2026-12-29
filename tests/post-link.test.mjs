@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import MarkdownIt from 'markdown-it';
-import { inline } from '../admin/features/editor/blocks.js';
-import { applyRules } from '../admin/features/editor/markdown-rules.js';
-import { drawLinks, linkingSentence, linkText, unlinked } from '../admin/features/editor/post-link.js';
+import { inline } from '../admin/shared/post/blocks.js';
+import { applyRules } from '../admin/shared/post/markdown-rules.js';
+import { drawLinks, linkingSentence, linkText, unlinked } from '../admin/shared/post/post-link.js';
 import { publishedBody } from '../lib/published.js';
 
 // 화면에서는 app/design이 admin/design 자리에 놓인다(scripts/admin-assets.mjs)

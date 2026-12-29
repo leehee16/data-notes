@@ -3,9 +3,9 @@ import { el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { cardDay, postTime } from '../../design/card-day.js';
 import { writerName } from '../../design/badges.js';
-import { mountBlocks } from './blocks-view.js';
-import { wrapText } from './mark-text.js';
-import { findQuote } from './comment-logic.js';
+import { mountBlocks } from '../../shared/post/blocks-view.js';
+import { wrapText } from '../../shared/post/mark-text.js';
+import { findQuote } from '../../shared/post/comment-logic.js';
 
 // 그 버전에서 코멘트가 붙은 곳. 문구가 없는 코멘트는 문단(content)과 글자가 같은 덩어리.
 function spot(text, comment, content, markdown) {

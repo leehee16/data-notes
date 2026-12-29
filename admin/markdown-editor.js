@@ -9,7 +9,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { GFM } from '@lezer/markdown';
 import { popup } from '../app/design/popup.js';
 import { blockList, insertion, placeFor } from './features/editor/block-list.js';
-import { linkPattern, linkText, titlePattern } from './features/editor/post-link.js';
+import { linkPattern, linkText, titlePattern } from './shared/post/post-link.js';
 
 function make(tag, className, text) {
   const node = document.createElement(tag);

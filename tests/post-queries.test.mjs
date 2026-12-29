@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import MarkdownIt from 'markdown-it';
-import {dataQuery, dataTable} from '../admin/features/editor/blocks.js';
-import {applyRules} from '../admin/features/editor/markdown-rules.js';
-import {createQueries, queriesIn, sameResults} from '../admin/features/editor/query-run.js';
+import {dataQuery, dataTable} from '../admin/shared/post/blocks.js';
+import {applyRules} from '../admin/shared/post/markdown-rules.js';
+import {createQueries, queriesIn, sameResults} from '../admin/shared/post/query-run.js';
 import {publishedBody} from '../lib/published.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');

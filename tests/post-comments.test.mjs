@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { anchorAt, askBlock, askName, brief, findQuote, newAskName, plain, stackCards, stamp, threads } from '../admin/features/editor/comment-logic.js';
+import { anchorAt, askBlock, askName, brief, findQuote, newAskName, plain, stackCards, stamp, threads } from '../admin/shared/post/comment-logic.js';
 
 test('질문 칸은 이름이 있는 ask 상자만', () => {
   assert.deepEqual(askBlock('```ask 표본\n어떻게\n생각하세요?\n```'), {name:'표본', question:'어떻게\n생각하세요?'});

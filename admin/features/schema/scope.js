@@ -1,6 +1,6 @@
 // 스키마 하나를 떼어 보는 계산. DOM을 쓰지 않고, 스키마 이름도 표 이름도 모른다.
-import {COMPACT_BELOW, layoutErd, linkedTables} from './erd-layout.js';
-import {layoutRows} from '../editor/erd-rows.js';
+import {COMPACT_BELOW, layoutErd, linkedTables} from '../../shared/diagram/erd-layout.js';
+import {layoutRows} from '../../shared/diagram/erd-rows.js';
 
 // 스키마를 고르는 차례: 재료가 앞, 결과가 뒤. 서로 상관없는 무리는 표가 많은 쪽부터.
 export function schemaOrder(tables, flow) {

@@ -1,6 +1,6 @@
 // 구매 화면에서 답하는 것들: 인식, 배지, 구분, 카테고리, 이름, 소유, 별칭, 태그, 받음, 메모, 물건 수, 나누기, 프로덕트 바꾸기.
 // 화면에 먼저 보이고(읽어 둔 것을 고친다) 창구나 표에 적는다. 보내는 차례와 되돌리기는 save-queue.js
-import {SAME, canSplit, pieces, kindText, setCategory, setItemCount, setKind, setReceived, tabOf, tagNumber, tagNumbers} from './purchases-model.js';
+import {SAME, canSplit, pieces, kindText, setCategory, setItemCount, setKind, setReceived, tabOf, tagNumber, tagNumbers} from '../../shared/purchase/purchases-model.js';
 
 // data() · kept(): 지금 읽어 둔 것과 줄의 자리. latest(): 창구의 마지막 답. shown(): 지금 열린 창의 상태. open(창) · paint(): 창을 열고 다시 그리기. redraw(): 화면 다시 그리기
 // box: 목록 카드. sheet: 창

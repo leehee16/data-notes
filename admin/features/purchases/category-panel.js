@@ -1,9 +1,9 @@
 // 프로덕트 팝업의 카테고리 탭과 '새 카테고리' 창, 그리고 카테고리를 찾아 고르는 칸(picker). 고르는 칸은 카테고리 나무의 '옮기기'도 쓴다.
 import {button, el, empty, field, searchBox} from '../../design/ui.js';
-import {categoryCrumbs, categoryLevel, categoryLine} from './category-line.js';
-import {isCustom, isMaking} from './category-tree.js';
-import {reason} from './purchases-api.js';
-import {byText, countByCategory} from './purchases-model.js';
+import {categoryCrumbs, categoryLevel, categoryLine} from '../../shared/purchase/category-line.js';
+import {isCustom, isMaking} from '../../shared/purchase/category-tree.js';
+import {reason} from '../../shared/purchase/purchases-api.js';
+import {byText, countByCategory} from '../../shared/purchase/purchases-model.js';
 import {leaveToSave, press} from './view-parts.js';
 
 // data(): 지금 읽어 둔 것. shown(): 지금 열린 창의 상태(친 글, 누른 층, 찾은 것). open(창) · paint(): 창을 열고 다시 그리기. sheet: 창

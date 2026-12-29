@@ -1,6 +1,6 @@
 // 글 읽기에서 글자를 고르면 그 옆에 뜨는 '코멘트' 버튼
 import { button } from '../../design/ui.js';
-import { anchorAt } from './comment-logic.js';
+import { anchorAt } from '../../shared/post/comment-logic.js';
 
 // element: 글 읽기 화면. isOpen(): 글이 열려 있는지. places(): 문단들. writable(): 쓸 수 있는지. start(문단, 문구): 쓰기를 연다
 export function mountSelect({element, isOpen, places, writable, start}) {

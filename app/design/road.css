@@ -1,4 +1,4 @@
-/* 글 옆 길(목차 + 코멘트 자리). 그리는 코드는 admin/features/editor/post-road.js. theme.css가 불러온다.
+/* 글 옆 길(목차 + 코멘트 자리). 그리는 코드는 admin/shared/post/post-road.js. theme.css가 불러온다.
    길이는 svh로 잡는다. dvh는 휴대폰 주소창이 접힐 때 바뀌어서, 스크롤하는 동안 길이 늘어나고 지금 자리가 튄다.
    길 색은 코멘트가 몰린 정도: 없으면 무채색, 한 개 초록, 두셋 노랑, 넷부터 빨강(road-logic.js). */
 .road {

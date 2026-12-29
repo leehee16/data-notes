@@ -51,7 +51,7 @@ export async function postId(writer: string, key: string) {
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 }
 
-// ```ask 이름 → 질문. 화면의 askBlock(admin/features/editor/comment-logic.js)과 같은 규칙
+// ```ask 이름 → 질문. 화면의 askBlock(admin/shared/post/comment-logic.js)과 같은 규칙
 export function question(paragraph: string) {
   const [first, ...rest] = paragraph.split("\n");
   if (!/^```ask +\S/.test(first)) return null;

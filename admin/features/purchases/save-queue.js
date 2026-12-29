@@ -1,5 +1,5 @@
 // 적기의 차례와 되돌리기. 누른 것을 하나씩 차례대로 보내고, 실패하면 되돌릴 것을 비우고 다시 읽는다.
-import {reason} from './purchases-api.js';
+import {reason} from '../../shared/purchase/purchases-api.js';
 
 // call: 창구. stop: 화면을 닫았는지(AbortSignal). onState(창구의 답, 마지막인지): 저장된 뒤. onSettled(): 하나가 끝날 때마다(실패해도)
 // reread(): 실패한 뒤 다시 읽어 화면에 옮기기. onUndone(): 창구에 적은 것을 되돌린 뒤

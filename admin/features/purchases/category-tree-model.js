@@ -1,5 +1,5 @@
 // 카테고리 나무의 계산. 마디 하나 = 카테고리 하나. 프로덕트가 든 것과 직접 만든 것(비어 있어도), 그리고 그 위 갈래로 짠다.
-import {ordersOf} from './purchases-model.js';
+import {ordersOf} from '../../shared/purchase/purchases-model.js';
 
 // categories: category-tree.js의 above·order·text. custom: purchase.custom_category의 줄 [{category, name, parent}]
 export function buildTree({products, custom = [], categories}) {

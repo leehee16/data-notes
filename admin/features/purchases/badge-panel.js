@@ -1,8 +1,8 @@
 // 프로덕트 팝업의 배지 탭
 import {el} from '../../design/ui.js';
 import {writerName} from '../../design/badges.js';
-import {categoryLine} from './category-line.js';
-import {isGoods, kindText, ownedCount} from './purchases-model.js';
+import {categoryLine} from '../../shared/purchase/category-line.js';
+import {isGoods, kindText, ownedCount} from '../../shared/purchase/purchases-model.js';
 import {whenWhere} from './purchases-text.js';
 import {fact, facts, press} from './view-parts.js';
 

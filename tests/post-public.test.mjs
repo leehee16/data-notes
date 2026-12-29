@@ -5,7 +5,7 @@ import { keepShown, pickAll } from '../admin/features/editor/pick-logic.js';
 import { bodyPattern, isFound, isPicked } from '../admin/features/editor/find-logic.js';
 import { searchWords } from '../admin/search.js';
 import { publishedBody, publishedPost } from '../lib/published.js';
-import { cardOf, summaryOf } from '../admin/features/editor/post-summary.js';
+import { cardOf, summaryOf } from '../admin/shared/post/post-summary.js';
 import { cardDay, postTime } from '../app/design/card-day.js';
 
 test('공개 상태 이름', () => {

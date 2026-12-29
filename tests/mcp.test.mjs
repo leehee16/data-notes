@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { askBlock } from '../admin/features/editor/comment-logic.js';
+import { askBlock } from '../admin/shared/post/comment-logic.js';
 import { guideFile } from '../scripts/mcp-guide.mjs';
 import { addComment, allowed, createPost, groupPost, plain, planPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../_supabase/functions/mcp/posts.ts';
 

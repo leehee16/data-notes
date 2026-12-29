@@ -1,5 +1,5 @@
 // 리팩토링하는 동안 지키는 검사 둘.
-// 1. 기능 폴더끼리 불러오기: 지금 있는 것만 아래 목록으로 두고, 새로 생기면 실패한다. 목록은 줄이기만 한다.
+// 1. 기능 폴더끼리 불러오기: 화면을 통째로 여는 두 곳만 둔다. 새로 생기면 실패한다. 같이 쓰는 것은 admin/shared/에 둔다.
 // 2. 상대 경로: 빌드가 admin/과 app/design/을 public/admin-assets/에 복사한 뒤에도 불러오는 파일이 있어야 한다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -24,31 +24,7 @@ const featureOf = path => /^admin\/features\/([^/]+)\//.exec(path)?.[1];
 // '불러오는 파일 -> 불리는 파일' (admin/features/ 기준). 옮겨서 없앤 줄은 지운다.
 const known = [
   'dashboard/dashboard-layout.js -> tracker/today-checks.js',
-  'dashboard/inbox-logic.js -> purchases/purchases-model.js',
-  'dashboard/inbox-order.js -> purchases/purchases-api.js',
-  'dashboard/inbox-order.js -> purchases/purchases-model.js',
-  'dashboard/inbox-order.js -> purchases/receive-icon.js',
-  'editor/block-schema.js -> schema/erd-layout.js',
-  'editor/categories.js -> purchases/product-categories.js',
-  'editor/erd-rows.js -> schema/erd-layout.js',
-  'editor/erd-rows.js -> schema/flow-layout.js',
-  'editor/erd-rows.js -> schema/graph-layout.js',
-  'purchases/product-attributes.js -> things/attribute-rows.js',
-  'purchases/product-attributes.js -> things/attributes.js',
-  'purchases/product-attributes.js -> things/category-keys.js',
-  'purchases/product-attributes.js -> things/things-model.js',
-  'purchases/purchases.js -> editor/categories.js',
-  'purchases/purchases.js -> editor/tags.js',
-  'schema/finder.js -> editor/query-run.js',
-  'schema/scope.js -> editor/erd-rows.js',
-  'things/things-model.js -> purchases/purchases-model.js',
-  'things/things.js -> purchases/category-line.js',
-  'things/things.js -> purchases/count-rows.js',
-  'things/things.js -> purchases/product-categories.js',
-  'things/things.js -> purchases/purchases-api.js',
-  'things/things.js -> purchases/purchases-model.js',
   'things/things.js -> purchases/purchases.js',
-  'things/things.js -> purchases/thing-aliases.js',
 ];
 
 test('기능 폴더끼리 불러오는 것은 늘지 않고, 없앤 것은 목록에서도 지운다', async () => {

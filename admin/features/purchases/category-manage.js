@@ -2,8 +2,8 @@
 // 창의 갈래 줄은 층마다 눌러 그 층의 창으로 간다. 직접 만든 것은 이름도 고친다(원본 purchase.custom_category).
 // 만들기와 옮기기는 구매 화면의 창구(data-fill)로 한다.
 import {button, el, empty, field, searchBox} from '../../design/ui.js';
-import {categoryCrumbs, categoryLevel} from './category-line.js';
-import {isCustom} from './category-tree.js';
+import {categoryCrumbs, categoryLevel} from '../../shared/purchase/category-line.js';
+import {isCustom} from '../../shared/purchase/category-tree.js';
 import {buildTree, treeRows} from './category-tree-model.js';
 
 export function categoryManage({client, categories, call, data, view, open, press, leaveToSave, picker, rename, slow, redraw, notice, stop}) {

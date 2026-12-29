@@ -38,6 +38,7 @@ const featureJs = async () => {
     if (waiting.has(folder)) continue;
     for (const name of (await readdir('admin/features/' + folder).catch(() => []))) if (name.endsWith('.js')) files.push(`admin/features/${folder}/${name}`);
   }
+  for (const name of await readdir('admin/shared', {recursive:true})) if (name.endsWith('.js')) files.push(`admin/shared/${name}`);
   return Promise.all(files.map(async file => [file, await readFile(file, 'utf8')]));
 };
 

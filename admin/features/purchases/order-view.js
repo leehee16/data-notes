@@ -1,6 +1,6 @@
 // 주문 하나를 보이는 자리(팝업의 주문 탭과 주문 창)
 import {el} from '../../design/ui.js';
-import {canSplit, methodText, moneyText, orderLines, orderMoney, orderedText, originText, stateText} from './purchases-model.js';
+import {canSplit, methodText, moneyText, orderLines, orderMoney, orderedText, originText, stateText} from '../../shared/purchase/purchases-model.js';
 import {clock, dayText, known, whenWhere} from './purchases-text.js';
 import {entry, fact, facts, heads, leaveToSave, press, toggle} from './view-parts.js';
 

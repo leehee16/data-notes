@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { arrivedText, askOwned, itemNote, orderLines, parcels, rowKey, splitInbox } from '../admin/features/dashboard/inbox-logic.js';
-import { connect } from '../admin/features/purchases/purchases-model.js';
+import { connect } from '../admin/shared/purchase/purchases-model.js';
 
 test('온 때는 한국 날짜로 오늘·어제·그 전을 나눈다', () => {
   const now = Date.parse('2026-12-28T00:10+09:00');

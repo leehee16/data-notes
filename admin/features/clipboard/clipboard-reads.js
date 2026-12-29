@@ -1,6 +1,6 @@
 // 목록 읽기: 보기(전체·보관함·휴지통·휴지통의 보관본)와 검색어에 맞는 줄을 읽고, 타이틀·분류, 파일 주소, 보관 여부를 붙인다.
 // 화면 없이 돌아서 Node 테스트가 그대로 읽는다.
-import { createFileLinks } from './clipboard-files.js';
+import { createFileLinks } from '../../shared/files/clipboard-files.js';
 import { categoryKeys, loadCategories, loadInsights, rowsInAll } from './clipboard-data.js';
 
 const itemColumns = 'id,content,created_at,source,browser,os,updated_at,deleted_at,file_path,file_type,file_size';

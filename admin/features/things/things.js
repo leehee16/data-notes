@@ -5,16 +5,16 @@ import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {clip, createFiles, heldChips} from '../../files.js';
-import {categoryLine} from '../purchases/category-line.js';
-import {countRows} from '../purchases/count-rows.js';
-import {productCategories} from '../purchases/product-categories.js';
-import {ORDERS, createApi, reason} from '../purchases/purchases-api.js';
-import {DURABLE, connect, extraText, kindText, moneyText, pieces, platformText, setItemCount} from '../purchases/purchases-model.js';
-import {thingAliases} from '../purchases/thing-aliases.js';
-import {attributeFacts, attributeRows} from './attribute-rows.js';
-import {attributeStore} from './attributes.js';
+import {categoryLine} from '../../shared/purchase/category-line.js';
+import {countRows} from '../../shared/purchase/count-rows.js';
+import {productCategories} from '../../shared/purchase/product-categories.js';
+import {ORDERS, createApi, reason} from '../../shared/purchase/purchases-api.js';
+import {DURABLE, connect, extraText, kindText, moneyText, pieces, platformText, setItemCount} from '../../shared/purchase/purchases-model.js';
+import {thingAliases} from '../../shared/purchase/thing-aliases.js';
+import {attributeFacts, attributeRows} from '../../shared/attributes/attribute-rows.js';
+import {attributeStore} from '../../shared/attributes/attributes.js';
 import {recordStore} from './records.js';
-import {NO_TOP, THING, boughtOf, connectDetails, countByTop, detailsOf, findRows, firstThingKeys, kindTabs, nameOf, recordRows, recordsByThing, siblings, thingEntries, thingRows} from './things-model.js';
+import {NO_TOP, THING, boughtOf, connectDetails, countByTop, detailsOf, findRows, firstThingKeys, kindTabs, nameOf, recordRows, recordsByThing, siblings, thingEntries, thingRows} from '../../shared/attributes/things-model.js';
 
 const PAGE = 30; // 한 쪽의 줄 수
 const TOP = 3;   // 개수를 따로 보이는 카테고리. 나머지는 '그 외'

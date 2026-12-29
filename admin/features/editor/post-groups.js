@@ -5,7 +5,7 @@ import { popup } from '../../design/popup.js';
 import { groupCard, postCard } from '../../design/glass-card.js';
 import { writerName } from '../../design/badges.js';
 import { groupPosts } from './group-logic.js';
-import { cardOf } from './post-summary.js';
+import { cardOf } from '../../shared/post/post-summary.js';
 
 const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name,badge)';
 

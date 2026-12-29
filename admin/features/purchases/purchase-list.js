@@ -1,8 +1,8 @@
 // 구매 목록의 줄: 산 날 아래에 상품마다 한 줄.
 import {el} from '../../design/ui.js';
 import {badgeDrawing, writerName} from '../../design/badges.js';
-import {categoryLine} from './category-line.js';
-import {byDay, extraText, isGoods, kindText, orderedText, ownedCount, pickedBy, sellerText} from './purchases-model.js';
+import {categoryLine} from '../../shared/purchase/category-line.js';
+import {byDay, extraText, isGoods, kindText, orderedText, ownedCount, pickedBy, sellerText} from '../../shared/purchase/purchases-model.js';
 import {known, whenText} from './purchases-text.js';
 import {press, toggle} from './view-parts.js';
 

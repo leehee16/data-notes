@@ -3,7 +3,7 @@ import { button, el, icon, iconButton } from '../../design/ui.js';
 import { postCard } from '../../design/glass-card.js';
 import { writerName } from '../../design/badges.js';
 import { cardDay } from '../../design/card-day.js';
-import { cardOf } from './post-summary.js';
+import { cardOf } from '../../shared/post/post-summary.js';
 import { publicStatus } from './public-picker.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});

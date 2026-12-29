@@ -1,9 +1,9 @@
 // 산 상품 한 줄에서 답하는 조각: 구분, 받음, 물건 수, 소유, 별칭. 목록과 팝업의 여러 탭이 같이 쓴다.
 import {el} from '../../design/ui.js';
-import {countRows} from './count-rows.js';
-import {DURABLE, KINDS, extraText, hasParcel, pieces} from './purchases-model.js';
+import {countRows} from '../../shared/purchase/count-rows.js';
+import {DURABLE, KINDS, extraText, hasParcel, pieces} from '../../shared/purchase/purchases-model.js';
 import {known, whenWhere} from './purchases-text.js';
-import {receiveIcon} from './receive-icon.js';
+import {receiveIcon} from '../../shared/purchase/receive-icon.js';
 import {leaveToSave, press, toggle} from './view-parts.js';
 
 // open(창): 창을 연다. 나머지는 답을 적는 것(purchase-actions.js)
