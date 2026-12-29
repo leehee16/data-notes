@@ -138,11 +138,11 @@ test('프로덕트 이름 아래에는 이름에 없는 것만 보인다', () =>
   assert.equal(extra('내가 바꾼 이름', '의자, 1개', '검정'), '의자, 1개 / 검정');
 });
 
-test('카테고리마다 세기: 인식한 줄이 있는 프로덕트만, 서비스와 카테고리가 빈 것은 뺀다', () => {
+test('카테고리마다 세기: 인식한 줄이 있는 프로덕트만, 카테고리가 빈 것은 뺀다', () => {
   const product = (id, category, kind = 'consumable') => ({id, name:id, category, kind}), line = (id, on = true) => ({order_id:id, line_no:1, product:id, recognized:on});
-  const data = connect({products:[product('컵', 'kitchen'), product('접시', 'kitchen'), product('식빵', 'food'), product('구독', 'food', 'service'), product('새것', null)],
+  const data = connect({products:[product('컵', 'kitchen'), product('접시', 'kitchen'), product('식빵', 'food'), product('구독', 'service', 'service'), product('새것', null)],
     lines:[line('컵'), line('접시'), line('식빵', false), line('구독'), line('새것')], things:[]});
-  assert.deepEqual([...countByCategory(data)], [['kitchen', 2]]);
+  assert.deepEqual([...countByCategory(data)], [['kitchen', 2], ['service', 1]]);
 });
 
 test('물건은 프로덕트명을 따라가고 별칭만 따로 가진다', () => {

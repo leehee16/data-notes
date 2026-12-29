@@ -354,7 +354,7 @@ export function mountPurchases({client, label, params}) {
     main.append(name);
     const small = known([sellerText(line), extraText(line)]);
     if (small) main.append(el('span', small, 'buy-ordered'));
-    if (isGoods(product)) links.append(categoryLink(product, 'category ' + line.id, line, '카테고리'));
+    links.append(categoryLink(product, 'category ' + line.id, line, '카테고리'));
     if (!todo) links.append(press(kindText(product.kind), 'buy-link', 'kind ' + line.id, () => open({view:'product', line:line.id})));
     links.append(...countOf(line));
     links.prepend(...parcelOf(line, product.name));
@@ -639,7 +639,7 @@ export function mountPurchases({client, label, params}) {
   function badgePanel(line) {
     const {product, things} = line, goods = isGoods(product), owned = ownedCount(line);
     const own = !product.kind || !goods || !things.length || things.every(thing => thing.owned === null) ? '' : things.length > 1 ? `${owned}/${things.length}` : owned ? '소유' : '무소유';
-    const values = [['산 때', whenWhere(line)], ['이름', product.name], ['카테고리', goods ? categoryText(product.category) : ''], ['구분', product.kind && kindText(product.kind)], ['소유', own]];
+    const values = [['산 때', whenWhere(line)], ['이름', product.name], ['카테고리', categoryText(product.category)], ['구분', product.kind && kindText(product.kind)], ['소유', own]];
     const attach = press(null, 'button buy-attach', 'badge', () => setBadge(line, !line.confirmed));
     attach.append(writerName(line.confirmed ? '배지 떼기' : '내 배지 붙이기', badge));
     attach.disabled = !product.kind || line.confirmed === undefined; // 창구가 아직 배지를 모르면 confirmed가 오지 않는다
@@ -652,7 +652,7 @@ export function mountPurchases({client, label, params}) {
       shown.orders ??= ordersOf(line.product).map(x => x.id);
       const seen = shown.orders.map(id => data.lineById.get(id)).filter(Boolean), from = seen.includes(line) && line.recognized ? line : seen.find(x => x.recognized) ?? line;
       const {product} = from, linked = [...seen, ...ordersOf(product).filter(x => !seen.includes(x))], things = from.recognized ? thingsOf(product) : [];
-      const tabs = [...from.recognized ? [['product', '프로덕트'], ['details', '상세정보']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : [], ...from.recognized && isGoods(product) ? [['category', '카테고리']] : [], ...from.recognized ? [['tags', '태그'], ['badge', '배지']] : []];
+      const tabs = [...from.recognized ? [['product', '프로덕트'], ['details', '상세정보']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : [], ...from.recognized ? [['category', '카테고리'], ['tags', '태그'], ['badge', '배지']] : []];
       const tab = tabs.some(([value]) => value === shown.tab) ? shown.tab : tabs[0][0];
       const panels = {
         product:() => productPanel(from),
