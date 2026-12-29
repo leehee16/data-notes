@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {connect} from '../admin/features/purchases/purchases-model.js';
-import {NO_TOP, categoryLine, connectDetails, countByTop, detailsOf, findKey, findRows, firstKeys, firstThingKeys, keysAt, kindTabs, nameOf, recordRows, recordsByThing, siblings, suggestKeys, thingEntries, thingRows} from '../admin/features/things/things-model.js';
+import {NO_TOP, connectDetails, countByTop, detailsOf, findKey, findRows, firstKeys, firstThingKeys, keysAt, kindTabs, nameOf, recordRows, recordsByThing, siblings, suggestKeys, thingEntries, thingRows} from '../admin/features/things/things-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const thing = (id, owned = true, more) => { const [, order_id, line_no, unit] = /^(\w+)-(\d+)#(\d+)$/.exec(id) ?? []; return {id, order_id:order_id ?? null, line_no:line_no ? +line_no : null, unit:+(unit ?? 1), owned, ...more}; };
@@ -103,17 +103,16 @@ test('키는 띄어쓰기와 다른 이름까지 견주고, 치는 동안 맞는
 });
 
 test('카테고리의 키가 먼저 뜬다: 자신의 키, 위 갈래의 키, 모든 카테고리의 키 순서로', () => {
-  assert.deepEqual([categoryLine('el-17-1'), categoryLine(null)], [['el-17-1', 'el-17', 'el', 'every'], ['every']]);
   const now = connect({...state, products:state.products.map(one => ({...one, category:one.id === '2-1' ? 'el-17-1' : one.category && 'hg'}))}, new Map());
   const first = (category, attribute_id, position) => ({category, attribute_id, position});
   const details = connectDetails(now, {...rows, categories:[first('', 3, 1), first('', 5, 2), first('el-17', 4, 1), first('el-17-1', 5, 2), first('el-17-1', 2, 1), first('el-1', 1, 1)]});
   const names = list => list.map(one => one.name), entries = thingEntries(now), {product:monitor} = entries.find(one => one.thing.id === '2-1#1'), {product:towel} = entries.find(one => one.thing.id === '1-1#1'), {product:cup} = entries.find(one => one.thing.id === 'input-2');
   assert.deepEqual(names(keysAt(details, 'el-17-1')), ['화면 크기', '안 쓰는 키']);
   // 이미 적은 화면 크기와 색은 빠지고, 이름이 비슷한 갈래(el-1)의 키는 섞이지 않는다
-  assert.deepEqual(names(firstKeys(details, monitor)), ['안 쓰는 키', '산 뒤 바꾼 날']);
-  assert.deepEqual(names(firstKeys(details, towel)), ['색', '안 쓰는 키']);
-  assert.deepEqual(firstKeys(details, cup), []); // 카테고리가 없는 프로덕트
-  assert.deepEqual(names(suggestKeys(details, '', firstKeys(details, towel))), ['색', '안 쓰는 키']);
-  assert.deepEqual(names(suggestKeys(details, '키', firstKeys(details, towel))), ['안 쓰는 키']);
-  assert.deepEqual(names(suggestKeys(details, '무', firstKeys(details, towel))), ['무게']);
+  assert.deepEqual(names(firstKeys(details, monitor, ['el-17-1', 'el-17', 'el'])), ['안 쓰는 키', '산 뒤 바꾼 날']);
+  assert.deepEqual(names(firstKeys(details, towel, ['hg'])), ['색', '안 쓰는 키']);
+  assert.deepEqual(firstKeys(details, cup, []), []); // 카테고리가 없는 프로덕트
+  assert.deepEqual(names(suggestKeys(details, '', firstKeys(details, towel, ['hg']))), ['색', '안 쓰는 키']);
+  assert.deepEqual(names(suggestKeys(details, '키', firstKeys(details, towel, ['hg']))), ['안 쓰는 키']);
+  assert.deepEqual(names(suggestKeys(details, '무', firstKeys(details, towel, ['hg']))), ['무게']);
 });

@@ -1,6 +1,9 @@
 // 카테고리의 이름과 위 갈래. 표준 분류의 값(el-7-9-12-8)은 창구가 이름과 위 갈래를 같이 주고, 처음에 쓰던 값(kitchen)은 갈래 없이 표 purchase.product_categories에 이름만 있다.
 const byKey = new Intl.Collator('en', {numeric:true}).compare;
 
+// 직접 만든 카테고리의 값은 my-번호이고, 표준 분류의 한 갈래 아래에 있다. 직접 만든 것 아래에는 만들지 않는다
+export const isCustom = key => key.startsWith('my-');
+
 export function categoryTree() {
   const standard = new Map(); // key → {parent, name}
   let named = new Map(); // key → 직접 고친 이름과 처음 값의 이름, 표의 차례대로
@@ -22,6 +25,7 @@ export function categoryTree() {
     path:key => line(key).slice(0, -1).map(text).join(' › '), // 위 갈래만
     fullText:key => line(key).map(text).join(' '),
     topOf:key => line(key)[0] ?? null,
+    above:key => line(key).reverse(), // 자신부터 맨 위 갈래까지
     order,
     // 같은 갈래에 든 다른 것. 카테고리가 없으면 맨 위 갈래들
     near(key) {

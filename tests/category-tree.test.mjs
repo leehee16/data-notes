@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {categoryTree} from '../admin/features/purchases/category-tree.js';
+import {categoryTree, isCustom} from '../admin/features/purchases/category-tree.js';
 import {byText, pickedBy} from '../admin/features/purchases/purchases-model.js';
 
 const row = (category, name_ko, parent = null) => ({category, parent, name_ko});
@@ -29,4 +29,11 @@ test('표준 분류는 위 갈래까지 이름이 보이고, 직접 고친 이�
 test('규칙이 고른 카테고리에는 규칙이라고 붙는다', () => {
   assert.deepEqual([byText('rule'), byText('어떤 에이전트'), byText(null)], ['규칙', '어떤 에이전트', '']);
   assert.equal(pickedBy({category:'el', input_category:null, base_by:'rule'}), '규칙');
+});
+
+test('직접 만든 카테고리는 표준 분류의 갈래 아래에 있고, 다른 갈래처럼 보인다', () => {
+  const tree = categoryTree();
+  tree.take([...standard, row('my-3', '키보드 파우치', 'el-7-12-8')]);
+  assert.deepEqual([tree.path('my-3'), tree.topOf('my-3'), tree.above('my-3')], ['전자기기 › 전자기기 부대용품 › 입력 장치 › 키보드', 'el', ['my-3', 'el-7-12-8', 'el-7-12', 'el-7', 'el']]);
+  assert.deepEqual([tree.above(null), isCustom('my-3'), isCustom('el-7')], [[], true, false]);
 });
