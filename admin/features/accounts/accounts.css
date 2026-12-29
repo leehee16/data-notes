@@ -26,3 +26,6 @@
 }
 .accounts-title { margin:1.25rem 0 .25rem; font-size:var(--type-label); font-weight:650; color:var(--quiet); letter-spacing:0; }
 .accounts-access td:last-child .ui-pick { width:auto; min-width:7rem; }
+.accounts-connect { display:flex; flex-wrap:wrap; gap:.5rem; }
+.accounts-add { width:100%; margin-top:.5rem; }
+.accounts-access input[type=checkbox] { width:1.25rem; height:1.25rem; accent-color:var(--ink); }

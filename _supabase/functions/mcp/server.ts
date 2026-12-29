@@ -1,7 +1,7 @@
 // 도구의 이름, 설명, 받는 값. 하는 일은 posts.ts에 있다.
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import { createPost, listComments, listPosts, readPost, Refusal, updatePost, writingGuide } from "./posts.ts";
+import { allowed, createPost, listComments, listPosts, readPost, Refusal, updatePost, writingGuide } from "./posts.ts";
 
 const title = z.string().trim().min(1).max(200);
 const category = z.string().trim().min(1).describe("get_writing_guide가 알려 준 카테고리 이름. 처음 보는 이름이면 새로 생긴다");
@@ -19,6 +19,7 @@ export function workspaceServer(db: any) {
     // deno-lint-ignore no-explicit-any
     server.registerTool(name, {...about, inputSchema}, async (args: any) => {
       try {
+        await allowed(db, name);
         const result = await run(db, args);
         return {content: [{type: "text" as const, text: typeof result === "string" ? result : JSON.stringify(result)}]};
       } catch (error) {

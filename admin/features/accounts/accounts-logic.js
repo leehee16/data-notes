@@ -14,6 +14,18 @@ export function menuRows(access, areas, features) {
   return features.filter(({key}) => rules.get(key)?.available_to === 'everyone').map(({key, label}) => ({area:key, label, value:now.get(key) ?? '',
     choices:[['', '꺼짐'], ['read', levels.read], ...rules.get(key).top_access === 'write' ? [['write', levels.write]] : []]}));
 }
+// MCP 도구를 줄로. needs는 '글 쓰기'처럼 메뉴 이름과 권한, on은 이 계정에 켜져 있는지
+export function toolRows(tools, turned, account, features) {
+  const labels = new Map(features.map(({key, label}) => [key, label]));
+  const own = new Set(turned.filter(row => row.account === account).map(row => row.tool));
+  return tools.map(({name, title, area, needs}) => ({name, title, needs:`${labels.get(area) ?? area} ${levels[needs] ?? ''}`, on:own.has(name)}));
+}
+export function addProblem({error}) {
+  if (error === 'exists') return '이미 있는 이메일이에요.';
+  if (error === 'input') return '이름과 이메일을 확인해 주세요.';
+  if (error === 'auth') return '로그인이 풀렸어요. 다시 로그인해 주세요.';
+  return '추가하지 못했어요. 다시 눌러 주세요.';
+}
 export function passwordProblem({error, least}) {
   if (error === 'weak') return least ? `${least}자 이상으로 적어 주세요.` : '더 길고 어려운 비밀번호로 적어 주세요.';
   if (error === 'auth') return '로그인이 풀렸어요. 다시 로그인해 주세요.';

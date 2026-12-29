@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { askBlock } from '../admin/features/editor/comment-logic.js';
 import { guideFile } from '../scripts/mcp-guide.mjs';
-import { createPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../_supabase/functions/mcp/posts.ts';
+import { allowed, createPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../_supabase/functions/mcp/posts.ts';
 
 // 부른 순서를 적고, 준비한 답을 차례로 돌려주는 DB
 function fakeDb(...answers) {
@@ -81,4 +81,11 @@ test('본문의 [[제목]]은 저장하기 전에 글 링크로 바꾼다', asyn
 });
 test('작업공간에 없는 계정은 아무것도 읽지 못한다', async () => {
   await assert.rejects(listPosts(fakeDb({data:null}).db, {limit:20}), /쓸 수 없어요/);
+});
+test('도구는 DB가 써도 된다고 할 때만 돌고, 아니면 까닭을 알려 준다', async () => {
+  const on = fakeDb({data:true});
+  await allowed(on.db, 'create_post');
+  assert.ok(on.has('rpc', 'tool_allowed', {p_tool:'create_post'}));
+  await assert.rejects(allowed(fakeDb({data:false}).db, 'create_post'), Refusal);
+  await assert.rejects(allowed(fakeDb({data:null, error:{code:'X', message:'down'}}).db, 'create_post'), /down/);
 });

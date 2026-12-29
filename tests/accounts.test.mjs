@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {accessRows, kindName, menuRows, passwordProblem} from '../admin/features/accounts/accounts-logic.js';
+import {accessRows, addProblem, kindName, menuRows, passwordProblem, toolRows} from '../admin/features/accounts/accounts-logic.js';
 import {editorRights} from '../admin/features/editor/rights.js';
 
 const features = [{key:'clipboard', label:'클립보드'}, {key:'editor', label:'글 관리'}, {key:'home', label:'홈 관리'}];
@@ -32,4 +32,11 @@ test('계정 관리: 에이전트에게는 사람만 쓰는 메뉴를 빼고, �
   const areas = [{key:'clipboard', available_to:'person', top_access:'read'}, {key:'editor', available_to:'everyone', top_access:'write'}, {key:'home', available_to:'everyone', top_access:'read'}];
   const rows = menuRows([{area:'editor', access:'write'}], areas, features);
   assert.deepEqual(rows.map(row => [row.area, row.value, row.choices.map(([value]) => value).join(',')]), [['editor', 'write', ',read,write'], ['home', '', ',read']]);
+});
+test('계정 관리: 도구마다 필요한 권한과 이 계정에 켜졌는지', () => {
+  const rows = toolRows([{name:'list_posts', title:'글 목록', area:'editor', needs:'read'}, {name:'create_post', title:'새 글', area:'editor', needs:'write'}],
+    [{account:'claude', tool:'list_posts'}, {account:'muse', tool:'create_post'}], 'claude', features);
+  assert.deepEqual(rows.map(row => [row.title, row.needs, row.on]), [['글 목록', '글 관리 보기', true], ['새 글', '글 관리 쓰기', false]]);
+  assert.match(addProblem({error:'exists'}), /이미 있는/);
+  assert.match(addProblem({}), /다시 눌러/);
 });

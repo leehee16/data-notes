@@ -21,6 +21,13 @@ async function me(db: Db): Promise<string> {
   return data;
 }
 
+// 도구를 돌리기 전에 DB에 묻는다. 메뉴 권한과, 에이전트면 '계정 관리'에서 켠 도구
+export async function allowed(db: Db, tool: string) {
+  const {data, error} = await db.rpc("tool_allowed", {p_tool: tool});
+  check(error);
+  if (data !== true) throw new Refusal("이 계정에는 이 도구가 꺼져 있거나 권한이 없어요. 작업공간의 '계정 관리'에서 정해요.");
+}
+
 // 때는 한국 시간으로 주고받는다
 export const korean = (at: string | null) => at && new Date(Date.parse(at) + 9 * 3600e3).toISOString().slice(0, 19) + "+09:00";
 export function moment(text: string) {
