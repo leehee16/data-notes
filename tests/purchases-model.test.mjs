@@ -72,10 +72,10 @@ test('직접 고른 카테고리가 먼저이고, 지우면 에이전트의 것�
 test('바꾼 기록은 화면의 말로 보이고, 한 번에 끈 주문은 한 줄이다', () => {
   const at = '2026-12-27T01:00:00Z', off = {at, field:'recognized', before:'true', after:'false'};
   const rows = changeRows([{...off, name:'컵'}, {...off, name:'식빵'}, {at, name:'책상', field:'name', before:'원목 책상 1200', after:'책상'},
-    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}, {at, name:'컵', field:'confirmed', before:'false', after:'true'}], key => ({furniture:'가구·인테리어'})[key] ?? '');
+    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}, {at, name:'컵', field:'confirmed', before:'false', after:'true'}, {at, name:'컵', field:'memo', before:'선물', after:null}], key => ({furniture:'가구·인테리어'})[key] ?? '');
   assert.deepEqual(rows.map(r => [r.name, r.count, r.label, r.before, r.after]), [
     ['컵', 2, '인식', '켬', '끔'], ['책상', 1, '이름', '원목 책상 1200', '책상'], ['책상', 1, '카테고리', '', '가구·인테리어'], ['등록했던 물건', 1, '남은 것', '', '3개'],
-    ['컵', 1, '구분', '소모품', '처음 값'], ['컵', 1, '묶음', '', '같은 프로덕트 · 머그컵'], ['컵', 1, '배지', '뗌', '붙임'],
+    ['컵', 1, '구분', '소모품', '처음 값'], ['컵', 1, '묶음', '', '같은 프로덕트 · 머그컵'], ['컵', 1, '배지', '뗌', '붙임'], ['컵', 1, '메모', '선물', '비움'],
   ]);
 });
 

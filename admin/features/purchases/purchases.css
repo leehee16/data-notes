@@ -79,6 +79,7 @@
 .buy-alias { margin-top:.6rem; font-weight:600; }
 .buy-alias::placeholder { font-weight:400; }
 .buy-entry > div > .buy-alias + small { padding:.3rem 0 .6rem; }
+.buy-memo { margin:.35rem 0 .3rem; }
 .buy-other { justify-self:start; }
 .buy-title-fact { display:grid; justify-items:start; padding-top:.3rem; }
 .buy-title-fact > span { color:var(--quiet); font-size:var(--type-small); }

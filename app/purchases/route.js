@@ -3,5 +3,5 @@ import { renderWorkspace } from '../../lib/workspace-shell';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  return renderWorkspace('구매');
+  return renderWorkspace('프로덕트');
 }

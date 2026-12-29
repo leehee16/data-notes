@@ -44,7 +44,7 @@ login.onsubmit = async event => {
     const {data:{user}, error} = await client.auth.signInWithPassword({email:login.email.value.trim(), password:login.password.value});
     if (error) return say('로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.', 'error');
     const access = levels[accessTo(user, 'editor')];
-    if (!access) return say('이 계정은 글 관리를 쓸 수 없어요.', 'error');
+    if (!access) return say('이 계정은 글을 쓸 수 없어요.', 'error');
     const [asked, account] = await Promise.all([client.auth.oauth.getAuthorizationDetails(request),
       client.from('account').select('name,badge').eq('login_id', user.id).single()]);
     if (asked.error || account.error) throw asked.error ?? account.error;

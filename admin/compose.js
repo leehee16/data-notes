@@ -33,7 +33,7 @@ function requireLogin(remember) {
 function errorMessage(message) {
   const link = document.createElement('a');
   link.href = list;
-  link.textContent = '글 관리로 돌아가기';
+  link.textContent = '글로 돌아가기';
   access.replaceChildren(message, ' ', link);
 }
 // 글 관리의 +로 왔으면 바로 앞의 목록으로 돌아가고, 아니면 이 자리를 목록으로 바꾼다. 새로고침해도 알 수 있게 방문 기록에 적는다.
@@ -59,7 +59,7 @@ function showEditor(client, rights) {
   const back = document.createElement('a');
   back.href = list;
   back.className = 'button compose-back';
-  back.textContent = '← 글 관리로 돌아가기';
+  back.textContent = '← 글로 돌아가기';
   back.onclick = event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

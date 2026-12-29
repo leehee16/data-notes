@@ -1,5 +1,5 @@
 export default {
-  key:'tracker', label:'기록 잔디', group:null, order:40, href:'/trackers/',
+  key:'tracker', label:'트래커', group:'관리', order:60, href:'/trackers/',
   // 기록 잔디와 연동 설정은 같은 주소를 쓰고 쿼리로만 갈린다.
   reloadOnQuery:true,
   module:() => Promise.all([import('./record-garden.js'), import('./activity-tracker.js')]),
