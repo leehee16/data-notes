@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {connect} from '../admin/features/purchases/purchases-model.js';
-import {connectDetails, detailsOf, findKey, findRows, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, usualTable, valueText} from '../admin/features/things/things-model.js';
+import {categoryLine, connectDetails, detailsOf, findKey, findRows, firstKeys, keysAt, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, usualTable, valueText} from '../admin/features/things/things-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const thing = (id, owned = true, more) => { const [, order_id, line_no, unit] = /^(\w+)-(\d+)#(\d+)$/.exec(id) ?? []; return {id, order_id:order_id ?? null, line_no:line_no ? +line_no : null, unit:+(unit ?? 1), owned, ...more}; };
@@ -71,4 +71,19 @@ test('값은 키의 종류에 맞게 보인다', () => {
   assert.equal(valueText({attribute:key(9, '습도', 'number', '%'), value:'45.5'}), '45.5%');
   assert.equal(valueText({attribute:attributes[2], value:'3840×2160'}), '3840×2160');
   assert.equal(misfitText(attributes[0]), "'무게'에는 숫자를 적어 주세요. 단위는 g예요.");
+});
+
+test('카테고리의 키가 먼저 뜬다: 자신의 키, 위 갈래의 키, 모든 카테고리의 키 순서로', () => {
+  assert.deepEqual([categoryLine('el-17-1'), categoryLine(null)], [['el-17-1', 'el-17', 'el', 'every'], ['every']]);
+  const now = connect({...state, products:state.products.map(one => ({...one, category:one.id === '2-1' ? 'el-17-1' : one.category && 'hg'}))}, new Map());
+  const first = (category, attribute_id, position) => ({category, attribute_id, position});
+  const details = connectDetails(now, {...rows, categories:[first('', 3, 1), first('', 5, 2), first('el-17', 4, 1), first('el-17-1', 5, 2), first('el-17-1', 2, 1), first('el-1', 1, 1)]});
+  const names = list => list.map(one => one.name), entries = thingEntries(now), monitor = entries.find(one => one.thing.id === '2-1#1'), cup = entries.find(one => one.thing.id === 'input-2');
+  assert.deepEqual(names(keysAt(details, 'el-17-1')), ['화면 크기', '안 쓰는 키']);
+  // 이미 적은 화면 크기와 색은 빠지고, 이름이 비슷한 갈래(el-1)의 키는 섞이지 않는다
+  assert.deepEqual(names(firstKeys(details, monitor)), ['안 쓰는 키', '산 뒤 바꾼 날']);
+  assert.deepEqual(names(firstKeys(details, cup)), ['색', '안 쓰는 키']);
+  assert.deepEqual(names(suggestKeys(details, '', firstKeys(details, cup))), ['색', '안 쓰는 키']);
+  assert.deepEqual(names(suggestKeys(details, '키', firstKeys(details, cup))), ['안 쓰는 키']);
+  assert.deepEqual(names(suggestKeys(details, '무', firstKeys(details, cup))), ['무게']);
 });

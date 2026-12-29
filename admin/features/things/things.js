@@ -10,7 +10,8 @@ import {ORDERS, createApi, reason} from '../purchases/purchases-api.js';
 import {connect, extraText, moneyText, platformText, tagNumber} from '../purchases/purchases-model.js';
 import {thingAliases} from '../purchases/thing-aliases.js';
 import {attributeStore} from './attributes.js';
-import {PRODUCT, THING, connectDetails, detailsOf, findKey, findRows, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, usualTable, valueText} from './things-model.js';
+import {categoryKeys} from './category-keys.js';
+import {PRODUCT, THING, connectDetails, detailsOf, findKey, findRows, firstKeys, misfitText, nameOf, siblings, suggestKeys, thingEntries, thingRows, topCategories, usualTable, valueText} from './things-model.js';
 
 const PAGE = 30; // 한 쪽의 줄 수
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'long', day:'numeric'});
@@ -160,6 +161,16 @@ export function mountThings({client, label, hrefOf}) {
     return node;
   }
 
+  // ── 키 관리 ──
+  let manager = null;
+  function manageKeys({product}) {
+    manager = categoryKeys(client, {
+      notice, category:product.category, nameOf:categories.text, details:() => details,
+      async reload() { written = await store.read(); take(); shown?.form?.refresh(); },
+      onClosed() { manager = null; },
+    });
+  }
+
   // ── 적기 ──
   let saving = Promise.resolve();
   function ownSwitch(entry, small = '') {
@@ -212,7 +223,7 @@ export function mountThings({client, label, hrefOf}) {
       if (!picked) place(usualTable(details, attribute()));
     };
     const suggest = () => {
-      found.replaceChildren(...suggestKeys(details, key.value).map(one => press(one.name, 'ui-chip', () => { key.value = one.name; suggest(); value.focus(); })));
+      found.replaceChildren(...suggestKeys(details, key.value, firstKeys(details, entry)).map(one => press(one.name, 'ui-chip', () => { key.value = one.name; suggest(); value.focus(); })));
       if (attribute()) found.replaceChildren(); // 있는 키를 다 쳤다
       settle();
     };
@@ -220,6 +231,7 @@ export function mountThings({client, label, hrefOf}) {
     places.append(...choices.map(([, node]) => node));
     const actions = el('div', null, 'thing-actions');
     if (editing?.value.mine) actions.append(button('지우기', {className:'button-quiet', onClick:() => void save('')}));
+    if (!editing) actions.append(button('키 관리', {className:'button-quiet', onClick:() => manageKeys(entry)}));
     actions.append(button('저장', {primary:true, submit:true}));
     node.append(...editing ? [] : [field('키', key), found], valueField, ...editing ? [] : [places], actions);
     if (!editing) suggest();
@@ -252,6 +264,7 @@ export function mountThings({client, label, hrefOf}) {
     const form = {
       element:node,
       changed:() => Boolean(key.value.trim()) || value.value.trim() !== start,
+      refresh:() => { if (!editing) suggest(); },
       focus:() => (editing ? value : key).focus({preventScroll:true}),
       submit() {
         const text = value.value.trim();
@@ -264,5 +277,5 @@ export function mountThings({client, label, hrefOf}) {
   }
 
   void load();
-  return {element, dispose() { stop.abort(); notice.endUndo(); sheet.close(); sheet.element.remove(); }};
+  return {element, dispose() { stop.abort(); notice.endUndo(); manager?.close(); sheet.close(); sheet.element.remove(); }};
 }
