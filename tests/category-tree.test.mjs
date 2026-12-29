@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {categoryTree, isCustom} from '../admin/features/purchases/category-tree.js';
+import {categoryTree, isCustom, isMaking} from '../admin/features/purchases/category-tree.js';
 import {byText, pickedBy} from '../admin/features/purchases/purchases-model.js';
 
 const row = (category, name_ko, parent = null) => ({category, parent, name_ko});
@@ -65,4 +65,12 @@ test('갈래 아래의 마지막 층을 직접 만든 빈 것까지 모은다', 
   assert.deepEqual(tree.below('el').sort(), ['el-1-1', 'el-2', 'my-1']);
   assert.deepEqual(tree.below('el-1').sort(), ['el-1-1', 'my-1']);
   assert.deepEqual(tree.trail('my-1'), ['전자기기', '입력 장치', '조립 도구']);
+});
+
+test('만드는 중인 카테고리는 이름과 갈래만 보이고 고르는 목록에는 없다', () => {
+  const tree = categoryTree();
+  tree.take([{category:'el', parent:null, name_ko:'전자기기', leaf:false}, {category:'el-2', parent:'el', name_ko:'모니터', leaf:true}]);
+  tree.hold('my-making-1', '조립 도구', 'el');
+  assert.deepEqual([tree.text('my-making-1'), tree.trail('my-making-1'), isMaking('my-making-1'), isMaking('my-1')], ['조립 도구', ['전자기기', '조립 도구'], true, false]);
+  assert.deepEqual([tree.below('el'), tree.near('el-2')], [['el-2'], []]);
 });

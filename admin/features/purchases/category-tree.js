@@ -3,6 +3,8 @@ const byKey = new Intl.Collator('en', {numeric:true}).compare;
 
 // 직접 만든 카테고리의 값은 my-번호이고, 표준 분류의 한 갈래 아래에 있다. 직접 만든 것 아래에는 만들지 않는다
 export const isCustom = key => key.startsWith('my-');
+// 만드는 중이라 창구의 값이 아직 없는 것. 이름과 갈래만 보이고, 고르는 목록에는 안 나온다
+export const isMaking = key => key.startsWith('my-making-');
 
 // 갈래 사이의 표시. 줄이 바뀔 때 표시가 줄 앞으로 넘어가지 않게 앞은 붙는 빈칸이다
 export const STEP = '\u00a0› ';
@@ -14,11 +16,12 @@ export function categoryTree() {
   const standard = new Map(); // key → {parent, name, leaf}
   let named = new Map(); // key → 직접 고친 이름과 처음 값의 이름, 표의 차례대로
   let own = new Map(); // key → 직접 만든 카테고리의 원본 {name, parent}. 창구의 복사본은 다음에 적을 때 맞춰져서 그때까지는 이 이름이 새것이다
-  const text = key => named.get(key) ?? own.get(key)?.name ?? standard.get(key)?.name ?? '';
+  const held = new Map(); // 만드는 중인 것 {name, parent}
+  const text = key => named.get(key) ?? own.get(key)?.name ?? standard.get(key)?.name ?? held.get(key)?.name ?? '';
   // 맨 위 갈래부터 자신까지
   function line(key) {
     const keys = [];
-    for (let at = key; at && !keys.includes(at); at = standard.get(at)?.parent ?? own.get(at)?.parent) keys.unshift(at);
+    for (let at = key; at && !keys.includes(at); at = standard.get(at)?.parent ?? own.get(at)?.parent ?? held.get(at)?.parent) keys.unshift(at);
     return keys;
   }
   const place = key => { const at = [...named.keys()].indexOf(key); return standard.has(key) || at < 0 ? Infinity : at; };
@@ -28,6 +31,7 @@ export function categoryTree() {
     take(categories) { for (const {category, parent, name_ko:name, leaf} of categories ?? []) if (name) standard.set(category, {parent, name, leaf}); },
     // 프로덕트는 마지막 층에만 담는다. 창구가 leaf를 안 주면 막지 않는다
     isLeaf:key => standard.get(key)?.leaf !== false,
+    hold(key, name, parent) { held.set(key, {name, parent}); },
     setNames(rows) { named = new Map(rows.map(({key, name}) => [key, name])); },
     hasName:key => named.has(key),
     setOwn(rows) { own = new Map(rows.map(({category, name, parent}) => [category, {name, parent}])); },
@@ -49,9 +53,9 @@ export function categoryTree() {
     order,
     // 같은 갈래에 든 다른 것. 카테고리가 없으면 맨 위 갈래들
     near(key) {
-      const old = key ? !standard.has(key) : !standard.size;
+      const old = key ? !standard.has(key) && !held.has(key) : !standard.size;
       if (old) return [...named.keys()].filter(one => one !== key && !standard.has(one));
-      const parent = standard.get(key)?.parent ?? null;
+      const parent = standard.get(key)?.parent ?? held.get(key)?.parent ?? null;
       return [...standard].filter(([one, {parent:of}]) => one !== key && (of ?? null) === parent).map(([one]) => one).sort(order);
     },
   };

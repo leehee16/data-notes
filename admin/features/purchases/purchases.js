@@ -12,7 +12,7 @@ import {postCategories} from '../editor/categories.js';
 import {postTags} from '../editor/tags.js';
 import {categoryCrumbs, categoryLevel, categoryLine} from './category-line.js';
 import {categoryManage} from './category-manage.js';
-import {isCustom} from './category-tree.js';
+import {isCustom, isMaking} from './category-tree.js';
 import {productCategories} from './product-categories.js';
 import {attributeStore} from '../things/attributes.js';
 import {attributeRows} from '../things/attribute-rows.js';
@@ -218,14 +218,22 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     save(next ? `${categoryText(category)}에 넣었어요` : '처음 카테고리로 돌렸어요', [{product:product.id, category:next}]);
     redraw();
   }
-  // 카테고리를 만들고 이 프로덕트에 붙인다. 되돌리면 둘 다 없던 일이 된다
+  // 카테고리를 만들고 이 프로덕트에 붙인다. 되돌리면 둘 다 없던 일이 된다.
+  // 창구가 두 번 답하기까지 십몇 초가 걸려, 누르자마자 만든 것이 골라진 화면을 임시 값으로 먼저 보인다. 안 되면 적던 화면으로 돌아간다
+  let making = 0;
   function createCategory(typed, parent) {
     const view = shown, {product} = data.lineById.get(view.line), name = typed.trim();
     if (!name || !parent) return false;
+    const temp = 'my-making-' + ++making, chosen = {view:'product', tab:'category', line:view.line};
+    categories.hold(temp, name, parent);
+    setCategory(product, temp);
     record(`${name}에 넣었어요`, [
       () => ['add_category', {name, parent}],
       (state, made) => { categories.take(made.categories); return ['save', {answers:[{product:product.id, category:made.category}]}]; },
-    ]).then(() => { if (shown === view) open({view:'product', tab:'category', line:view.line}); }, () => {});
+    ]).then(() => { if (shown === chosen) paint(); }, () => { if (shown === chosen) open(view); });
+    open(chosen);
+    sheet.body.scrollTop = 0;
+    redraw();
     return true;
   }
   // 직접 만든 카테고리의 이름(원본 purchase.custom_category). 같은 갈래 바로 아래에 같은 이름이 있으면 고치지 않는다
@@ -680,7 +688,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     const under = one => categories.isLeaf(one) ? categories.above(one)[1] : one; // 만들 자리의 위 갈래. 맨 위층의 마지막 층은 없다
     const box = el('div', null, 'buy-category-at'), where = el('div', null, 'buy-node-where');
     const crumbs = categoryCrumbs(chain, categoryText, one => {
-      if (!under(one) && !isCustom(one)) return null;
+      if (!under(one) && !isCustom(one) || isMaking(one)) return null;
       const step = press(null, 'buy-crumb', 'step ' + one, () => { Object.assign(shown, {step:at === one ? null : one, stepName:'', seen:null}); paint(); });
       step.setAttribute('aria-pressed', String(at === one));
       return step;
@@ -730,7 +738,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     };
     const nearby = () => {
       const under = layer(), {base_category:first, category:now} = product();
-      if (!under) return [first, ...categories.near(now)];
+      // 카테고리가 없으면 옆자리도 없다. 맨 위 갈래를 대신 내면 그중 마지막 층 하나(기프트 카드)만 늘 뜬다
+      if (!under) return [first, ...now ? categories.near(now) : []];
       // 검색해서 나온 줄의 층을 눌렀으면 그때 보이던 것(shown.seen)도 남긴다
       const found = [...new Set([...categories.below(under).filter(key => counts.get(key) || isCustom(key)), ...(shown.seen ?? []).filter(key => categories.above(key).includes(under))])].filter(key => key !== now);
       return [...first && categories.above(first).includes(under) ? [first] : [], ...found.sort((a, b) => categories.lineText(a).localeCompare(categories.lineText(b), 'ko'))];
