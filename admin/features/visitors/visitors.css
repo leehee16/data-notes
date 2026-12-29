@@ -1,8 +1,13 @@
-/* 통계: 숫자 둘과 막대, 그 아래 글·들어온 곳·방문자 줄 */
-.visit-numbers { display:flex; gap:2rem; margin:.9rem 0 0; }
-.visit-numbers dt { color:var(--quiet); font-size:var(--type-small); }
-.visit-numbers dd { margin:0; font-size:2.1rem; font-weight:650; line-height:1.15; }
-.ui-popup .visit-numbers { margin-top:0; }
+/* 통계: 숫자와 막대, 그 아래 두 줄로 놓는 카드들 */
+.visit-cards { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.875rem; align-items:start; margin-top:.875rem; }
+.visit-cards > .ui-card.ui-card { margin:0; }
+.visit-cards > .visit-wide { grid-column:1 / -1; }
+@media (max-width:44rem) { .visit-cards { grid-template-columns:minmax(0,1fr); } }
+.visit-numbers { display:flex; flex-wrap:wrap; gap:.25rem; margin:.75rem -.6rem 0; }
+.visit-number { min-width:6rem; padding:.5rem .75rem; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
+.visit-number[aria-pressed="true"] { background:var(--field); }
+.visit-number > span { display:block; color:var(--quiet); font-size:var(--type-small); }
+.visit-number > strong { font-size:1.9rem; font-weight:650; line-height:1.2; }
 .visit-picked { margin:.9rem 0 .25rem; color:var(--quiet); font-size:var(--type-small); }
 .visit-bars { display:flex; align-items:flex-end; height:7rem; border-bottom:1px solid var(--edge); }
 .visit-bar { display:flex; flex:1; align-items:flex-end; justify-content:center; min-width:0; height:100%; padding:0; border:0; background:transparent; cursor:pointer; }
@@ -20,3 +25,11 @@ button.visit-row { cursor:pointer; }
 .visit-title { margin:1.1rem 0 .1rem; font-size:var(--type-body); font-weight:650; }
 .visit-title:first-child { margin-top:0; }
 .visit-agent { margin:0 0 1.1rem; color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
+/* 폭은 visitors.js가 탭마다 정한다. */
+.visit-table { --visit-columns:3rem 3rem; }
+.visit-value { text-align:end; font-variant-numeric:tabular-nums; }
+.visit-head { display:grid; gap:.15rem .75rem; padding-bottom:.3rem; border-bottom:1px solid var(--line); color:var(--quiet); font-size:var(--type-small); text-align:end; }
+.visit-table > .visit-row, .visit-head { grid-template-columns:minmax(0,1fr) var(--visit-columns); }
+@media (max-width:30rem) { .visit-table > .visit-row, .visit-head { column-gap:.4rem; } .visit-table .visit-value { font-size:.92rem; } }
+.visit-act { min-height:36px; padding-inline-start:1rem; color:var(--quiet); }
+.visit-all { margin-top:.6rem; }
