@@ -20,6 +20,12 @@ test('목록은 검토 대기, 내 구매(배지), 제외로 나뉜다', () => {
   assert.equal(ownedCount(data.lineById.get('2-2')), 1);
 });
 
+test('검색 중에는 찾은 줄만 보이고 탭의 수도 찾은 수', () => {
+  const data = connect(state()), found = sections(data, place(data), 'waiting', line => line.product.id === 'c');
+  assert.deepEqual(ids(found.shown), ['2-2']);
+  assert.deepEqual(found.counts, {waiting:1, mine:0, out:1});
+});
+
 test('내구재로 고르면 도착한 것은 소유가 켜지고, 직접 답한 소유는 그대로다', () => {
   const data = connect(state()), kept = place(data), desk = data.lineById.get('2-1');
   setKind(desk.product, 'durable');

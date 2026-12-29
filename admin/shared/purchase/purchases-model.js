@@ -147,11 +147,11 @@ export function byDay(groups) {
   }
   return days;
 }
-// 고른 탭의 줄과 탭마다 줄 수
-export function sections(data, {stay}, tab) {
-  const counts = Object.fromEntries(TABS.map(([key]) => [key, 0]));
-  for (const line of data.lines) counts[tabOf(line)]++;
-  return {counts, shown:byOrder(data.lines.filter(line => (stay.get(line.id) ?? tabOf(line)) === tab))};
+// 고른 탭의 줄과 탭마다 줄 수. matches(줄): 검색 중이면 찾은 줄만 보이고 센다
+export function sections(data, {stay}, tab, matches = null) {
+  const counts = Object.fromEntries(TABS.map(([key]) => [key, 0])), lines = matches ? data.lines.filter(matches) : data.lines;
+  for (const line of lines) counts[tabOf(line)]++;
+  return {counts, shown:byOrder(lines.filter(line => (stay.get(line.id) ?? tabOf(line)) === tab))};
 }
 // 주문을 가르지 않고 size줄씩 넘긴다
 export function pages(groups, size) {

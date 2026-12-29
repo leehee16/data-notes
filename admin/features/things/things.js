@@ -13,7 +13,8 @@ import {DURABLE, connect, extraText, kindText, moneyText, pieces, platformText, 
 import {thingAliases} from '../../shared/purchase/thing-aliases.js';
 import {attributeFacts, attributeRows} from '../../shared/attributes/attribute-rows.js';
 import {attributeStore} from '../../shared/attributes/attributes.js';
-import {recordStore} from './records.js';
+import {productTags} from '../../shared/purchase/product-tags.js';
+import {recordStore} from '../../shared/attributes/records.js';
 import {NO_TOP, THING, boughtOf, connectDetails, countByTop, detailsOf, findRows, firstThingKeys, kindTabs, nameOf, recordRows, recordsByThing, siblings, thingEntries, thingRows} from '../../shared/attributes/things-model.js';
 
 const PAGE = 30; // 한 쪽의 줄 수
@@ -36,7 +37,7 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
   const notice = createNotice(element);
   const stop = new AbortController();
   const call = createApi(client, stop.signal), callOrders = createApi(client, stop.signal, ORDERS);
-  const store = attributeStore(client), records = recordStore(client), files = createFiles(client), aliases = thingAliases(client), categories = productCategories(client);
+  const store = attributeStore(client), records = recordStore(client), files = createFiles(client), aliases = thingAliases(client), categories = productCategories(client), tags = productTags(client);
   const head = pageHead(label, {onRefresh:() => void load()});
   const box = card(null), search = searchBox('물건'), kindSlot = el('div'), tileSlot = el('div'), bar = el('div', null, 'thing-bar'), list = el('div', null, 'thing-list');
   let at = 0, kind = DURABLE, top = '', all = false, stay = new Set();
@@ -54,7 +55,7 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
     notice.busy('불러오는 중…');
     try {
       await saving;
-      [state, {orders}, written, noted] = await Promise.all([call('read'), callOrders('read').catch(() => ({orders:[]})), store.read(), records.read(), aliases.read(), categories.read()]);
+      [state, {orders}, written, noted] = await Promise.all([call('read'), callOrders('read').catch(() => ({orders:[]})), store.read(), records.read(), aliases.read(), categories.read(), tags.read()]);
       notice.clear('busy');
       take();
     } catch (error) {
@@ -90,7 +91,7 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
     const rows = thingRows(entries, details, notes, {kind, all, stay}), counts = countByTop(rows, categories.topOf, all);
     if (top && !counts.some(([key]) => key === top)) top = '';
     tileSlot.replaceChildren(...counts.length ? [tiles(counts)] : []);
-    const found = findRows(rows, details, notes, {top, typed:search.value, topOf:categories.topOf, categoryText:categories.fullText}), pages = Math.max(Math.ceil(found.length / PAGE), 1);
+    const found = findRows(rows, details, notes, {top, typed:search.value, topOf:categories.topOf, categoryText:categories.fullText, data, tags:tags.list}), pages = Math.max(Math.ceil(found.length / PAGE), 1);
     at = Math.min(at, pages - 1);
     list.replaceChildren(...found.slice(at * PAGE, (at + 1) * PAGE).map(listRow), ...found.length ? [] : [empty('물건이 없어요.')]);
     pager.update(at, at < pages - 1, pages);

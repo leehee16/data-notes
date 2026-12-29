@@ -33,5 +33,5 @@ export function productAttributes({client, categories, notice, data, shown, reme
       onClosed() { keyManager = null; },
     });
   }
-  return {read, connect, rowsOf, close() { keyManager?.close(); }};
+  return {read, connect, rowsOf, details:() => details, close() { keyManager?.close(); }};
 }

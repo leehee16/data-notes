@@ -2,6 +2,7 @@
 .buy-card { --col:50px; padding:0; }
 .buy-head, .buy-row { display:grid; grid-template-columns:minmax(0,1fr) var(--col) var(--col); column-gap:.5rem; }
 /* 목록의 탭: 검토 대기, 내 구매, 제외 */
+.buy-search { margin:0; padding:.8rem 1.1rem 0; }
 .buy-list-tabs { padding:.35rem 1.1rem 0; }
 .buy-list-tabs > .ui-tabs { margin:0; }
 .buy-list-tabs .ui-tab { font-size:var(--type-body); }

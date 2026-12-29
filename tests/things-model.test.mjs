@@ -75,6 +75,15 @@ test('검색은 이름, 카테고리, 속성, 파일 이름, 기록까지 찾는
   assert.deepEqual(find('', NO_TOP), ['input-2']);
 });
 
+test('검색은 띄어쓰기를 무시하고, 주문에 적힌 이름·옵션, 산 곳, 판매자, 메모, 태그까지 찾는다', () => {
+  const sold = {...state, lines:[line('1', 1, '1-1', '2026-01-01', {quantity:4, name:'호텔 타월 VCF-02', option:'흰색 40수', seller:'송월타올', memo:'선물용'}), ...state.lines.slice(1)]};
+  const now = connect(sold), details = connectDetails(now, rows), all = thingRows(thingEntries(now), details, new Map(), durable);
+  const tags = [{name:'욕실 용품', numbers:['1-1']}], names = {bath:'목욕 수건', computer:'컴퓨터'};
+  const find = typed => findRows(all, details, new Map(), {typed, data:now, tags, categoryText:one => names[one] ?? ''}).map(row => row.thing.id);
+  for (const typed of ['vcf-02', '40수', '송월', '선물용', '욕실용품', '목욕수건', '호텔타월 쿠팡']) assert.deepEqual(find(typed), ['1-1#1', '1-1#2'], typed);
+  assert.deepEqual(find('없는말'), []);
+});
+
 test('기록: 직접 적은 것과 주문·발송·도착·소유가 최근 것부터 섞이고, 하루에 여러 번 누른 소유는 달라진 것만', () => {
   const order = {lines:[{line_no:1, shipment:'b'}], shipments:[{id:'a', delivered_at:at(1)}, {id:'b', carrier:'CJ대한통운', shipped_at:'2026-03-02T01:00:00Z', delivered_at:'2026-03-03T01:00:00Z'}]};
   const own = (changed_at, before, after) => ({changed_at, before_value:String(before), after_value:String(after)});

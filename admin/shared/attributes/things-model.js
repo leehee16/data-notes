@@ -1,6 +1,7 @@
 // 물건 화면의 계산. 구매 화면이 읽은 것(connect의 결과)에 속성과 기록을 붙인다.
 // 속성은 프로덕트와 물건에 따로 적히고, 물건은 프로덕트의 것을 베끼지 않고 비춰 보인다.
-import {matchesWords, normalizeSearch, searchWords} from '../../search.js';
+import {normalizeSearch} from '../../search.js';
+import {lineTexts, matchesTyped, productTexts, thingTexts} from '../purchase/product-search.js';
 import {KINDS, holderOf, isGoods, platformText} from '../purchase/purchases-model.js';
 
 export const OWNER = 'hojin';
@@ -80,13 +81,13 @@ export function countByTop(rows, topOf, all) {
   }
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
-// 이름, 카테고리와 그 위 갈래, 속성(파일 이름까지), 기록을 찾는다
-// topOf(값): 맨 위 갈래. categoryText(값): 위 갈래까지 이은 이름
-export function findRows(rows, details, records, {top = '', typed = '', topOf = key => key, categoryText = () => ''}) {
-  const words = searchWords(typed);
-  return rows.filter(row => (!top || (topOf(row.product.category) ?? NO_TOP) === top) && (!words.length || matchesWords([
-    nameOf(row), row.product.name, categoryText(row.product.category), ...Object.values(detailsOf(details, row)).flat().flatMap(one => [...namesOf(one.attribute), one.value, ...one.files.map(file => file.name)]),
-    ...(records.get(row.thing.id) ?? []).flatMap(one => [one.text ?? '', ...one.files.map(file => file.name)])], words)));
+// 검색 색인(product-search.js): 프로덕트의 글에, 줄에 든 물건마다 그 물건을 산 줄의 글과 그 물건의 글을 더한다
+// topOf(값): 맨 위 갈래. categoryText(값): 위 갈래까지 이은 이름. data: 구매 화면이 읽은 것. tags: 프로덕트 태그
+export function findRows(rows, details, records, {top = '', typed = '', topOf = key => key, categoryText = () => '', data = null, tags = []}) {
+  const sources = {data, details, records, tags, categoryText};
+  const texts = row => [...productTexts(row.product, sources),
+    ...row.things.flatMap(thing => [...lineTexts(data?.lineById.get(thing.order_id + '-' + thing.line_no)), ...thingTexts(thing, sources)])];
+  return rows.filter(row => (!top || (topOf(row.product.category) ?? NO_TOP) === top) && (!typed.trim() || matchesTyped(texts(row), typed)));
 }
 
 // ── 기록 ── 물건 번호 → 적은 것들, 최근 것부터

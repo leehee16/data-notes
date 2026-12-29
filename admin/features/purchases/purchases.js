@@ -1,6 +1,6 @@
 // 구매: 산 상품 한 줄에서 인식, 구분, 소유를 답하고, 직접 본 것에 내 배지를 붙인다. 탭은 검토 대기, 내 구매(배지), 제외.
 // 답은 누르는 대로 창구가 기록 DB의 schema input에 적고, 화면은 다시 계산한 결과를 받는다.
-import {announcePopup, button, card, chips, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
+import {announcePopup, button, card, chips, controls, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
 import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {nameList} from '../../design/name-list.js';
@@ -19,7 +19,10 @@ import {productAttributes} from './product-attributes.js';
 import {purchaseActions} from './purchase-actions.js';
 import {purchaseList} from './purchase-list.js';
 import {saveQueue} from './save-queue.js';
-import {productTags} from './product-tags.js';
+import {recordStore} from '../../shared/attributes/records.js';
+import {recordsByThing} from '../../shared/attributes/things-model.js';
+import {matchesTyped, purchaseTexts} from '../../shared/purchase/product-search.js';
+import {productTags} from '../../shared/purchase/product-tags.js';
 import {tagsPanel} from './tags-panel.js';
 import {thingAliases} from '../../shared/purchase/thing-aliases.js';
 import {TABS, changeRows, connect, countByCategory, orderedText, ordersOf, otherProducts, pages, place, sections, thingsOf, wholeOrders} from '../../shared/purchase/purchases-model.js';
@@ -45,6 +48,11 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   let at = 0, tab = TABS[0][0], badge = '';
   const pager = createListPager(rows, '구매 페이지', step => { at += step; draw(); revealPageTop(rows, true); });
   body.append(rows, pager.element);
+  const search = searchBox('프로덕트'), searchRow = controls(search);
+  searchRow.classList.add('buy-search');
+  search.addEventListener('input', () => { at = 0; draw(); });
+  const records = recordStore(client);
+  let notes = new Map();
 
   let latest = null, data = null, kept = null, orders = [], arrived = '';
   const aliases = thingAliases(client), tags = productTags(client);
@@ -70,7 +78,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     } else {
       manage.leave();
       top.append(head.actions);
-      box.replaceChildren(tabSlot, top, body);
+      box.replaceChildren(searchRow, tabSlot, top, body);
       redraw();
     }
     announcePopup(treeView);
@@ -82,12 +90,13 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     notice.busy('불러오는 중…');
     try {
       await queue.saving;
-      const [state, read] = await Promise.all([call('read'), readOrders().catch(error => ({error})), categories.read(), aliases.read(), tags.read(), readBadge(), attributes.read()]);
+      const [state, read, noted] = await Promise.all([call('read'), readOrders().catch(error => ({error})), readRecords(), categories.read(), aliases.read(), tags.read(), readBadge(), attributes.read()]);
       kept = null;
       take(state, true);
       notice.clear('busy');
       if (treeShown) void manage.load();
       if (read?.error && !stop.signal.aborted) notice.bad(reason(read.error, '주문 정보를 불러오지 못했어요. 새로고침을 눌러 주세요.'));
+      if (noted && !stop.signal.aborted) notice.bad(reason(noted, '물건 기록을 불러오지 못했어요. 새로고침을 눌러 주세요.'));
     } catch (error) {
       if (!stop.signal.aborted) notice.bad(reason(error, '구매를 불러오지 못했어요. 새로고침을 눌러 주세요.'));
     } finally { head.setBusy(false); }
@@ -100,6 +109,11 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     badge = account?.badge ?? '';
   }
   async function readOrders() { ({orders} = await callOrders('read')); }
+  // 검색에 쓰는 물건 기록. 물건 보기를 안 받은 계정(42501)은 기록 없이 찾는다. 다른 실패는 돌려준다
+  async function readRecords() {
+    try { notes = recordsByThing(await records.read()); } catch (error) { if (error.code !== '42501') return error; }
+    return null;
+  }
   // 받음을 누르거나 되돌리면 주문과 배송의 상태가 바뀌므로 주문도 다시 읽는다
   function take(state, ordersRead = false) {
     if (stop.signal.aborted) return;
@@ -111,7 +125,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     data = connect({...state, orders}, aliases.list);
     attributes.connect();
     kept = place(data, kept);
-    if (!top.isConnected && !treeShown) box.replaceChildren(tabSlot, top, body);
+    if (!top.isConnected && !treeShown) box.replaceChildren(searchRow, tabSlot, top, body);
     redraw();
   }
 
@@ -129,7 +143,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   // ── 카드 ──
   function draw() {
     if (treeShown) { manage.draw(); return; }
-    const {shown:groups, counts} = sections(data, kept, tab), split = pages(groups, PAGE);
+    const typed = search.value.trim(), sources = typed && {data, details:attributes.details(), records:notes, tags:tags.list, categoryText:categories.fullText};
+    const {shown:groups, counts} = sections(data, kept, tab, typed ? line => matchesTyped(purchaseTexts(line, sources), typed) : null), split = pages(groups, PAGE);
     at = Math.min(at, Math.max(split.length - 1, 0));
     const bar = markedTabs(TABS.map(([value, text]) => [value, `${text} ${counts[value].toLocaleString('ko-KR')}`]), tab, '구매 보기', 'list', value => {
       tab = value;

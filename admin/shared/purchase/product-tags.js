@@ -1,5 +1,5 @@
 // 프로덕트 태그. 표 purchase.tags(한 줄 = 태그 하나)와 purchase.product_tags(한 줄 = 프로덕트 번호 하나에 붙은 태그 하나). 글 태그와 목록이 따로다.
-import {sameTag} from '../../shared/purchase/purchases-model.js';
+import {sameTag} from './purchases-model.js';
 
 export function productTags(client) {
   let list = []; // [{name, numbers}]
