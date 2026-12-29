@@ -13,3 +13,12 @@ test('pinned tiles keep pin order and drop unknown keys', () => {
   assert.deepEqual(tiles.map(t => t.key), ['notes', 'clipboard']);
   assert.deepEqual(pinnedTiles(null), []);
 });
+
+test('home replaces retired features without transferring their pins', () => {
+  const rows = ['collection', 'worklog', 'parcel-items', 'things'].map(tile_key => ({tile_key}));
+  assert.deepEqual(pinnedTiles(rows).map(({name, href}) => [name, href]), [
+    ['작업일지', '/worklog/'],
+    ['물건', '/things/'],
+  ]);
+  assert.ok(homeTiles.every(tile => !['/collection/', '/parcels/'].includes(tile.href)));
+});
