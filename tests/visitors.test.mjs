@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barLabel, bySource, pageName, screenRows, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {barLabel, bySource, countryName, deviceName, pageName, screenRows, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '바로 열기');
@@ -31,4 +31,11 @@ test('작업공간 화면은 많이 연 순서이고, 연 적 없는 화면은 0
   const features = [{href:'/workspace/', label:'대시보드'}, {href:'/clipboard/', label:'클립보드'}, {href:'/admin/?view=editor', label:'글 관리'}];
   const rows = [{path:'/clipboard/', views:3, last_viewed_at:'2026-12-28T01:00:00Z'}, {path:'/admin/?view=editor', views:5, last_viewed_at:'2026-12-28T02:00:00Z'}, {path:'/old/', views:1, last_viewed_at:'2026-12-20T02:00:00Z'}];
   assert.deepEqual(screenRows(rows, features).map(({name, views}) => [name, views]), [['글 관리', 5], ['클립보드', 3], ['/old/', 1], ['대시보드', 0]]);
+});
+
+test('나라와 기기는 한국어 이름으로, 모르면 비운다', () => {
+  assert.deepEqual(['KR', 'US', 'XX', null, ''].map(countryName), ['대한민국', '미국', '', '', '']);
+  const agents = ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Mozilla/5.0 (X11; Linux x86_64)', 'Mozilla/5.0', null];
+  assert.deepEqual(agents.map(deviceName), ['아이폰', '안드로이드', '윈도우', '맥', '리눅스', '', '']);
 });
