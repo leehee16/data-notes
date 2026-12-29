@@ -152,5 +152,9 @@
 .buy-panel > .buy-category-at { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:.75rem; align-items:center; padding:.6rem .9rem; border:1px solid var(--ink); border-radius:var(--radius-control); }
 .buy-category-at > .buy-node-where { line-height:2; }
 .buy-category-at > small { color:var(--quiet); font-size:var(--type-small); }
+div.buy-category > .buy-crumbs { line-height:2; color:var(--quiet); }
+div.buy-category b { color:var(--ink); }
+div.buy-category:hover .buy-pick b { text-decoration:underline; text-underline-offset:4px; }
+.buy-pick { padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
 .buy-category-make { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; align-items:center; }
 .buy-node-path { min-width:0; padding:.6rem 0; line-height:2; overflow-wrap:anywhere; }

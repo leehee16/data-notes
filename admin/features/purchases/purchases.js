@@ -612,19 +612,30 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     fill();
     return [input, names];
   }
-  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. shows: 맨 위에 지금 것을 보일지. names(key): 줄에 적을 갈래. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지. leaf: 마지막 층만 찾기
-  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true, leaf = false, shows = true, names = key => categories.trail(key)}) {
+  // 카테고리 고르기: 지금 것, 검색, 고를 것. now(): 지금 것. near(): 치지 않을 때 고를 것. use(key): 찾은 것 가운데 쓸 것. shows: 맨 위에 지금 것을 보일지. steps: 줄의 위 층도 누를 때 {chain(key): 줄에 적을 갈래, press(층)}. mark(key): 이름 옆 표시. count(key): 오른쪽에 보일 수. fixed(): 지금 것을 눌러도 바뀔 것이 없는지. leaf: 마지막 층만 찾기
+  function categoryPicker({now, near, pick, use = () => true, mark = () => [], count = () => 0, fixed = () => true, leaf = false, shows = true, steps = null}) {
     const input = searchBox('카테고리'), top = el('div', null, 'buy-category-now'), list = el('div');
+    const choose = key => {
+      clearTimeout(shown.wait);
+      input.value = shown.typed = '';
+      shown.found = null;
+      pick(key);
+    };
     const row = key => {
-      const one = press(null, 'buy-category', 'category ' + key, () => {
-        clearTimeout(shown.wait);
-        input.value = shown.typed = '';
-        shown.found = null;
-        pick(key);
-      });
-      const name = categoryLine(names(key)), many = count(key), on = now() === key;
+      const many = count(key), small = many ? [el('small', many.toLocaleString('ko-KR'))] : [];
+      if (steps) {
+        // 위 층은 그 층을 누르고, 맨 아래 이름과 나머지 자리는 그 카테고리를 고른다
+        const node = el('div', null, 'buy-category'), chain = steps.chain(key);
+        const line = categoryCrumbs(chain, categoryText, one => one === key ? press(null, 'buy-pick', 'category ' + key) : press(null, 'buy-crumb', `layer ${one} ${key}`, () => steps.press(one)));
+        line.append(...mark(key));
+        node.append(line, ...small);
+        node.addEventListener('click', event => { if (!event.target.closest('.buy-crumb')) choose(key); });
+        return node;
+      }
+      const one = press(null, 'buy-category', 'category ' + key, () => choose(key));
+      const name = categoryLine(categories.trail(key)), on = now() === key;
       name.append(...mark(key));
-      one.append(name, ...many ? [el('small', many.toLocaleString('ko-KR'))] : []);
+      one.append(name, ...small);
       one.setAttribute('aria-pressed', String(on));
       one.disabled = on && fixed();
       return one;
@@ -661,13 +672,16 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     return [top, input, list];
   }
   // 지금 카테고리의 갈래. 층을 누르면 그 아래에 칸이 열린다: 만들기(마지막 층이면 같은 층에, 아니면 아래에), 직접 만든 것은 이름도. 만들면 이 프로덕트를 거기에 넣는다
-  function categoryNow(product, count) {
-    const key = product.category, chain = categories.above(key).reverse(), at = chain.includes(shown.step) ? shown.step : null;
+  // 지금 카테고리와 다른 갈래의 층을 누르면(검색해서 나온 줄) 그 층의 갈래를 대신 보인다. 다시 누르면 지금 카테고리로 돌아온다
+  function categoryNow(product, counts) {
+    const current = product.category ? categories.above(product.category) : [], at = shown.step ?? null;
+    const key = at && !current.includes(at) ? at : product.category, chain = categories.above(key).reverse(), count = counts.get(key);
+    if (!key) return [];
     const under = one => categories.isLeaf(one) ? categories.above(one)[1] : one; // 만들 자리의 위 갈래. 맨 위층의 마지막 층은 없다
     const box = el('div', null, 'buy-category-at'), where = el('div', null, 'buy-node-where');
     const crumbs = categoryCrumbs(chain, categoryText, one => {
       if (!under(one) && !isCustom(one)) return null;
-      const step = press(null, 'buy-crumb', 'step ' + one, () => { Object.assign(shown, {step:at === one ? null : one, stepName:''}); paint(); });
+      const step = press(null, 'buy-crumb', 'step ' + one, () => { Object.assign(shown, {step:at === one ? null : one, stepName:'', seen:null}); paint(); });
       step.setAttribute('aria-pressed', String(at === one));
       return step;
     });
@@ -711,25 +725,34 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     const counts = countByCategory(data);
     // 누른 층의 아래. 마지막 층을 누르면 그 위 갈래의 아래(같은 층과 그 옆 갈래)
     const layer = () => {
-      const at = categories.above(product().category).includes(shown.step) ? shown.step : null;
-      return at && (categories.isLeaf(at) ? categories.above(at)[1] : at);
+      const at = shown.step;
+      return at ? (categories.isLeaf(at) ? categories.above(at)[1] : at) : null;
     };
     const nearby = () => {
       const under = layer(), {base_category:first, category:now} = product();
       if (!under) return [first, ...categories.near(now)];
-      const found = categories.below(under).filter(key => counts.get(key) || isCustom(key));
+      // 검색해서 나온 줄의 층을 눌렀으면 그때 보이던 것(shown.seen)도 남긴다
+      const found = [...new Set([...categories.below(under).filter(key => counts.get(key) || isCustom(key)), ...(shown.seen ?? []).filter(key => categories.above(key).includes(under))])].filter(key => key !== now);
       return [...first && categories.above(first).includes(under) ? [first] : [], ...found.sort((a, b) => categories.lineText(a).localeCompare(categories.lineText(b), 'ko'))];
     };
-    return [...category ? categoryNow(product(), counts.get(category)) : [], ...categoryPicker({
+    return [...categoryNow(product(), counts), ...categoryPicker({
       count:key => counts.get(key) ?? 0,
       now:() => product().category, near:() => nearby().filter(categories.isLeaf), use:categories.isLeaf, leaf:true, shows:false,
       mark:key => product().base_by && product().base_category === key ? [el('span', byText(product().base_by), 'buy-by')] : [],
-      // 누른 층 아래의 줄은 그 층 밑의 갈래만 적는다
-      names:key => {
-        const under = shown.typed.trim() ? null : layer();
-        return under && categories.above(key).includes(under) ? categories.trail(key).slice(categories.above(under).length) : categories.trail(key);
+      steps:{
+        // 누른 층 아래의 줄은 그 층 밑의 갈래만 적는다
+        chain:key => {
+          const under = shown.typed.trim() ? null : layer(), chain = categories.above(key).reverse();
+          return under && chain.includes(under) ? chain.slice(categories.above(under).length) : chain;
+        },
+        press(one) {
+          clearTimeout(shown.wait);
+          Object.assign(shown, {step:one, stepName:'', seen:shown.typed.trim() ? shown.found : shown.seen, typed:'', found:null});
+          paint();
+          sheet.body.scrollTop = 0; // 누른 층의 갈래와 만들 칸이 위에 있다
+        },
       },
-      pick:key => chooseCategory(product(), key),
+      pick:key => { Object.assign(shown, {step:null, seen:null}); chooseCategory(product(), key); },
     }), links];
   }
   // 이름을 누르면 고친다. 직접 쓴 이름에는 표시가 붙고, 없으면 규칙이 만든 이름
