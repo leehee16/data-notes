@@ -6,7 +6,7 @@ export const homeTiles = [
   {key:'collection', name:'데이터 수집 관제', href:'/collection/'},
   {key:'notes', name:'글', href:'/notes/'},
   {key:'parcel-items', name:'택배 추적 · 물건', href:'/parcels/', size:'wide'},
-  {key:'garden', name:'기록 잔디', href:'/trackers/'},
+  {key:'garden', name:'트래커', href:'/trackers/'},
 ];
 
 // 저장된 고정 목록(행)에서 지금 있는 카드만 고정한 순서대로 돌려준다.

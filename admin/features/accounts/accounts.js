@@ -6,7 +6,7 @@ import { createNotice } from '../../design/notice.js';
 import { writerName } from '../../design/badges.js';
 import { accessRows, kindName, passwordProblem } from './accounts-logic.js';
 
-export function mountAccounts({client, features, label}) {
+export function mountAccounts({client, features, label, passkey}) {
   const element = page({className:'accounts-page'});
   const notice = createNotice(element), loadNotice = createNotice(element);
   const box = card(null, {className:'accounts-card'}), list = el('ul', null, 'accounts-list'), side = el('section', null, 'accounts-detail');
@@ -21,6 +21,19 @@ export function mountAccounts({client, features, label}) {
     who.append(writerName(account.name, account.badge, 'h2'), el('p', [kindName(account.kind), account.email].filter(Boolean).join(' · ')));
     head.append(who);
     if (account.can_set_password) head.append(button('비밀번호 정하기', {onClick:() => { beforePassword?.(); openPassword(account); }}));
+    // 패스키는 지금 로그인한 내 계정에만
+    if (passkey && account.email === passkey.email) {
+      const register = button('패스키 등록', {onClick:async () => {
+        register.disabled = true;
+        beforePassword?.(); // 좁은 화면의 팝업은 닫아야 결과 말풍선이 보인다
+        try {
+          await passkey.register();
+          notice.ok('패스키를 등록했어요.');
+        } catch { notice.bad('패스키를 등록하지 못했어요. 다시 눌러 주세요.'); }
+        finally { register.disabled = false; }
+      }});
+      head.append(register);
+    }
     const rows = accessRows(account.access, features);
     if (rows.length) {
       const table = el('table', null, 'accounts-access'), top = el('tr'), body = el('tbody'), thead = el('thead');

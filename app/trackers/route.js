@@ -1,3 +1,3 @@
 import {renderWorkspace} from '../../lib/workspace-shell';
 export const dynamic='force-dynamic';
-export async function GET(){return renderWorkspace('기록 잔디');}
+export async function GET(){return renderWorkspace('트래커');}
