@@ -51,8 +51,12 @@ export function movedDay(strip, index, step = 0) {
   return moved.reduce((best, i) => best < 0 || Math.abs(i - index) < Math.abs(best - index) ? i : best, -1);
 }
 
-// 처음 고를 날: 길이 지도에서 보일 만큼 움직인 가장 새 날. 가장 많이 움직인 날에 견줘 너무 짧은 길은 빨간 점에 가린다.
-export const firstDay = strip => strip.findLastIndex(cell => cell.far >= .25);
+// 처음 고를 날: 가장 새 기록이 있는 날(latest). 그날이 띠 밖이면(기록이 오래됐으면) 길이 지도에서 보일 만큼 움직인 가장 새 날.
+// 가장 많이 움직인 날에 견줘 너무 짧은 길은 빨간 점에 가린다.
+export function firstDay(strip, latest = null) {
+  const at = latest === null ? -1 : strip.findIndex(cell => cell.day === latest);
+  return at >= 0 ? at : strip.findLastIndex(cell => cell.far >= .25);
+}
 
 // 다닌 곳이 모두 들어오는 자리. 한 동네에만 있었어도 어디인지 알게 leastKm은 보인다. unit = 1px이 몇 투영 단위인지.
 export function fitView(places, width, height, pad, leastKm = 30) {
