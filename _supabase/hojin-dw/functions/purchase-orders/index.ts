@@ -1,5 +1,5 @@
 // purchase-orders (hojin-dw) — 작업공간의 구매 화면이 주문 하나하나를 통째로 읽는 창구. 읽기만 하고 표나 뷰를 만들지 않는다.
-// data-fill, recent-orders 와 같은 확인 방식이고 새 키나 비밀 값은 없다: 작업공간(hojin-apps) 로그인 세션의 access token 을 공개 JWKS 로 서명, 발급처, aud, 소유자, blog_admin 까지 확인.
+// data-fill, recent-orders 와 같은 확인 방식이고 새 키나 비밀 값은 없다: 작업공간(hojin-apps) 로그인 세션의 access token 을 공개 JWKS 로 서명, 발급처, aud 를 확인하고, 호진 님(blog_admin)이거나 프로덕트나 물건 보기를 받은 계정만 받는다.
 //
 // POST → {orders:[{order_id, platform, order_no, at, status, total, discount, shipping_fee, currency, lines, payments, shipments, origins}]}    최근 주문부터. 취소·반품한 주문과 줄도 있다
 //   lines:     {line_no, name, option, quantity, amount(그 줄 전체의 값), seller, status, shipment}
@@ -19,6 +19,20 @@ const ORIGINS = [
   /^https:\/\/data-notes-peach\.vercel\.app$/,
   /^https:\/\/data-notes-[a-z0-9-]+-leehee16s-projects\.vercel\.app$/,
 ];
+// 화면에 들어 있는 공개 키다. 비밀 값이 아니다.
+const APPS_KEY = "sb_publishable_6OTKTwtN1Ml1IF2w9iXQsA_CSaI5AG6";
+// 주인이 아니면, 이 로그인이 프로덕트나 물건 보기를 지금 받았는지 작업공간 DB에 묻는다. 끄면 바로 막힌다.
+async function mayRead(token: string) {
+  for (const p_area of ["purchases", "things"]) {
+    const res = await fetch(APPS_AUTH.replace("/auth/v1", "/rest/v1/rpc/workspace_owner"), {
+      method: "POST",
+      headers: { apikey: APPS_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_area }),
+    });
+    if (res.ok && await res.json() === OWNER) return true;
+  }
+  return false;
+}
 const jwks = createRemoteJWKSet(new URL(APPS_AUTH + "/.well-known/jwks.json"));
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
 
@@ -48,7 +62,8 @@ Deno.serve(async (req) => {
   try {
     const { payload } = await jwtVerify(token, jwks, { issuer: APPS_AUTH, audience: "authenticated", algorithms: ["ES256"] });
     const meta = payload.app_metadata as Record<string, unknown> | undefined;
-    if (payload.sub !== OWNER || meta?.blog_admin !== true) return json(401, { error: "auth" }, origin);
+    const owner = payload.sub === OWNER && meta?.blog_admin === true;
+    if (!owner && !(await mayRead(token))) return json(401, { error: "auth" }, origin);
   } catch {
     return json(401, { error: "auth" }, origin);
   }
@@ -67,6 +82,7 @@ with origin_rule(source_table, message_id_like, origin) as (values
   ('bronze-archive', 'bulk/coupang/%', 'coupang_export'),
   ('bronze-archive', 'bulk/naverpay/%', 'naverpay_export'),
   ('taobao_order_file', '%', 'taobao_export'),
+  ('apps_input_manual_order', '%', 'manual'),
   ('order_mail', repeat('_', 16), 'gmail'),
   ('order_mail', repeat('_', 64), 'naver_mail'),
   ('pg_payment_mail', repeat('_', 16), 'gmail'),

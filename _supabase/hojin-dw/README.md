@@ -16,5 +16,6 @@
 | `functions/location-path/index.ts` | 2026-12-28 배포. 대시보드 '발자취' 카드의 읽기 창구. location-distance와 같은 확인 방식. `bronze.homeassistant_location`을 바로 읽고, 표나 뷰는 새로 만들지 않았다 |
 | `functions/run-query/index.ts`, `run.js` | 2026-12-28 배포. 글의 데이터 상자에 적은 쿼리를 주인 로그인으로만, 읽기 전용으로 실행하는 창구. 표나 뷰는 새로 만들지 않았다 |
 | `functions/purchase-orders/index.ts` | 2026-12-28 배포. 구매 화면이 주문 하나하나를 통째로(번호, 금액, 모든 줄, 결제, 배송, 기록이 온 곳) 읽는 창구. data-fill과 같은 확인 방식이고, 표나 뷰는 새로 만들지 않았다 |
+| `functions/recent-orders/index.ts`, `location-path`, `purchase-orders` | 2026-12-29 다시 배포. 주인 말고도 그 메뉴 보기를 받은 계정을 받는다(`workspace_owner`를 물어봄) |
 
 적용하면 파일 이름의 버전이 hojin-dw `supabase_migrations.schema_migrations`에 남는다.

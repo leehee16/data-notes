@@ -32,14 +32,20 @@ test('메뉴 권한: 주인은 모두 관리하고, 에이전트는 적힌 메�
   assert.equal(accessTo(fresh, 'accounts'), null);
 });
 
-// 주인만 보는 화면. account_area에 없고, 표의 읽기 정책도 주인 것만 있다.
-const ownerOnly = ['things', 'visitors'];
-
-test('계정에게 줄 수 있는 메뉴는 주인만 보는 화면을 뺀 작업공간의 화면과 같다', async () => {
+test('계정에게 줄 수 있는 메뉴는 작업공간의 화면과 같다', async () => {
   const folder = new URL('../_supabase/migrations/', import.meta.url);
   const sql = (await Promise.all((await readdir(folder)).sort().map(name => readFile(new URL(name, folder), 'utf8')))).join('\n');
   const areas = [...sql.matchAll(/insert into public\.account_area \(key, available_to, top_access\) values([^;]*);/g)].flatMap(m => [...m[1].matchAll(/\('(\w+)'/g)].map(row => row[1]));
   const keys = (await featureFolders()).map(feature => feature.key);
   assert.deepEqual(areas.filter(area => !keys.includes(area)), []);
-  assert.deepEqual(keys.filter(key => !areas.includes(key)), ownerOnly);
+  assert.deepEqual(keys.filter(key => !areas.includes(key)), []);
+});
+
+test('보기를 위해 더한 정책은 읽기만 연다', async () => {
+  const folder = new URL('../_supabase/migrations/', import.meta.url);
+  const name = (await readdir(folder)).find(file => file.endsWith('_read_all_screens.sql'));
+  const sql = await readFile(new URL(name, folder), 'utf8');
+  const policies = [...sql.matchAll(/create policy [^\n]*?(?:on [\w.%]+ )for (\w+)/g)].map(m => m[1]);
+  assert.ok(policies.length >= 8);
+  assert.deepEqual([...new Set(policies)], ['select']);
 });

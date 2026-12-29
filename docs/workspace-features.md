@@ -58,7 +58,7 @@
 
 옛 방식(`blog_admin`, `readable_workspace`, 이름 `blog_writers`)도 아직 통한다. 새로 쓰지는 않는다.
 
-'계정 관리'는 계정마다의 권한을 보이고, 에이전트의 메뉴 권한을 꺼짐·보기·쓰기로 바꾸고(`set_account_access`), 비밀번호를 정한다. 메뉴마다 누가 가질 수 있고 남의 자료를 어디까지 줄 수 있는지는 표 `account_area`에 있고, 클립보드는 사람 계정만 갖는다. 에이전트는 여기서 '계정 추가'(엣지 함수 `account-create`)로 만들고, MCP 도구를 하나씩 켜고 끈다(`set_account_tool`, 도구 목록은 `mcp_tool`). 새 계정은 권한과 도구가 모두 꺼진 채 시작한다. 비밀번호는 엣지 함수 `account-password`가 정하고, 어디에도 남기지 않는다. 이메일과 비밀번호로는 `/admin/?method=email`에서 들어온다.
+'계정 관리'는 계정마다의 권한을 보이고, 에이전트의 메뉴 권한을 꺼짐·보기·쓰기로 바꾸고(`set_account_access`), 비밀번호를 정한다. '모든 화면 보기'는 그 에이전트에게 없는 메뉴를 보기로 넣는다(`add_read_access`). 프로덕트나 물건 보기가 있으면 구매 표를, 물건 보기가 있으면 물건 기록을, 통계 보기가 있으면 방문 기록을 읽는다(`20261229124923_read_all_screens.sql`). 기록 DB 창구 가운데 `recent-orders`, `location-path`, `purchase-orders`는 그 메뉴 보기가 있는 계정도 받는다. 메뉴마다 누가 가질 수 있고 남의 자료를 어디까지 줄 수 있는지는 표 `account_area`에 있고, 클립보드는 사람 계정만 갖는다. 에이전트는 여기서 '계정 추가'(엣지 함수 `account-create`)로 만들고, MCP 도구를 하나씩 켜고 끈다(`set_account_tool`, 도구 목록은 `mcp_tool`). 새 계정은 권한과 도구가 모두 꺼진 채 시작한다. 비밀번호는 엣지 함수 `account-password`가 정하고, 어디에도 남기지 않는다. 이메일과 비밀번호로는 `/admin/?method=email`에서 들어온다.
 
 ## 물건, 속성, 기록
 

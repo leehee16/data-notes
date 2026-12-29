@@ -45,8 +45,9 @@ export function mountAccounts({client, access, features, label, passkey}) {
       const connect = el('div', null, 'accounts-connect');
       connect.append(button('MCP 주소 복사', {onClick:() => void copyAddress()}));
       if (password) connect.append(password);
-      nodes.push(el('h3', '연결', 'accounts-title'), connect, el('h3', '메뉴 권한', 'accounts-title'), permissionTable(account),
-        el('h3', 'MCP 도구', 'accounts-title'), toolTable(account));
+      nodes.push(el('h3', '연결', 'accounts-title'), connect, el('h3', '메뉴 권한', 'accounts-title'), permissionTable(account));
+      if (menuRows(account.access, areas, features).some(row => !row.value)) nodes.push(readAll(account));
+      nodes.push(el('h3', 'MCP 도구', 'accounts-title'), toolTable(account));
     }
     else {
       const rows = accessRows(account.access, features);
@@ -70,6 +71,11 @@ export function mountAccounts({client, access, features, label, passkey}) {
       held.append(select);
       return [el('td', name), held];
     }));
+  }
+  // 없는 메뉴만 보기로 넣는다. 있던 권한은 그대로다
+  function readAll(account) {
+    const all = button('모든 화면 보기', {className:'accounts-do accounts-all', onClick:() => void change(all, () => client.rpc('add_read_access', {p_account:account.key}))});
+    return all;
   }
   function toolTable(account) {
     return accessTable(['도구', '필요한 권한', '켜짐'], toolRows(tools, turned, account.key, features).map(({name, title, needs, on}) => {
