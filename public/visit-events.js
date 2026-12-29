@@ -1,10 +1,24 @@
 // 사이트에서 일어난 일을 /visit/에 알리는 곳은 이 파일 하나다. 받는 곳은 app/visit/route.js.
 // 공개 페이지의 틀(app/layout.jsx)과 작업공간의 틀(lib/workspace-shell.js)이 불러온다. 주소가 바뀌는 것을 여기서 직접 보므로
 // 화면을 더하거나 고칠 때 기록 코드를 넣지 않는다. 못 적어도 화면은 그대로 쓴다.
-//   view: 페이지가 화면에 보였다. leave: 화면에서 사라졌다(본 시간과 내린 곳)
+//   view: 페이지가 화면에 보였다(기기·화면·언어). leave: 화면에서 사라졌다(본 시간과 내린 곳)
 
 // 세션 키는 admin/auth-session.js의 authStorageKey와 같다.
 const sessionKey = 'data-notes-admin';
+
+// 브라우저가 알려 주는 기기·화면·언어. 모르는 값은 undefined라 빠진다. 하나를 못 읽어도 여는 것은 적는다.
+export function browserValues(win) {
+  const {document:doc, navigator, screen, performance} = win;
+  const values = {
+    title:() => doc.title, navigation:() => performance.getEntriesByType('navigation')[0]?.type,
+    languages:() => navigator.languages, time_zone:() => new win.Intl.DateTimeFormat().resolvedOptions().timeZone,
+    screen_width:() => screen.width, screen_height:() => screen.height, viewport_width:() => win.innerWidth, viewport_height:() => win.innerHeight, pixel_ratio:() => win.devicePixelRatio,
+    touch_points:() => navigator.maxTouchPoints, color_scheme:() => win.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+    connection:() => navigator.connection?.effectiveType, device_memory:() => navigator.deviceMemory, cpu_cores:() => navigator.hardwareConcurrency,
+    platform:() => navigator.platform, webdriver:() => navigator.webdriver,
+  };
+  return Object.fromEntries(Object.entries(values).map(([name, read]) => { try { return [name, read()]; } catch { return [name, undefined]; } }));
+}
 
 export function recordVisits(win) {
   const {document:doc, location, history, navigator, performance, crypto} = win, page = doc.documentElement;
@@ -53,7 +67,7 @@ export function recordVisits(win) {
       waiting = false;
       if (allowed === 'no') return;
       view = {id:crypto.randomUUID(), url:address(), token:session()?.access_token, shown:0, since:null, scroll:0, fits:false};
-      send('view', {referrer:from});
+      send('view', {referrer:from, detail:browserValues(win)});
       from = view.url;
       fit();
     }

@@ -9,5 +9,9 @@ export default {
       ...['items', 'parcels', 'collection'].map(name => ({ source: '/' + name, destination: '/workspace/', permanent: false })),
     ];
   },
+  // 크롬에게 기기 모델과 운영체제 판을 요청마다 알려 달라고 한다. app/visit/route.js가 적는다.
+  async headers() {
+    return [{ source: '/:path*', headers: [{ key: 'Accept-CH', value: ['Model', 'Platform-Version', 'Full-Version-List', 'Arch', 'Bitness', 'Form-Factors'].map(name => 'Sec-CH-UA-' + name).join(', ') }] }];
+  },
   outputFileTracingIncludes: { '/*': ['./_posts/*.md', './_config.yml', './admin/index.html'] }
 };
