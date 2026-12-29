@@ -1,4 +1,4 @@
-// 통계 화면의 계산. 세는 규칙(30분, 방문)은 DB의 뷰 blog.page_view_details에 있고, 여기는 보여 줄 모양만 만든다.
+// 통계 화면의 계산. 묶는 규칙(30분 넘게 쉬었다 오면 새 방문, 봇)은 DB의 뷰 blog.page_view_details에 있고, 여기는 보여 줄 모양만 만든다.
 const DAY = 864e5;
 const names = [[/(^|\.)google\.[a-z.]+$/, '구글'], [/(^|\.)naver\.com$/, '네이버'], [/(^|\.)daum\.net$/, '다음'], [/(^|\.)bing\.com$/, '빙'], [/(^|\.)velog\.io$/, '벨로그'], [/(^|\.)tistory\.com$/, '티스토리']];
 
@@ -12,6 +12,9 @@ export function countryName(code) {
 // 브라우저 이름표 → 기기. 아이패드는 이름표에 맥이라고 적어 보내서 맥으로 나온다.
 const devices = [[/iPhone|iPod/, '아이폰'], [/iPad/, '아이패드'], [/Android/, '안드로이드'], [/Windows/, '윈도우'], [/Macintosh/, '맥'], [/CrOS/, '크롬북'], [/Linux/, '리눅스']];
 export const deviceName = agent => devices.find(([pattern]) => pattern.test(agent ?? ''))?.[1] ?? '';
+
+// 봇의 이름표에서 봇이라고 밝힌 이름. 찾는 말은 뷰 page_view_details의 is_bot과 같다. 못 찾으면 이름표 그대로
+export const botName = agent => /[\w.-]*(?:bot(?![a-z])|crawl|spider|slurp|headless|lighthouse|preview|claude|gpt|fetch|curl|wget|python|java\/|go-http|node|axios|okhttp|dalvik)[\w.-]*/i.exec(agent ?? '')?.[0] ?? (agent || '이름표 없음');
 
 // [{host, visits}] → 이름이 같은 곳을 더해 많은 순서로 [{name, count}]
 export function bySource(rows) {
@@ -35,12 +38,12 @@ export function whenText(at, now = Date.now()) {
 // 연 페이지의 이름. titles: 주소 → 글 제목
 export const pageName = (path, titles) => path === '/' ? '홈' : path === '/notes/' ? '전체 글' : titles.get(path) ?? path;
 
-// 한 사람의 기록(시각 순서)을 방문마다 묶어 최근 방문부터. 다시 연 것(counted가 아닌 줄)은 뺀다.
+// 한 사람의 기록(시각 순서)을 방문마다 묶어 최근 방문부터.
 export function visitsOf(rows) {
   const visits = new Map();
   for (const row of rows) {
     if (!visits.has(row.visit_id)) visits.set(row.visit_id, {at:row.viewed_at, source:sourceName(row.referrer_host), pages:[]});
-    if (row.counted) visits.get(row.visit_id).pages.push({path:row.path, at:row.viewed_at});
+    visits.get(row.visit_id).pages.push({path:row.path, at:row.viewed_at});
   }
   return [...visits.values()].reverse();
 }
