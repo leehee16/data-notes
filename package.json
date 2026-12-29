@@ -5,7 +5,7 @@
   "scripts": {
     "predev": "node scripts/admin-assets.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/admin-assets.mjs",
+    "prebuild": "npm test && node scripts/admin-assets.mjs && node scripts/check-admin.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "test": "node --test tests/*.test.mjs n8n/*.test.mjs",
