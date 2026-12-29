@@ -28,7 +28,7 @@ const known = [
   'dashboard/inbox-order.js -> purchases/purchases-api.js',
   'dashboard/inbox-order.js -> purchases/purchases-model.js',
   'dashboard/inbox-order.js -> purchases/receive-icon.js',
-  'editor/blocks.js -> schema/erd-layout.js',
+  'editor/block-schema.js -> schema/erd-layout.js',
   'editor/categories.js -> purchases/product-categories.js',
   'editor/erd-rows.js -> schema/erd-layout.js',
   'editor/erd-rows.js -> schema/flow-layout.js',
