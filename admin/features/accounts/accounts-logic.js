@@ -7,6 +7,13 @@ export function accessRows(access, features) {
   const byArea = new Map(access.map(row => [row.area, row]));
   return features.filter(({key}) => byArea.has(key)).map(({key, label}) => [label, byArea.get(key).owner, levels[byArea.get(key).access] ?? '']);
 }
+// 에이전트에게 고를 수 있는 메뉴를 메뉴 순서대로. value는 지금 권한(꺼짐은 ''), choices는 [[값, 화면의 말]]
+export function menuRows(access, areas, features) {
+  const now = new Map(access.map(row => [row.area, row.access]));
+  const rules = new Map(areas.map(rule => [rule.key, rule]));
+  return features.filter(({key}) => rules.get(key)?.available_to === 'everyone').map(({key, label}) => ({area:key, label, value:now.get(key) ?? '',
+    choices:[['', '꺼짐'], ['read', levels.read], ...rules.get(key).top_access === 'write' ? [['write', levels.write]] : []]}));
+}
 export function passwordProblem({error, least}) {
   if (error === 'weak') return least ? `${least}자 이상으로 적어 주세요.` : '더 길고 어려운 비밀번호로 적어 주세요.';
   if (error === 'auth') return '로그인이 풀렸어요. 다시 로그인해 주세요.';

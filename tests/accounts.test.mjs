@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {accessRows, kindName, passwordProblem} from '../admin/features/accounts/accounts-logic.js';
+import {accessRows, kindName, menuRows, passwordProblem} from '../admin/features/accounts/accounts-logic.js';
 import {editorRights} from '../admin/features/editor/rights.js';
 
 const features = [{key:'clipboard', label:'클립보드'}, {key:'editor', label:'글 관리'}, {key:'home', label:'홈 관리'}];
@@ -27,4 +27,9 @@ test('글 관리에서 할 수 있는 것: 관리는 모두, 쓰기는 제 글�
   const reader = await editorRights(null, 'read');
   assert.deepEqual([reader.manage, reader.create, reader.edits('claude')], [false, false, false]);
   await assert.rejects(editorRights(client({data:null, error:null}), 'write'));
+});
+test('계정 관리: 에이전트에게는 사람만 쓰는 메뉴를 빼고, 줄 수 있는 단계까지만', () => {
+  const areas = [{key:'clipboard', available_to:'person', top_access:'read'}, {key:'editor', available_to:'everyone', top_access:'write'}, {key:'home', available_to:'everyone', top_access:'read'}];
+  const rows = menuRows([{area:'editor', access:'write'}], areas, features);
+  assert.deepEqual(rows.map(row => [row.area, row.value, row.choices.map(([value]) => value).join(',')]), [['editor', 'write', ',read,write'], ['home', '', ',read']]);
 });

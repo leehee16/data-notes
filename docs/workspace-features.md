@@ -48,7 +48,7 @@
 1. `admin/features/<기능>/index.js`와 화면 코드, CSS를 만든다.
 2. 주소가 새로 생기면 `app/<주소>/route.js`를 만든다(다른 화면 라우트처럼 `renderWorkspace('<이름>')`).
 3. `npm test`가 key·주소·순서 겹침과 라우트를 확인한다.
-4. `account_access.area`의 목록에 key를 더하고 주인의 줄(`manage`)을 넣는다. 다른 계정도 볼 화면이면 그 계정의 줄을 더하고, 읽는 표마다 `workspace_owner('<key>')`가 주인 칸과 같은지 보는 정책을 둔다(고치기는 `workspace_owner('<key>', 'manage')`).
+4. `account_area`에 key를 더하고 주인의 줄(`manage`)을 넣는다. 다른 계정도 볼 화면이면 그 계정의 줄을 더하고, 읽는 표마다 `workspace_owner('<key>')`가 주인 칸과 같은지 보는 정책을 둔다(고치기는 `workspace_owner('<key>', 'manage')`).
 
 `admin/workspace.js`, `admin/workspace.css`, `scripts/admin-assets.mjs`는 고치지 않는다. 이 세 파일을 고쳐야 한다면 틀을 바꾸는 일이라 따로 한 작업으로 한다.
 
@@ -58,7 +58,7 @@
 
 옛 방식(`blog_admin`, `readable_workspace`, 이름 `blog_writers`)도 아직 통한다. 새로 쓰지는 않는다.
 
-'계정 관리'는 계정마다의 권한을 보이고 비밀번호를 정한다. 비밀번호는 엣지 함수 `account-password`가 정하고, 어디에도 남기지 않는다. 이메일과 비밀번호로는 `/admin/?method=email`에서 들어온다.
+'계정 관리'는 계정마다의 권한을 보이고, 에이전트의 메뉴 권한을 꺼짐·보기·쓰기로 바꾸고(`set_account_access`), 비밀번호를 정한다. 메뉴마다 누가 가질 수 있고 남의 자료를 어디까지 줄 수 있는지는 표 `account_area`에 있고, 클립보드는 사람 계정만 갖는다. 비밀번호는 엣지 함수 `account-password`가 정하고, 어디에도 남기지 않는다. 이메일과 비밀번호로는 `/admin/?method=email`에서 들어온다.
 
 ## 물건, 속성, 기록
 

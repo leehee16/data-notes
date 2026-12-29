@@ -1,19 +1,21 @@
 // 계정 관리: 왼쪽은 작업공간에 이름이 있는 계정, 오른쪽은 고른 계정의 메뉴별 권한. 좁은 화면에서는 누르면 팝업으로 연다.
 // 표는 public.account와 public.account_access, 읽기는 함수 account_list. 비밀번호는 엣지 함수 account-password가 정한다.
-import { button, card, el, field, page, pageHead } from '../../design/ui.js';
+// 관리 권한이 있으면 에이전트의 메뉴 권한을 여기서 바꾼다(함수 set_account_access, 메뉴의 규칙은 표 account_area).
+import { button, card, el, field, page, pageHead, pick } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerName } from '../../design/badges.js';
-import { accessRows, kindName, passwordProblem } from './accounts-logic.js';
+import { accessRows, kindName, menuRows, passwordProblem } from './accounts-logic.js';
 
-export function mountAccounts({client, features, label, passkey}) {
+export function mountAccounts({client, access, features, label, passkey}) {
   const element = page({className:'accounts-page'});
   const notice = createNotice(element), loadNotice = createNotice(element);
   const box = card(null, {className:'accounts-card'}), list = el('ul', null, 'accounts-list'), side = el('section', null, 'accounts-detail');
   box.append(list, side);
   element.append(pageHead(label).element, box);
   box.hidden = true;
-  let accounts = [], picked = null, disposed = false;
+  let accounts = [], areas = [], picked = null, shown = null, disposed = false;
+  const manage = access === 'manage';
   const narrow = () => getComputedStyle(side).display === 'none';
 
   function detail(account, beforePassword) {
@@ -34,22 +36,61 @@ export function mountAccounts({client, features, label, passkey}) {
       }});
       head.append(register);
     }
-    const rows = accessRows(account.access, features);
-    if (rows.length) {
-      const table = el('table', null, 'accounts-access'), top = el('tr'), body = el('tbody'), thead = el('thead');
-      for (const name of ['메뉴', '누구 자료', '권한']) { const cell = el('th', name); cell.scope = 'col'; top.append(cell); }
-      thead.append(top);
-      for (const cells of rows) { const row = el('tr'); row.append(...cells.map(text => el('td', text))); body.append(row); }
-      table.append(thead, body);
-      nodes.push(table);
+    if (manage && account.kind === 'agent') nodes.push(el('h3', '메뉴 권한', 'accounts-title'), permissionTable(account));
+    else {
+      const rows = accessRows(account.access, features);
+      if (rows.length) nodes.push(accessTable(['메뉴', '누구 자료', '권한'], rows.map(cells => cells.map(text => el('td', text)))));
     }
     return nodes;
+  }
+  function accessTable(names, rows) {
+    const table = el('table', null, 'accounts-access'), top = el('tr'), body = el('tbody'), thead = el('thead');
+    for (const name of names) { const cell = el('th', name); cell.scope = 'col'; top.append(cell); }
+    thead.append(top);
+    for (const cells of rows) { const row = el('tr'); row.append(...cells); body.append(row); }
+    table.append(thead, body);
+    return table;
+  }
+  function permissionTable(account) {
+    return accessTable(['메뉴', '권한'], menuRows(account.access, areas, features).map(({area, label:name, value, choices}) => {
+      const select = pick(choices, {value, label:name + ' 권한'}), held = el('td');
+      select.dataset.area = area;
+      select.addEventListener('change', () => void change(select, () => client.rpc('set_account_access', {p_account:account.key, p_area:area, p_access:select.value || null})));
+      held.append(select);
+      return [el('td', name), held];
+    }));
+  }
+  // 하나를 바꾸면 저장하고 목록을 다시 읽는다. 안 되면 다시 읽은 값으로 되돌린다.
+  async function change(control, save) {
+    const where = control.closest('.accounts-detail, .ui-popup');
+    for (const node of where.querySelectorAll('select, input[type=checkbox], button.accounts-do')) node.disabled = true;
+    notice.busy('저장 중…');
+    const spot = control.dataset.area ?? control.dataset.tool;
+    let failed = false;
+    try {
+      failed = Boolean((await save()).error);
+      const {data, error} = await client.rpc('account_list');
+      if (error || !data?.length) throw Error();
+      accounts = data;
+    } catch { failed = true; }
+    if (disposed) return;
+    draw();
+    if (sheet.isOpen && shown) paintSheet();
+    if (failed) notice.bad('저장하지 못했어요. 다시 골라 주세요.');
+    else notice.ok('저장했어요.');
+    if (spot) (sheet.isOpen ? sheet.body : side).querySelector(`[data-area="${spot}"], [data-tool="${spot}"]`)?.focus({preventScroll:true});
   }
   const sheet = popup({wide:true});
   function choose(account) {
     picked = account;
     for (const node of list.querySelectorAll('button')) node.setAttribute('aria-pressed', String(node.dataset.key === account.key));
     side.replaceChildren(...detail(account));
+  }
+  function paintSheet() {
+    const account = accounts.find(({key}) => key === shown);
+    if (!account) return;
+    sheet.heading.textContent = account.name;
+    sheet.body.replaceChildren(...detail(account, sheet.close));
   }
   function draw() {
     list.replaceChildren(...accounts.map(account => {
@@ -60,8 +101,8 @@ export function mountAccounts({client, features, label, passkey}) {
       open.addEventListener('click', () => {
         choose(account);
         if (!narrow()) return;
-        sheet.heading.textContent = account.name;
-        sheet.body.replaceChildren(...detail(account, sheet.close));
+        shown = account.key;
+        paintSheet();
         sheet.open();
       });
       row.append(open);
@@ -109,11 +150,12 @@ export function mountAccounts({client, features, label, passkey}) {
   element.append(sheet.element, passwordBox.element);
   (async () => {
     loadNotice.busy('불러오는 중…');
-    const {data, error} = await client.rpc('account_list');
+    const [{data, error}, rules] = await Promise.all([client.rpc('account_list'), manage ? client.from('account_area').select('key,available_to,top_access') : {data:[]}]);
     if (disposed) return;
-    if (error || !data?.length) { loadNotice.bad('계정을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.'); return; }
+    if (error || !data?.length || rules.error) { loadNotice.bad('계정을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.'); return; }
     loadNotice.clear();
     accounts = data;
+    areas = rules.data;
     draw();
   })().catch(() => { if (!disposed) loadNotice.bad('계정을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.'); });
   return {element, leave() { sheet.close(); passwordBox.close(); }, dispose() { disposed = true; sheet.close(); passwordBox.close(); }};
