@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {barLabel, bySource, countryName, deviceName, pageName, screenRows, sourceName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
-  assert.equal(sourceName(''), '바로 열기');
+  assert.equal(sourceName(''), '직접 유입');
   assert.equal(sourceName('notgoogle.com'), 'notgoogle.com');
   assert.deepEqual(bySource([{host:'', visits:1}, {host:'google.com', visits:2}, {host:'google.co.kr', visits:1}, {host:'m.search.naver.com', visits:2}]),
-    [{name:'구글', count:3}, {name:'네이버', count:2}, {name:'바로 열기', count:1}]);
+    [{name:'구글', count:3}, {name:'네이버', count:2}, {name:'직접 유입', count:1}]);
 });
 
 test('날짜와 시각은 한국 시각', () => {
@@ -22,7 +22,7 @@ test('날짜와 시각은 한국 시각', () => {
 test('한 사람의 기록은 방문마다 묶고 최근 방문이 먼저', () => {
   const at = (id, visit_id, path, counted = true, referrer_host = null) => ({id, visit_id, path, counted, referrer_host, viewed_at:`2026-12-28T0${id}:00:00Z`});
   const visits = visitsOf([at(1, 1, '/', true, 'google.com'), at(2, 1, '/notes/a/'), at(3, 1, '/', false), at(5, 5, '/notes/a/')]);
-  assert.deepEqual(visits.map(({source, pages}) => [source, pages.map(page => page.path)]), [['바로 열기', ['/notes/a/']], ['구글', ['/', '/notes/a/']]]);
+  assert.deepEqual(visits.map(({source, pages}) => [source, pages.map(page => page.path)]), [['직접 유입', ['/notes/a/']], ['구글', ['/', '/notes/a/']]]);
   assert.equal(pageName('/notes/a/', new Map([['/notes/a/', '가']])), '가');
   assert.equal(pageName('/', new Map()), '홈');
 });
