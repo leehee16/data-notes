@@ -59,7 +59,7 @@ export function connect({products, lines, things, orders = []}, aliases = new Ma
   return {lines:all, lineById, productById, thingById};
 }
 
-// 내구재, 소모품, 아직 구분이 없는 것. 서비스는 받거나 가질 것이 없고 카테고리도 없다
+// 내구재, 소모품, 아직 구분이 없는 것. 서비스는 받거나 가질 것이 없다
 export const isGoods = product => product.kind !== 'service';
 export const isOpen = line => line.recognized && !line.product?.kind;
 export const pieces = line => (line.quantity ?? 1) * (line.item_count ?? 1);
@@ -70,7 +70,7 @@ export const thingsOf = product => product.kind && isGoods(product)
 // 카테고리마다 인식한 프로덕트가 몇 개인지
 export function countByCategory({productById}) {
   const counts = new Map();
-  for (const product of productById.values()) if (product.category && isGoods(product) && ordersOf(product).length) counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
+  for (const product of productById.values()) if (product.category && ordersOf(product).length) counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
   return counts;
 }
 // 고른 줄이 든 주문들. 같이 산 상품과 제외한 줄까지 주문의 줄이 모두 있다
