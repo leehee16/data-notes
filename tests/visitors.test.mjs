@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barLabel, botName, browserName, bySource, countryName, deviceName, durationText, hourBars, pageName, pageRows, placeName, sourceName, sumBy, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {barLabel, botName, browserName, clickName, countryName, daysSince, deviceName, durationText, isWorkspace, labelled, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '직접 유입');
   assert.equal(sourceName('notgoogle.com'), 'notgoogle.com');
-  assert.deepEqual(bySource([{host:'', visits:1}, {host:'google.com', visits:2}, {host:'google.co.kr', visits:1}, {host:'m.search.naver.com', visits:2}]),
-    [{name:'구글', count:3}, {name:'네이버', count:2}, {name:'직접 유입', count:1}]);
+  const visits = [{host:'', visits:1}, {host:'google.com', visits:2}, {host:'google.co.kr', visits:1}, {host:'m.search.naver.com', visits:2}];
+  assert.deepEqual(stack([visits], row => sourceName(row.host), 'visits').map(({name, value}) => [name, value]), [['구글', 3], ['네이버', 2], ['직접 유입', 1]]);
 });
 
 test('날짜와 시각은 한국 시각', () => {
@@ -29,17 +29,34 @@ test('한 사람의 기록은 방문마다 묶고 최근 방문이 먼저. 누�
   assert.equal(pageName('/', new Map()), '홈');
 });
 
-test('페이지는 고른 값이 큰 순서이고, 연 적 없는 작업공간 화면은 0', () => {
-  const page = (path, views, seconds) => ({path, views, seconds, requests:views});
-  const rows = pageRows([page('/clipboard/', 9, 30), page('/workspace/', 5, 600)], 'seconds', [{path:'/clipboard/'}, {path:'/things/'}]);
-  assert.deepEqual(rows.map(({path, views}) => [path, views]), [['/workspace/', 5], ['/clipboard/', 9], ['/things/', 0]]);
+test('함께 볼 때는 같은 이름을 더하고 방문자, 봇, 계정의 몫을 차례대로 남긴다', () => {
+  const page = (path, requests) => ({path, requests});
+  const rows = stack([[page('/', 3)], [page('/robots.txt', 4), page('/', 5)], [page('/workspace/', 6), page('/things/', 0)]], row => row.path, 'requests');
+  assert.deepEqual(rows.map(({name, value, parts}) => [name, value, parts]), [['/', 8, [3, 5, 0]], ['/workspace/', 6, [0, 0, 6]], ['/robots.txt', 4, [0, 4, 0]]]);
 });
 
-test('머문 시간, 시간대, 같은 이름 더하기', () => {
+test('그래프의 눈금은 가장 큰 값을 담는 깔끔한 수, 가로 이름은 양 끝을 빼지 않고 몇 개만', () => {
+  assert.deepEqual([0, 1, 3, 6, 78, 100, 101, 1234].map(most => ticks(most)[2]), [2, 2, 4, 6, 80, 100, 200, 2000]);
+  const shown = length => Array.from({length}, (_, i) => i).filter(i => labelled(i, length));
+  assert.deepEqual([shown(2), shown(7).length, shown(30)], [[0, 1], 7, [0, 5, 10, 15, 20, 25, 29]]);
+});
+
+test('작업공간 화면은 메뉴의 주소로 가린다', () => {
+  const screens = ['/workspace/', '/things/', '/admin/?view=editor'];
+  assert.deepEqual(['/things/', '/admin/?view=new', '/', '/notes/a/', '/robots.txt'].map(path => isWorkspace(path, screens)), [true, true, false, false, false]);
+});
+
+test('첫 기록부터의 날 수는 한국 날짜로 센다', () => {
+  const now = Date.parse('2026-12-29T02:00:00Z');
+  assert.deepEqual(['2026-12-29T00:00:00Z', '2026-12-28T15:00:00Z', '2026-12-28T14:59:00Z'].map(at => daysSince(at, now)), [1, 1, 2]);
+});
+
+test('글자 없이 쌓인 클릭은 종류로 부른다', () => {
+  assert.deepEqual(['button.buy-link.buy-name', 'input.control.buy-memo', 'a.card', 'GitHub', '주문'].map(clickName), ['버튼', '입력칸', '링크', 'GitHub', '주문']);
+});
+
+test('머문 시간과 장소', () => {
   assert.deepEqual([0, 48, 100, 814, 3136, 3600, 7500].map(durationText), ['0초', '48초', '1분 40초', '13분', '52분', '1시간', '2시간 5분']);
-  const hours = hourBars([{hour:20, seconds:9}], 'seconds');
-  assert.deepEqual([hours.length, hours[20], hours[0]], [24, {label:'20시', value:9}, {label:'0시', value:0}]);
-  assert.deepEqual(sumBy([{n:'맥', views:2}, {n:'윈도우', views:5}, {n:'맥', views:4}, {n:'리눅스', views:0}], row => row.n, 'views'), [{name:'맥', value:6}, {name:'윈도우', value:5}]);
   assert.deepEqual([{city:'San%20Jose', country:'US'}, {city:null, country:'KR'}, {city:null, country:null}].map(placeName), ['San Jose · 미국', '대한민국', '알 수 없음']);
 });
 

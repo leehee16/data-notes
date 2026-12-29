@@ -33,20 +33,37 @@ export function durationText(seconds) {
   return minutes ? `${minutes}분${rest && minutes < 10 ? ` ${rest}초` : ''}` : `${rest}초`;
 }
 
-// 이름이 같은 줄을 더해 많은 순서로 [{name, value}]
-export function sumBy(rows, nameOf, measure) {
-  const sums = new Map();
-  for (const row of rows) { const name = nameOf(row); sums.set(name, (sums.get(name) ?? 0) + row[measure]); }
-  return [...sums].map(([name, value]) => ({name, value})).filter(({value}) => value > 0).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'ko'));
-}
-export const hourBars = (rows, measure) => Array.from({length:24}, (_, hour) => ({label:`${hour}시`, value:rows.find(row => row.hour === hour)?.[measure] ?? 0}));
+// 셋의 차례. 색도 이 차례로 쌓는다.
+export const audiences = ['visitor', 'bot', 'account'];
 
-// [{host, visits}] → 이름이 같은 곳을 더해 많은 순서로 [{name, count}]
-export function bySource(rows) {
+// 이름이 같은 줄을 더해 많은 순서로 [{name, value, parts, row}]. lists: 나눠 볼 것마다의 줄들(전체면 방문자, 봇, 계정), parts: 그 차례대로의 몫
+export function stack(lists, nameOf, measure) {
   const sums = new Map();
-  for (const {host, visits} of rows) sums.set(sourceName(host), (sums.get(sourceName(host)) ?? 0) + visits);
-  return [...sums].map(([name, count]) => ({name, count})).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'));
+  lists.forEach((rows, i) => {
+    for (const row of rows) {
+      const name = nameOf(row), sum = sums.get(name) ?? {name, value:0, parts:lists.map(() => 0), row};
+      sum.value += row[measure];
+      sum.parts[i] += row[measure];
+      sums.set(name, sum);
+    }
+  });
+  return [...sums.values()].filter(({value}) => value > 0).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'ko'));
 }
+
+// 그래프의 세로 눈금 세 개: 0, 가운데, 맨 위. 맨 위는 가장 큰 값보다 크거나 같은 깔끔한 짝수
+export function ticks(most) {
+  const step = 10 ** Math.floor(Math.log10(Math.max(1, most)));
+  const top = [1, 2, 4, 6, 8, 10].map(times => times * step).find(value => value >= most && value % 2 === 0);
+  return [0, top / 2, top];
+}
+// 가로 이름은 많아도 일곱 개쯤만, 양 끝은 늘 적는다.
+export const labelled = (index, length) => length < 9 || index === length - 1 || index % Math.ceil((length - 1) / 6) === 0 && length - 1 - index >= Math.ceil((length - 1) / 12);
+
+// 로그인해야 내용이 보이는 화면. screens: 메뉴의 주소
+export const isWorkspace = (path, screens) => screens.some(screen => path.startsWith(screen.split('?')[0]));
+
+// 누른 것의 이름. 글자가 없는 것은 요소 이름(button.buy-link)으로 쌓여 있어서 종류로 부른다.
+export const clickName = name => /^(input|textarea|select)(\.[\w-]+)*$/.test(name) ? '입력칸' : /^a(\.[\w-]+)*$/.test(name) ? '링크' : /^(button|summary|label|option|div|li|span|img|svg)(\.[\w-]+)*$/.test(name) ? '버튼' : name;
 
 const short = day => `${+day.slice(5, 7)}.${+day.slice(8, 10)}`;
 // 막대의 이름. 하루면 '12.28', 7일이면 '12.22~12.28'
@@ -63,11 +80,8 @@ export function whenText(at, now = Date.now()) {
 // 연 페이지의 이름. titles: 주소 → 글 제목이나 작업공간 메뉴 이름
 export const pageName = (path, titles) => path === '/' ? '홈' : path === '/notes/' ? '전체 글' : titles.get(path) ?? path;
 
-// 페이지마다의 줄. screens: 메뉴에 있는 작업공간 화면은 연 적이 없어도 0으로 보인다.
-export function pageRows(pages, measure, screens = []) {
-  const none = screens.filter(({path}) => !pages.some(page => page.path === path)).map(({path}) => ({path, views:0, requests:0, seconds:0, timed:0, scroll:null, sources:[]}));
-  return [...pages, ...none].sort((a, b) => b[measure] - a[measure] || b.views - a.views || a.path.localeCompare(b.path));
-}
+// 첫 기록부터 오늘까지의 날 수. 셋의 막대가 같은 날에서 시작하게 '전체' 기간도 날 수로 부른다.
+export const daysSince = (at, now = Date.now()) => (Date.parse(parts.format(new Date(now)).slice(0, 10)) - Date.parse(parts.format(new Date(at)).slice(0, 10))) / DAY + 1;
 
 // 한 사람의 기록(시각 순서)을 방문마다 묶어 최근 방문부터. 화면이 뜨지 않은 요청은 바로 앞 방문에 넣는다. acts: 그 페이지에서 누른 것과 찾은 말
 export function visitsOf(rows, acts = []) {
