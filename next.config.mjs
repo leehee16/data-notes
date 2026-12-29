@@ -1,5 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
+
+// proxy.js는 실행할 때 _config.yml을 읽지 못하므로 만들 때 넣어 준다. 값을 고르는 것은 lib/settings.js와 같다.
+const site = parse(readFileSync(new URL('./_config.yml', import.meta.url), 'utf8')).blog_admin;
+
 export default {
   trailingSlash: true,
+  env: {
+    VISIT_DB_URL: process.env.BLOG_SUPABASE_URL || site.url,
+    VISIT_DB_KEY: process.env.BLOG_SUPABASE_PUBLISHABLE_KEY || site.publishable_key,
+  },
   async redirects() {
     return [
       // Existing bookmarks continue to work without the retired prefix.
