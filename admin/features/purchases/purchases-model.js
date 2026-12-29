@@ -107,17 +107,13 @@ export function tagOrder(data, product, tags) {
 }
 export const ownedCount = line => line.things.filter(thing => thing.owned).length;
 
-// 화면에 남겨 둘 자리: 답한 줄이 누르자마자 다른 곳으로 옮겨 가지 않게, 새로 읽을 때만 다시 나눈다.
-// todo: 분류 전에 있던 줄. out: 제외에만 있는 줄
-export function place(data, before) {
-  const todo = new Set(before?.todo), out = new Set(before?.out);
-  for (const line of data.lines) {
-    if (isOpen(line)) todo.add(line.id);
-    if (line.recognized) out.delete(line.id); else if (!before) out.add(line.id);
-  }
-  return {todo, out};
-}
-// 같은 주문끼리 묶는다. 분류 전이 하나라도 있는 주문은 통째로 위에 둔다
+// 목록의 탭. 창구의 recognized와 confirmed에서 나온다: 아직 안 본 것, 내 배지를 붙인 것, 제외한 것
+export const TABS = [['waiting', '검토 대기'], ['mine', '내 구매'], ['out', '제외']];
+export const tabOf = line => !line.recognized ? 'out' : line.confirmed ? 'mine' : 'waiting';
+// 화면에 남겨 둘 자리: 새로 읽거나 탭을 바꿀 때만 다시 정한다.
+// asked: 구분을 묻던 줄(답해도 버튼이 남아 고쳐 누를 수 있다). stay: 인식을 누른 줄 → 누를 때 있던 탭
+export const place = (data, before) => ({asked:new Set([...before?.asked ?? [], ...data.lines.filter(isOpen).map(line => line.id)]), stay:before?.stay ?? new Map()});
+// 같은 주문끼리 묶는다
 export function byOrder(lines) {
   const groups = new Map();
   for (const line of lines) { if (!groups.has(line.order_id)) groups.set(line.order_id, []); groups.get(line.order_id).push(line); }
@@ -133,12 +129,11 @@ export function byDay(groups) {
   }
   return days;
 }
-export function sections(data, {todo, out}) {
-  const shown = byOrder(data.lines.filter(line => !out.has(line.id))), asking = lines => lines.some(line => todo.has(line.id));
-  return {
-    todo:shown.filter(asking), rest:shown.filter(lines => !asking(lines)),
-    count:shown.flat().filter(isOpen).length, out:data.lines.filter(line => !line.recognized),
-  };
+// 고른 탭의 줄과 탭마다 줄 수
+export function sections(data, {stay}, tab) {
+  const counts = Object.fromEntries(TABS.map(([key]) => [key, 0]));
+  for (const line of data.lines) counts[tabOf(line)]++;
+  return {counts, shown:byOrder(data.lines.filter(line => (stay.get(line.id) ?? tabOf(line)) === tab))};
 }
 // 주문을 가르지 않고 size줄씩 넘긴다
 export function pages(groups, size) {
@@ -197,7 +192,7 @@ export function setCategory(product, category) {
 // ── 바꾼 기록 ──
 const onOff = value => value === 'true' ? '켬' : '끔';
 const FIELDS = {
-  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value) || value], kind:['구분', kindText], recognized:['인식', onOff], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['상세정보', value => value, '비움'],
+  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value) || value], kind:['구분', kindText], recognized:['인식', onOff], confirmed:['배지', value => value === 'true' ? '붙임' : '뗌'], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['상세정보', value => value, '비움'],
   item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
   parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
 };
