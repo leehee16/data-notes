@@ -231,6 +231,13 @@ export function mountPurchases({client, label, params}) {
     save(on ? '받았어요' : '오는 중으로 돌렸어요', [{...key(line), received:on || null}]);
     redraw();
   }
+  function setMemo({id}, typed) {
+    const line = data.lineById.get(id), memo = typed.trim() || null; // 저장이 끝나면 data가 새것이 된다
+    if (!line || memo === (line.memo ?? null)) return;
+    line.memo = memo;
+    save(memo ? '메모를 저장했어요' : '메모를 지웠어요', [{...key(line), memo}]);
+    redraw();
+  }
   function setCount(line, count) {
     line.item_count = count;
     save(`물건 ${pieces(line).toLocaleString('ko-KR')}개로 고쳤어요`, [{...key(line), item_count:count}]);
@@ -368,7 +375,7 @@ export function mountPurchases({client, label, params}) {
 
   // ── 팝업 ──
   let shown = null, stale = false;
-  const typing = () => sheet.isOpen && sheet.body.contains(element.ownerDocument.activeElement) && element.ownerDocument.activeElement.matches('.buy-alias, .buy-typing');
+  const typing = () => sheet.isOpen && sheet.body.contains(element.ownerDocument.activeElement) && element.ownerDocument.activeElement.matches('.buy-alias, .buy-memo, .buy-typing');
   const sheet = popup({className:'buy-sheet', onClose() { shown = null; }, onSubmit() { if (shown?.view === 'name') rename(data.lineById.get(shown.line).product, shown.typed); }});
   // 다른 것을 누르느라 칸을 나온 것이면 그 누름이 끝난 뒤에 다시 그린다
   sheet.body.addEventListener('focusout', () => setTimeout(() => { if (stale && sheet.isOpen && !typing()) redraw(); }, 250));
@@ -436,12 +443,30 @@ export function mountPurchases({client, label, params}) {
     words.append(linked ? press(name, 'buy-link buy-sold', 'go ' + line.id, () => { open({view:'product', line:line.id}); sheet.body.scrollTop = 0; }) : el('span', name), ...small ? [el('small', small)] : []);
     node.append(words);
     if (!line) { node.dataset.off = ''; return node; }
+    const memo = line.memo === undefined ? [] : [memoField(line, name)]; // 창구가 아직 메모를 모르면 오지 않는다
     node.append(toggle(line.recognized, `${name} ${whenWhere(line)} 인식`, 'rec ' + line.id, on => setRecognized(line, on)));
-    if (!line.recognized || !line.product) { node.dataset.off = ''; return node; }
+    if (!line.recognized || !line.product) { node.dataset.off = ''; words.append(...memo); return node; }
     const links = el('div', null, 'buy-links');
     links.append(...parcelOf(line, name), ...countOf(line), ...canSplit(line) ? [press('나누기', 'buy-link', 'split ' + line.id, () => void split(line))] : []);
     if (links.childElementCount) words.append(links);
+    words.append(...memo);
     return node;
+  }
+  // 산 상품에 적는 메모. 인식과 상관없이 적는다
+  function memoField(line, name) {
+    const input = el('input', null, 'control buy-memo');
+    input.value = line.memo ?? '';
+    input.placeholder = '메모';
+    input.maxLength = 300;
+    input.dataset.mark = 'memo ' + line.id;
+    input.setAttribute('aria-label', name + ' 메모');
+    return leaveToSave(input, () => setMemo(line, input.value));
+  }
+  // 칸을 나오거나 Enter를 누르면 저장한다
+  function leaveToSave(input, onSave) {
+    input.addEventListener('change', () => { input.value = input.value.trim(); onSave(); });
+    input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); input.blur(); } });
+    return input;
   }
   // 물건 하나: 별칭 칸(비어 있으면 프로덕트명이 흐리게 보인다), 옵션과 산 때, 소유
   function thingEntry(thing, product, small) {
@@ -451,8 +476,7 @@ export function mountPurchases({client, label, params}) {
     input.maxLength = 100;
     input.dataset.mark = 'alias ' + thing.id;
     input.setAttribute('aria-label', `${small} 별칭`);
-    input.addEventListener('change', () => { input.value = input.value.trim(); setAlias(thing, input.value); });
-    input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); input.blur(); } });
+    leaveToSave(input, () => setAlias(thing, input.value));
     words.append(input, ...small ? [el('small', small)] : []);
     node.append(words, ownSwitch(thing, `${product.name} ${small} 소유`));
     return node;
@@ -576,7 +600,7 @@ export function mountPurchases({client, label, params}) {
     return [facts(null, values.filter(([, value]) => value).map(([name, value]) => fact(name, el('b', value)))), ...product.kind ? [] : [kinds(product, 'badge-kind', product.name)], attach];
   }
   const VIEWS = {
-    // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분 / 주문: 인식, 받음, 물건 수, 나누기 / 물건: 별칭, 소유 / 카테고리 / 태그 / 배지
+    // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분 / 주문: 인식, 받음, 물건 수, 나누기, 메모 / 물건: 별칭, 소유 / 카테고리 / 태그 / 배지
     // 이어진 것이 없으면 그 탭도 없다. 여기서 제외한 주문은 창을 닫을 때까지 제자리에 남아 다시 켤 수 있다
     product(line) {
       shown.orders ??= ordersOf(line.product).map(x => x.id);
