@@ -1,9 +1,10 @@
-// 구매: 산 상품 한 줄에서 인식, 구분, 소유를 답한다. 규칙이 구분을 모르는 것만 위에 모으고 나머지는 틀렸을 때만 고친다.
+// 구매: 산 상품 한 줄에서 인식, 구분, 소유를 답하고, 직접 본 것에 내 배지를 붙인다. 탭은 검토 대기, 내 구매(배지), 제외.
 // 답은 누르는 대로 창구가 기록 DB의 schema input에 적고, 화면은 다시 계산한 결과를 받는다.
 import {button, card, chips, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
 import {matchesWords, searchWords} from '../../search.js';
 import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
+import {writerName} from '../../design/badges.js';
 import {nameList} from '../../design/name-list.js';
 import {popup} from '../../design/popup.js';
 import {postCategories} from '../editor/categories.js';
@@ -13,9 +14,9 @@ import {ORDERS, createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
 import {productTags} from './product-tags.js';
 import {thingAliases} from './thing-aliases.js';
-import {DURABLE, KINDS, SAME, byDay, byOrder, byText, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, methodText, moneyText, orderLines, orderMoney, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, pieces, place, platformText, sameTag, sections, sellerText, setCategory, setKind, setReceived, stateText, tagNumber, tagNumbers, tagOrder, thingsOf, wholeOrders} from './purchases-model.js';
+import {DURABLE, KINDS, SAME, TABS, byDay, byText, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, isGoods, kindText, methodText, moneyText, orderLines, orderMoney, orderedText, ordersOf, originText, otherProducts, ownedCount, pages, pickedBy, pieces, place, platformText, sameTag, sections, sellerText, setCategory, setKind, setReceived, stateText, tabOf, tagNumber, tagNumbers, tagOrder, thingsOf, wholeOrders} from './purchases-model.js';
 
-const PAGE = 20;  // 분류 완료 한 쪽의 줄 수
+const PAGE = 20;  // 한 쪽의 줄 수
 const NAMES = 60; // 프로덕트 고르기에서 한 번에 보이는 줄. 이름을 적으면 좁혀진다
 const year = new Intl.DateTimeFormat('en', {timeZone:'Asia/Seoul', year:'numeric'});
 const day = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'long', day:'numeric'});
@@ -24,8 +25,6 @@ const dayText = at => (year.format(at) === year.format(new Date()) ? day : fullD
 const whenText = line => line.at ? dayText(new Date(line.at)) : '';
 const known = words => words.filter(Boolean).join(' · ');
 const whenWhere = line => known([whenText(line), platformText(line)]);
-// 주문을 알아보게 하는 것: 날짜, 산 곳, 총액, 결제수단, 기록이 온 곳. 아는 것만
-const orderText = (line, seller = '') => known([whenWhere(line), seller, moneyText(line.order?.total, line.order?.currency), paymentText(line.order), originText(line.order)]);
 const clock = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'numeric', minute:'2-digit'});
 
 export function mountPurchases({client, label, params}) {
@@ -39,10 +38,10 @@ export function mountPurchases({client, label, params}) {
 
   const top = el('div', null, 'buy-head'), outSlot = el('span', null, 'buy-out');
   top.append(outSlot, el('span', '인식', 'buy-col'), el('span', '소유', 'buy-col buy-own'), head.actions);
-  const body = el('div', null, 'buy-body'), todoBox = el('div'), restBox = el('div', null, 'buy-rest');
-  let at = 0;
-  const pager = createListPager(restBox, '분류 완료 페이지', step => { at += step; draw(); revealPageTop(restBox, true); });
-  body.append(todoBox, restBox, pager.element);
+  const tabSlot = el('div', null, 'buy-list-tabs'), body = el('div', null, 'buy-body'), rows = el('div', null, 'buy-rest');
+  let at = 0, tab = TABS[0][0], badge = '';
+  const pager = createListPager(rows, '구매 페이지', step => { at += step; draw(); revealPageTop(rows, true); });
+  body.append(rows, pager.element);
 
   let latest = null, data = null, kept = null, orders = [], arrived = '';
   const aliases = thingAliases(client), tags = productTags(client);
@@ -58,7 +57,7 @@ export function mountPurchases({client, label, params}) {
     notice.busy('불러오는 중…');
     try {
       await saving;
-      const [state, read] = await Promise.all([call('read'), readOrders().catch(error => ({error})), categories.read(), aliases.read(), tags.read()]);
+      const [state, read] = await Promise.all([call('read'), readOrders().catch(error => ({error})), categories.read(), aliases.read(), tags.read(), readBadge()]);
       kept = null;
       take(state, true);
       notice.clear('busy');
@@ -66,6 +65,13 @@ export function mountPurchases({client, label, params}) {
     } catch (error) {
       if (!stop.signal.aborted) notice.bad(reason(error, '구매를 불러오지 못했어요. 새로고침을 눌러 주세요.'));
     } finally { head.setBusy(false); }
+  }
+  // 로그인한 계정의 배지 그림
+  async function readBadge() {
+    const {data:{session}} = await client.auth.getSession();
+    const {data:account, error} = await client.from('account').select('badge').eq('login_id', session?.user?.id).maybeSingle();
+    if (error) throw error;
+    badge = account?.badge ?? '';
   }
   async function readOrders() { ({orders} = await callOrders('read')); }
   // 받음을 누르거나 되돌리면 주문과 배송의 상태가 바뀌므로 주문도 다시 읽는다
@@ -78,7 +84,7 @@ export function mountPurchases({client, label, params}) {
     latest = state;
     data = connect({...state, orders}, aliases.list);
     kept = place(data, kept);
-    if (!top.isConnected) box.replaceChildren(top, body);
+    if (!top.isConnected) box.replaceChildren(tabSlot, top, body);
     redraw();
   }
 
@@ -142,17 +148,27 @@ export function mountPurchases({client, label, params}) {
   }
 
   const key = line => ({order_id:line.order_id, line_no:line.line_no});
-  function setRecognized(line, on) {
+  // 누른 줄은 탭을 바꿀 때까지 제자리에 있다. 제외하면 배지도 없어진다
+  function markRecognized(line, on) {
+    if (!kept.stay.has(line.id)) kept.stay.set(line.id, tabOf(line));
     line.recognized = on;
-    if (on) kept.out.delete(line.id);
-    save(on ? '다시 인식했어요' : '제외했어요', [{...key(line), recognized:on ? null : false}]);
+    if (line.confirmed) line.confirmed = false;
+    return {...key(line), recognized:on ? null : false};
+  }
+  function setRecognized(line, on) {
+    save(on ? '다시 인식했어요' : '제외했어요', [markRecognized(line, on)]);
     redraw();
   }
   // 주문 통째로. DB에는 상품마다 적고 되돌리기는 한 번이다
   function setOrder(lines, on) {
-    const changed = lines.filter(line => line.recognized !== on);
-    for (const line of changed) { line.recognized = on; if (on) kept.out.delete(line.id); }
-    save(on ? '주문을 다시 인식했어요' : '주문을 제외했어요', changed.map(line => ({...key(line), recognized:on ? null : false})));
+    save(on ? '주문을 다시 인식했어요' : '주문을 제외했어요', lines.filter(line => line.recognized !== on).map(line => markRecognized(line, on)));
+    redraw();
+  }
+  // 붙이면 창구가 지금 보이는 이름, 카테고리, 구분, 소유도 직접 답한 것으로 적는다
+  function setBadge(line, on) {
+    line.confirmed = on;
+    kept.stay.delete(line.id);
+    save(on ? '내 배지를 붙였어요' : '배지를 뗐어요', [{...key(line), recognized:on || null}]);
     redraw();
   }
   function chooseKind(product, kind) {
@@ -287,9 +303,12 @@ export function mountPurchases({client, label, params}) {
     const main = el('div', null, 'buy-main'), shownName = line.recognized && product ? product.name : ordered;
     node.append(main, toggle(line.recognized, shownName + ' 인식', 'rec ' + line.id, on => setRecognized(line, on)));
     if (!line.recognized) node.dataset.off = '';
-    if (!line.recognized || !product) { main.append(el('span', ordered, 'buy-name')); return node; }
-    const links = el('div', null, 'buy-links'), todo = kept.todo.has(line.id);
-    main.append(press(product.name, 'buy-link buy-name', 'product ' + line.id, () => open({view:'product', line:line.id})));
+    if (!line.recognized || !product) { main.append(press(ordered, 'buy-link buy-name', 'order-of ' + line.id, () => open({view:'order', line:line.id}))); return node; }
+    const links = el('div', null, 'buy-links'), todo = kept.asked.has(line.id);
+    const name = press(null, 'buy-link buy-name', 'product ' + line.id, () => open({view:'product', line:line.id}));
+    name.append(line.confirmed ? writerName(product.name, badge) : product.name);
+    if (line.confirmed) name.setAttribute('aria-label', product.name + ' 내 배지');
+    main.append(name);
     const small = known([sellerText(line), extraText(line)]);
     if (small) main.append(el('span', small, 'buy-ordered'));
     if (isGoods(product)) links.append(categoryLink(product, 'category ' + line.id, line, '카테고리'));
@@ -318,13 +337,24 @@ export function mountPurchases({client, label, params}) {
 
   // ── 카드 ──
   function draw() {
-    const {todo, rest, count, out} = sections(data, kept), split = pages(rest, PAGE);
+    const {shown:groups, counts} = sections(data, kept, tab), split = pages(groups, PAGE);
     at = Math.min(at, Math.max(split.length - 1, 0));
-    outSlot.replaceChildren(press('기록', 'buy-link', 'log', () => void openLog()), ...out.length ? [press(`제외 ${out.length.toLocaleString('ko-KR')}`, 'buy-link', 'out', () => open({view:'out'}))] : []);
-    todoBox.replaceChildren(...todo.length ? [el('h2', `분류 전${count ? ' ' + count.toLocaleString('ko-KR') : ''}`, 'buy-title'), ...list(todo)] : []);
-    restBox.replaceChildren(...todo.length && rest.length ? [el('h2', '분류 완료', 'buy-title')] : [], ...list(split[at] ?? []));
-    if (!todo.length && !rest.length) restBox.append(empty('구매가 없어요.'));
+    const bar = markedTabs(TABS.map(([value, text]) => [value, `${text} ${counts[value].toLocaleString('ko-KR')}`]), tab, '구매 보기', 'list', value => {
+      tab = value;
+      at = 0;
+      kept = place(data);
+      redraw();
+    });
+    tabSlot.replaceChildren(bar);
+    outSlot.replaceChildren(press('기록', 'buy-link', 'log', () => void openLog()));
+    rows.replaceChildren(...list(split[at] ?? []));
+    if (!groups.length) rows.append(empty('구매가 없어요.'));
     pager.update(at, at < split.length - 1, split.length);
+  }
+  function markedTabs(tabs, selected, label, name, onChange) {
+    const {element:bar} = chips(tabs.map(([value, text]) => ({value, label:text})), {selected, label, tabs:true, onChange});
+    for (const node of bar.children) node.dataset.mark = `${name} ${node.dataset.value}`;
+    return bar;
   }
   // 누른 버튼이 다시 그려져도 초점이 남게 한다
   function redraw() {
@@ -392,7 +422,7 @@ export function mountPurchases({client, label, params}) {
       ...order.shipments.length ? [facts('배송', order.shipments.map(box => entry(known([box.carrier ?? '택배']) + (box.invoice_no ? ' ' + box.invoice_no : ''), sentText(box, sold, order.shipments.length > 1), el('b', stateText(box)))))] : []);
     return node;
   }
-  const facts = (name, nodes) => { const node = el('div', null, 'buy-facts'); node.append(el('h4', name), ...nodes); return node; };
+  const facts = (name, nodes) => { const node = el('div', null, 'buy-facts'); node.append(...name ? [el('h4', name)] : [], ...nodes); return node; };
   const momentText = at => at ? `${dayText(new Date(at))} ${clock.format(new Date(at))}` : '';
   const paidText = payment => known([momentText(payment.at), ...new Set([payment.store, payment.payee]), payment.ref_no && '승인번호 ' + payment.ref_no, payment.orders > 1 && `주문 ${payment.orders}건 함께 결제`,
     payment.status !== '승인' && [payment.status, moneyText(payment.canceled_amount, payment.currency), momentText(payment.canceled_at)].filter(Boolean).join(' ')]);
@@ -428,13 +458,12 @@ export function mountPurchases({client, label, params}) {
     return node;
   }
   function tabBar(tabs, tab) {
-    const {element:bar} = chips(tabs.map(([value, label]) => ({value, label})), {selected:tab, label:'프로덕트 보기', tabs:true, onChange(value) {
+    const bar = markedTabs(tabs, tab, '프로덕트 보기', 'tab', value => {
       Object.assign(shown, {tab:value, typed:'', tags:null, found:null, fill:null}); // 태그의 차례는 탭을 열 때 한 번만 정한다
       redraw();
       sheet.body.scrollTop = 0;
-    }});
+    });
     bar.classList.add('buy-tabs');
-    for (const node of bar.children) node.dataset.mark = 'tab ' + node.dataset.value;
     return bar;
   }
   function tagsPanel(product) {
@@ -536,26 +565,30 @@ export function mountPurchases({client, label, params}) {
     kinds(line.product, 'pick', line.product.name),
     press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
   ];
+  // 산 것 한 줄의 지금 값을 보고 배지를 붙인다. 구분을 모르면 여기서 고른다
+  function badgePanel(line) {
+    const {product, things} = line, goods = isGoods(product), owned = ownedCount(line);
+    const own = !product.kind || !goods || !things.length || things.every(thing => thing.owned === null) ? '' : things.length > 1 ? `${owned}/${things.length}` : owned ? '소유' : '무소유';
+    const values = [['산 때', whenWhere(line)], ['이름', product.name], ['카테고리', goods ? categoryText(product.category) : ''], ['구분', product.kind && kindText(product.kind)], ['소유', own]];
+    const attach = press(null, 'button buy-attach', 'badge', () => setBadge(line, !line.confirmed));
+    attach.append(writerName(line.confirmed ? '배지 떼기' : '내 배지 붙이기', badge));
+    attach.disabled = !product.kind || line.confirmed === undefined; // 창구가 아직 배지를 모르면 confirmed가 오지 않는다
+    return [facts(null, values.filter(([, value]) => value).map(([name, value]) => fact(name, el('b', value)))), ...product.kind ? [] : [kinds(product, 'badge-kind', product.name)], attach];
+  }
   const VIEWS = {
-    out() {
-      const {out} = sections(data, kept);
-      return {title:'제외', nodes:out.length ? byOrder(out).flatMap(lines => [
-        ...lines.length > 1 ? [entry(orderText(lines[0]), '', press('모두 되돌리기', 'buy-link', 'all ' + lines[0].order_id, () => setOrder(lines, true)))] : [],
-        ...lines.map(line => entry(orderedText(line), lines.length > 1 ? sellerText(line) : orderText(line, sellerText(line)), press('되돌리기', 'buy-link', 'back ' + line.id, () => setRecognized(line, true)))),
-      ]) : [empty('제외한 구매가 없어요.')]};
-    },
-    // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분 / 주문: 인식, 받음, 물건 수, 나누기 / 물건: 별칭, 소유 / 카테고리 / 태그
+    // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분 / 주문: 인식, 받음, 물건 수, 나누기 / 물건: 별칭, 소유 / 카테고리 / 태그 / 배지
     // 이어진 것이 없으면 그 탭도 없다. 여기서 제외한 주문은 창을 닫을 때까지 제자리에 남아 다시 켤 수 있다
     product(line) {
       shown.orders ??= ordersOf(line.product).map(x => x.id);
       const seen = shown.orders.map(id => data.lineById.get(id)).filter(Boolean), from = seen.includes(line) && line.recognized ? line : seen.find(x => x.recognized) ?? line;
       const {product} = from, linked = [...seen, ...ordersOf(product).filter(x => !seen.includes(x))], things = from.recognized ? thingsOf(product) : [];
-      const tabs = [...from.recognized ? [['product', '프로덕트']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : [], ...from.recognized && isGoods(product) ? [['category', '카테고리']] : [], ...from.recognized ? [['tags', '태그']] : []];
+      const tabs = [...from.recognized ? [['product', '프로덕트']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : [], ...from.recognized && isGoods(product) ? [['category', '카테고리']] : [], ...from.recognized ? [['tags', '태그'], ['badge', '배지']] : []];
       const tab = tabs.some(([value]) => value === shown.tab) ? shown.tab : tabs[0][0];
       const panels = {
         product:() => productPanel(from),
         category:() => categoryPanel(product),
         tags:() => tagsPanel(product),
+        badge:() => badgePanel(from),
         orders:() => wholeOrders(data, linked).map(lines => wholeOrder(lines, product)),
         things:() => [heads('별칭', '소유'), ...things.map(({thing, line:bought, number}) => thingEntry(thing, product, bought ? known([extraText(bought), whenWhere(bought), number && number + '번']) : '직접 등록'))],
       };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, stateText, sameTag, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
+import {byDay, canSplit, changeRows, connect, countByCategory, extraText, hasParcel, ordersOf, originText, otherProducts, ownedCount, pages, paymentText, pickedBy, place, sections, sellerText, setCategory, setKind, setReceived, thingsOf, methodText, moneyText, orderLines, orderMoney, stateText, sameTag, tabOf, tagNumber, tagNumbers, tagOrder, wholeOrders} from '../admin/features/purchases/purchases-model.js';
 
 const line = (order_id, line_no, product, at, more) => ({order_id, line_no, product, name:product, option:null, at, platform:'coupang', quantity:1, item_count:1, recognized:true, delivered:true, ...more});
 const state = () => ({
@@ -10,9 +10,12 @@ const state = () => ({
 });
 const ids = groups => groups.flat().map(l => l.id);
 
-test('구분을 모르는 것이 있는 주문만 분류 전에 있고, 제외한 것은 목록에 없다', () => {
-  const data = connect(state()), shown = sections(data, place(data));
-  assert.deepEqual([ids(shown.todo), ids(shown.rest), shown.count, ids([shown.out])], [['2-1', '2-2'], ['1-1'], 1, ['3-1']]);
+test('목록은 검토 대기, 내 구매(배지), 제외로 나뉜다', () => {
+  const now = state();
+  now.lines[2].confirmed = true;
+  const data = connect(now), kept = place(data), tab = key => ids(sections(data, kept, key).shown);
+  assert.deepEqual([tab('waiting'), tab('mine'), tab('out')], [['2-1', '1-1'], ['2-2'], ['3-1']]);
+  assert.deepEqual(sections(data, kept, 'waiting').counts, {waiting:2, mine:1, out:1});
   assert.deepEqual(data.lineById.get('2-2').things.map(t => t.unit), [1, 2]);
   assert.equal(ownedCount(data.lineById.get('2-2')), 1);
 });
@@ -28,16 +31,16 @@ test('내구재로 고르면 도착한 것은 소유가 켜지고, 직접 답한
   assert.equal(desk.things[0].owned, null);
   setKind(data.productById.get('c'), 'durable');
   assert.deepEqual(data.lineById.get('2-2').things.map(t => t.owned), [true, false]);
-  // 답한 줄은 새로 읽을 때까지 제자리에 있다
-  const after = sections(data, kept);
-  assert.deepEqual([ids(after.todo), after.count], [['2-1', '2-2'], 0]);
+  assert.deepEqual([...place(data, kept).asked], ['2-1']); // 답한 뒤에도 고쳐 누를 수 있다
 });
 
-test('화면에서 제외한 줄은 제자리에 남고, 되돌린 줄은 목록에 돌아온다', () => {
-  const data = connect(state()), kept = place(data), next = state();
-  next.lines[0].recognized = false; next.lines[3].recognized = true;
-  const now = connect(next), shown = sections(now, place(now, kept));
-  assert.deepEqual([ids(shown.rest), ids([shown.out])], [['1-1', '3-1'], ['1-1']]);
+test('인식을 누른 줄은 탭을 바꿀 때까지 제자리에 있고, 수는 바로 바뀐다', () => {
+  const data = connect(state()), kept = place(data), bread = data.lineById.get('1-1');
+  kept.stay.set(bread.id, tabOf(bread));
+  bread.recognized = false;
+  const shown = sections(data, kept, 'waiting');
+  assert.deepEqual([ids(shown.shown), shown.counts.waiting, shown.counts.out], [['2-1', '2-2', '1-1'], 2, 2]);
+  assert.deepEqual(ids(sections(data, place(data), 'out').shown), ['1-1', '3-1']);
 });
 
 test('인식한 줄에 이름과 옵션이 다른 것이 섞였을 때만 나눌 수 있고, 바꿀 프로덕트는 인식한 것에서 찾는다', () => {
@@ -69,10 +72,10 @@ test('직접 고른 카테고리가 먼저이고, 지우면 에이전트의 것�
 test('바꾼 기록은 화면의 말로 보이고, 한 번에 끈 주문은 한 줄이다', () => {
   const at = '2026-12-27T01:00:00Z', off = {at, field:'recognized', before:'true', after:'false'};
   const rows = changeRows([{...off, name:'컵'}, {...off, name:'식빵'}, {at, name:'책상', field:'name', before:'원목 책상 1200', after:'책상'},
-    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}], key => ({furniture:'가구·인테리어'})[key] ?? '');
+    {at, name:'책상', field:'category', before:null, after:'furniture'}, {at, name:null, field:'remaining_count', before:null, after:'3'}, {at, name:'컵', field:'kind', before:'consumable', after:null}, {at, name:'컵', field:'answer', before:null, after:'same', compared:'머그컵'}, {at, name:'컵', field:'confirmed', before:'false', after:'true'}], key => ({furniture:'가구·인테리어'})[key] ?? '');
   assert.deepEqual(rows.map(r => [r.name, r.count, r.label, r.before, r.after]), [
     ['컵', 2, '인식', '켬', '끔'], ['책상', 1, '이름', '원목 책상 1200', '책상'], ['책상', 1, '카테고리', '', '가구·인테리어'], ['등록했던 물건', 1, '남은 것', '', '3개'],
-    ['컵', 1, '구분', '소모품', '처음 값'], ['컵', 1, '묶음', '', '같은 프로덕트 · 머그컵'],
+    ['컵', 1, '구분', '소모품', '처음 값'], ['컵', 1, '묶음', '', '같은 프로덕트 · 머그컵'], ['컵', 1, '배지', '뗌', '붙임'],
   ]);
 });
 
