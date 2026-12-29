@@ -49,7 +49,18 @@ export function stack(lists, nameOf, measure) {
   });
   return [...sums.values()].filter(({value}) => value > 0).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'ko'));
 }
-export const hourBars = (lists, measure) => Array.from({length:24}, (_, hour) => ({label:`${hour}시`, parts:lists.map(rows => rows.find(row => row.hour === hour)?.[measure] ?? 0)}));
+
+// 그래프의 세로 눈금 세 개: 0, 가운데, 맨 위. 맨 위는 가장 큰 값보다 크거나 같은 깔끔한 짝수
+export function ticks(most) {
+  const step = 10 ** Math.floor(Math.log10(Math.max(1, most)));
+  const top = [1, 2, 4, 6, 8, 10].map(times => times * step).find(value => value >= most && value % 2 === 0);
+  return [0, top / 2, top];
+}
+// 가로 이름은 많아도 일곱 개쯤만, 양 끝은 늘 적는다.
+export const labelled = (index, length) => length < 9 || index === length - 1 || index % Math.ceil((length - 1) / 6) === 0 && length - 1 - index >= Math.ceil((length - 1) / 12);
+
+// 로그인해야 내용이 보이는 화면. screens: 메뉴의 주소
+export const isWorkspace = (path, screens) => screens.some(screen => path.startsWith(screen.split('?')[0]));
 
 // 누른 것의 이름. 글자가 없는 것은 요소 이름(button.buy-link)으로 쌓여 있어서 종류로 부른다.
 export const clickName = name => /^(input|textarea|select)(\.[\w-]+)*$/.test(name) ? '입력칸' : /^a(\.[\w-]+)*$/.test(name) ? '링크' : /^(button|summary|label|option|div|li|span|img|svg)(\.[\w-]+)*$/.test(name) ? '버튼' : name;

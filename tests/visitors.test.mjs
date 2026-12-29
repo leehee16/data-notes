@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barLabel, botName, browserName, clickName, countryName, daysSince, deviceName, durationText, hourBars, pageName, placeName, sourceName, stack, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {barLabel, botName, browserName, clickName, countryName, daysSince, deviceName, durationText, isWorkspace, labelled, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '직접 유입');
@@ -33,7 +33,17 @@ test('함께 볼 때는 같은 이름을 더하고 방문자, 봇, 계정의 몫
   const page = (path, requests) => ({path, requests});
   const rows = stack([[page('/', 3)], [page('/robots.txt', 4), page('/', 5)], [page('/workspace/', 6), page('/things/', 0)]], row => row.path, 'requests');
   assert.deepEqual(rows.map(({name, value, parts}) => [name, value, parts]), [['/', 8, [3, 5, 0]], ['/workspace/', 6, [0, 0, 6]], ['/robots.txt', 4, [0, 4, 0]]]);
-  assert.deepEqual(hourBars([[{hour:5, requests:1}], [], [{hour:5, requests:2}]], 'requests')[5], {label:'5시', parts:[1, 0, 2]});
+});
+
+test('그래프의 눈금은 가장 큰 값을 담는 깔끔한 수, 가로 이름은 양 끝을 빼지 않고 몇 개만', () => {
+  assert.deepEqual([0, 1, 3, 6, 78, 100, 101, 1234].map(most => ticks(most)[2]), [2, 2, 4, 6, 80, 100, 200, 2000]);
+  const shown = length => Array.from({length}, (_, i) => i).filter(i => labelled(i, length));
+  assert.deepEqual([shown(2), shown(7).length, shown(30)], [[0, 1], 7, [0, 5, 10, 15, 20, 25, 29]]);
+});
+
+test('작업공간 화면은 메뉴의 주소로 가린다', () => {
+  const screens = ['/workspace/', '/things/', '/admin/?view=editor'];
+  assert.deepEqual(['/things/', '/admin/?view=new', '/', '/notes/a/', '/robots.txt'].map(path => isWorkspace(path, screens)), [true, true, false, false, false]);
 });
 
 test('첫 기록부터의 날 수는 한국 날짜로 센다', () => {
