@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {clockText,lastFrom,mark,monthDays,shiftMonth,weekEnding} from '../admin/features/tracker/topic-model.js';
+import {clockText,lastFrom,mark,monthDays,shiftMonth,weekOf} from '../admin/features/tracker/topic-model.js';
 
-test('지난 7일은 오늘로 끝나고 달을 넘는다', () => {
-  const week = weekEnding('2027-01-02');
+test('이번 주는 월요일부터 일요일까지이고 달을 넘는다', () => {
+  const week = weekOf('2026-12-29'); // 화요일
   assert.equal(week.length, 7);
-  assert.equal(week[0], '2026-12-27');
-  assert.equal(week.at(-1), '2027-01-02');
+  assert.equal(week[0], '2026-12-28');
+  assert.equal(week.at(-1), '2027-01-03');
+  assert.equal(weekOf('2026-12-28')[0], '2026-12-28'); // 월요일
+  assert.equal(weekOf('2027-01-03')[0], '2026-12-28'); // 일요일
 });
 
 test('달력은 월요일부터 시작한다', () => {

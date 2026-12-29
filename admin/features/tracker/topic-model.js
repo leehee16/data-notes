@@ -3,8 +3,9 @@
 const DAY=86400000;
 const at=date=>Date.parse(date+'T00:00:00Z');
 export const shift=(date,n)=>new Date(at(date)+DAY*n).toISOString().slice(0,10);
-// 오늘로 끝나는 7일. 앞날 칸은 두지 않는다.
-export const weekEnding=today=>Array.from({length:7},(_,i)=>shift(today,i-6));
+// 월요일부터 일요일까지 일곱 날
+const weekday=date=>(new Date(at(date)).getUTCDay()+6)%7;
+export const weekOf=today=>Array.from({length:7},(_,i)=>shift(today,i-weekday(today)));
 export function shiftMonth(month,n){
  const [year,m]=month.split('-').map(Number);
  return new Date(Date.UTC(year,m-1+n,1)).toISOString().slice(0,7);
@@ -12,7 +13,7 @@ export function shiftMonth(month,n){
 // 월요일부터 시작하는 달력: 앞 빈칸 수와 그 달의 날짜들
 export function monthDays(month){
  const first=month+'-01',count=Math.round((at(shiftMonth(month,1)+'-01')-at(first))/DAY);
- return {blanks:(new Date(at(first)).getUTCDay()+6)%7,days:Array.from({length:count},(_,i)=>shift(first,i))};
+ return {blanks:weekday(first),days:Array.from({length:count},(_,i)=>shift(first,i))};
 }
 // 한 날의 칸 표시: 트래커가 넣은 줄이 하나라도 있으면 auto, 손으로만 넣었으면 hand, 없으면 빈 글
 export const mark=rows=>!rows?.length?'':rows.some(r=>r.source_id)?'auto':'hand';

@@ -1,10 +1,10 @@
-// 트래커 화면: 주제 한 줄에 지난 7일과 오늘 버튼. 줄을 누르면 주제 창(topic-popup.js)에서 달력·기록·트래커를 본다.
+// 트래커 화면: 주제 한 줄에 이번 주(월요일부터) 칸과 오늘 버튼. 줄을 누르면 주제 창(topic-popup.js)에서 달력·기록·트래커를 본다.
 // 표: trackers = 묶음, categories = 주제, sources = 주제에 붙인 트래커, entries = 기록.
 import {button,dot,el,empty,field,page,pageHead,pick} from '../../design/ui.js';
 import {popup} from '../../design/popup.js';
 import {createNotice} from '../../design/notice.js';
 import {daysSince} from './days-since.js';
-import {mark,weekEnding} from './topic-model.js';
+import {mark,weekOf} from './topic-model.js';
 import {sourceAdder} from './topic-sources.js';
 import {topicPopup} from './topic-popup.js';
 import {colorKeys,pickColor,trackerPalette} from './today-checks.js';
@@ -23,7 +23,7 @@ root.append(pageHead('트래커').element,board);
 const palette=trackerPalette();
 let groups=[],rows=[],byTopic=new Map(),sources=[];
 const dateFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
-const today=dateFmt.format(new Date()),week=weekEnding(today);
+const today=dateFmt.format(new Date()),week=weekOf(today);
 const fmt=(d,o)=>new Intl.DateTimeFormat('ko-KR',{...o,timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
 let editing=null,writing=false,ready=false,generation=0;
 const controller=new AbortController(),signal=controller.signal;
@@ -115,10 +115,11 @@ function topicRow(topic){
  cells.append(...week.map(date=>{
   const cell=el('i'),got=all.filter(r=>r.record_date===date);
   cell.dataset.mark=mark(got);if(got.length)recorded++;
+  if(date>today)cell.dataset.ahead='';
   return cell;
  }));
  open.append(name,cells);
- open.setAttribute('aria-label',topic.name+' 열기, 지난 7일 중 '+recorded+'일 기록');
+ open.setAttribute('aria-label',topic.name+' 열기, 이번 주 '+recorded+'일 기록');
  open.onclick=()=>sheet.open(topic.id);
  const acts=el('span',null,'topic-acts');
  if(!topic.unit){
@@ -145,7 +146,10 @@ function draw(){
  const focused=list.contains(document.activeElement)?document.activeElement.dataset.key:null;
  const head=el('div',null,'topic-days');head.setAttribute('aria-hidden','true');
  const numbers=el('span',null,'topic-week');
- numbers.append(...week.map(date=>{const n=el('i',String(Number(date.slice(-2))));if(date===today)n.dataset.today='';return n}));
+ numbers.append(...week.map(date=>{
+  const n=el('i');n.append(el('span',fmt(date,{weekday:'short'})),el('span',String(Number(date.slice(-2)))));
+  if(date===today)n.dataset.today='';return n;
+ }));
  head.append(el('span'),numbers,el('span'));
  const sections=validGroups().map(group=>{
   const section=el('section',null,'topic-group'),line=el('div',null,'topic-group-head'),name=el('h2');
@@ -158,7 +162,7 @@ function draw(){
   const edit=el('button','고치기','topic-link');edit.type='button';edit.dataset.key='group:'+group.id;
   edit.setAttribute('aria-label',group.name+' 묶음 고치기');edit.onclick=()=>openEditor('group',group,null);
   line.append(name,edit);
-  // 보관한 것과 이전 기록은 지난 7일에 기록이 있을 때만 보인다.
+  // 보관한 것과 이전 기록은 이번 주에 기록이 있을 때만 보인다.
   const shown=group.topics.filter(t=>!t.closed||week.some(date=>dayRows(t,date).length));
   const body=el('ul');body.append(...shown.map(topicRow));
   section.append(line,shown.length?body:empty('아직 주제가 없어요.'));
