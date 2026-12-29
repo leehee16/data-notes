@@ -12,7 +12,9 @@ await cp('admin', dest, {recursive: true, filter: source => {
   return !skip.has(name) && !(name.startsWith('features/') && name.endsWith('.css'));
 }});
 await cp('app/design', dest + '/design', {recursive:true});
-await cp('app/theme.css', dest + '/editor.css');
+// editor.css = 글꼴(아래에서 복사하는 Pretendard) + app/theme.css. Next 화면은 app/layout.jsx가 같은 글꼴 주소를 불러온다.
+const {version} = JSON.parse(await readFile('node_modules/pretendard/package.json', 'utf8'));
+await writeFile(dest + '/editor.css', `@import url('/admin-assets/vendor/pretendard-${version}/pretendard.css');\n` + await readFile('app/theme.css', 'utf8'));
 
 // 작업공간 기능: admin/features/<폴더>/index.js를 메뉴 순서대로 모아 registry.js와 workspace.css를 만든다.
 const features = await featureFolders();
@@ -37,3 +39,10 @@ await build({stdin:{contents:"export { default } from 'katex';", resolveDir:'.'}
 await writeFile(tex + 'katex.css', (await readFile(katex + 'dist/katex-swap.min.css', 'utf8')).replace(/,url\([^)]*\.(?:woff|ttf)\) ?format\("[^"]*"\)/g, ''));
 for (const name of (await readdir(katex + 'dist/fonts')).filter(n => n.endsWith('.woff2'))) await cp(katex + 'dist/fonts/' + name, tex + 'fonts/' + name);
 await cp(katex + 'LICENSE', tex + 'LICENSE');
+
+// 글꼴(Pretendard): 페이지에 있는 글자가 든 조각만 받는다.
+// 주소에 버전이 있어 브라우저가 오래 저장해 둔다(next.config.mjs).
+const pretendard = 'node_modules/pretendard/dist/web/variable/', font = dest + '/vendor/pretendard-' + version + '/';
+await cp(pretendard + 'woff2-dynamic-subset', font + 'woff2-dynamic-subset', {recursive:true});
+await cp(pretendard + 'pretendardvariable-dynamic-subset.css', font + 'pretendard.css');
+await cp('node_modules/pretendard/dist/LICENSE.txt', font + 'LICENSE.txt');

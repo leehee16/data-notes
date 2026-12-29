@@ -36,7 +36,7 @@
   --featured-surface: #1c1c1c;
   --featured-meta: #c8c8c8;
   --featured-summary: #d4d4d4;
-  --sans: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --sans: "Pretendard Variable", system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --display: Georgia, "Noto Serif CJK KR", AppleMyungjo, Batang, serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --type-body: 1rem;

@@ -21,7 +21,9 @@ export default {
   },
   // 크롬에게 기기 모델과 운영체제 판을 요청마다 알려 달라고 한다. app/visit/route.js가 적는다.
   async headers() {
-    return [{ source: '/:path*', headers: [{ key: 'Accept-CH', value: ['Model', 'Platform-Version', 'Full-Version-List', 'Arch', 'Bitness', 'Form-Factors'].map(name => 'Sec-CH-UA-' + name).join(', ') }] }];
+    return [{ source: '/:path*', headers: [{ key: 'Accept-CH', value: ['Model', 'Platform-Version', 'Full-Version-List', 'Arch', 'Bitness', 'Form-Factors'].map(name => 'Sec-CH-UA-' + name).join(', ') }] },
+      // 글꼴은 주소에 버전이 있으니 다시 묻지 않고 저장해 둔 것을 쓴다.
+      { source: '/admin-assets/vendor/:font(pretendard-[\\d.]+)/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }];
   },
   outputFileTracingIncludes: { '/*': ['./_posts/*.md', './_config.yml', './admin/index.html'] }
 };

@@ -94,7 +94,9 @@ a { color: inherit; text-underline-offset: .25em; }
 .greeting-reply:focus-within .hand-shape path { stroke-width: 3.2px; }
 @keyframes greeting-pop { from { opacity: 0; transform: translateX(-6px) rotate(-1.5deg) scale(.85); } to { opacity: 1; transform: rotate(-1.5deg); } }
 h1, h2, .post a { letter-spacing: -.055em; line-height: 1.2; }
-h1, .reading h2 { font-family: var(--display); }
+h1 { font-family: var(--display); }
+/* 글 속 제목(#, ##)은 본문과 같은 글꼴. 글 제목(article 바로 아래 h1)은 명조 그대로. */
+.reading div h1, #preview h1 { font-family: var(--sans); }
 h1 { font-size: var(--type-title); text-wrap: balance; }
 .post a:hover { text-decoration: underline; }
 footer { justify-content: space-between; }
