@@ -1,6 +1,8 @@
 # hojinlee.com
 
-가진 것, 한 일, 쓴 글을 한곳에 모아 서로 잇는 개인 데이터 플랫폼.
+**내 삶에서 생기는 데이터를 한곳에 모아, 필요할 때 다시 꺼내 쓰게 하는 개인 데이터 플랫폼.**
+
+물건·구매, 이동과 활동, 클립보드, 에이전트의 작업일지, 쓴 글을 한곳에 쌓고 서로 잇는다.
 
 [홈](https://hojinlee.com/) · [전체 글](https://hojinlee.com/notes/) · [작업공간](https://hojinlee.com/workspace/)
 
