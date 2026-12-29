@@ -7,7 +7,7 @@ import { levels } from './features/accounts/accounts-logic.js';
 const element = id => document.getElementById(id);
 const {url, key} = document.body.dataset;
 const request = new URLSearchParams(location.search).get('authorization_id');
-const login = element('login'), grant = element('grant'), note = element('note');
+const login = element('login'), grant = element('grant'), handoff = element('handoff'), note = element('note');
 const again = '앱에서 다시 연결해 주세요.';
 let client;
 
@@ -18,6 +18,8 @@ function say(message, state = '') {
 function show(part) {
   login.hidden = part !== login;
   grant.hidden = part !== grant;
+  handoff.hidden = part !== handoff;
+  if (part !== handoff) element('callback').value = '';
 }
 function busy(part, on) {
   for (const button of part.querySelectorAll('button')) button.disabled = on;
@@ -29,6 +31,33 @@ function place(address) {
     return host || protocol.replace(':', '');
   } catch { return ''; }
 }
+// 로컬 콜백은 브라우저와 MCP 클라이언트가 서로 다른 기기에 있을 수 있다.
+function finish(address) {
+  const target = new URL(address);
+  const local = ['http:', 'https:'].includes(target.protocol) &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) &&
+    !target.username && !target.password;
+  if (!local) return location.assign(address);
+  login.reset();
+  element('callback').value = address;
+  say('');
+  show(handoff);
+}
+element('copy-callback').onclick = async () => {
+  const input = element('callback');
+  try {
+    await navigator.clipboard.writeText(input.value);
+    say('복사했어요.');
+  } catch {
+    input.focus();
+    input.select();
+    say('주소를 선택했어요. 직접 복사해 주세요.');
+  }
+};
+element('open-callback').onclick = () => {
+  const address = element('callback').value;
+  if (address) location.assign(address);
+};
 function start() {
   client = createClient(url, key, {auth:{storageKey:'data-notes-consent', persistSession:false, detectSessionInUrl:false}});
   login.reset();
@@ -50,7 +79,7 @@ login.onsubmit = async event => {
       client.from('account').select('name,badge').eq('login_id', user.id).single()]);
     if (asked.error || account.error) throw asked.error ?? account.error;
     // 전에 허용한 앱이면 바로 돌려보낸다
-    if (!asked.data.authorization_id) return location.assign(asked.data.redirect_url);
+    if (!asked.data.authorization_id) return finish(asked.data.redirect_url);
     const {client:app, redirect_uri} = asked.data;
     element('account').replaceChildren(writerName(account.data.name, account.data.badge));
     element('app').textContent = [app.name, place(redirect_uri) && `(${place(redirect_uri)})`].filter(Boolean).join(' ');
@@ -72,7 +101,7 @@ element('allow').onclick = async () => {
   try {
     const {data, error} = await client.auth.oauth.approveAuthorization(request, {skipBrowserRedirect:true});
     if (error) throw error;
-    location.assign(data.redirect_url);
+    finish(data.redirect_url);
   } catch {
     show(null);
     say('연결하지 못했어요. ' + again, 'error');

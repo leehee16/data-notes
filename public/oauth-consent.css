@@ -15,3 +15,6 @@
 .consent dt { flex:none; color:var(--quiet); }
 .consent dd { margin:0; text-align:end; overflow-wrap:anywhere; }
 .consent .status { min-height:1.65em; text-align:center; }
+
+.consent #handoff .consent-with { margin-block:var(--space-sm) var(--space-lg); }
+.consent #open-callback { margin-top:var(--space-sm); }
