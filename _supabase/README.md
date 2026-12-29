@@ -27,7 +27,7 @@ export { default as MarkdownIt } from 'markdown-it';
 
 코멘트 판(한 사람이 한 글에 단 코멘트 한 벌, 화면의 '호진 #1')은 `blog.comment_sets`에, 글의 지난 버전은 `blog.draft_versions`에, 답글은 `blog.comments.reply_to`에 담깁니다(`20261228225410_comment_sets_replies_and_versions.sql`). 버전은 트리거 `keep_version`이 남기고, 같은 사람이 10분 안에 저장한 것은 한 버전입니다.
 
-글과 물건의 이미지는 비공개 버킷 `images`와 표 `images`에 있습니다(`20261226084748_images.sql`). 물건에 붙인 것은 `thing_images`, 공개된 글이 쓰는 것은 `blog.publication_images`이고, 방문자는 뒤의 것만 `/images/<번호>/`로 봅니다. `functions/images`는 에이전트가 주소로 넣은 이미지를 받아 둡니다.
+글의 이미지는 비공개 버킷 `images`와 표 `images`에 있습니다(`20261226084748_images.sql`). 공개된 글이 쓰는 것은 `blog.publication_images`이고, 방문자는 이것만 `/images/<번호>/`로 봅니다. `functions/images`는 에이전트가 주소로 넣은 이미지를 받아 둡니다. 물건·프로덕트·기록에 붙이는 파일은 비공개 버킷 `files`와 표 `life.file`에 있습니다(`20261229044320_files_and_free_attributes.sql`).
 
 글마다 하나인 **카테고리**는 표 `blog.categories`에 있고 글·공개본·묶음은 `category_id`로 가리킵니다(`20261228100058_blog_categories.sql`). 옛 글자 칸 `category`는 옛 화면을 위해 남아 있고 트리거가 늘 맞춥니다. 복수 **태그**는 `topics` 열을 사용합니다. `20261215102846_blog_draft_insert_tags.sql` 적용 후 새 글을 처음 임시저장할 때도 태그를 함께 저장합니다. 두 필드 모두 선택 사항입니다.
 

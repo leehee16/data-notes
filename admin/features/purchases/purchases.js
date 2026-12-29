@@ -1,9 +1,10 @@
 // 구매: 산 상품 한 줄에서 인식, 구분, 소유를 답하고, 직접 본 것에 내 배지를 붙인다. 탭은 검토 대기, 내 구매(배지), 제외.
 // 답은 누르는 대로 창구가 기록 DB의 schema input에 적고, 화면은 다시 계산한 결과를 받는다.
-import {addButton, button, card, chips, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
+import {button, card, chips, el, empty, page, pageHead, searchBox} from '../../design/ui.js';
 import {matchesWords, searchWords} from '../../search.js';
 import {createListPager, revealPageTop} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
+import {createFiles} from '../../files.js';
 import {writerName} from '../../design/badges.js';
 import {nameList} from '../../design/name-list.js';
 import {popup} from '../../design/popup.js';
@@ -11,8 +12,8 @@ import {postCategories} from '../editor/categories.js';
 import {postTags} from '../editor/tags.js';
 import {productCategories} from './product-categories.js';
 import {attributeStore} from '../things/attributes.js';
+import {attributeRows} from '../things/attribute-rows.js';
 import {categoryKeys} from '../things/category-keys.js';
-import {detailForm, detailRows} from '../things/details-view.js';
 import {PRODUCT, connectDetails, firstKeys} from '../things/things-model.js';
 import {ORDERS, createApi, reason} from './purchases-api.js';
 import {receiveIcon} from './receive-icon.js';
@@ -31,14 +32,15 @@ const known = words => words.filter(Boolean).join(' · ');
 const whenWhere = line => known([whenText(line), platformText(line)]);
 const clock = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'numeric', minute:'2-digit'});
 
-export function mountPurchases({client, label, params}) {
+// only: 목록 없이 이 주문 줄(주문 번호-줄 번호)의 팝업만 연다(타임라인의 직접 입력). 닫히고 저장이 끝나면 onClose
+export function mountPurchases({client, label, params, only = null, onClose}) {
   const element = page({className:'buy-page'});
   const notice = createNotice(element);
   const stop = new AbortController();
   const call = createApi(client, stop.signal), callOrders = createApi(client, stop.signal, ORDERS);
   const head = pageHead(label, {onRefresh:() => void load()});
   const box = card(null, {className:'buy-card'});
-  element.append(head.element, box);
+  if (!only) element.append(head.element, box);
 
   const top = el('div', null, 'buy-head'), outSlot = el('span', null, 'buy-out');
   top.append(outSlot, el('span', '인식', 'buy-col'), el('span', '소유', 'buy-col buy-own'), head.actions);
@@ -48,8 +50,8 @@ export function mountPurchases({client, label, params}) {
   body.append(rows, pager.element);
 
   let latest = null, data = null, kept = null, orders = [], arrived = '';
-  let written = null, details = null, keyManager = null; // 상세정보
-  const aliases = thingAliases(client), tags = productTags(client), store = attributeStore(client);
+  let written = null, details = null, keyManager = null; // 속성
+  const aliases = thingAliases(client), tags = productTags(client), store = attributeStore(client), files = createFiles(client);
   // 카테고리의 이름. 관리 창은 글 관리와 같은 창이고 프로덕트 탭으로 열린다
   const categories = productCategories(client, {used:() => ({counts:countByCategory(data)}), onChange:() => redraw()});
   const manager = nameList({title:'카테고리·태그', notice, lists:[postCategories(client).names, categories.names, postTags(client).names]});
@@ -231,25 +233,15 @@ export function mountPurchases({client, label, params}) {
     remember({text:on ? `'${name}' 태그를 붙였어요` : `'${name}' 태그를 뺐어요`, back() { put(!on); redraw(); }});
     redraw();
   }
-  // 상세정보 하나를 적는 칸. editing이 있으면 그 값을 고친다
-  function formOf({id}, editing = null) {
-    let put, before = '';
+  // 프로덕트의 속성을 적는 줄들
+  const rowsOf = id => {
     const product = () => data.productById.get(id); // 저장이 끝나면 data가 새것이 된다
-    const form = detailForm({
-      details:() => details, first:() => firstKeys(details, product()), editing, notice, manage:() => manageKeys(product()),
-      save(name, text) {
-        const now = details.byProduct.get(id)?.find(one => one.attribute.name === name), numbers = [...new Set([tagNumber(data, product()), ...now?.ids ?? []])];
-        before = now?.mine ? now.value : '';
-        put = async value => { await store.save(PRODUCT, numbers, name, value); await readDetails(); };
-        return put(text);
-      },
-      onSaved(text) {
-        if (shown?.form === form) { shown.form = null; paint(); }
-        remember({text:text ? '상세정보를 저장했어요' : '상세정보를 지웠어요', back() { put(before).then(redraw, () => notice.bad('되돌리지 못했어요. 다시 적어 주세요.')); }});
-      },
+    return attributeRows({
+      table:PRODUCT, id:() => tagNumber(data, product()), store, files, notice, values:() => details.byProduct.get(id) ?? [], details:() => details,
+      first:() => product() ? firstKeys(details, product()) : [], reload:readDetails, onSaved() {}, manage:() => manageKeys(product()),
+      remember(text, back) { remember({text, back}); },
     });
-    return form;
-  }
+  };
   async function readDetails() {
     written = await store.read();
     details = connectDetails(data, written);
@@ -257,7 +249,7 @@ export function mountPurchases({client, label, params}) {
   function manageKeys({category}) {
     keyManager = categoryKeys(client, {
       notice, category, nameOf:categoryText, details:() => details,
-      async reload() { await readDetails(); redraw(); shown?.form?.refresh(); },
+      async reload() { await readDetails(); shown?.rows?.sync(); redraw(); },
       onClosed() { keyManager = null; },
     });
   }
@@ -404,6 +396,7 @@ export function mountPurchases({client, label, params}) {
     const active = element.ownerDocument.activeElement, mark = active?.dataset?.mark;
     const root = sheet.isOpen ? sheet.body : box, inside = mark && root.contains(active);
     draw();
+    shown?.rows?.sync();
     if (typing()) { stale = true; shown.fill?.(); return; } // 쓰는 중인 칸을 새로 그리면 한글 조합이 끊긴다. 칸 아래의 목록만 바꾼다
     if (sheet.isOpen) paint();
     if (inside) [...root.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
@@ -412,7 +405,7 @@ export function mountPurchases({client, label, params}) {
   // ── 팝업 ──
   let shown = null, stale = false;
   const typing = () => sheet.isOpen && sheet.body.contains(element.ownerDocument.activeElement) && element.ownerDocument.activeElement.matches('.buy-alias, .buy-memo, .buy-typing');
-  const sheet = popup({className:'buy-sheet', onClose() { shown = null; }, changed:() => Boolean(shown?.form?.changed()), onSubmit() { if (shown?.view === 'name') rename(data.lineById.get(shown.line).product, shown.typed); else void shown?.form?.submit(); }});
+  const sheet = popup({className:'buy-sheet', onClose() { shown = null; if (only) void saving.then(() => onClose?.()); }, changed:() => Boolean(shown?.rows?.changed()), onSubmit() { if (shown?.view === 'name') rename(data.lineById.get(shown.line).product, shown.typed); }});
   // 다른 것을 누르느라 칸을 나온 것이면 그 누름이 끝난 뒤에 다시 그린다
   sheet.body.addEventListener('focusout', () => setTimeout(() => { if (stale && sheet.isOpen && !typing()) redraw(); }, 250));
   function open(view) {
@@ -519,7 +512,7 @@ export function mountPurchases({client, label, params}) {
   }
   function tabBar(tabs, tab) {
     const bar = markedTabs(tabs, tab, '프로덕트 보기', 'tab', value => {
-      Object.assign(shown, {tab:value, typed:'', tags:null, found:null, fill:null, form:null}); // 태그의 차례는 탭을 열 때 한 번만 정한다
+      Object.assign(shown, {tab:value, typed:'', tags:null, found:null, fill:null}); // 태그의 차례는 탭을 열 때 한 번만 정한다
       redraw();
       sheet.body.scrollTop = 0;
     });
@@ -559,16 +552,6 @@ export function mountPurchases({client, label, params}) {
     shown.fill = fill;
     fill();
     return [input, names];
-  }
-  // 키와 값. 누르면 고치고, +를 누르면 새로 적는다
-  function detailsPanel(product) {
-    const head = el('div', null, 'buy-details-head'), plus = addButton('상세정보 추가'), values = details.byProduct.get(product.id) ?? [];
-    const write = form => { shown.form = form; redraw(); form?.focus(); };
-    plus.dataset.mark = 'detail-add';
-    plus.setAttribute('aria-expanded', String(Boolean(shown.form)));
-    plus.addEventListener('click', () => write(shown.form ? null : formOf(product)));
-    head.append(el('span', '키'), el('span', '값'), plus);
-    return [head, ...shown.form ? [shown.form.element] : [], ...detailRows(values, one => write(formOf(product, one))), ...values.length || shown.form ? [] : [empty('상세정보가 없어요.')]];
   }
   // 지금 카테고리, 검색, 고를 것. 치지 않으면 같은 갈래의 것이고, 직접 고른 뒤에는 바탕의 것이 맨 앞에 남아 누르면 돌아간다
   function categoryPanel({id}) {
@@ -630,11 +613,15 @@ export function mountPurchases({client, label, params}) {
   };
   // 목록 위의 칸 이름: 왼쪽은 그 탭의 이름이 무엇인지, 오른쪽은 스위치
   const heads = (name, answer) => { const node = el('div', null, 'buy-heads'); node.append(el('span', name), el('span', answer)); return node; };
-  const productPanel = line => [
-    nameFact(line),
-    kinds(line.product, 'pick', line.product.name),
-    press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
-  ];
+  const productPanel = line => {
+    if (shown.rowsFor !== line.product.id) Object.assign(shown, {rowsFor:line.product.id, rows:rowsOf(line.product.id)});
+    return [
+      nameFact(line),
+      kinds(line.product, 'pick', line.product.name),
+      press('다른 프로덕트로 바꾸기', 'buy-link buy-other', 'other', () => open({view:'other', line:line.id, typed:''})),
+      shown.rows.element,
+    ];
+  };
   // 산 것 한 줄의 지금 값을 보고 배지를 붙인다. 구분을 모르면 여기서 고른다
   function badgePanel(line) {
     const {product, things} = line, goods = isGoods(product), owned = ownedCount(line);
@@ -646,17 +633,16 @@ export function mountPurchases({client, label, params}) {
     return [facts(null, values.filter(([, value]) => value).map(([name, value]) => fact(name, el('b', value)))), ...product.kind ? [] : [kinds(product, 'badge-kind', product.name)], attach];
   }
   const VIEWS = {
-    // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분 / 상세정보: 키와 값 / 주문: 인식, 받음, 물건 수, 나누기, 메모 / 물건: 별칭, 소유 / 카테고리 / 태그 / 배지
+    // 답할 것을 표대로 탭에 나눈다. 프로덕트: 이름, 구분, 속성 / 주문: 인식, 받음, 물건 수, 나누기, 메모 / 물건: 별칭, 소유 / 카테고리 / 태그 / 배지
     // 이어진 것이 없으면 그 탭도 없다. 여기서 제외한 주문은 창을 닫을 때까지 제자리에 남아 다시 켤 수 있다
     product(line) {
       shown.orders ??= ordersOf(line.product).map(x => x.id);
       const seen = shown.orders.map(id => data.lineById.get(id)).filter(Boolean), from = seen.includes(line) && line.recognized ? line : seen.find(x => x.recognized) ?? line;
       const {product} = from, linked = [...seen, ...ordersOf(product).filter(x => !seen.includes(x))], things = from.recognized ? thingsOf(product) : [];
-      const tabs = [...from.recognized ? [['product', '프로덕트'], ['details', '상세정보']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : [], ...from.recognized ? [['category', '카테고리'], ['tags', '태그'], ['badge', '배지']] : []];
+      const tabs = [...from.recognized ? [['product', '프로덕트']] : [], ['orders', '주문'], ...things.length ? [['things', '물건']] : [], ...from.recognized ? [['category', '카테고리'], ['tags', '태그'], ['badge', '배지']] : []];
       const tab = tabs.some(([value]) => value === shown.tab) ? shown.tab : tabs[0][0];
       const panels = {
         product:() => productPanel(from),
-        details:() => detailsPanel(product),
         category:() => categoryPanel(product),
         tags:() => tagsPanel(product),
         badge:() => badgePanel(from),
@@ -719,6 +705,13 @@ export function mountPurchases({client, label, params}) {
   // 물건 화면의 '주문'에서 왔으면(?order=주문) 그 주문을 연다
   const asked = params?.get('order');
   void load().then(() => {
+    if (only) {
+      const saved = data?.lineById.get(only);
+      if (stop.signal.aborted) return;
+      if (saved) open({view:saved.product ? 'product' : 'order', line:saved.id});
+      else if (data) notice.bad('방금 넣은 것을 찾지 못했어요. 구매 화면에서 열어 주세요.');
+      return;
+    }
     const line = asked && data?.lines.find(one => one.order_id === asked);
     if (line && !stop.signal.aborted) open({view:'order', line:line.id});
   });

@@ -112,7 +112,7 @@ select * from blog.write_draft(
 
 ## 이미지 넣기
 
-이미지는 표 `images`에 한 줄씩 있고, 글에는 그 번호만 적는다. 물건 사진도 같은 표라서 번호를 그대로 글에 쓸 수 있다.
+이미지는 표 `images`에 한 줄씩 있고, 글에는 그 번호만 적는다.
 
 ```sql
 select blog.add_image('claude', 'https://…/map.png');           -- 주소에 있는 그림

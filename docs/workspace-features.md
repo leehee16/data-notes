@@ -60,24 +60,30 @@
 
 '계정 관리'는 계정마다의 권한을 보이고 비밀번호를 정한다. 비밀번호는 엣지 함수 `account-password`가 정하고, 어디에도 남기지 않는다. 이메일과 비밀번호로는 `/admin/?method=email`에서 들어온다.
 
-## 물건과 상세정보
+## 물건, 속성, 기록
 
 '물건'은 가진 물건 하나에서 출발하는 화면이다. 산 기록과 소유는 구매 화면의 창구(`purchases/purchases-api.js`)로 읽고 적는다. 구매 화면은 `/purchases/?order=<주문>`으로 열면 그 주문을 바로 보여 준다.
 
-상세정보는 정해지지 않은 키와 값이다. hojin-apps의 `purchase` 스키마에 있다.
+- 목록은 구분(내구재, 소모품)마다 탭이고, 그 아래에 카테고리마다 물건 수가 많은 셋과 '그 외'로 뜬다. 소유는 줄에서 바로 켜고 끈다. 끈 줄은 탭을 바꿀 때까지 남는다.
+- 물건 팝업은 물건(별칭, 소유, 그 물건의 속성) · 기록 · 프로덕트 · 주문 탭이다. 프로덕트명을 누르면 구매 화면의 프로덕트 팝업이 그 위에 열린다(`mountPurchases({only})`).
+
+속성은 정해지지 않은 항목과 내용이다. 내용은 글이거나 파일이고, 항목에 정해 둔 종류나 단위는 없다. hojin-apps의 `purchase`와 `life` 스키마에 있다.
 
 | 표 | 한 줄 |
 |---|---|
-| `attributes` | 키 하나. 이름, 값의 종류(`text`·`number`·`date`), 단위, 같은 뜻의 다른 이름 |
-| `category_attributes` | 카테고리 하나에서 먼저 뜨는 키 하나. 아래 갈래에도 이어지고, 카테고리가 빈 글이면 모든 카테고리에서 뜬다 |
-| `product_attribute_values` | 프로덕트 하나의 키 하나에 한 사람이 적은 값. 같은 프로덕트의 물건에 모두 비춰 보인다 |
-| `thing_attribute_values` | 물건 하나의 키 하나에 한 사람이 적은 값. 같은 키가 프로덕트에도 있으면 이것이 먼저다 |
+| `purchase.attributes` | 항목 하나. 이름과 같은 뜻의 다른 이름 |
+| `purchase.category_attributes` | 카테고리 하나에서 먼저 뜨는 항목 하나. 아래 갈래에도 이어지고, 카테고리가 빈 글이면 모든 카테고리에서 뜬다 |
+| `purchase.product_attribute_values` · `thing_attribute_values` | 프로덕트(물건) 하나의 항목 하나에 한 사람이 적은 내용 |
+| `purchase.product_files` · `thing_files` | 프로덕트(물건) 하나의 항목 하나에 붙인 파일 하나 |
+| `life.fact` + `fact_link` + `fact_file` | 기록 하나와, 그 기록의 물건, 붙인 파일 |
+| `life.file` | 올린 파일 하나. 파일은 비공개 버킷 `files`에 있다(하나에 50MB, 확장자는 가리지 않는다) |
 
-- 화면은 `attribute_rows()`로 읽고 `set_attribute_value(표, 번호들, 키, 값)`으로 적는다. 없던 키는 처음 적는 값이 종류를 정한다(날짜, 아는 단위가 붙은 숫자, 나머지는 글).
-- 카테고리와 상세정보는 프로덕트의 것이다. 프로덕트 팝업의 '상세정보' 탭에서 적고, 물건 팝업에서는 보기만 한다. 물건 팝업의 '이 물건'에는 그 물건에만 맞는 값을 적는다(옵션이 다른 색, 산 뒤 바꾼 날). 보이고 적는 조각은 `things/details-view.js`가 같이 준다.
-- 키는 프로덕트의 카테고리, 위 갈래, 모든 카테고리의 것이 차례로 먼저 뜬다(이미 적은 것은 뺀다). 치는 동안에는 다른 키도 찾는다. 창 '키 관리'(`things/category-keys.js`)에서 더하고 고치고 순서를 바꾼다. 여기에서 지워도 적은 값은 남는다.
-- 단위는 값이 아니라 키에 적는다. 종류에 맞지 않는 값은 DB가 `PT422`로 거절한다.
-- 주인의 값이 먼저 보이고, 지우면 에이전트의 값이 다시 보인다. 에이전트의 값에는 `source_url`이 꼭 있어야 한다.
+- 카테고리와 프로덕트의 속성은 프로덕트의 것이다. 프로덕트 팝업의 '프로덕트' 탭에서 적고, 물건 팝업에서는 보기만 한다. 물건 팝업의 '물건' 탭에는 그 물건만의 것(시리얼 번호, 보증서)을 적는다. 적는 줄은 `things/attribute-rows.js`가 두 팝업에 같이 준다.
+- 화면은 `attribute_rows()`로 읽고 `set_attribute_value`, `rename_attribute`, `set_attribute_files`로 적는다. 칸을 벗어나면 저장한다. 같은 곳에 이미 있는 항목으로 이름을 바꾸면 DB가 `PT409`로 거절한다.
+- 빈 줄에는 프로덕트의 카테고리, 위 갈래, 모든 카테고리의 항목이 차례로 먼저 뜬다(이미 적은 것은 뺀다). 치는 동안에는 다른 항목도 찾는다. 창 '항목 관리'(`things/category-keys.js`)에서 더하고 고치고 순서를 바꾼다. 여기에서 지워도 적은 내용은 남는다.
+- 주인의 내용이 먼저 보이고, 지우면 에이전트의 내용이 다시 보인다. 에이전트의 내용에는 `source_url`이 꼭 있어야 한다.
+- 기록은 `life.add_thing_record`로 적고 `life.thing_records`로 읽는다. 타임라인과 같은 표라서 타임라인에도 보인다. 주문·발송·도착(구매의 창구)과 소유를 켜고 끈 것(`change_log`)은 새로 적지 않고 비춰 보인다(`things-model.js` `recordRows`).
+- 떼거나 지운 파일은 되돌릴 수 있게 버킷과 `life.file`에 남는다.
 - 바꾼 기록은 `change_log`에 `attribute_id`와 함께 남는다. 구매의 '기록' 창에는 `data-fill`이 이 칸을 읽을 수 있을 때까지 나오지 않는다(정책 `change_log_attributes_later`).
 
 ## 공통 부품
@@ -112,7 +118,8 @@
 | 이름 붙은 입력칸·고르기 | `field(이름, 칸)`, `pick([[값, 글]])`. 칸 여럿과 버튼 한 줄은 `.ui-form-row` |
 | 이름표 | `design/tip.js` `tip(버튼, 글)`. `iconButton`·`addButton`·새로고침에는 저절로 붙는다 |
 | 꼬리표·빈 목록·묶음 접기 | `.ui-tag`, `empty(글)`, `fold(제목)`. 접기는 묶음에만 쓰고 자세히 보기는 팝업으로 연다 |
-| 이미지 | `admin/images.js` `createImages(client, owner)`: `add(파일)`(줄여서 올리기), `list()`, `show(그린 곳, {small})`(`<img data-image="번호">`에 주소 넣기). 고르는 칸은 `filePick(글, onFiles)`. 저장소와 표는 글과 물건이 같이 쓴다 |
+| 이미지 | `admin/images.js` `createImages(client, owner)`: `add(파일)`(줄여서 올리기), `list()`, `show(그린 곳, {small})`(`<img data-image="번호">`에 주소 넣기). 고르는 칸은 `filePick(글, onFiles)`. 글에만 쓴다 |
+| 파일 | `admin/files.js` `createFiles(client)`: `add(파일)`, `chips(파일들)`(이미지는 작은 그림, 나머지는 확장자와 이름), `show(그린 곳)`(잠깐 쓰는 주소 넣기). 고르는 클립은 `clip(onFiles, onBig)`, 저장 전에 고른 것은 `heldChips(파일들)` |
 | 이름 목록 관리 창 | `design/name-list.js` `nameList({title, notice, lists:[{value, label, word, unit, items, read, reload, add, rename, order, remove, merge, …}]})`. 목록이 둘 이상이면 탭으로 나뉜다. 만들기, 이름을 눌러 고치기, 끌어서 순서, 지우기. `merge`를 주면 있는 이름으로 고칠 때 합칠지 묻는다. 클립보드의 분류와, 글·프로덕트의 카테고리와 글의 태그(한 창, 세 탭)가 쓴다 |
 | 밀어서 옮기는 줄 | `design/swipe-row.js` `swipeRow(줄, 내용, {left, right, onSwipe})`, 줄 끝 아이콘 버튼 `.ui-row-action` |
 

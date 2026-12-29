@@ -192,11 +192,11 @@ export function setCategory(product, category) {
 // ── 바꾼 기록 ──
 const onOff = value => value === 'true' ? '켬' : '끔';
 const FIELDS = {
-  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value) || value], kind:['구분', kindText], recognized:['인식', onOff], confirmed:['배지', value => value === 'true' ? '붙임' : '뗌'], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['상세정보', value => value, '비움'], memo:['메모', value => value, '비움'],
+  name:['이름', value => value], category:['카테고리', (value, categoryText) => categoryText(value) || value], kind:['구분', kindText], recognized:['인식', onOff], confirmed:['배지', value => value === 'true' ? '붙임' : '뗌'], received:['택배', value => value === 'true' ? '받음' : '오는 중'], owned:['소유', onOff], alias:['별칭', value => value, '비움'], tag:['태그', value => value, '뺌'], attribute:['속성', value => value, '비움'], memo:['메모', value => value, '비움'],
   item_count:['물건', value => value + '개'], answer:['묶음', value => value === SAME ? '같은 프로덕트' : '다른 프로덕트'],
   parent_product_id:['상위', value => value], remaining_count:['남은 것', value => value + '개'],
 };
-// 한 번에 바꾼 것(주문 통째로 끄기)은 한 줄로 모은다. 비어 있는 뒤의 값은 규칙이 정한 처음 값으로 돌아간 것(별칭, 태그, 상세정보, 메모는 처음 값이 없다)
+// 한 번에 바꾼 것(주문 통째로 끄기)은 한 줄로 모은다. 비어 있는 뒤의 값은 규칙이 정한 처음 값으로 돌아간 것(별칭, 태그, 속성, 메모는 처음 값이 없다)
 // categoryText(값): 카테고리의 이름(product-categories.js)
 export function changeRows(changes, categoryText) {
   const rows = [];
