@@ -9,19 +9,20 @@ const source = (await readFile(new URL('../admin/oauth-consent.js', import.meta.
 const claude = {id:'u1', app_metadata:{access:{editor:{owner:'u0', access:'write'}}}};
 const asked = {authorization_id:'a1', client:{name:'Claude'}, redirect_uri:'https://claude.ai/api/mcp/auth_callback'};
 
-async function open({search = '?authorization_id=a1', user = claude, details = {data:asked}, approve = {data:{redirect_url:'https://claude.ai/done'}}} = {}) {
-  const made = {}, went = [], options = [], calls = [];
-  const element = id => made[id] ??= {id, hidden:true, textContent:'', dataset:{}, buttons:[{}], querySelectorAll() { return this.buttons; }, reset() {}, replaceChildren(node) { this.child = node; }};
+async function open({search = '?authorization_id=a1', user = claude, details = {data:asked}, approve = {data:{redirect_url:'https://claude.ai/done'}}, copyFails = false} = {}) {
+  const made = {}, went = [], options = [], calls = [], copied = [];
+  const element = id => made[id] ??= {id, hidden:true, value:'', textContent:'', dataset:{}, buttons:[{}], querySelectorAll() { return this.buttons; }, reset() {}, focus() {}, select() { this.selected = true; }, replaceChildren(node) { this.child = node; }};
   Object.assign(element('login'), {email:{value:' claude@example.com '}, password:{value:'비밀번호'}});
   runInNewContext(source, {URL, URLSearchParams, accessTo, levels, writerName:(name, badge) => ({name, badge}),
     document:{getElementById:element, body:{dataset:{url:'https://p.supabase.co', key:'sb_publishable_x'}}},
     location:{search, assign:to => went.push(to)},
+    navigator:{clipboard:{writeText:async value => { if (copyFails) throw Error('clipboard denied'); copied.push(value); }}},
     createClient:(url, key, option) => (options.push(option.auth), {
       auth:{signInWithPassword:async given => (calls.push(given), user ? {data:{user}, error:null} : {data:{user:null}, error:{status:400}}),
         oauth:{getAuthorizationDetails:async id => (calls.push(id), {error:null, ...details}), approveAuthorization:async id => (calls.push('allow ' + id), {error:null, ...approve})}},
       from:() => ({select:() => ({eq:() => ({single:async () => ({data:{name:'Claude', badge:'wave'}, error:null})})})}),
     })});
-  return {element, went, options, calls, signIn:() => element('login').onsubmit({preventDefault() {}})};
+  return {element, went, options, calls, copied, signIn:() => element('login').onsubmit({preventDefault() {}})};
 }
 
 test('로그인하면 계정과 앱을 보이고, 허용하면 앱으로 돌아간다', async () => {
@@ -74,4 +75,45 @@ test('작업일지 권한만 있어도 연결하고, 있는 권한만 보인다'
   const writer = await open();
   await writer.signIn();
   assert.deepEqual([writer.element('access-row').hidden, writer.element('worklog-row').hidden], [false, true]);
+});
+
+
+const local = 'http://127.0.0.1:12345/callback?code=test-code&state=test-state';
+test('로컬 콜백은 승인 후 자동 이동하지 않고 주소 복사와 앱으로 돌아가기 선택을 제공한다', async () => {
+  const page = await open({approve:{data:{redirect_url:local}}});
+  await page.signIn();
+  await page.element('allow').onclick();
+  assert.equal(page.element('handoff').hidden, false);
+  assert.equal(page.element('grant').hidden, true);
+  assert.equal(page.element('callback').value, local);
+  assert.deepEqual(page.went, []);
+  await page.element('copy-callback').onclick();
+  assert.deepEqual(page.copied, [local]);
+  page.element('open-callback').onclick();
+  assert.deepEqual(page.went, [local]);
+});
+test('이미 승인된 로컬 앱도 주소를 복사할 수 있다', async () => {
+  for (const host of ['localhost', '[::1]']) {
+    const address = local.replace('127.0.0.1', host);
+    const page = await open({details:{data:{redirect_url:address}}});
+    await page.signIn();
+    assert.deepEqual(page.went, []);
+    assert.equal(page.element('handoff').hidden, false);
+    assert.equal(page.element('callback').value, address);
+  }
+});
+test('복사가 차단되면 주소를 선택해 직접 복사할 수 있다', async () => {
+  const page = await open({details:{data:{redirect_url:local}},copyFails:true});
+  await page.signIn();
+  await page.element('copy-callback').onclick();
+  assert.equal(page.element('callback').selected, true);
+  assert.match(page.element('note').textContent, /직접 복사/);
+});
+test('유사 로컬 주소나 일반 앱은 기존 방식으로 이동한다', async () => {
+  for (const address of ['https://localhost.example.com/cb', 'https://127.0.0.1.example.com/cb', 'myapp://callback']) {
+    const page = await open({details:{data:{redirect_url:address}}});
+    await page.signIn();
+    assert.deepEqual(page.went, [address]);
+    assert.equal(page.element('handoff').hidden, true);
+  }
 });
