@@ -32,7 +32,7 @@ export function createFinder({client, notice, openTable, onChange}) {
 
   const queries = createQueries(client, null), values = popup({wide:true, className:'schema-popup schema-values', onClose() { asked++; }});
   const past = [];
-  let index = buildIndex([]), projects = [], most = STEP, marks = [], asked = 0, turn = 0, applying = false, undoTimer, disposed = false;
+  let index = buildIndex([]), projects = [], note = '', most = STEP, marks = [], asked = 0, turn = 0, applying = false, undoTimer, disposed = false;
 
   // 쿼리에 든 테이블이 있는 프로젝트. 아직 비었으면 null
   const here = () => tablesIn(kept.sql).map(({id}) => index.order.find(key => tableOf(index, key, id))).find(Boolean) ?? null;
@@ -103,7 +103,7 @@ export function createFinder({client, notice, openTable, onChange}) {
       more.append(button('더 보기', {onClick() { most += STEP * 2; draw(); }}));
       rows.push(more);
     }
-    if (!rows.length && projects.length) { const none = el('li'); none.append(empty('찾은 것이 없어요.')); rows.push(none); }
+    if (!rows.length) { const none = el('li'); none.append(empty(projects.length ? '찾은 것이 없어요.' : note || '구조를 아직 읽지 못했어요.')); rows.push(none); }
     list.replaceChildren(...rows);
   }
 
@@ -245,8 +245,8 @@ export function createFinder({client, notice, openTable, onChange}) {
 
   return {
     element,
-    // 구조를 읽은 프로젝트들 [{key, tables, links, flow}]
-    set(next) { projects = next; index = buildIndex(next); draw(); },
+    // 구조를 읽은 프로젝트들 [{key, tables, links, flow}]. note: 보여 줄 구조가 없을 때 대신 띄우는 말
+    set(next, message = '') { projects = next; note = message; index = buildIndex(next); draw(); },
     // 테이블 팝업의 칼럼 줄
     // 옛 이름 뷰처럼 찾기에서 뺀 테이블이면 읽은 그대로 보인다.
     row(project, table, column, tags) { return columnRow(columnOf(index, project, table.id, column.name) ?? {...column, table:{...table, project}}, {where:false, tags}); },

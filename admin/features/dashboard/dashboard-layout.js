@@ -1,6 +1,7 @@
 import {todayChecks} from '../tracker/today-checks.js';
 import {button,el as node,empty,iconButton,pick} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
+import {canWrite} from '../../auth-session.js';
 const defaults=['quota','clipboard'];
 const valid=new Set([...defaults,'location']);
 const tracker=/^tracker:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -9,7 +10,9 @@ export function normalizeLayout(value){
  return [...new Set(value.filter(k=>typeof k==='string'&&(valid.has(k)||tracker.test(k))))].slice(0,24);
 }
 const btn=(text,onClick,options)=>button(text,{...options,onClick});
-export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
+export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal,access,trackerAccess}){
+ // dashboard 권한이 read면 배치 편집을 감추고, tracker 권한이 read면 '오늘 체크'의 버튼을 감춘다.
+ const canEdit=canWrite(access);
  const panel=node('div',null,'dashboard-layout'),bar=node('div',null,'dashboard-layout-toolbar'),grid=node('div',null,'workspace-cards dashboard-layout-grid'),tools=node('div',null,'dashboard-layout-editor');
  const notice=createNotice(panel);panel.append(bar,tools,grid);
  let saved=[...defaults],draft=[...saved],editing=false,ready=false,loading=false,writing=false,dragged=null,seq=0;
@@ -18,8 +21,9 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
  function move(key,target,focus){const i=draft.indexOf(key);if(i<0||target<0||target>=draft.length)return;draft.splice(i,1);draft.splice(target,0,key);render(focus);}
  function render(focus){
   if(signal?.aborted)return;
-  const edit=btn('대시보드 편집',()=>{editing=true;draft=[...saved];render('add');},{className:'button-quiet',small:true});edit.disabled=!ready||writing;
-  bar.replaceChildren(...(editing?[]:[edit]));tools.hidden=!editing;tools.replaceChildren();
+  const edit=canEdit?btn('대시보드 편집',()=>{editing=true;draft=[...saved];render('add');},{className:'button-quiet',small:true}):null;
+  if(edit){edit.disabled=!ready||writing;edit.dataset.layoutFocus='edit';}
+  bar.replaceChildren(...(editing||!edit?[]:[edit]));tools.hidden=!editing;tools.replaceChildren();
   if(editing){
    const select=pick([['','추가할 카드 고르기'],...[...options].filter(([key])=>!draft.includes(key)).map(([key,w])=>[key,w.name])],{label:'추가할 카드'});select.dataset.layoutFocus='add';
    const add=btn('추가',()=>{if(select.value&&draft.length<24){draft.push(select.value);render('add');}});add.disabled=writing||draft.length>=24||select.options.length<2;
@@ -31,13 +35,17 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
      saved=[...draft];editing=false;notice.ok('배치를 저장했어요.');
     }catch{notice.bad('저장하지 못했어요. 다시 눌러 주세요.');}
     finally{writing=false;render('edit');}
-   },{primary:true});save.disabled=writing;edit.dataset.layoutFocus='edit';
+   },{primary:true});save.disabled=writing;
    const cancel=btn('취소',()=>{editing=false;draft=[...saved];notice.clear();render('edit');});cancel.disabled=writing;
    select.disabled=writing;tools.append(select,add,cancel,save);
-  } else edit.dataset.layoutFocus='edit';
+  }
   const layout=editing?draft:saved;
   const children=layout.map((key,index)=>{
-   const w=options.get(key);const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':''));
+   const w=options.get(key);
+   // 연결이 끊긴 트래커 슬롯은 평소 화면에서 숨긴다. 편집 중에는 숨기기·순서 바꾸기를 할 수 있게 남기고,
+   // 목록을 못 읽은 경우(trackersFailed)에는 다시 읽기 버튼을 보여 준다.
+   if(!w&&!editing&&!trackersFailed)return null;
+   const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':''));
    if(editing){
     const row=node('div',null,'dashboard-layout-controls');
     const name=w?.name??'트래커';
@@ -54,14 +62,14 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal}){
    }
    cell.append(w?.element??missingTracker());
    return cell;
-  });
+  }).filter(Boolean);
   grid.replaceChildren(...children);
-  if(!children.length)grid.append(empty('보여 줄 카드가 없어요. 대시보드 편집에서 추가할 수 있어요.'));
+  if(!children.length)grid.append(empty(canEdit?'보여 줄 카드가 없어요. 대시보드 편집에서 추가할 수 있어요.':'보여 줄 카드가 없어요.'));
   if(focus){const controls=[...panel.querySelectorAll('[data-layout-focus]')];const matching=controls.find(x=>x.dataset.layoutFocus===focus&&!x.disabled);(matching??controls.find(x=>x.dataset.layoutFocus===focus.replace(/-(up|down)$/,(all,side)=>side==='up'?'-down':'-up')&&!x.disabled)??controls.find(x=>x.dataset.layoutFocus==='add'))?.focus();}
  }
  function addTracker(row){
   const key='tracker:'+row.id, section=node('section',null,'workspace-section dashboard-tracker-card'), h=node('h2',row.name), link=node('a','잔디 열기');const destination=new URL(trackerUrl,location.href);destination.searchParams.set('tracker',row.id);link.href=destination.href;
-  const loading=createNotice(section),checks=todayChecks({client,trackerId:row.id,signal,notice:createNotice(section)}),again=btn('다시 읽기',()=>void tasks.get(key)?.(),{small:true});
+  const loading=createNotice(section),checks=todayChecks({client,trackerId:row.id,signal,notice:createNotice(section),access:trackerAccess}),again=btn('다시 읽기',()=>void tasks.get(key)?.(),{small:true});
   checks.element.classList.add('dashboard-tracker-body');section.append(checks.element,link);
   const tile=node('div',null,'workspace-tile');h.className='workspace-tile-label';tile.append(section,h);options.set(key,{name:row.name+' · 잔디',element:tile});
   return async()=>{

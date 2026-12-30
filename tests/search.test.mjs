@@ -9,6 +9,10 @@ test('띄어 쓴 단어가 모두 있으면 찾는다(값이 달라도 된다)',
   assert.ok(!matchesWords(texts, searchWords('원두 거실')));
   assert.ok(matchesWords(texts, searchWords('')));
   assert.ok(matchesWords(['ＡＢＣ'], searchWords('abc')));
+  // 띄어쓰기가 달라도 찾는다. 서로 다른 값에 걸친 낱말은 찾지 않는다.
+  assert.ok(matchesWords(['아이패드 프로'], searchWords('아이패드프로')));
+  assert.ok(matchesWords(['커피필터'], searchWords('커피 필터')));
+  assert.ok(!matchesWords(['아이패드', '프로'], searchWords('아이패드프로')));
 });
 
 test('클립보드 검색: 분류 이름으로도 찾고, 모든 단어에 걸린 줄만 최신순으로', () => {

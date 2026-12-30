@@ -16,6 +16,11 @@ export function byDay(entries) {
   for (const [, lines] of days) lines.sort((a, b) => b.task.recorded_at.localeCompare(a.task.recorded_at));
   return days;
 }
+// 아직 오지 않은 날의 기록은 예약으로 표시한다. 오늘은 한국 날짜 기준
+export function isFutureDay(day, now = new Date()) {
+  const today = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul'}).format(now);
+  return day > today;
+}
 // 일 하나가 지나온 날. 이른 날부터
 export const taskDays = task => [...task.log_entry ?? []].sort((a, b) => a.log_date.localeCompare(b.log_date));
 // 요구사항, 팩트, 배울 것이 있으면 '글'이 있는 일

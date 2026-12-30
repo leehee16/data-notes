@@ -8,15 +8,18 @@ import {mark,weekOf} from './topic-model.js';
 import {sourceAdder} from './topic-sources.js';
 import {topicPopup} from './topic-popup.js';
 import {colorKeys,pickColor,trackerPalette} from './today-checks.js';
+import {canWrite} from '../../auth-session.js';
 
-export function mountRecordGarden(client,initialTracker){
+export function mountRecordGarden(client,initialTracker,access){
+// read 권한이면 보기만: 쓰기 버튼(했음·고치기·추가·되살리기)은 감춘다.
+const canEdit=canWrite(access);
 const root=page({width:'wide',className:'record-garden'});
 const board=el('section',null,'ui-card topic-board'),list=el('div',null,'topic-list');
 const actions=el('div',null,'topic-actions');
 const newGroup=button('+ 묶음',{small:true,onClick:()=>openEditor('group',null,null)});
 const newTopic=button('+ 주제',{small:true,onClick:()=>openEditor('topic',validGroups()[0],null)});
 const archiveOpen=button('보관함',{small:true,onClick:()=>openArchive()});
-actions.append(archiveOpen,newGroup,newTopic);
+actions.append(archiveOpen,...(canEdit?[newGroup,newTopic]:[]));
 board.append(list,actions);
 root.append(pageHead('트래커').element,board);
 
@@ -69,7 +72,7 @@ async function reload(){
 }
 // 저장은 한 번에 하나. 끝나면 다시 읽어 그린다. 성공 여부를 준다.
 async function write(work){
- if(writing||signal.aborted)return false;
+ if(!canEdit||writing||signal.aborted)return false;
  writing=true;
  let saved=false;
  try{
@@ -122,23 +125,24 @@ function topicRow(topic){
  open.setAttribute('aria-label',topic.name+' 열기, 이번 주 '+recorded+'일 기록');
  open.onclick=()=>sheet.open(topic.id);
  const acts=el('span',null,'topic-acts');
- if(!topic.unit){
-  // 단위가 없으면 했음/안 함. 끄면 저절로 들어온 것까지 오늘 기록을 모두 지운다.
-  const done=control(topic.id+':done',saved.length?'✓':'',topic.name+' 오늘 했음',!saved.length&&topic.closed,saved.length
-   ?async()=>check(await entries().delete().eq('record_date',today).eq('category_id',topic.id).abortSignal(signal))
-   :addEntry(topic,today));
-  done.classList.add('track-done');done.setAttribute('aria-pressed',String(saved.length>0));
-  acts.append(done);
- }else{
-  // −는 오늘 기록이 있을 때만. 손으로 넣은 마지막 줄부터, 없으면 저절로 들어온 마지막 줄을 뺀다.
-  const last=saved.filter(r=>!r.source_id).at(-1)??saved.at(-1);
-  if(last)acts.append(control(topic.id+':minus','−',topic.name+' 한 번 빼기',false,
-   async()=>check(await entries().delete().eq('record_date',today).eq('id',last.id).abortSignal(signal))));
-  const plus=control(topic.id+':plus','+',topic.name+' 한 번 더하기',topic.closed,addEntry(topic,today));
-  if(saved.length)plus.classList.add('track-on');
-  acts.append(plus);
+ if(canEdit&&!topic.legacy){
+  if(!topic.unit){
+   // 단위가 없으면 했음/안 함. 끄면 저절로 들어온 것까지 오늘 기록을 모두 지운다.
+   const done=control(topic.id+':done',saved.length?'✓':'',topic.name+' 오늘 했음',!saved.length&&topic.closed,saved.length
+    ?async()=>check(await entries().delete().eq('record_date',today).eq('category_id',topic.id).abortSignal(signal))
+    :addEntry(topic,today));
+   done.classList.add('track-done');done.setAttribute('aria-pressed',String(saved.length>0));
+   acts.append(done);
+  }else{
+   // −는 오늘 기록이 있을 때만. 손으로 넣은 마지막 줄부터, 없으면 저절로 들어온 마지막 줄을 뺀다.
+   const last=saved.filter(r=>!r.source_id).at(-1)??saved.at(-1);
+   if(last)acts.append(control(topic.id+':minus','−',topic.name+' 한 번 빼기',false,
+    async()=>check(await entries().delete().eq('record_date',today).eq('id',last.id).abortSignal(signal))));
+   const plus=control(topic.id+':plus','+',topic.name+' 한 번 더하기',topic.closed,addEntry(topic,today));
+   if(saved.length)plus.classList.add('track-on');
+   acts.append(plus);
+  }
  }
- if(topic.legacy)acts.replaceChildren();
  row.append(open,acts);
  return row;
 }
@@ -161,7 +165,7 @@ function draw(){
   if(since!=null)name.append(el('small','D+'+since));
   const edit=el('button','고치기','topic-link');edit.type='button';edit.dataset.key='group:'+group.id;
   edit.setAttribute('aria-label',group.name+' 묶음 고치기');edit.onclick=()=>openEditor('group',group,null);
-  line.append(name,edit);
+  line.append(name,...(canEdit?[edit]:[]));
   // 보관한 것과 이전 기록은 이번 주에 기록이 있을 때만 보인다.
   const shown=group.topics.filter(t=>!t.closed||week.some(date=>dayRows(t,date).length));
   const body=el('ul');body.append(...shown.map(topicRow));
@@ -176,7 +180,7 @@ function draw(){
 }
 
 // ---------- 주제 창 ----------
-const sheet=topicPopup({today,
+const sheet=topicPopup({today,editable:canEdit,
  read(id){
   const topic=findTopic(id);
   return topic&&{topic,rows:byTopic.get(id)??[],sources:sources.filter(s=>s.category_id===id)};
@@ -213,7 +217,7 @@ function drawArchive(){
   words.append(el('span',t.name),el('small',g.name,'ui-label'));
   const restore=button('되살리기',{small:true,onClick:()=>void restoreTopic(t)});
   restore.setAttribute('aria-label',t.name+' 되살리기');
-  row.append(words,restore);return row;
+  row.append(words,...(canEdit?[restore]:[]));return row;
  }));
 }
 function openArchive(){
@@ -237,6 +241,7 @@ let before='';
 const editorState=()=>JSON.stringify([nameInput.value,sizeInput.value,unitInput.value,editing?.parent?.value,editing?.color]);
 const editor=popup({changed:()=>editorState()!==before,onSubmit:saveEditor,onClose(){editing=null;bubble.clear('bad')}});
 function openEditor(kind,g,t){
+ if(!canEdit)return;
  const existing=kind==='group'?g:t;
  editing={kind,g,t,existing,color:existing?.color??g?.color??palette[0]};
  editor.heading.textContent=(kind==='group'?'묶음':'주제')+' '+(existing?'고치기':'추가');

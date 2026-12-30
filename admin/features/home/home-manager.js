@@ -60,7 +60,7 @@ export function mountHomeManager(client) {
       }
     }
     return {box, async load(source) {
-      const [next, {data, error}] = await Promise.all([source, client.schema('home').from(table).select(column)]);
+      const [next, {data, error}] = await Promise.all([source, client.schema('home').from(table).select(column).abortSignal(AbortSignal.timeout(15000))]);
       if (disposed) return;
       if (error) throw error;
       for (const row of data) pinned.add(row[column]);
@@ -75,7 +75,7 @@ export function mountHomeManager(client) {
   root.append(posts.box, tiles.box);
 
   async function publicPosts() {
-    const response = await fetch('/home-manage/posts/', {cache:'no-store'});
+    const response = await fetch('/home-manage/posts/', {cache:'no-store', signal:AbortSignal.timeout(15000)});
     if (!response.ok) throw new Error('home posts ' + response.status);
     return (await response.json()).map(({slug, title}) => ({key:slug, name:title}));
   }

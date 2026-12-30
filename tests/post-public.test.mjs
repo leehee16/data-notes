@@ -37,7 +37,13 @@ test('글 찾기: 낱말마다 제목·카테고리·태그나 본문 어디에 
   const bodies = new Map([['중앙값', new Set(['a'])], ['평균', new Set(['b'])]]);
   const found = text => isFound(post, searchWords(text), bodies);
   assert.deepEqual(['', '물', 'postgresql 가설', '중앙값', '중앙값 물', '평균', '아직'].map(found), [true, true, true, true, true, false, false]);
-  assert.equal(bodyPattern('50%_a\\b'), '%50\\%\\_a\\\\b%');
+  // 띄어쓰기는 무시하고, 정규식 기호는 글자 그대로
+  assert.equal(found('가설과검증'), true);
+  const inBody = (word, body) => new RegExp(bodyPattern(word), 'i').test(body);
+  assert.ok(inBody('아이패드프로', '새 아이패드 프로를 샀다'));
+  assert.ok(inBody('아이패드프로', '아이패드\n프로'));
+  assert.ok(inBody('a.b(1)', 'call A.b (1)'));
+  assert.ok(!inBody('a.b', 'aXb'));
 });
 
 test('글 거르기: 공개 상태, 카테고리, 태그, 쓴 사람', () => {
