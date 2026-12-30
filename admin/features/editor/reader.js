@@ -1,4 +1,4 @@
-import { isResolved, oldVersionId, resolvedCount, threadAction, threadStateText, visibleComments } from './comment-state.js';
+import { isResolved, oldVersionId, resolvedCount, visibleComments } from './comment-state.js';
 // 글 읽기: 왼쪽은 글, 오른쪽은 같은 높이의 코멘트, 맨 끝은 길(post-road.js). 글 속 질문 칸에는 그 자리에서 답을 쓴다.
 // 좁은 화면은 코멘트 칸을 접고, 문단 옆 숫자를 누르면 팝업으로 연다.
 import { button, el } from '../../design/ui.js';
@@ -52,7 +52,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   element.append(top, card, picker);
 
   let versions = []; // 이 글의 버전 id를 오래된 것부터
-  let me = null, writerNames = new Map(), showResolved = false, resolvedBar = null, lostBox = null; // 이 계정, 계정 이름, 해결된 코멘트 펼침, 해결됨 토글 자리, 지금 글에 없는 자리
+  let showResolved = false, resolvedBar = null, lostBox = null; // 해결된 코멘트 펼침, 해결됨 토글 자리, 지금 글에 없는 자리
   let post = null, status = null, when = null; // 지금 읽는 글과, 그 글의 공개 상태와 날짜가 놓인 자리
   let readRow = null, readOk = true, readLine = null, readBusy = false; // 내 읽음 줄, 읽음 상태를 쓸 수 있는지, 상태를 적을 자리
   let request = 0, disposed = false, places = [], text = null, side = null;
@@ -117,7 +117,6 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
       acts.append(node);
     };
     if (rights.create) act('답글', () => writing.startReply(place, comment.id));
-    if (rights.create && !place.ask) threadAction(client, {comment, me:me?.key, writer:post.writer, notice, act, onChange:() => { drawResolvedToggle(); redraw(place); if (!narrow()) resolvedBar?.querySelector('button')?.focus({preventScroll:true}); }});
     const old = oldVersion(comment);
     if (old) act('그때 글 보기', () => void showVersion(place, comment, old));
     return acts.childNodes.length ? [...nodes, acts] : nodes;
@@ -126,7 +125,6 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     const card = noteBox('article', 'note-card', comment.id);
     card.dataset.comment = comment.id;
     card.append(byline(comment));
-    if (!place.ask && !comment.reply_to && comment.writer !== post.writer) card.append(el('p', threadStateText(comment, writerNames), 'note-state'));
     // 글에서 지워진 문구는 줄을 그어 남긴다.
     if (comment.quote && (withQuote || comment.lost)) card.append(el(comment.lost ? 'del' : 'q', comment.quote, 'note-quote'));
     card.append(el('p', comment.content, 'note-text'), ...threadFoot(place, comment));
@@ -431,18 +429,16 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   async function open(draftId, commentId, target) {
     const token = ++request;
     notice.busy('불러오는 중…');
-    const [draft, rows, kept, writers, login, changed, links, savedRead] = await Promise.all([
+    const [draft, rows, kept, changed, links, savedRead] = await Promise.all([
       client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,revision,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
       client.schema('blog').from('draft_versions').select('id').eq('draft_id', draftId).order('revision'),
-      client.schema('blog').from('writers').select('key,name'),
-      client.schema('blog').rpc('login_writer'),
       changedPosts(client, draftId),
       catalog.read().then(() => readLinks(client, draftId)), // 백링크 문장에 엔티티 이름이 들어간다. 이름을 못 읽어도 연다
       loadRead(client, draftId), // 읽음 상태를 못 읽어도 글은 연다
     ]);
     if (disposed || token !== request) return false;
-    if ([draft, rows, kept, writers, login].some(one => one.error) || !changed || !links || !draft.data) {
+    if ([draft, rows, kept].some(one => one.error) || !changed || !links || !draft.data) {
       notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.');
       return false;
     }
@@ -460,8 +456,6 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     entityPanel.close();
     writing.drop();
     versions = kept.data.map(version => version.id);
-    writerNames = new Map(writers.data.map(one => [one.key, one.name]));
-    me = writerNames.has(login.data) ? {key:login.data, name:writerNames.get(login.data)} : null;
     showResolved = false;
     queries.open(rows.data);
     ({linked, backlinks} = links);
@@ -497,7 +491,6 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     places = [];
     text = side = post = status = when = resolvedBar = lostBox = null;
     readRow = null; readLine = null; readOk = true;
-    writerNames = new Map();
     showResolved = false;
     entities = new Map();
     openedEntity = null;
