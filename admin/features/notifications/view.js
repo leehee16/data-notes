@@ -1,3 +1,4 @@
+import {mountPendingComments} from './pending-comments.js';
 import {button,el,page} from '../../design/ui.js';
 
 const names = {'comment.created':'새 코멘트','comment.reopened':'재개된 코멘트','message.received':'새 메시지'};
@@ -12,6 +13,9 @@ export function mountNotifications({client,setMenuHint}) {
   const prev = button('이전',{onClick:() => { cursors.pop(); void refresh(); }});
   const next = button('다음',{onClick:() => { cursors.push(last); void refresh(); }});
   element.append(heading,status,retry,all,rows,prev,next);
+  const pending = el('section');
+  element.append(el('h2','미해결 코멘트'),pending);
+  const comments = mountPendingComments(client,pending);
 
   function clear() {
     rows.replaceChildren();
@@ -19,6 +23,7 @@ export function mountNotifications({client,setMenuHint}) {
   }
   async function refresh() {
     const current = ++version;
+    void comments.refresh();
     try {
       const [list,count] = await Promise.all([
         client.rpc('list_notifications',{p_before:cursors.at(-1),p_limit:26}),
@@ -57,5 +62,5 @@ export function mountNotifications({client,setMenuHint}) {
   clear();
   window.addEventListener('account-inbox-changed',refresh);
   void refresh();
-  return {element,dispose() { disposed = true; window.removeEventListener('account-inbox-changed',refresh); }};
+  return {element,dispose() { disposed = true; comments.dispose(); window.removeEventListener('account-inbox-changed',refresh); }};
 }

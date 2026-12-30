@@ -10,7 +10,8 @@ function here() {
   const {pathname, searchParams:params} = new URL(location.href);
   if (pathname !== list) return undefined;
   const mode = ['read', 'edit'].find(name => params.get(name));
-  return mode ? {mode, id:params.get(mode)} : null;
+  const comment = params.get('comment');
+  return mode ? {mode, id:params.get(mode), ...(/^[a-f0-9-]{36}$/i.test(comment) && {comment})} : null;
 }
 // 사이드바의 '글'처럼 글 목록 주소(/editor/)를 가리키는 링크인지
 function listLink(href) {

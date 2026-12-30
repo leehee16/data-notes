@@ -236,7 +236,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     back.onclick = leaveEdit;
     // 목록으로 돌아오면 보던 탭과 쪽, 보던 자리가 그대로다.
     steps = postSteps(panel, {
-      open:({mode, id}) => mode === 'edit' ? manager.edit(id) : reader.open(id),
+      open:({mode, id, comment}) => mode === 'edit' ? manager.edit(id) : reader.open(id, comment),
       showList() {
         if (current) clearEditor();
         reader.close();

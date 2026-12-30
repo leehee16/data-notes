@@ -1,3 +1,4 @@
+import { threadAction } from './comment-state.js';
 // 글 읽기: 왼쪽은 글, 오른쪽은 같은 높이의 코멘트, 맨 끝은 길(post-road.js). 글 속 질문 칸에는 그 자리에서 답을 쓴다.
 // 좁은 화면은 코멘트 칸을 접고, 문단 옆 숫자를 누르면 팝업으로 연다.
 import { button, chips, el } from '../../design/ui.js';
@@ -24,7 +25,7 @@ import { createEntityPanel } from './entity-panel.js';
 import { readEntities } from './entity-context.js';
 import { entityIdsIn } from '../../shared/post/entity-ref.js';
 
-const fields = 'id,quote,before_text,after_text,content,created_at,reply_to,comment_set_id,draft_version_id,writers(name,badge)';
+const fields = 'id,writer,resolved_at,thread_revision,quote,before_text,after_text,content,created_at,reply_to,comment_set_id,draft_version_id,writers(name,badge)';
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // rights: 이 계정이 할 수 있는 것(rights.js). onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
@@ -117,6 +118,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
       acts.append(node);
     };
     if (rights.create) act('답글', () => writing.startReply(place, comment.id));
+    if (rights.create && !place.ask) threadAction(client, {comment, me:me?.key, writer:post.writer, notice, act});
     const old = oldVersion(comment);
     if ((comment.lost || place.position === null) && old) act('그때 글 보기', () => void showVersion(place, comment, old));
     return acts.childNodes.length ? [...nodes, acts] : nodes;
@@ -443,7 +445,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     openedEntity = null;
     if (target) returnSeats.delete(draftId);
     edit.hidden = !rights.edits(draft.data.writer);
-    post = {id:draftId, title:draft.data.title, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};
+    post = {id:draftId, writer:draft.data.writer, title:draft.data.title, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
       comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
     element.hidden = false;
@@ -452,7 +454,11 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     if (back) returnSeats.delete(draftId);
     if (target) revealEntity(target);
     else if (back && !revealEntity(back, {scroll: false})) title.focus({preventScroll:true});
-    else if (!back && commentId) point(commentId);
+    else if (!back && commentId) {
+      const place = places.find(item => item.comments.some(one => one.id === commentId));
+      if (narrow() && place && !place.ask && place.position !== null) writing.openSheet(place, null);
+      point(commentId);
+    }
     else if (!back) { title.focus({preventScroll:true}); if (element.getBoundingClientRect().top < 0) element.scrollIntoView({block:'start'}); }
     return true;
   }
