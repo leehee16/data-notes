@@ -35,7 +35,7 @@ button.draft-read-toggle:focus-visible { outline:2px solid var(--focus); outline
 .reader-read-state { margin:0 0 1.6rem; color:var(--quiet); font-size:var(--type-small); }
 .reader-meta:has(+ .reader-read-state) { margin-bottom:.45rem; }
 .reader-read-state[data-state="unread"] .draft-read-badge { color:var(--ink); }
-.reader-read-state[hidden], .reader-top > [hidden] { display:none; }
+.reader-read-state[hidden], :is(.reader-top, .reader-bottom) > [hidden] { display:none; }
 .draft-rows { list-style:none; padding:0; margin:.4rem 0 0; }
 /* 휴지통의 줄: [제목 되살리기] / 카테고리·태그 / 쓴 사람 · 날짜 */
 .draft-row { position:relative; padding:.65rem 0; border-top:1px solid var(--line); }
@@ -105,6 +105,9 @@ button.draft-read-toggle:focus-visible { outline:2px solid var(--focus); outline
 .edit-state { flex:1; min-width:0; color:var(--quiet); font-size:var(--type-small); text-align:end; }
 .reader-top { display:flex; gap:.5rem; margin-bottom:.75rem; }
 .reader-top > :first-child { margin-inline-end:auto; }
+.reader-bottom { display:flex; justify-content:flex-end; gap:.5rem; margin-top:.75rem; }
+/* 좁은 화면에서는 아래에 떠 있는 메뉴 버튼이 가리지 않게 그만큼 띄운다 */
+@media (max-width:53.75rem) { .reader-bottom { margin-bottom:calc(var(--menu-gap, 1rem) + var(--control-height)); } }
 /* 작업공간 글 관리: 쓰는 칸은 ui-card라 위 여백·미리보기 제목만 맞춘다 */
 .ui-page.workspace-draft #editor.ui-card { margin-top:0; }
 .ui-page.workspace-draft #editor h2 { font-size:var(--type-body); margin:1.25rem 0 .5rem; }

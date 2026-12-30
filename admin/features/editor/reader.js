@@ -39,17 +39,26 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   const notice = createNotice(element);
   const markdown = createMarkdown();
   const top = el('div', null, 'reader-top');
-  const readButton = button('읽음으로 표시', {onClick:() => void toggleRead()});
-  readButton.classList.add('reader-read-toggle');
+  const readToggleButton = () => {
+    const node = button('읽음으로 표시', {onClick:() => void toggleRead()});
+    node.classList.add('reader-read-toggle');
+    return node;
+  };
+  const readButtons = [readToggleButton(), readToggleButton()]; // 글 위와 맨 밑
+  const publishButton = () => button('공개', {primary:true, onClick:() => onPublic(post)});
   const edit = button('편집', {onClick:() => void openEditor()});
-  top.append(button('목록으로', {onClick:() => void leave()}), readButton, edit);
-  if (rights.manage) top.append(button('공개', {primary:true, onClick:() => onPublic(post)}));
+  top.append(button('목록으로', {onClick:() => void leave()}), readButtons[0], edit);
+  if (rights.manage) top.append(publishButton());
+  // 다 읽은 자리에서도 읽음 표시와 공개를 한다
+  const bottom = el('div', null, 'reader-bottom');
+  bottom.append(readButtons[1]);
+  if (rights.manage) bottom.append(publishButton());
   const card = el('div', null, 'ui-card reader-card');
   // 글자 고르기 → '코멘트' 버튼
   const select = mountSelect({element, isOpen:() => Boolean(text), places:() => places, writable:() => writable(), start:(place, anchor) => writing.start(place, anchor)});
   const {picker, hidePicker} = select;
   const entityPanel = createEntityPanel({client, worklogHref, onJump:target => { void jumpEntity(target); }});
-  element.append(top, card, picker);
+  element.append(top, card, bottom, picker);
 
   let versions = []; // 이 글의 버전 id를 오래된 것부터
   let me = null, writerNames = new Map(), showResolved = false, resolvedBar = null, lostBox = null; // 이 계정, 계정 이름, 해결된 코멘트 펼침, 해결됨 토글 자리, 지금 글에 없는 자리
@@ -395,10 +404,11 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   }
   // 읽음 상태: 점·체크와 글자. 읽은 뒤 글이 바뀌면 '읽은 뒤 수정됨'을 덧붙인다. 버튼은 지금과 반대를 적는다
   function drawRead() {
-    readButton.hidden = !readOk || !post;
-    if (post) {
-      readButton.textContent = readRow ? '안 읽음으로 표시' : '읽음으로 표시';
-      readButton.setAttribute('aria-label', post.title + ' ' + readButton.textContent);
+    for (const node of readButtons) {
+      node.hidden = !readOk || !post;
+      if (!post) continue;
+      node.textContent = readRow ? '안 읽음으로 표시' : '읽음으로 표시';
+      node.setAttribute('aria-label', post.title + ' ' + node.textContent);
     }
     if (!readLine) return;
     readLine.hidden = false;
