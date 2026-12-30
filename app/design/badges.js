@@ -18,10 +18,23 @@ const badges = {
 export const badgeBox = '0 0 24 24';
 export const badgeDrawing = name => Object.hasOwn(badges, name ?? '') ? badges[name] : '';
 
+const badgeSvg = drawing => `<svg class="writer-badge" viewBox="${badgeBox}" aria-hidden="true" focusable="false">${drawing}</svg>`;
+
 // 배지와 이름을 담은 요소. 공개 화면의 React는 app/WriterName.jsx
 export function writerName(name, badge, tag = 'span') {
   const node = document.createElement(tag), drawing = badgeDrawing(badge);
-  if (drawing) node.innerHTML = `<svg class="writer-badge" viewBox="${badgeBox}" aria-hidden="true" focusable="false">${drawing}</svg>`;
+  if (drawing) node.innerHTML = badgeSvg(drawing);
   node.append(name);
+  return node;
+}
+
+// 이름 자리가 없는 곳의 작성자 표시: 그림만 두고 이름은 읽기 프로그램과 이름표에. 그림이 없으면 이름 첫 글자
+export function writerMark(name, badge) {
+  const node = document.createElement('span'), drawing = badgeDrawing(badge);
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', name);
+  node.title = name;
+  if (drawing) node.innerHTML = badgeSvg(drawing);
+  else node.textContent = Array.from(name)[0] ?? '';
   return node;
 }

@@ -1,19 +1,14 @@
 /* 작업일지: 날마다 한 묶음, 일은 한 줄씩. 자세한 것은 팝업 */
 .worklog-page-title { margin:0; font-size:1.25rem; }
 .worklog-page .ui-page-head { justify-content:flex-start; }
-/* 찾기: 검색칸 한 줄, 그 아래 필터 칩 줄들. 긴 칩 줄은 옆으로 민다 */
+/* 찾기: [검색] [건수] [필터] 한 줄. 모양은 design/controls.css */
 .worklog-count { flex:none; text-align:end; white-space:nowrap; }
-.worklog-filters { display:grid; gap:.35rem; margin:.25rem 0 .85rem; }
-.worklog-filter { display:flex; align-items:center; gap:.5rem; min-width:0; }
-.worklog-filter-label { flex:none; width:2.9rem; color:var(--quiet); font-size:var(--type-label); }
-.worklog-filter .ui-chips { flex:1 1 0; min-width:0; }
-.worklog-filter > .ui-chip { flex:none; }
 .worklog-day + .worklog-day { margin-top:1.25rem; }
 .worklog-date { margin:0 0 .25rem; color:var(--quiet); font-family:var(--sans); font-size:var(--type-small); font-weight:650; letter-spacing:0; font-variant-numeric:tabular-nums; }
 .worklog-day ul { margin:0; padding:0; list-style:none; }
 .worklog-day li + li { border-top:1px solid var(--line); }
 .worklog-row {
-  display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr) 6.5rem; align-items:center; gap:.75rem; width:100%; min-height:var(--control-height);
+  display:grid; grid-template-columns:auto minmax(0,2fr) minmax(0,3fr) 3.2rem; align-items:center; gap:.75rem; width:100%; min-height:var(--control-height);
   padding:.4rem .5rem; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; text-align:start; cursor:pointer;
 }
 .worklog-row:hover { background:var(--field); }
@@ -21,17 +16,28 @@
 .worklog-title, .worklog-result { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .worklog-title { flex:1 1 7rem; min-width:0; }
 .worklog-number { flex:none; color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
+.worklog-row > .worklog-number { justify-self:end; font-size:var(--type-label); }
+/* 줄 앞의 알약: 에픽, 작성자 그림, 순번. 안은 비우고 테두리와 글씨를 한 색으로. 칸 폭을 정해 줄끼리 맞춘다 */
+.ui-tag.worklog-badge { display:grid; grid-template-columns:4.8em 1.3em 2.2em; align-items:center; gap:.3em; padding:.1rem .45rem; border-color:currentColor; font-variant-numeric:tabular-nums; }
+.worklog-badge-epic { overflow:hidden; text-align:center; text-overflow:ellipsis; }
+.worklog-badge-writer { display:grid; place-items:center; height:1.3em; }
+.worklog-badge-writer .writer-badge { display:block; width:1.3em; height:1.3em; margin:0; }
+.worklog-badge-seq { text-align:end; }
+.worklog-badge[data-epic="research"] { color:var(--epic-research); }
+.worklog-badge[data-epic="build"] { color:var(--epic-build); }
+.worklog-badge[data-epic="ops"] { color:var(--epic-ops); }
+.worklog-badge[data-epic="schedule"] { color:var(--epic-schedule); }
+.worklog-badge[data-epic="errand"] { color:var(--epic-errand); }
+.worklog-badge[data-epic="writing"] { color:var(--epic-writing); }
+.worklog-badge[data-epic="study"] { color:var(--epic-study); }
 .worklog-badges { display:flex; align-items:center; flex-wrap:wrap; gap:.2rem; min-width:0; }
-.worklog-epic { flex:0 1 auto; max-width:8rem; overflow:hidden; text-overflow:ellipsis; }
-.worklog-result, .worklog-by { color:var(--quiet); font-size:var(--type-small); }
-.worklog-by { justify-self:end; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-/* 좁은 화면에서도 한 줄: 이름이 먼저 자리를 갖고 결과는 남는 자리에 */
+.worklog-result { color:var(--quiet); font-size:var(--type-small); }
+/* 좁은 화면: 알약과 번호가 첫 줄, 제목과 결과는 그 아래 한 줄씩 */
 @media (max-width:40rem) {
-  .worklog-filter-label { width:2.4rem; font-size:.72rem; }
-  .worklog-row { display:flex; align-items:flex-start; gap:.5rem; padding-inline:0; }
-  .worklog-name { flex:0 1 auto; max-width:68%; }
-  .worklog-result { flex:1 1 0; min-width:0; }
-  .worklog-by { flex:none; max-width:5rem; }
+  .worklog-row { grid-template-columns:auto minmax(0,1fr); gap:.2rem .5rem; padding-inline:0; }
+  .worklog-row > .worklog-badge { grid-area:1 / 1; justify-self:start; }
+  .worklog-row > .worklog-number { grid-area:1 / 2; }
+  .worklog-name, .worklog-result { grid-column:1 / -1; }
 }
 .worklog-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:0; color:var(--quiet); font-size:var(--type-small); }
 .worklog-text { margin:.4rem 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
