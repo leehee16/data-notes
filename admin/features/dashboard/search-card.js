@@ -1,5 +1,5 @@
 // 대시보드 카드 '통합 검색'. 치면 아래에 글, 테스크, 프로덕트를 묶음으로 보여 주고, 누르면 그 화면에서 그것이 열린다.
-// 결과가 세 묶음이라 네모 칸이 아니라 한 줄 전체를 쓰고 결과만큼 길어진다(view.js의 full).
+// 다른 카드와 같은 네모 칸이다. 검색창은 위에 남고 결과가 칸 안에서 밀린다(search.css).
 import { button, el, searchBox } from '../../design/ui.js';
 import { searchWords } from '../../search.js';
 import { searchGroups } from './search-sources.js';
