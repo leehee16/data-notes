@@ -1,7 +1,5 @@
 /* 작업일지: 날마다 한 묶음, 일은 한 줄씩. 자세한 것은 팝업 */
-.worklog-page-title { margin:0; font-size:1.25rem; }
-.worklog-page .ui-page-head { justify-content:flex-start; }
-/* 찾기: [검색] [건수] [필터] 한 줄. 모양은 design/controls.css */
+/* 찾기: [검색] [건수] [필터] [쓰기] 한 줄. 모양은 design/controls.css */
 .worklog-count { flex:none; text-align:end; white-space:nowrap; }
 .worklog-day + .worklog-day { margin-top:1.25rem; }
 .worklog-date { margin:0 0 .25rem; color:var(--quiet); font-family:var(--sans); font-size:var(--type-small); font-weight:650; letter-spacing:0; font-variant-numeric:tabular-nums; }

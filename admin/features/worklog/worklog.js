@@ -3,7 +3,7 @@
 // 적기는 에이전트가 MCP 도구 log_task로, 또는 쓰기 권한이 있는 계정이 이 화면의 쓰기 폼으로 한다(worklog-form.js).
 // 한 번에 모든 일을 읽어 두고 화면 안에서 찾고 거르고 날짜 경계로 쪽을 나눈다(통합 검색과 같은 방식).
 import { canWrite } from '../../auth-session.js';
-import { button, card, controls, el, empty, filter, page, pageHead, searchBox, summary as summaryLine } from '../../design/ui.js';
+import { card, controls, el, empty, filter, icon, page, pageHead, searchBox, summary as summaryLine } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerMark, writerName } from '../../design/badges.js';
@@ -41,16 +41,25 @@ export function mountWorklog({client, label, params, access}) {
   const picks = filter({onReset:() => { clearFilters(); reset(); }});
   const list = el('div', null, 'worklog-list');
   const pager = createListPager(list, '작업일지 쪽', direction => void turnPage(direction));
-  box.append(controls(search, count, picks.element), list, pager.element);
+  const toolbar = controls(search, count, picks.element); // 카드 첫 줄: 검색·건수·필터·쓰기
+  toolbar.classList.add('ui-card-top');
+  box.append(toolbar, list, pager.element);
   box.hidden = true;
-  const head = pageHead(label);
-  head.heading.className = 'worklog-page-title'; // pageHead 기본값은 화면 낭독 전용이라 제목이 보이지 않는다
+  const head = pageHead(label); // 화면 이름은 읽기 프로그램에만
   const form = editable ? mountWorklogForm({client, notice, onSaved: async () => {
     const loaded = await load(true);
     if (loaded) { index = 0; draw(true); } // 새로 적은 일이 가장 위에 보이게 첫 쪽으로
     return loaded;
   }}) : null;
-  if (form) head.actions.append(button('+ 작업일지 쓰기', {className:'worklog-write', onClick:() => form.open()}));
+  if (form) {
+    // 필터 버튼과 같은 모양(.ui-tool). 좁은 화면에서는 controls.css가 그림만 남긴다
+    const write = el('button', null, 'ui-tool');
+    write.type = 'button';
+    write.setAttribute('aria-label', '작업일지 쓰기');
+    write.append(icon('plus'), '작업일지 쓰기');
+    write.addEventListener('click', () => form.open());
+    toolbar.append(write);
+  }
   element.append(head.element, box);
   const sheet = popup({wide:true});
 
