@@ -83,6 +83,9 @@ export const pageName = (path, titles) => path === '/' ? '홈' : path === '/note
 // 보조 정보 조회는 실패해도 빈 목록으로 진행한다. 제목을 못 읽으면 pageName이 경로를 그대로 보여 준다.
 export const orEmpty = promise => promise.catch(() => []);
 
+// 따로 읽는 목록은 실패를 null로 알려, 빈 목록과 불러오지 못한 것을 구분한다.
+export const orNull = promise => promise.catch(() => null);
+
 // 첫 기록부터 오늘까지의 날 수. 셋의 막대가 같은 날에서 시작하게 '전체' 기간도 날 수로 부른다.
 export const daysSince = (at, now = Date.now()) => (Date.parse(parts.format(new Date(now)).slice(0, 10)) - Date.parse(parts.format(new Date(at)).slice(0, 10))) / DAY + 1;
 

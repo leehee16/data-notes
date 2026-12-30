@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barLabel, botName, browserName, clickName, countryName, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {barLabel, botName, browserName, clickName, countryName, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, orNull, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '직접 유입');
@@ -80,4 +80,10 @@ test('보조 정보 조회는 실패해도 빈 목록으로 진행하고, 제목
   assert.deepEqual(await orEmpty(Promise.reject(new Error('drafts down'))), []);
   assert.deepEqual(await orEmpty(Promise.resolve([{id:1, title:'글'}])), [{id:1, title:'글'}]);
   assert.equal(pageName('/notes/published-1/', new Map()), '/notes/published-1/');
+});
+
+test('따로 읽는 목록은 실패와 빈 목록을 구분한다', async () => {
+  assert.equal(await orNull(Promise.reject(new Error('list down'))), null);
+  assert.deepEqual(await orNull(Promise.resolve([])), []);
+  assert.deepEqual(await orNull(Promise.resolve([{id:1}])), [{id:1}]);
 });

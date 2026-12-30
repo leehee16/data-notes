@@ -6,7 +6,7 @@ import {button, card, chips, el, empty, page, pageHead, pick} from '../../design
 import {createListPager, listPageSize} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {audiences, barLabel, botName, browserName, clickName, clock, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from './visitors-logic.js';
+import {audiences, barLabel, botName, browserName, clickName, clock, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, orNull, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from './visitors-logic.js';
 
 const count = value => value.toLocaleString('ko-KR');
 const names = {all:'전체', visitor:'방문자', bot:'봇', account:'계정'};
@@ -88,7 +88,7 @@ function chart(points, shown) {
 export function mountVisitors({client, label, features}) {
   const blog = client.schema('blog');
   const element = page(), notice = createNotice(element);
-  let tab = 'all', days = 7, account = null, turn = 0, disposed = false, accounts = null, first = null, span = 7, since = null, reports = {}, persons = [];
+  let tab = 'all', days = 7, account = null, turn = 0, disposed = false, accounts = [], first = null, span = 7, since = null, reports = {}, persons = [], personsState = 'loading';
   const screens = [...features.map(({href}) => href), '/admin/?view=editor'];
   const titles = new Map([['/editor/new/', '새 글'], ['/admin/?view=editor', '글'], ['/admin/?view=new', '새 글'], ...features.map(({href, label:name}) => [href, name])]);
   // 고른 칸이 세는 것들
@@ -101,9 +101,9 @@ export function mountVisitors({client, label, features}) {
   element.append(head.element, body);
 
   // 응답이 멈추면 로딩이 영원히 남지 않게 시간 제한을 건다
-  const timeout = () => AbortSignal.timeout(15000);
-  const read = async request => {
-    const {data, error} = await request.abortSignal(timeout());
+  const timeout = (ms = 15000) => AbortSignal.timeout(ms);
+  const read = async (request, ms) => {
+    const {data, error} = await request.abortSignal(timeout(ms));
     if (error) throw error;
     return data;
   };
@@ -121,35 +121,56 @@ export function mountVisitors({client, label, features}) {
     })();
     return titlesReady;
   }
-  async function readNames() {
-    if (accounts) return;
-    const [logins, [oldest]] = await Promise.all([
-      read(client.from('account').select('login_id,name,kind').not('login_id', 'is', null).order('kind', {ascending:false})), read(blog.from('page_events').select('received_at').order('id').limit(1))]);
-    first = oldest?.received_at ?? new Date().toISOString();
-    accounts = logins;
+  let namesReady = null;
+  function readNames() {
+    namesReady ??= (async () => {
+      const [logins, [oldest]] = await Promise.all([
+        read(client.from('account').select('login_id,name,kind').not('login_id', 'is', null).order('kind', {ascending:false})), read(blog.from('page_events').select('received_at').order('id').limit(1))]);
+      first = oldest?.received_at ?? new Date().toISOString();
+      accounts = logins;
+    })().catch(error => { namesReady = null; throw error; });
+    return namesReady;
   }
   const nameOf = path => pageName(path, titles);
   const accountName = id => accounts.find(({login_id}) => login_id === id)?.name ?? names.account;
 
   // 셋을 한꺼번에 읽어 두어서 칸을 바꿀 때는 다시 읽지 않는다.
+  // 통계 숫자를 먼저 그린다. 최근 방문 목록이 늦거나 실패해도 숫자는 그대로 보인다.
   async function load() {
     const mine = ++turn;
+    persons = [];
+    personsState = 'loading';
     notice.busy('불러오는 중…');
     const titlesPromise = readTitles();
+    const namesPromise = orNull(readNames());
     try {
-      await readNames();
+      // 전체 기간만 첫 기록 날짜가 필요하다. 최근 7일·30일은 계정 이름 조회를 기다리지 않는다.
+      if (days === null) await namesPromise;
       const length = days ?? daysSince(first);
-      const [list, found] = await Promise.all([Promise.all(audiences.map(audience => read(blog.rpc('visit_report', {p_days:length, p_audience:audience, p_account_id:audience === 'account' ? account : null})))), readPeople(length)]);
+      // 통계 조회는 느린 응답이 15초를 넘겨도 버리지 않는다. 멈춘 응답은 30초에서 끊는다.
+      const list = await Promise.all(audiences.map(audience => read(blog.rpc('visit_report', {p_days:length, p_audience:audience, p_account_id:audience === 'account' ? account : null}), 30000)));
       if (disposed || mine !== turn) return;
       reports = Object.fromEntries(audiences.map((audience, i) => [audience, list[i]]));
-      [persons, span, since] = [found, length, `${list[0].bars[0].from_day}T00:00:00+09:00`];
+      [span, since] = [length, `${list[0].bars[0].from_day}T00:00:00+09:00`];
       draw();
       notice.clear();
+      void loadPeople(length, mine, namesPromise);
       // 제목이 통계보다 늦게 도착하면 경로 표시를 제목으로 바꿔 다시 그린다
-      void titlesPromise.then(count => { if (count && !disposed && mine === turn) draw(); });
+      void titlesPromise.then(count => { if (count && !disposed && mine === turn && reports.visitor) draw(); });
+      // 계정 이름이 늦게 도착하면 계정 선택 칸과 최근 방문 이름을 다시 그린다
+      void namesPromise.then(() => { if (!disposed && mine === turn && accounts.length && reports.visitor) draw(); });
     } catch {
       if (!disposed && mine === turn) notice.bad('방문 기록을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.');
     }
+  }
+  async function loadPeople(length, mine, namesPromise) {
+    await namesPromise;
+    const found = await orNull(readPeople(length));
+    if (disposed || mine !== turn) return;
+    persons = found ?? [];
+    personsState = found ? 'ready' : 'failed';
+    draw();
+    if (!found) notice.bad('최근 방문 목록을 불러오지 못했어요. 통계 숫자는 그대로 볼 수 있어요.');
   }
   // 온 사람들, 최근에 온 순서. 방문자와 봇은 함수가, 계정은 마지막으로 연 줄이 알려 준다. 한 번에 천 줄까지 읽혀서 남으면 이어 읽는다.
   async function readPeople(length) {
@@ -206,7 +227,10 @@ export function mountVisitors({client, label, features}) {
       panel([ranking('기기', 'agents', row => deviceName(row.user_agent) || '알 수 없음'), ranking('브라우저', 'agents', row => browserName(row.user_agent) || '알 수 없음'), ranking('시간대', 'hours', row => `${row.hour}시`)]),
       panel([ranking('클릭', 'clicks', row => clickName(row.name), {unit:'횟수', by:'count'}), ranking('검색어', 'searches', row => row.name, {unit:'횟수', by:'count'})]));
     const recent = persons.filter(({audience}) => now.includes(audience));
-    body.replaceChildren(figures(now), two, three, panel([{name:'최근 방문', unit:'', rows:recent.map(person => () => personLine(person))}]));
+    const recentRows = personsState === 'loading' ? [() => line('불러오는 중…', '')]
+      : personsState === 'failed' ? [() => line('최근 방문 목록을 불러오지 못했어요.', '')]
+      : recent.map(person => () => personLine(person));
+    body.replaceChildren(figures(now), two, three, panel([{name:'최근 방문', unit:'', rows:recentRows}]));
   }
 
   // 숫자 칸과 그래프
