@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { byDay, dayName, factRows, hasStory, kindName, taskDays } from '../admin/features/worklog/worklog-logic.js';
+import { byDay, dayName, factRows, hasStory, isFutureDay, kindName, taskDays } from '../admin/features/worklog/worklog-logic.js';
 
 test('날짜별 줄은 날마다 묶고, 같은 날은 늦게 적은 일이 먼저', () => {
   const line = (id, log_date, recorded_at) => ({log_date, task:{id, recorded_at}});
@@ -18,4 +18,10 @@ test('요구사항, 팩트, 배울 것이 있는 일만 글 표시', () => {
   assert.equal(hasStory({request:[], fact:[], log_entry:[{lesson:null, better_ask:null}]}), false);
   assert.equal(hasStory({request:[], fact:[{id:1}]}), true);
   assert.equal(hasStory({request:[], fact:[], log_entry:[{lesson:null}, {lesson:'확인한다'}]}), true);
+});
+test('미래 날짜 기록만 예약으로 본다 (한국 날짜 기준)', () => {
+  const now = new Date('2026-12-29T15:30:00Z'); // 한국 12월 30일 00:30
+  assert.equal(isFutureDay('2026-12-30', now), false);
+  assert.equal(isFutureDay('2026-12-31', now), true);
+  assert.equal(isFutureDay('2026-12-29', now), false);
 });
