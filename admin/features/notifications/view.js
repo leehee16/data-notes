@@ -38,13 +38,13 @@ export function mountNotifications({client,setMenuHint}) {
       prev.disabled = cursors.length === 1;
       next.disabled = list.data.length <= 25;
       all.disabled = !count.data;
-      status.textContent = shown.length ? '안 읽은 알림 ' + count.data + '건' : '표시할 알림이 없습니다.';
+      status.textContent = shown.length ? '안 읽은 알림 ' + count.data + '건' : '표시할 알림이 없어요.';
       setMenuHint(count.data ? '안 읽은 알림 ' + count.data + '건' : '');
     } catch {
       if (disposed || current !== version) return;
       clear();
       prev.disabled = cursors.length === 1;
-      status.textContent = '알림을 불러오지 못했습니다.';
+      status.textContent = '알림을 불러오지 못했어요.';
     }
   }
   async function mark(id) {
@@ -52,7 +52,7 @@ export function mountNotifications({client,setMenuHint}) {
       const {error} = await client.rpc('mark_notifications_read',{p_id:id,p_all:id === null});
       if (error) throw error;
       if (!disposed) await refresh();
-    } catch { if (!disposed) status.textContent = '읽음 상태를 저장하지 못했습니다.'; }
+    } catch { if (!disposed) status.textContent = '읽음 상태를 저장하지 못했어요.'; }
   }
   clear();
   window.addEventListener('account-inbox-changed',refresh);

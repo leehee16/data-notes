@@ -26,6 +26,9 @@ insert into blog.drafts values ('10000000-0000-0000-0000-000000000001','a','0000
 insert into blog.draft_paragraphs values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 insert into blog.comments values ('30000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001');
 select account_inbox.publish('a','b','comment.created','30000000-0000-0000-0000-000000000001','create') from generate_series(1,2);
+savepoint before_reopen;
+select account_inbox.publish('a','b','comment.reopened','30000000-0000-0000-0000-000000000001','transition-1');
+rollback to before_reopen;
 set local role authenticated;
 set local test.editor='on';
 set local test.uid='00000000-0000-0000-0000-000000000002';

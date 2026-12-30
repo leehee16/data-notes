@@ -36,7 +36,9 @@ test('계정에게 줄 수 있는 메뉴는 작업공간의 화면과 같다', a
   const folder = new URL('../supabase/migrations/', import.meta.url);
   const sql = (await Promise.all((await readdir(folder)).sort().map(name => readFile(new URL(name, folder), 'utf8')))).join('\n');
   const areas = [...sql.matchAll(/insert into public\.account_area \(key, available_to, top_access\) values([^;]*);/g)].flatMap(m => [...m[1].matchAll(/\('(\w+)'/g)].map(row => row[1]));
-  const keys = (await featureFolders()).map(feature => feature.key);
+  const features = await featureFolders();
+  const keys = features.map(feature => feature.accessArea ?? feature.key);
+  assert.equal(features.find(feature => feature.key === 'notifications')?.accessArea, 'dashboard');
   assert.deepEqual(areas.filter(area => !keys.includes(area)), []);
   assert.deepEqual(keys.filter(key => !areas.includes(key)), []);
 });
