@@ -1,0 +1,71 @@
+/* 보관함(팝업)과 대시보드 카드. 색과 크기는 design 토큰만 쓴다. */
+.ui-popup.vault-popup { width: min(46rem, calc(100vw - 2rem)); }
+.ui-popup.vault-popup .ui-popup-body { padding: .4rem .75rem .85rem; }
+.vault-page [hidden] { display: none !important; }
+.vault-page .vault-screen { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.vault-page .vault-status { margin: .35rem 0; }
+.vault-page .vault-panel { display: flex; flex-direction: column; gap: .65rem; padding: .5rem 0; }
+.vault-page .vault-heading { margin: 0; font-size: var(--type-section); font-weight: 700; line-height: 1.25; }
+.vault-page .vault-guide { margin: 0; color: var(--quiet); font-size: var(--type-small); line-height: 1.5; }
+.vault-page .vault-field { inline-size: min(100%, var(--width-field)); }
+.vault-page .vault-panel > .button { align-self: flex-start; }
+.vault-open { display: flex; flex-direction: column; gap: .65rem; min-width: 0; }
+.vault-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.vault-toolbar .vault-search { flex: 1 1 12rem; min-inline-size: 8rem; }
+.vault-toolbar .ui-chips { flex: 0 1 auto; }
+.vault-toolbar > .button { flex: none; }
+.vault-list {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem;
+  max-block-size: min(28rem, calc(100dvh - 19rem)); overflow-y: auto; scrollbar-width: thin;
+}
+.vault-row {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem .75rem;
+  padding: .55rem .65rem; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--field);
+}
+.vault-row-main { display: flex; flex-direction: column; gap: .12rem; min-inline-size: 0; flex: 1 1 10rem; }
+.vault-row-title-line { display: flex; align-items: baseline; gap: .4rem; min-inline-size: 0; }
+.vault-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-body); font-weight: 650; }
+.vault-kind {
+  flex: none; padding: .05rem .4rem; border-radius: var(--radius-pill);
+  background: var(--panel); color: var(--quiet); font-size: var(--type-label);
+}
+.vault-row-sub { color: var(--quiet); font-size: var(--type-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; min-inline-size: 0; }
+.vault-row-secret {
+  max-inline-size: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--quiet); font-family: var(--mono); font-size: var(--type-small);
+}
+.vault-remove[data-armed] { color: var(--bad); }
+.vault-page .vault-empty { margin: .5rem 0; }
+.vault-form {
+  display: flex; flex-direction: column; gap: .5rem; padding: .7rem;
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel);
+}
+.vault-form-title { margin: 0; font-size: var(--type-body); font-weight: 700; }
+.vault-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.vault-form-grid .vault-span { grid-column: 1 / -1; }
+.vault-form .ui-field { display: flex; flex-direction: column; gap: .2rem; font-size: var(--type-label); color: var(--quiet); }
+.vault-form .vault-input { inline-size: 100%; }
+.vault-form-actions { display: flex; justify-content: flex-end; gap: .35rem; }
+
+/* 대시보드 카드 */
+.vault-widget .vault-widget-lock { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.vault-widget .vault-widget-input { flex: 1 1 10rem; min-inline-size: 7rem; }
+.vault-widget .vault-widget-error { flex: 1 1 100%; margin: 0; color: var(--bad); font-size: var(--type-small); }
+.vault-widget .vault-widget-open { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
+.vault-widget .vault-widget-search { inline-size: 100%; }
+.vault-widget .vault-widget-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+.vault-widget .vault-widget-row {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .3rem .1rem; border-top: 1px solid var(--line);
+}
+.vault-widget .vault-widget-row:first-child { border-top: 0; }
+.vault-widget .vault-widget-main { display: flex; flex-direction: column; gap: .05rem; min-inline-size: 0; }
+.vault-widget .vault-widget-title { font-size: var(--type-small); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-widget .vault-widget-sub { color: var(--quiet); font-size: var(--type-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-widget .vault-widget-empty { margin: .35rem 0; }
+
+@media (max-width: 40rem) {
+  .vault-form-grid { grid-template-columns: 1fr; }
+  .vault-row-secret { max-inline-size: 8rem; }
+}

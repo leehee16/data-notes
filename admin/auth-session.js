@@ -33,3 +33,12 @@ export function accessTo(user, area) {
 export function canWrite(access) {
   return access === 'write' || access === 'manage';
 }
+// 작업공간의 주인 계정인지: 에이전트 계정(reads_workspace)은 주인과 달라 거짓이다.
+export function isOwner(user) {
+  return user?.app_metadata?.blog_admin === true;
+}
+// 이 메뉴가 이 계정에 보이는지: ownerOnly 메뉴는 주인 계정에만, 나머지는 그 메뉴 권한이 있으면 본다.
+export function canSeeFeature(user, feature) {
+  if (feature?.ownerOnly && !isOwner(user)) return false;
+  return Boolean(accessTo(user, feature.accessArea ?? feature.key));
+}
