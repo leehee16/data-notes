@@ -1,7 +1,7 @@
-// 보관함(팝업): 개인 비밀번호·토큰·비밀값을 브라우저에서 암호화해 secret 스키마에 보관한다.
+// 보관함(팝업): 개인 비밀번호·토큰·API 키·계정 정보를 브라우저에서 암호화해 secret 스키마에 보관한다.
 // 화면 상태는 셋: 최초 설정(setup) · 잠김(locked) · 열림(open). 15분이 지나면 세션이 잠근다.
 // 팝업을 닫아도 열어 둔 세션은 남고, 대시보드 카드와는 admin/shared/vault/session.js 구독으로 맞춘다.
-import { button, el, iconButton, searchBox } from '../../design/ui.js';
+import { button, el, searchBox } from '../../design/ui.js';
 import { createNotice } from '../../design/notice.js';
 import {
   decryptJson, deriveKekFromPassword, encryptJson, fromBytea, generateDek, generateSalt,
@@ -11,12 +11,11 @@ import { copySecret, getDek, isUnlocked, lock, subscribe, unlock } from '../../s
 import {
   createVaultEntry, createVaultMeta, deleteVaultEntry, listVaultEntries, readVaultMeta, updateVaultEntry,
 } from '../../shared/vault/vault-api.js';
+import { categoryLabelOf, overviewOf } from './categories.js';
+import { copyFeedback, createQuickAdd, vaultKeyInput, vaultValueInput } from './entry.js';
 
 export { vaultWidgets } from './card.js';
 
-const KIND_LABEL = { login: '로그인', token: '토큰', secret: '비밀값' };
-const EYE = 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z';
-const EYE_OFF = 'M3 3l18 18 M10.6 10.6a2 2 0 0 0 2.8 2.8 M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1 M6.6 6.6C3.7 8.6 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.1-.9';
 const MIN_PASSWORD = 8;
 
 function sortEntries(rows) {
@@ -24,7 +23,7 @@ function sortEntries(rows) {
 }
 
 function searchable(entry) {
-  return [entry.overview?.title, entry.overview?.site, entry.overview?.username]
+  return [entry.overview?.title, entry.overview?.category, entry.overview?.site, entry.overview?.username]
     .filter(Boolean).join(' ').toLowerCase();
 }
 
@@ -46,9 +45,14 @@ export function mountVault({ client, owner, isOwner = false }) {
   let disposed = false;
   let version = 0;
   let query = '';
-  let revealed = new Set();
   let form = null; // {id: string|null, dirty: boolean}
   let armed = null; // 삭제 두 번째 누름을 기다리는 항목 id
+  let quickAdd = null; // 빠른 추가(키·값·분류 선택). 연 뒤에만 있다
+  const copyTimers = new Map(); // 줄마다 복사 표시를 지우는 타이머
+  function clearCopyTimers() {
+    for (const timer of copyTimers.values()) clearTimeout(timer);
+    copyTimers.clear();
+  }
 
   function showLoading() {
     state = 'loading';
@@ -174,7 +178,9 @@ export function mountVault({ client, owner, isOwner = false }) {
     form = null;
     armed = null;
     entries = [];
-    revealed.clear();
+    clearCopyTimers();
+    quickAdd?.dispose();
+    quickAdd = null;
     const box = el('form', null, 'vault-panel vault-locked');
     box.setAttribute('aria-label', '보관함 잠금 해제');
     const pw = el('input', null, 'control vault-field');
@@ -237,17 +243,6 @@ export function mountVault({ client, owner, isOwner = false }) {
     const dek = getDek();
     if (!dek) { showLocked(); return; }
     const wrap = el('div', null, 'vault-open');
-    const quickAdd = el('form', null, 'vault-quick-add');
-    quickAdd.setAttribute('aria-label', '항목 빠른 추가');
-    const keyInput = el('input', null, 'control vault-input');
-    keyInput.type = 'text';
-    keyInput.autocomplete = 'off';
-    keyInput.spellcheck = false;
-    keyInput.placeholder = '키 (예: OPENAI_API_KEY, 네이버 로그인)';
-    keyInput.setAttribute('aria-label', '키');
-    const quickValue = secretField('', '값', '값');
-    const addButton = button('저장', { primary: true, small: true, submit: true });
-    quickAdd.append(keyInput, quickValue.box, addButton);
     const toolbar = el('div', null, 'vault-toolbar');
     const search = searchBox('보관함');
     search.classList.add('vault-search');
@@ -260,7 +255,31 @@ export function mountVault({ client, owner, isOwner = false }) {
     list.setAttribute('aria-label', '보관함 항목');
     const empty = el('p', null, 'ui-empty vault-empty');
     empty.hidden = true;
-    wrap.append(quickAdd, toolbar, formHost, list, empty);
+    // 클립보드 카드처럼 둥근 틀 안에 [키][값][저장]. 값 칸에 붙여넣거나 Enter를 누르면
+    // 바로 아래에 분류 선택이 펼쳐지고, 고른 분류로 Enter를 누르면 암호화해 저장한다.
+    quickAdd = createQuickAdd({
+      notice, label: '항목 빠른 추가', isDisposed: () => disposed,
+      onSave: async ({ key, secret, category }) => {
+        const currentDek = getDek();
+        if (!currentDek) throw new Error('locked');
+        const overview = overviewOf(key, category);
+        const detail = { secret };
+        const encOverview = await encryptJson(overview, currentDek);
+        const encDetail = await encryptJson(detail, currentDek);
+        const { data, error } = await createVaultEntry(client, {
+          ownerId: owner, kind: category.kind, overview: encOverview, detail: encDetail,
+        });
+        if (error || !data) throw error ?? new Error('create');
+        entries = sortEntries([
+          { id: data.id, kind: category.kind, overview, detail, updated_at: data.updated_at ?? new Date().toISOString() },
+          ...entries,
+        ]);
+        if (disposed) return;
+        armed = null;
+        drawList();
+      },
+    });
+    wrap.append(quickAdd.form, quickAdd.picker, toolbar, formHost, list, empty);
     screen.replaceChildren(wrap);
 
     search.addEventListener('input', () => { query = search.value; drawList(); });
@@ -269,45 +288,26 @@ export function mountVault({ client, owner, isOwner = false }) {
       return typeof entry.detail?.secret === 'string' ? entry.detail.secret : '';
     }
 
-    // 값 입력칸: 기본은 password(가림), 옆 눈 아이콘으로 보이기/숨기기를 토글한다.
-    function secretField(value, ariaLabel, placeholder) {
-      const box = el('div', null, 'vault-secret-field');
-      const input = el('input', null, 'control vault-input');
-      input.type = 'password';
-      input.autocomplete = 'off';
-      input.spellcheck = false;
-      input.setAttribute('aria-label', ariaLabel);
-      if (placeholder) input.placeholder = placeholder;
-      if (value) input.value = value;
-      let shown = false;
-      const eyeHost = el('span', null, 'vault-secret-eye');
-      const paintEye = () => {
-        const eye = iconButton(shown ? '값 숨기기' : '값 보기', shown ? EYE_OFF : EYE, {
-          className: 'button button-icon vault-eye',
-          hint: shown ? '값 숨기기' : '값 보기',
-          onClick: () => {
-            shown = !shown;
-            input.type = shown ? 'text' : 'password';
-            paintEye();
-            input.focus();
-          },
-        });
-        eye.setAttribute('aria-pressed', String(shown));
-        eyeHost.replaceChildren(eye);
-      };
-      paintEye();
-      box.append(input, eyeHost);
-      return { box, input };
-    }
-
-    async function copyEntry(entry) {
+    // 복사 버튼 없이 항목 칸을 누르면 바로 복사한다(클립보드 카드처럼). 30초 뒤 클립보드를 비운다.
+    async function copyEntry(entry, node) {
       const value = secretOf(entry);
       if (!value) { notice.bad('복사할 값이 없어요.'); return; }
+      if (node.hasAttribute('data-copy-pending')) return;
+      node.setAttribute('data-copy-pending', '');
       try {
         await copySecret(value);
+        if (disposed || !node.isConnected) return;
+        clearTimeout(copyTimers.get(node));
+        node.setAttribute('data-copied', '');
+        copyTimers.set(node, setTimeout(() => {
+          node.removeAttribute('data-copied');
+          copyTimers.delete(node);
+        }, 1500));
         notice.ok('복사했어요. 30초 뒤 클립보드에서 지워요.');
       } catch {
-        notice.bad('클립보드에 복사하지 못했어요.');
+        if (!disposed) notice.bad('클립보드에 복사하지 못했어요.');
+      } finally {
+        node.removeAttribute('data-copy-pending');
       }
     }
 
@@ -316,7 +316,6 @@ export function mountVault({ client, owner, isOwner = false }) {
         const { error } = await deleteVaultEntry(client, entry.id);
         if (error) throw error;
         entries = entries.filter(item => item.id !== entry.id);
-        revealed.delete(entry.id);
         if (form?.id === entry.id) closeForm();
         notice.ok('삭제했어요.');
         drawList();
@@ -332,18 +331,6 @@ export function mountVault({ client, owner, isOwner = false }) {
       formHost.replaceChildren();
     }
 
-    function inputControl(type, value, ariaLabel, options = {}) {
-      const input = el('input', null, 'control vault-input');
-      input.type = type;
-      input.autocomplete = options.autocomplete ?? 'off';
-      input.setAttribute('aria-label', ariaLabel);
-      if (value) input.value = value;
-      if (options.placeholder) input.placeholder = options.placeholder;
-      if (type === 'text') input.spellcheck = false;
-      input.addEventListener('input', () => { if (form) form.dirty = true; });
-      return input;
-    }
-
     function openForm(entry) {
       form = { id: entry.id, dirty: false };
       formHost.hidden = false;
@@ -352,18 +339,23 @@ export function mountVault({ client, owner, isOwner = false }) {
       formHost.querySelector('input')?.focus?.();
     }
 
-    // 수정도 키·값 두 칸만 고친다. 기존 login·token 항목의 나머지 필드는 그대로 둔다.
+    // 수정도 키·값 두 칸만 고친다. 기존 login·token 항목의 나머지 필드·분류는 그대로 둔다.
     function renderForm(entry) {
       const initialKey = entry.overview?.title
         ?? [entry.overview?.site, entry.overview?.username].filter(Boolean).join(' ');
       const initialValue = typeof entry.detail?.secret === 'string' ? entry.detail.secret : '';
       const formNode = el('form', null, 'vault-form');
+      formNode.setAttribute('autocomplete', 'off');
       formNode.setAttribute('aria-label', '항목 수정');
-      const editKeyInput = inputControl('text', initialKey, '키', { placeholder: '키' });
-      const editValue = secretField(initialValue, '값', '값');
-      editValue.input.addEventListener('input', () => { if (form) form.dirty = true; });
+      // 수정 칸도 자동완성이 뜨지 않게 한다(값은 text + CSS 가림, 눈 아이콘 없음).
+      const editKeyInput = vaultKeyInput({ placeholder: '키', label: '키' });
+      editKeyInput.value = initialKey;
+      const editValueInput = vaultValueInput({ placeholder: '값', label: '값' });
+      editValueInput.value = initialValue;
+      editKeyInput.addEventListener('input', () => { if (form) form.dirty = true; });
+      editValueInput.addEventListener('input', () => { if (form) form.dirty = true; });
       const grid = el('div', null, 'vault-edit-grid');
-      grid.append(editKeyInput, editValue.box);
+      grid.append(editKeyInput, editValueInput);
       const saveButton = button('저장', { primary: true, small: true, submit: true });
       const cancelButton = button('취소', { small: true, className: 'button-quiet', onClick: () => closeForm() });
       const actionsRow = el('div', null, 'vault-form-actions');
@@ -383,9 +375,9 @@ export function mountVault({ client, owner, isOwner = false }) {
         event.preventDefault();
         if (busy || Date.now() - composedAt < 60) return;
         const key = editKeyInput.value.trim();
-        const secret = editValue.input.value;
+        const secret = editValueInput.value;
         if (!key) { notice.bad('키를 입력해 주세요.'); editKeyInput.focus(); return; }
-        if (!secret) { notice.bad('값을 입력해 주세요.'); editValue.input.focus(); return; }
+        if (!secret) { notice.bad('값을 입력해 주세요.'); editValueInput.focus(); return; }
         const currentDek = getDek();
         if (!currentDek) { notice.bad('보관함이 잠겼어요. 다시 잠금을 풀어 주세요.'); return; }
         const overview = { ...(entry.overview ?? {}), title: key };
@@ -412,84 +404,28 @@ export function mountVault({ client, owner, isOwner = false }) {
           if (!disposed) notice.bad('저장하지 못했어요. 다시 눌러 주세요.');
         }
       });
-      formNode.addEventListener('input', () => { if (form) form.dirty = true; });
       formHost.replaceChildren(formNode);
     }
-
-    let quickComposing = false;
-    let quickComposedAt = 0;
-    quickAdd.addEventListener('compositionstart', () => { quickComposing = true; });
-    quickAdd.addEventListener('compositionend', () => { quickComposing = false; quickComposedAt = Date.now(); });
-    quickAdd.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || event.target?.tagName !== 'INPUT') return;
-      if (event.isComposing || quickComposing || event.keyCode === 229) return; // 한글 IME 조합 확정용 Enter
-      event.preventDefault();
-      quickAdd.requestSubmit?.();
-    });
-    quickAdd.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (busy || Date.now() - quickComposedAt < 60) return;
-      const key = keyInput.value.trim();
-      const secret = quickValue.input.value;
-      if (!key) { notice.bad('키를 입력해 주세요.'); keyInput.focus(); return; }
-      if (!secret) { notice.bad('값을 입력해 주세요.'); quickValue.input.focus(); return; }
-      const currentDek = getDek();
-      if (!currentDek) { notice.bad('보관함이 잠겼어요. 다시 잠금을 풀어 주세요.'); return; }
-      const overview = { title: key };
-      const detail = { secret };
-      busy = true;
-      addButton.disabled = true;
-      notice.busy('저장하는 중…');
-      try {
-        const encOverview = await encryptJson(overview, currentDek);
-        const encDetail = await encryptJson(detail, currentDek);
-        const { data, error } = await createVaultEntry(client, {
-          ownerId: owner, kind: 'secret', overview: encOverview, detail: encDetail,
-        });
-        if (error || !data) throw error ?? new Error('create');
-        entries = sortEntries([
-          { id: data.id, kind: 'secret', overview, detail, updated_at: data.updated_at ?? new Date().toISOString() },
-          ...entries,
-        ]);
-        keyInput.value = '';
-        quickValue.input.value = '';
-        busy = false;
-        addButton.disabled = false;
-        notice.ok('추가했어요.');
-        drawList();
-        keyInput.focus();
-      } catch {
-        busy = false;
-        addButton.disabled = false;
-        if (!disposed) notice.bad('저장하지 못했어요. 다시 눌러 주세요.');
-      }
-    });
 
     function row(entry) {
       const item = el('li', null, 'vault-row');
       item.dataset.id = entry.id;
-      const main = el('div', null, 'vault-row-main');
-      const titleLine = el('div', null, 'vault-row-title-line');
-      titleLine.append(el('strong', entry.overview?.title || '(제목 없음)', 'vault-row-title'));
-      // 새 항목은 모두 '비밀값'이라 배지를 붙이지 않는다. 예전 로그인·토큰 항목만 종류를 보여 준다.
-      if (entry.kind !== 'secret') titleLine.append(el('span', KIND_LABEL[entry.kind] ?? entry.kind, 'vault-kind'));
-      main.append(titleLine);
-      const sub = [entry.overview?.site, entry.overview?.username].filter(Boolean).join(' · ');
-      if (sub) main.append(el('span', sub, 'vault-row-sub'));
-      const open = revealed.has(entry.id);
-      const value = el('span', open ? secretOf(entry) || '—' : '••••••••', 'vault-row-secret');
-      value.title = open ? '' : '값이 가려져 있어요';
-      const eye = iconButton(open ? '값 숨기기' : '값 보기', open ? EYE_OFF : EYE, {
-        className: 'button button-icon vault-eye',
-        hint: open ? '값 숨기기' : '값 보기',
-        onClick: () => {
-          if (revealed.has(entry.id)) revealed.delete(entry.id);
-          else revealed.add(entry.id);
-          drawList();
-        },
-      });
-      eye.setAttribute('aria-pressed', String(open));
-      const copy = button('복사', { small: true, onClick: () => void copyEntry(entry) });
+      const title = entry.overview?.title || '(제목 없음)';
+      // 복사 버튼은 없앴다. 항목 칸(줄) 전체를 누르면 바로 클립보드로 복사한다.
+      const copy = el('button', null, 'vault-copy');
+      copy.type = 'button';
+      copy.setAttribute('aria-label', `${title} 복사`);
+      copy.addEventListener('click', () => void copyEntry(entry, copy));
+      const body = el('span', null, 'vault-row-body');
+      body.append(el('strong', title, 'vault-row-title'));
+      const meta = el('span', null, 'vault-row-meta');
+      // 사용자가 고른 분류만 조용히 적는다. 비밀번호(기본값)와 예전 secret 항목은 생략.
+      const category = categoryLabelOf(entry);
+      if (category) meta.append(el('span', category, 'vault-row-category'));
+      const legacy = [entry.overview?.site, entry.overview?.username].filter(Boolean).join(' · ');
+      if (legacy) meta.append(el('span', legacy, 'vault-row-sub'));
+      if (meta.childNodes.length) body.append(meta);
+      copy.append(body, copyFeedback());
       const edit = button('수정', { small: true, className: 'button-quiet', onClick: () => openForm(entry) });
       const removing = armed === entry.id;
       const remove = button(removing ? '정말 삭제?' : '삭제', {
@@ -506,14 +442,13 @@ export function mountVault({ client, owner, isOwner = false }) {
         },
       });
       if (removing) remove.dataset.armed = '';
-      const actions = el('div', null, 'vault-row-actions');
-      actions.append(value, eye, copy, edit, remove);
-      item.append(main, actions);
+      item.append(copy, edit, remove);
       return item;
     }
 
     function drawList() {
       if (disposed) return;
+      clearCopyTimers();
       const words = query.trim().toLowerCase();
       const shown = entries.filter(entry => !words || searchable(entry).includes(words));
       list.replaceChildren(...shown.map(row));
@@ -562,8 +497,10 @@ export function mountVault({ client, owner, isOwner = false }) {
       disposed = true;
       version++;
       unsubscribe();
+      clearCopyTimers();
+      quickAdd?.dispose();
+      quickAdd = null;
       entries = [];
-      revealed.clear();
       form = null;
     },
   };
