@@ -1,5 +1,5 @@
 // '수신함'의 계산. 화면 없이 Node에서 시험한다.
-// 대시보드 수신함 카드와 알림센터(/notifications/)가 같이 쓴다.
+// 알림센터(/notifications/와 대시보드 카드)가 같이 쓴다.
 import {PLATFORM_LABEL, hasParcel, isGoods} from '../purchase/purchases-model.js';
 import {amountLabel} from '../amount.js';
 
