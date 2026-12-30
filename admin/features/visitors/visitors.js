@@ -109,7 +109,7 @@ export function mountVisitors({client, label, features}) {
   };
   async function readNames() {
     if (accounts) return;
-    const [drafts, files, logins, [oldest]] = await Promise.all([read(blog.from('drafts').select('id,title')), fetch('/home-manage/posts/', {cache:'no-store', signal:timeout()}).then(response => response.ok ? response.json() : []),
+    const [drafts, files, logins, [oldest]] = await Promise.all([read(blog.from('drafts').select('id,title')), fetch('/home-manage/posts/', {cache:'no-store', signal:timeout()}).then(response => response.ok ? response.json() : []).catch(() => []), // 글 이름은 보조 정보라 못 읽어도 통계는 그린다
       read(client.from('account').select('login_id,name,kind').not('login_id', 'is', null).order('kind', {ascending:false})), read(blog.from('page_events').select('received_at').order('id').limit(1))]);
     for (const {slug, title} of files) titles.set(`/notes/${encodeURIComponent(slug)}/`, title);
     for (const {id, title} of drafts) titles.set(`/notes/published-${id}/`, title);
