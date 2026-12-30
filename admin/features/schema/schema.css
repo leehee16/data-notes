@@ -92,7 +92,8 @@
 .schema-column-type { color:var(--quiet); font:var(--type-label)/1.4 var(--mono); }
 
 /* 화면 전체가 팝업 하나(workspace.js가 'schema-popup'을 붙인다). 쿼리 칸이 넓게 놓이도록 창을 크게 연다. */
-@media (min-width:40.01rem) { .ui-popup.schema-popup { width:min(80rem, calc(100vw - 2rem)); max-height:calc(100dvh - 3rem); } }
+.ui-popup.schema-popup { height:calc(100dvh - 4.5rem); }
+@media (min-width:40.01rem) { .ui-popup.schema-popup { width:min(80rem, calc(100vw - 2rem)); height:calc(100dvh - 3rem); max-height:calc(100dvh - 3rem); } }
 .schema-popup .schema-find-write { --header-offset:-.4rem; }
 
 /* 칼럼 찾기: 왼쪽 좁은 칸에서 찾아 누르면 오른쪽 넓은 쿼리 칸의 커서 자리에 들어가고 결과는 그 아래. 좁으면 쿼리 칸이 위에 붙어 있다. */
