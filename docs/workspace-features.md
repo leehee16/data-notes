@@ -21,7 +21,7 @@
 ## 고르는 동작
 
 - `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다. 새 카드의 key는 `dashboard-layout.js`의 `valid`에도 적는다. 따로 화면이 없는 카드(Claude 사용량, 발자취)는 대시보드 폴더에 둔다.
-- 대시보드 카드 '통합 검색'(`dashboard/search-card.js`)은 `view.js`가 올린다. '알림센터' 카드(키 `inbox`)는 알림센터 기능의 `widgets`가 올리고, 화면(`notifications/view.js`)을 탭과 '보관됨' 없이 그대로 쓴다. 수신함 항목(안 연 글, 최근 30일의 주문, 아이폰 알림)은 읽으면 `blog.inbox_views`에 종류(`kind`)와 번호로 한 줄이 생기고 알림센터의 '보관됨'으로 간다. 아이폰 알림은 받은 지 24시간이 지나면 누르지 않아도 읽음이며, hojin-dw의 함수 `iphone-notifications`가 읽어 준다(원본은 `leehee16/hojin-infra`의 `supabase/functions`). `inbox_views`의 `iphone` 줄은 예약 작업 `inbox-iphone-cleanup`이 하루 뒤 비운다.
+- 대시보드 카드 '통합 검색'(`dashboard/search-card.js`)은 `view.js`가 올린다. '알림센터' 카드(키 `inbox`)는 알림센터 기능의 `widgets`가 올리고, 화면(`notifications/view.js`)을 탭과 '보관됨' 없이 그대로 쓴다. 수신함 항목(안 연 글, 최근 30일의 주문)과 아이폰 알림은 읽으면 `blog.inbox_views`에 종류(`kind`)와 번호로 한 줄이 생긴다. 글·주문은 알림센터의 '보관됨'으로 가고, 아이폰 알림은 계정 알림처럼 목록에 읽음으로 남는다. 아이폰 알림은 지난 7일 것을 보이고 받은 지 24시간이 지나면 누르지 않아도 읽음이며, hojin-dw의 함수 `iphone-notifications`가 읽어 준다(원본은 `leehee16/hojin-infra`의 `supabase/functions`). `inbox_views`의 `iphone` 줄은 예약 작업 `inbox-iphone-cleanup`이 하루 뒤 비운다.
 - `menuHint(ctx)`: 메뉴에 알림 점(`data-unread`)을 붙일 때 쓸 말을 읽어 온다(예: 알림센터 미읽음). 그 화면을 열지 않고 다른 화면에서 들어와도 점을 보이게, 작업공간이 메뉴를 만든 뒤 한 번 부른다. 화면이 열려 있을 때는 `ctx.setMenuHint`로 바로 바꾼다.
 - `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).

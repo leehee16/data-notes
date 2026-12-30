@@ -40,8 +40,8 @@ export async function readInboxPhones(client, owner, signal, now = Date.now()) {
 export function withPhoneViews(notifications = [], views = [], now = Date.now()) {
   const pressed = new Map(views.map(view => [view.item_id, view.viewed_at]));
   return notifications.map(one => {
-    const expires = Date.parse(one.at) + DAY, expired = expires <= now;
-    return {...one, expired, viewed_at:pressed.get(one.id) ?? (expired ? new Date(expires).toISOString() : null)};
+    const expires = Date.parse(one.at) + DAY;
+    return {...one, viewed_at:pressed.get(one.id) ?? (expires <= now ? new Date(expires).toISOString() : null)};
   });
 }
 
