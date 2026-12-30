@@ -10,6 +10,14 @@
   --series-teal: #64dbca;
   --series-red: #f28e8e;
   --series-slate: #a5b4c6;
+  /* 작업일지 에픽색: 작성자 배지의 색(주황·파랑·초록·보라)과 겹치지 않는 옅은 색 */
+  --epic-research: #c29275;
+  --epic-build: #8f9cbd;
+  --epic-ops: #55adb3;
+  --epic-schedule: #a89f3c;
+  --epic-errand: #da7f79;
+  --epic-writing: #d27aa9;
+  --epic-study: #979797;
   /* 같은 분류색을 밝기만 달리할 때 섞는 두 색(tracker/today-checks.js의 shade) */
   --series-lift: #ffffff;
   --series-sink: #000000;
@@ -35,6 +43,13 @@
   --series-teal: #0f8a7c;
   --series-red: #c93f3f;
   --series-slate: #5f7288;
+  --epic-research: #80604d;
+  --epic-build: #5e677d;
+  --epic-ops: #377074;
+  --epic-schedule: #6f6928;
+  --epic-errand: #945652;
+  --epic-writing: #915475;
+  --epic-study: #676767;
   --series-lift: #000000;
   --series-sink: #ffffff;
 }

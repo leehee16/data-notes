@@ -4,7 +4,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { canWrite } from '../admin/auth-session.js';
-import { allEntries, byDay, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, keySuffix, kindName, kstDay, pageDays, tagNamesByTask, taskDays, taskKey, taskPayload, usedTags } from '../admin/features/worklog/worklog-logic.js';
+import { allEntries, byDay, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, keySuffix, kindName, kstDay, pageDays, tagNamesByTask, taskDays, taskKey, taskPayload, usedTags, writerSeqs } from '../admin/features/worklog/worklog-logic.js';
 import { parseTags, tagLimitMessage, validTags } from '../admin/shared/taxonomy/draft-taxonomy.js';
 import { replaceTag, sameTag } from '../admin/shared/taxonomy/tags.js';
 import { workEpics } from '../admin/shared/taxonomy/epics.js';
@@ -55,18 +55,10 @@ const pageHead = title => {
   return {element, heading, actions};
 };
 const writerName = name => el('span', name);
-const chips = (items, {selected, onChange} = {}) => {
-  const element = el('div', null, 'ui-chips');
-  let current = selected ?? items[0]?.value;
-  const buttons = items.map(item => {
-    const node = el('button', item.label, 'ui-chip');
-    node.type = 'button';
-    node.dataset.value = item.value;
-    node.addEventListener('click', () => { current = item.value; onChange?.(item.value); });
-    element.append(node);
-    return node;
-  });
-  return {element, set(value) { current = value; }, get value() { return current; }};
+const writerMark = name => { const node = el('span'); node.setAttribute('aria-label', name); return node; };
+const filter = () => {
+  const view = {element:el('div', null, 'ui-filter'), groups:[], set:groups => { view.groups = groups; }, close() {}};
+  return view;
 };
 const controls = (...nodes) => { const node = el('div', null, 'ui-controls'); node.append(...nodes); return node; };
 const searchBox = subject => { const node = el('input', null, 'control ui-search'); node.type = 'search'; node.placeholder = subject + ' 검색'; return node; };
@@ -142,7 +134,7 @@ function loadForm(popup) {
 // worklog.js를 브라우저 없이 돌린다. form은 화면이 쓰는 쓰기 폼과 편집 칸
 function loadScreen({form, popup, screenNotice}) {
   return runInNewContext(worklogSource + '\n({mountWorklog})', {
-    canWrite, button, card, chips, controls, el, empty, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
+    canWrite, button, card, controls, el, empty, filter, writerMark, writerSeqs, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
     writerName, createListPager, revealPageTop,
     allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName, pageDays, tagNamesByTask, taskDays, usedTags,
     mountWorklogForm:form.mountWorklogForm, taskEditor:form.taskEditor,

@@ -36,6 +36,19 @@ export function factRows(facts) {
 // 일 하나에서 날짜별 줄을 만든다. 일 하나가 여러 날에 이어지면 날마다 한 줄
 export const taskEntries = task => (task.log_entry ?? []).map(day => ({...day, task}));
 export const allEntries = tasks => tasks.flatMap(taskEntries);
+// 작성자별 순번(테스크 id → 1, 2, …): 첫 날짜가 이른 일부터, 같은 날이면 번호(#)가 작은 일부터.
+// 표에 적지 않고 읽은 일 전체에서 센다(거른 목록이 아니라). 지난 날짜로 새로 적으면 뒤의 순번이 밀린다
+export function writerSeqs(tasks) {
+  const firstDay = task => taskDays(task)[0]?.log_date ?? '9999-99-99';
+  const ordered = [...tasks].sort((a, b) => firstDay(a).localeCompare(firstDay(b)) || a.number - b.number);
+  const counts = new Map(), seqs = new Map();
+  for (const task of ordered) {
+    const next = (counts.get(task.writer) ?? 0) + 1;
+    counts.set(task.writer, next);
+    seqs.set(task.id, next);
+  }
+  return seqs;
+}
 // 태그 연결(work.task_tag)과 태그 목록(work.tags)으로 테스크 번호 → 태그 이름들
 export function tagNamesByTask(links, tags) {
   const nameOf = new Map(tags.map(({id, name}) => [id, name]));

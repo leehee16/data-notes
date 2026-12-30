@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   allEntries, byDay, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName,
-  pageDays, periodStart, tagNamesByTask, taskDays, usedTags,
+  pageDays, periodStart, tagNamesByTask, taskDays, usedTags, writerSeqs,
 } from '../admin/features/worklog/worklog-logic.js';
 
 const task = (over = {}) => ({
@@ -115,4 +115,17 @@ test('태그 연결과 자주 쓰는 태그 순서', () => {
   assert.deepEqual(map.get('t1'), ['UI', '디자인']);
   assert.equal(map.get('t2')[0], 'UI');
   assert.deepEqual(usedTags([{tags:['UI', '디자인']}, {tags:['UI']}, {tags:['색']}]), ['UI', '디자인', '색']);
+});
+
+test('작성자별 순번은 첫 날짜가 이른 일부터, 같은 날이면 번호가 작은 일부터', () => {
+  const made = (id, number, writer, ...days) => task({id, number, writer, log_entry:days.map(log_date => ({log_date}))});
+  const seqs = writerSeqs([
+    made('late', 1, 'claude', '2026-12-29'),
+    made('long', 9, 'claude', '2026-12-30', '2026-12-20'),
+    made('same-b', 5, 'claude', '2026-12-28'),
+    made('same-a', 3, 'claude', '2026-12-28'),
+    made('other', 2, 'muse', '2026-12-25'),
+    made('empty', 4, 'muse'),
+  ]);
+  assert.deepEqual(['long', 'same-a', 'same-b', 'late', 'other', 'empty'].map(id => seqs.get(id)), [1, 2, 3, 4, 1, 2]);
 });
