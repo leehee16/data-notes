@@ -16,6 +16,8 @@ const task = z.strictObject({
   title: title.optional().describe("일의 이름. 처음 적을 때 꼭 넣고, 바꾸지 않으면 다음부터 뺀다"),
   log_date: day.describe("그 일을 한 날. 한국 날짜, 2026-12-29"), result: line.describe("그날의 결과 한 문장"),
   lesson: line.optional().describe("그날의 배울 것"), better_ask: line.optional().describe("다음에는 이렇게 시키면 좋다"),
+  epic: z.string().trim().min(1).max(40).optional().describe("이 일이 든 에픽(한 목표를 향한 일 묶음)의 이름. 있는 에픽만 되고, 없는 이름을 적으면 있는 이름을 알려 준다"),
+  tags: tags.optional(),
   requests: z.array(z.strictObject({said_on: day.describe("말한 날"), quote: line.describe("사용자가 말한 그대로")})).max(50).default([]).describe("요구사항"),
   facts: z.array(z.strictObject({
     kind: z.enum(["checked", "answered", "corrected", "decided", "made"]).describe("checked 확인, answered 답변, corrected 정정, decided 결정, made 제작"),
@@ -28,7 +30,7 @@ const task = z.strictObject({
 
 // deno-lint-ignore no-explicit-any
 export function workspaceServer(db: any) {
-  const server = new McpServer({name: "workspace", title: "작업공간", version: "0.3.0"}, {
+  const server = new McpServer({name: "workspace", title: "작업공간", version: "0.4.0"}, {
     instructions: "호진의 작업공간에 있는 글과 작업일지(끝난 일)를 읽고 쓴다. 쓴 사람은 로그인한 계정으로 저절로 적힌다. " +
       "저장한 글은 '나만 보기'이고 공개는 호진이 화면에서 한다. 글을 쓰거나 고치기 전에 get_writing_guide를 먼저 읽는다.",
   });
@@ -123,17 +125,19 @@ export function workspaceServer(db: any) {
     z.object({place: z.enum(["bubble", "billboard"]), content: z.record(z.string(), z.unknown())}), addHomePiece);
 
   tool("list_tasks", {title: "작업일지 찾기", annotations: reads,
-    description: "일을 마지막으로 한 날이 늦은 것부터 날짜별 줄(days), 요구사항, 팩트와 함께 보여 준다. last_recorded_at은 writer(안 적으면 모두)가 마지막으로 기록한 때다."},
+    description: "일을 마지막으로 한 날이 늦은 것부터 테스크 번호(number), 에픽, 태그, 날짜별 줄(days), 요구사항, 팩트와 함께 보여 준다. last_recorded_at은 writer(안 적으면 모두)가 마지막으로 기록한 때다."},
     z.strictObject({
       writer: z.string().optional().describe("맡은 곳 계정의 key. 예: claude, muse"),
       from: day.optional().describe("이 날부터 한 일"), to: day.optional().describe("이 날까지 한 일"),
-      query: z.string().optional().describe("띄어 쓴 낱말이 이름, 결과, 요구사항, 팩트, 배울 것에 모두 있는 일만"),
+      query: z.string().optional().describe("띄어 쓴 낱말이 이름, 결과, 요구사항, 팩트, 배울 것, 에픽, 태그에 모두 있는 일만. '#243'은 테스크 번호"),
+      epic: z.string().trim().min(1).optional().describe("이 에픽의 일만"),
+      tag: z.string().trim().min(1).optional().describe("이 태그가 붙은 일만"),
       limit: z.int().min(1).max(100).default(20),
     }), listTasks);
 
   tool("log_task", {title: "작업일지 적기", annotations: {...writes, idempotentHint: true},
     description: "일 하나의 하루를 요구사항, 팩트까지 한 번에 적는다. 맡은 곳은 로그인한 계정이다. key는 일을 가리켜서 여러 날에 걸쳐도 같은 key를 쓴다. " +
-      "같은 날 다시 부르면 그날의 result를 새 값으로 바꾸고, 다른 log_date면 날짜 줄을 더한다. 요구사항과 팩트는 없는 줄만 덧붙이고 지우지 않는다. " +
+      "같은 날 다시 부르면 그날의 result를 새 값으로 바꾸고, 다른 log_date면 날짜 줄을 더한다. 요구사항, 팩트, 태그는 없는 것만 덧붙이고 지우지 않는다. " +
       "틀린 팩트는 새 줄에 corrects_id로 그 팩트의 id를 적어 바로잡는다."},
     task, logTask);
 

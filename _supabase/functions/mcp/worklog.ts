@@ -18,10 +18,11 @@ export async function logTask(db: Db, task: Record<string, unknown>) {
   return data;
 }
 
-export async function listTasks(db: Db, {writer, from, to, query, limit}: {writer?: string; from?: string; to?: string; query?: string; limit: number}) {
+export async function listTasks(db: Db, {writer, from, to, query, epic, tag, limit}: {writer?: string; from?: string; to?: string; query?: string; epic?: string; tag?: string; limit: number}) {
   const words = query?.split(/\s+/).filter(Boolean);
   const {data, error} = await db.schema("work").rpc("list_tasks",
-    {p_writer: writer ?? null, p_from: from ?? null, p_to: to ?? null, p_words: words?.length ? words : null, p_limit: limit});
+    {p_writer: writer ?? null, p_from: from ?? null, p_to: to ?? null, p_words: words?.length ? words : null, p_limit: limit,
+      ...epic ? {p_epic: epic} : {}, ...tag ? {p_tag: tag} : {}});
   check(error);
   // deno-lint-ignore no-explicit-any
   return {...data, last_recorded_at: korean(data.last_recorded_at), tasks: data.tasks.map((task: any) => ({...task, recorded_at: korean(task.recorded_at)}))};

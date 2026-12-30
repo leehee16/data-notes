@@ -1,5 +1,5 @@
 // 작업일지: 에이전트들이 한 일을 날마다 한 줄씩 훑고, 하나를 열면 날마다 어떻게 흘러갔고 무엇을 배웠는지 읽는다.
-// 표는 work.task(일), work.log_entry(날짜별 줄), work.request, work.fact. 적는 것은 에이전트가 MCP 도구 log_task로 하고, 화면은 읽기만 한다.
+// 표는 work.task(일. number는 테스크 번호), work.epic(에픽), work.log_entry(날짜별 줄), work.request, work.fact. 적는 것은 에이전트가 MCP 도구 log_task로 하고, 화면은 읽기만 한다.
 import { card, el, empty, page, pageHead } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
@@ -8,7 +8,7 @@ import { createListPager, revealPageTop } from '../../design/list-pager.js';
 import { byDay, dayName, factRows, hasStory, isFutureDay, kindName, taskDays } from './worklog-logic.js';
 
 const pageSize = 30;
-const columns = 'log_date,result,task(id,writer,title,recorded_at,log_entry(log_date,result,lesson,better_ask),'
+const columns = 'log_date,result,task(id,number,writer,title,recorded_at,epic(name),log_entry(log_date,result,lesson,better_ask),'
   + 'request(id,said_on,quote),fact(id,kind,subject,value,evidence,corrects_id))';
 
 export function mountWorklog({client, label}) {
@@ -29,7 +29,8 @@ export function mountWorklog({client, label}) {
   function row({task, result, log_date}) {
     const item = el('li'), open = el('button', null, 'worklog-row'), name = el('span', null, 'worklog-name'), by = who(task.writer);
     open.type = 'button';
-    name.append(el('span', task.title, 'worklog-title'));
+    name.append(el('span', `#${task.number}`, 'worklog-number'), el('span', task.title, 'worklog-title'));
+    if (task.epic) name.append(el('span', task.epic.name, 'ui-tag worklog-epic'));
     if (isFutureDay(log_date)) name.append(el('span', '예약', 'ui-tag worklog-reserved'));
     if (hasStory(task)) name.append(el('span', '글', 'ui-tag'));
     by.className = 'worklog-by';
@@ -51,7 +52,8 @@ export function mountWorklog({client, label}) {
   }
   function read(task) {
     const meta = el('p', null, 'worklog-meta'), days = taskDays(task);
-    meta.append(who(task.writer));
+    meta.append(who(task.writer), el('span', `#${task.number}`, 'worklog-number'));
+    if (task.epic) meta.append(el('span', task.epic.name, 'ui-tag'));
     const nodes = [meta, dated(days.map(({log_date, result}) => [log_date, result]))];
     const section = (title, part) => { nodes.push(el('h3', title, 'worklog-heading'), part); };
     if (task.request.length) {
