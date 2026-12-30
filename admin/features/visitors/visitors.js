@@ -1,16 +1,16 @@
-// 통계: 방문자가 어디서 와서 무엇을 읽었는지, 봇이 무엇을 가져갔는지, 로그인한 계정이 작업공간을 어떻게 쓰는지.
-// 구성은 Vercel 웹 분석을 따른다. 위의 숫자 칸(전체, 방문자, 봇, 계정)이 곧 탭이고, 고르면 그래프와 아래 상자들이 모두 그것만 센다. 상자는 모두 이름과 숫자 하나씩인 같은 줄이다.
+// 통계: visitor가 어디서 와서 무엇을 읽었는지, bot이 무엇을 가져갔는지, 로그인한 account가 작업공간을 어떻게 쓰는지.
+// 구성은 Vercel 웹 분석을 따른다. 위의 숫자 칸(전체, visitor, bot, account)이 곧 탭이고, 고르면 그래프와 아래 상자들이 모두 그것만 센다. 상자는 모두 이름과 숫자 하나씩인 같은 줄이다.
 // 어느 칸이든 세는 것은 요청(페이지를 연 것 하나하나)이라, 상자의 줄을 더하면 위의 숫자가 된다. 머문 시간과 스크롤은 줄을 누른 팝업에 있다.
 // 원본은 한 표 blog.page_events이고 public/visit-events.js와 proxy.js가 보낸다. 셋으로 나누는 기준은 뷰 blog.page_visits, 숫자는 함수 visit_report·visit_list에 있다. hojinlee.com에서 연 것을 연 만큼 그대로 센다.
 import {button, card, chips, el, empty, page, pageHead, pick} from '../../design/ui.js';
 import {createListPager, listPageSize} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {audiences, barLabel, botName, browserName, clickName, clock, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from './visitors-logic.js';
+import {audienceNames, audiences, barLabel, botName, browserName, clickName, clock, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitorName, visitsOf, whenText} from './visitors-logic.js';
 
 const count = value => value.toLocaleString('ko-KR');
-const names = {all:'전체', visitor:'방문자', bot:'봇', account:'계정'};
-// 숫자 옆의 작은 글: 몇 명, 몇 개의 봇, 얼마나 썼는지
+const names = audienceNames;
+// 숫자 옆의 작은 글: 몇 명, 몇 개의 bot, 얼마나 썼는지
 const beside = {visitor:total => `${count(total.people)}명`, bot:total => `${count(total.people)}개`, account:total => durationText(total.seconds)};
 const shownRows = 7;
 const mark = audience => { const node = el('i', null, 'visit-dot'); node.dataset.audience = audience; return node; };
@@ -137,7 +137,7 @@ export function mountVisitors({client, label, features}) {
     const mine = ++turn;
     loading?.abort();
     const controller = loading = new AbortController();
-    // 한 번 불러오는 데 15초를 넘기면 끊는다. 기간이나 계정을 바꿔 다시 부르면 앞의 요청은 취소한다.
+    // 한 번 불러오는 데 15초를 넘기면 끊는다. 기간이나 account를 바꿔 다시 부르면 앞의 요청은 취소한다.
     const timer = setTimeout(() => controller.abort(), 15000);
     const ask = request => read(request, controller.signal);
     notice.busy('불러오는 중…');
@@ -160,7 +160,7 @@ export function mountVisitors({client, label, features}) {
       if (loading === controller) loading = null;
     }
   }
-  // 계정의 마지막 방문은 계정마다 따로 묻지 않고 기간 안의 줄을 한 번에 읽는다. 최근 순서라 계정마다 처음 나온 줄이 마지막 방문이다.
+  // account의 마지막 방문은 account마다 따로 묻지 않고 기간 안의 줄을 한 번에 읽는다. 최근 순서라 account마다 처음 나온 줄이 마지막 방문이다.
   async function readAccounts(length, ask) {
     const latest = new Map(), ids = accounts.map(({login_id}) => login_id);
     for (let from = 0, rows; latest.size < ids.length && (!rows || rows.length === 1000); from += 1000) {
@@ -169,7 +169,7 @@ export function mountVisitors({client, label, features}) {
     }
     return [...latest.values()];
   }
-  // 온 사람들, 최근에 온 순서. 방문자와 봇은 함수가, 계정은 마지막으로 연 줄이 알려 준다. 한 번에 천 줄까지 읽혀서 남으면 이어 읽는다.
+  // 온 사람들, 최근에 온 순서. visitor와 bot은 함수가, account는 마지막으로 연 줄이 알려 준다. 한 번에 천 줄까지 읽혀서 남으면 이어 읽는다.
   async function readPeople(length, ask) {
     const every = async audience => { const all = []; for (let from = 0, rows; !rows || rows.length === 1000; from += 1000) all.push(...rows = await ask(blog.rpc('visit_list', {p_days:length, p_audience:audience}).range(from, from + 999))); return all.map(row => ({...row, audience})); };
     const [visitors, bots, logins] = await Promise.all([every('visitor'), every('bot'), readAccounts(length, ask)]);
@@ -246,12 +246,12 @@ export function mountVisitors({client, label, features}) {
     return box;
   }
   function accountPick() {
-    const select = pick([['', '모든 계정'], ...accounts.map(({login_id, name}) => [login_id, name])], {value:account ?? '', label:'계정'});
+    const select = pick([['', '모든 account'], ...accounts.map(({login_id, name}) => [login_id, name])], {value:account ?? '', label:'account'});
     select.addEventListener('change', () => { account = select.value || null; void load(); });
     return select;
   }
 
-  const personName = person => person.audience === 'account' ? accountName(person.account_id) : person.audience === 'bot' ? botName(person.bot_name) : `방문자 ${person.visitor_number}`;
+  const personName = person => person.audience === 'account' ? accountName(person.account_id) : person.audience === 'bot' ? botName(person.bot_name) : visitorName(person.visitor_number);
   const deviceOf = person => [deviceName(person.user_agent), browserName(person.user_agent)].filter(Boolean).join(' ');
   const openers = {visitor:person => openVisitor(person), bot:bot => openBot(bot), account:person => openAccount(person)};
   const personLine = person => line(personName(person), whenText(person.last_visit_at), {dot:person.audience, onClick:() => openers[person.audience](person),
