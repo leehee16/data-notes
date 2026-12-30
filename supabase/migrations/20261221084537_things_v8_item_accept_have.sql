@@ -1,5 +1,3 @@
--- 후보 카드 버튼 셋(소유 / 소유 안 함 / 물건 아님, 호진 2026-12-21). item_accept에 p_have(기본 true)를 더해
--- "소유 안 함"은 have=false 물건으로 넣는다. 나머지 동작은 그대로.
 do $mig$
 declare d text; n int;
 begin

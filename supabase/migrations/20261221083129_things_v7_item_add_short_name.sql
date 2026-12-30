@@ -1,5 +1,3 @@
--- 구매 기록 없이 물건을 바로 등록(호진 2026-12-21 "물건이긴한데 없는걸 바로 등록할수있도록 버튼 하나").
--- 받는 값은 물건 카드에 이미 있는 이름과 종류뿐. 제품 줄(manual:<uuid>)도 함께 만들어 보강·조사를 그대로 쓸 수 있게 한다.
 create or replace function public.item_add(p_name text, p_kind text default 'durable')
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); nm text := btrim(coalesce(p_name, '')); pid uuid; iid uuid;
@@ -13,5 +11,3 @@ begin
     values (uid, pid, nm, p_kind, 1, true) returning id into iid;
   return iid;
 end $$;
-revoke all on function public.item_add(text, text) from public, anon;
-grant execute on function public.item_add(text, text) to authenticated;

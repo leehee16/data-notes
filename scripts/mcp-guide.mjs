@@ -3,7 +3,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-const source = new URL('../docs/agent-writing.md', import.meta.url), made = new URL('../_supabase/functions/mcp/guide.ts', import.meta.url);
+const source = new URL('../docs/agent-writing.md', import.meta.url), made = new URL('../supabase/functions/mcp/guide.ts', import.meta.url);
 export async function guideFile() {
   const from = (await readFile(source, 'utf8')).split(/^(?=## )/m).filter(part => /^## (질문 칸|글에 넣는 요소)\n/.test(part));
   if (from.length !== 2) throw new Error('docs/agent-writing.md에 "질문 칸"과 "글에 넣는 요소"가 있어야 한다.');

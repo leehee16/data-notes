@@ -99,7 +99,7 @@ function requests(path) {
   return found;
 }
 
-const migrations = readdirSync(new URL('_supabase/migrations/', root)).sort().map(name => read('_supabase/migrations/' + name)).join('\n');
+const migrations = readdirSync(new URL('supabase/migrations/', root)).sort().map(name => read('supabase/migrations/' + name)).join('\n');
 const schema = readLinks(migrations);
 
 test('글 관리의 요청마다 표를 잇는 길이 하나씩이다', () => {

@@ -1,6 +1,13 @@
 # 관리자 임시글
 
-`migrations/`의 파일 이름은 hojin-apps에 기록된 마이그레이션 버전과 같고, 내용도 기록된 SQL과 바이트 단위로 같다(2026-12-19 대조).
+`migrations/`의 파일 이름은 hojin-apps에 기록된 마이그레이션 버전과 같다(2026-12-30 대조). 산 것이 그대로 담긴 데이터 수정 두 파일(`20261221090115`, `20261221090805`)은 설명만 두고, 원문은 비공개 레포 hojin-dw의 `hojin-apps/applied/`에 있다.
+
+## GitHub으로 배포하기
+
+Supabase의 GitHub 연동을 켜면 main에 머지할 때 `migrations/`의 새 파일이 적용되고 `config.toml`에 적은 함수가 배포된다.
+
+- **DB 바꾸기:** `migrations/<UTC 시각 14자리>_<이름>.sql`을 새로 만들어 PR로 올린다. SQL 편집기나 MCP의 `apply_migration`으로 바로 적용하지 않는다. 기록에만 있고 파일이 없는 버전이 생기면 다음 배포가 마이그레이션 단계에서 멈춘다.
+- **함수 바꾸기:** `functions/`를 고쳐 PR로 올린다. 새 함수는 `config.toml`에도 적는다. 손으로 배포한 것은 다음 머지 때 저장소 내용으로 덮인다.
 
 전용 프로젝트에서 migrations/20261212065207_blog_drafts.sql을 적용한다. 공개 회원가입은 끄고, 관리자가 사전에 만든 계정에 서버의 Admin API로 app_metadata.blog_admin을 JSON boolean true로 설정한다. 권한 변경 뒤에는 새 액세스 토큰으로 로그인한다.
 

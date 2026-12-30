@@ -1,3 +1,4 @@
+set local lock_timeout = '4s';
 -- Archive snapshots are independent of original clipboard items.
 alter table public.clipboard_archive add column if not exists deleted_at timestamptz;
 create index clipboard_archive_trash_owner_idx

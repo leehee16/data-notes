@@ -13,7 +13,7 @@
 - **분류**(필터 옆 버튼): 분류를 만들고, 이름을 바꾸고, 끌어서 순서를 정하고, 지운다. 목록은 `clipboard.categories`(key, name, position)이고, 지워도 항목은 남아 '분류 전'으로 보인다.
 - **보관함·휴지통**: 화면 위 글자 버튼. 휴지통 항목은 30일 뒤 `clipboard-housekeeping` 작업이 지운다.
 
-내 메모와 AI 정리 패널은 화면에서 뺐다(2026-12). `clipboard_item_memos`와 AI 결과 테이블은 그대로 남아 있다. 배포 전 `_supabase/migrations/20261222235500_clipboard_categories.sql`과 `20261223133000_clipboard_category_manage.sql`을 대상 DB에 적용한다.
+내 메모와 AI 정리 패널은 화면에서 뺐다(2026-12). `clipboard_item_memos`와 AI 결과 테이블은 그대로 남아 있다. 배포 전 `supabase/migrations/20261222234759_clipboard_categories.sql`과 `20261223132624_clipboard_category_manage.sql`을 대상 DB에 적용한다.
 
 ## 자동 분류를 붙일 때
 

@@ -1,5 +1,3 @@
--- 커넥터 설정: 데이터 출처마다 방식, 가져오는 법, 마지막 데이터 날짜, 갱신 주기. 관제 화면 '커넥터' 탭이 읽고 쓴다.
--- data_key가 있으면 마지막 데이터 날짜는 hojin-dw에서 읽고, 없으면 last_data_on을 직접 적는다.
 create table public.connectors (
  id uuid primary key default gen_random_uuid(),
  user_id uuid not null default auth.uid() references auth.users on delete cascade,
@@ -20,3 +18,9 @@ grant insert(name, method, how_to, data_key, last_data_on, every_days),
 create policy connectors_account on public.connectors for all to authenticated
  using (user_id=(select auth.uid()) and ((select auth.jwt())->'app_metadata'->'blog_admin')='true'::jsonb)
  with check (user_id=(select auth.uid()) and ((select auth.jwt())->'app_metadata'->'blog_admin')='true'::jsonb);
+-- 지금 DB에 데이터가 있는 출처 네 곳을 미리 적어 둔다(주기는 비움).
+insert into public.connectors (user_id, name, method, how_to, data_key) values
+ ('5b797113-584b-42dd-9347-f527b4a45589', '네이버페이 내역 파일', 'manual', '', 'naverpay_file'),
+ ('5b797113-584b-42dd-9347-f527b4a45589', '쿠팡 내역 파일', 'manual', '', 'coupang_file'),
+ ('5b797113-584b-42dd-9347-f527b4a45589', '타오바오 내역 파일', 'manual', '', 'taobao_file'),
+ ('5b797113-584b-42dd-9347-f527b4a45589', '네이버 메일', 'api', 'hojin-dw의 naver-mail-ingest가 IMAP으로 10분마다 자동으로 가져와요.', 'naver_mail');

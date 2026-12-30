@@ -1,0 +1,2 @@
+-- 산 것의 제품마다 물건 이름을 적은 데이터 수정. hojin-apps에 이미 적용됐어요.
+-- 산 것이 그대로 담겨 있어 공개 저장소에는 내용을 두지 않아요. 원문은 DB의 supabase_migrations.schema_migrations와 비공개 레포 hojin-dw의 hojin-apps/applied/에 있어요.
