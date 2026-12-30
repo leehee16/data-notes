@@ -85,6 +85,8 @@ export const orEmpty = promise => promise.catch(() => []);
 
 // 첫 기록부터 오늘까지의 날 수. 셋의 막대가 같은 날에서 시작하게 '전체' 기간도 날 수로 부른다.
 export const daysSince = (at, now = Date.now()) => (Date.parse(parts.format(new Date(now)).slice(0, 10)) - Date.parse(parts.format(new Date(at)).slice(0, 10))) / DAY + 1;
+// 오늘까지 days일의 첫 순간(한국 시각 0시). DB의 blog.days_ago_start(days)와 같은 때다.
+export const daysAgoStart = (days, now = Date.now()) => `${new Date(Date.parse(parts.format(new Date(now)).slice(0, 10)) - (days - 1) * DAY).toISOString().slice(0, 10)}T00:00:00+09:00`;
 
 // 한 사람의 기록(시각 순서)을 방문마다 묶어 최근 방문부터. 화면이 뜨지 않은 요청은 바로 앞 방문에 넣는다. acts: 그 페이지에서 누른 것과 찾은 말
 export function visitsOf(rows, acts = []) {

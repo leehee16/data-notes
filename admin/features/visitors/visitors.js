@@ -6,7 +6,7 @@ import {button, card, chips, el, empty, page, pageHead, pick} from '../../design
 import {createListPager, listPageSize} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {audiences, barLabel, botName, browserName, clickName, clock, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from './visitors-logic.js';
+import {audiences, barLabel, botName, browserName, clickName, clock, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from './visitors-logic.js';
 
 const count = value => value.toLocaleString('ko-KR');
 const names = {all:'전체', visitor:'방문자', bot:'봇', account:'계정'};
@@ -102,8 +102,8 @@ export function mountVisitors({client, label, features}) {
 
   // 응답이 멈추면 로딩이 영원히 남지 않게 시간 제한을 건다
   const timeout = () => AbortSignal.timeout(15000);
-  const read = async request => {
-    const {data, error} = await request.abortSignal(timeout());
+  const read = async (request, signal = timeout()) => {
+    const {data, error} = await request.abortSignal(signal);
     if (error) throw error;
     return data;
   };
@@ -121,25 +121,31 @@ export function mountVisitors({client, label, features}) {
     })();
     return titlesReady;
   }
-  async function readNames() {
+  async function readNames(ask) {
     if (accounts) return;
     const [logins, [oldest]] = await Promise.all([
-      read(client.from('account').select('login_id,name,kind').not('login_id', 'is', null).order('kind', {ascending:false})), read(blog.from('page_events').select('received_at').order('id').limit(1))]);
+      ask(client.from('account').select('login_id,name,kind').not('login_id', 'is', null).order('kind', {ascending:false})), ask(blog.from('page_events').select('received_at').order('id').limit(1))]);
     first = oldest?.received_at ?? new Date().toISOString();
     accounts = logins;
   }
   const nameOf = path => pageName(path, titles);
   const accountName = id => accounts.find(({login_id}) => login_id === id)?.name ?? names.account;
 
+  let loading = null;
   // 셋을 한꺼번에 읽어 두어서 칸을 바꿀 때는 다시 읽지 않는다.
   async function load() {
     const mine = ++turn;
+    loading?.abort();
+    const controller = loading = new AbortController();
+    // 한 번 불러오는 데 15초를 넘기면 끊는다. 기간이나 계정을 바꿔 다시 부르면 앞의 요청은 취소한다.
+    const timer = setTimeout(() => controller.abort(), 15000);
+    const ask = request => read(request, controller.signal);
     notice.busy('불러오는 중…');
     const titlesPromise = readTitles();
     try {
-      await readNames();
+      await readNames(ask);
       const length = days ?? daysSince(first);
-      const [list, found] = await Promise.all([Promise.all(audiences.map(audience => read(blog.rpc('visit_report', {p_days:length, p_audience:audience, p_account_id:audience === 'account' ? account : null})))), readPeople(length)]);
+      const [list, found] = await Promise.all([Promise.all(audiences.map(audience => ask(blog.rpc('visit_report', {p_days:length, p_audience:audience, p_account_id:audience === 'account' ? account : null})))), readPeople(length, ask)]);
       if (disposed || mine !== turn) return;
       reports = Object.fromEntries(audiences.map((audience, i) => [audience, list[i]]));
       [persons, span, since] = [found, length, `${list[0].bars[0].from_day}T00:00:00+09:00`];
@@ -149,13 +155,25 @@ export function mountVisitors({client, label, features}) {
       void titlesPromise.then(count => { if (count && !disposed && mine === turn) draw(); });
     } catch {
       if (!disposed && mine === turn) notice.bad('방문 기록을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.');
+    } finally {
+      clearTimeout(timer);
+      if (loading === controller) loading = null;
     }
   }
+  // 계정의 마지막 방문은 계정마다 따로 묻지 않고 기간 안의 줄을 한 번에 읽는다. 최근 순서라 계정마다 처음 나온 줄이 마지막 방문이다.
+  async function readAccounts(length, ask) {
+    const latest = new Map(), ids = accounts.map(({login_id}) => login_id);
+    for (let from = 0, rows; latest.size < ids.length && (!rows || rows.length === 1000); from += 1000) {
+      rows = await ask(visits().eq('audience', 'account').in('account_id', ids).gte('visited_at', daysAgoStart(length)).range(from, from + 999));
+      for (const row of rows) if (!latest.has(row.account_id)) latest.set(row.account_id, row);
+    }
+    return [...latest.values()];
+  }
   // 온 사람들, 최근에 온 순서. 방문자와 봇은 함수가, 계정은 마지막으로 연 줄이 알려 준다. 한 번에 천 줄까지 읽혀서 남으면 이어 읽는다.
-  async function readPeople(length) {
-    const every = async audience => { const all = []; for (let from = 0, rows; !rows || rows.length === 1000; from += 1000) all.push(...rows = await read(blog.rpc('visit_list', {p_days:length, p_audience:audience}).range(from, from + 999))); return all.map(row => ({...row, audience})); };
-    const [visitors, bots, ...logins] = await Promise.all([every('visitor'), every('bot'), ...accounts.map(({login_id}) => read(visits().eq('account_id', login_id).limit(1)))]);
-    return [...visitors, ...bots, ...logins.flat().filter(row => daysSince(row.visited_at) <= length).map(row => ({...row, last_visit_at:row.visited_at}))].sort((a, b) => b.last_visit_at.localeCompare(a.last_visit_at));
+  async function readPeople(length, ask) {
+    const every = async audience => { const all = []; for (let from = 0, rows; !rows || rows.length === 1000; from += 1000) all.push(...rows = await ask(blog.rpc('visit_list', {p_days:length, p_audience:audience}).range(from, from + 999))); return all.map(row => ({...row, audience})); };
+    const [visitors, bots, logins] = await Promise.all([every('visitor'), every('bot'), readAccounts(length, ask)]);
+    return [...visitors, ...bots, ...logins.filter(row => daysSince(row.visited_at) <= length).map(row => ({...row, last_visit_at:row.visited_at}))].sort((a, b) => b.last_visit_at.localeCompare(a.last_visit_at));
   }
 
   function show(title, nodes) {
@@ -277,5 +295,5 @@ export function mountVisitors({client, label, features}) {
   });
 
   void load();
-  return {element, dispose() { disposed = true; }};
+  return {element, dispose() { disposed = true; loading?.abort(); }};
 }
