@@ -28,7 +28,7 @@ const fields = 'id,quote,before_text,after_text,content,created_at,reply_to,comm
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // rights: 이 계정이 할 수 있는 것(rights.js). onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
-export function mountReader(client, owner, {rights, queries, catalog, onShow, onBack, onEdit, onPublic}) {
+export function mountReader(client, owner, {rights, queries, catalog, onShow, onBack, onEdit, onPublic, worklogHref = null}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
@@ -42,7 +42,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   // 글자 고르기 → '코멘트' 버튼
   const select = mountSelect({element, isOpen:() => Boolean(text), places:() => places, writable:() => writable(), start:(place, anchor) => writing.start(place, anchor)});
   const {picker, hidePicker} = select;
-  const entityPanel = createEntityPanel({client, onJump:target => { void jumpEntity(target); }});
+  const entityPanel = createEntityPanel({client, worklogHref, onJump:target => { void jumpEntity(target); }});
   element.append(top, card, picker);
 
   let versions = []; // 이 글의 버전 id를 오래된 것부터

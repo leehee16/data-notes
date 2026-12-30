@@ -63,6 +63,36 @@ function drawTopics(body, context, jump) {
   body.append(section);
 }
 
+// 작업일지: 연결한 태그가 붙은 기록. 글과 구분해 따로 보여주고, 누르면 작업일지 화면에서 그 기록을 연다.
+function drawWorklog(body, context, worklogHref) {
+  const section = el('section', null, 'entity-worklog');
+  section.append(el('h3', '작업일지', 'entity-mentions-title'));
+  if (context.worklog === null) {
+    section.append(el('p', '작업일지를 불러오지 못했어요.', 'entity-loading'));
+  } else if (!context.worklog.length) {
+    section.append(el('p', context.tag ? '이 태그가 붙은 작업일지가 없어요.' : '연결한 태그가 없어요.', 'entity-loading'));
+  } else {
+    const list = el('ul', null, 'entity-sentences');
+    for (const task of context.worklog) {
+      const item = el('li');
+      const label = `${task.number ? `#${task.number} ` : ''}${task.title || '제목 없는 기록'}`;
+      const meta = [task.lastDate, task.writer].filter(Boolean).join(' · ');
+      const row = worklogHref && task.number
+        ? el('a', null, 'entity-sentence') : el('div', null, 'entity-sentence');
+      if (row.tagName === 'A') {
+        row.href = `${worklogHref}?task=${task.number}`;
+        row.setAttribute('aria-label', `${label} 작업일지에서 열기`);
+      }
+      row.append(el('span', label, 'entity-sentence-text'),
+        el('span', meta || '작업일지', 'entity-sentence-go'));
+      item.append(row);
+      list.append(item);
+    }
+    section.append(list);
+  }
+  body.append(section);
+}
+
 function drawMentions(body, context, jump) {
   const section = el('section', null, 'entity-mentions');
   const title = el('h3', `언급 문장 ${context.total}개 · ${context.postCount}개 글`, 'entity-mentions-title');
@@ -99,7 +129,7 @@ function drawMentions(body, context, jump) {
 
 // onJump({draftId, paragraphId, start, end, tokenIndex, entityId}): 문장을 골랐을 때.
 // 패널은 다른 화면을 열기 전에 스스로 닫히고, 닫히면서 보던 자리로 돌아가는 일은 하지 않는다.
-export function createEntityPanel({client, onJump}) {
+export function createEntityPanel({client, onJump, worklogHref = null}) {
   let box = null, seat = null, jump = null, token = 0;
 
   function finish(closed) {
@@ -130,7 +160,7 @@ export function createEntityPanel({client, onJump}) {
     const panel = popup({title: entity.name, wide: true, className: 'entity-panel', onClose: () => finish(panel)});
     box = panel;
     drawInfo(panel.body, entity);
-    const loading = el('p', '주제인 글과 언급 문장을 불러오는 중…', 'entity-loading');
+    const loading = el('p', '주제인 글과 작업일지, 언급 문장을 불러오는 중…', 'entity-loading');
     loading.setAttribute('role', 'status');
     panel.body.append(loading);
     panel.open();
@@ -138,13 +168,14 @@ export function createEntityPanel({client, onJump}) {
     if (mine !== token || box !== panel) return;
     loading.remove();
     if (!context) {
-      panel.body.append(el('p', '주제인 글과 언급 문장을 불러오지 못했어요. 다시 열어 주세요.', 'entity-loading'));
+      panel.body.append(el('p', '주제인 글과 작업일지, 언급 문장을 불러오지 못했어요. 다시 열어 주세요.', 'entity-loading'));
       return;
     }
     drawTopics(panel.body, context, target => {
       jump = {...target, entityId: entity.id};
       panel.close();
     });
+    drawWorklog(panel.body, context, worklogHref);
     drawMentions(panel.body, context, target => {
       jump = {...target, entityId: entity.id};
       panel.close();

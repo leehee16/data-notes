@@ -31,7 +31,7 @@ export function tagEntityControl(client, {onChanged} = {}) {
     if (tag.entity) {
       const now = el('p', `지금은 엔티티 '${tag.entity.name || '이름을 볼 수 없어요'}'에 연결돼 있어요. 다른 엔티티로 바꾸려면 먼저 해제해 주세요.`, 'tag-entity-now');
       const unlink = button('연결 해제', {small: true, onClick: async () => {
-        if (!await box.ask(`'${tag.name}' 태그와 엔티티의 연결을 해제할까요? 태그와 글은 그대로예요.`, '해제')) return;
+        if (!await box.ask(`'${tag.name}' 태그와 엔티티의 연결을 해제할까요? 태그와 글, 작업일지는 그대로예요.`, '해제')) return;
         unlink.disabled = true;
         const {error} = await client.schema('blog').rpc('set_tag_entity', {p_tag_id: tag.id, p_entity_id: null})
           .abortSignal(AbortSignal.timeout(10000));
@@ -76,7 +76,7 @@ export function tagEntityControl(client, {onChanged} = {}) {
     async function link(entity) {
       if (tag.entity?.id === entity.id) { box.close(); return; }
       if (tag.entity) { say('이미 다른 엔티티에 연결된 태그예요. 먼저 연결을 해제해 주세요.'); return; }
-      if (!await box.ask(`'${tag.name}' 태그를 엔티티 '${entity.name}'에 연결할까요? 이 태그가 붙은 글이 주제인 글로 보여요.`, '연결')) return;
+      if (!await box.ask(`'${tag.name}' 태그를 엔티티 '${entity.name}'에 연결할까요? 이 태그가 붙은 글은 주제인 글로, 작업일지는 엔티티 상세에 따로 보여요.`, '연결')) return;
       const {error} = await client.schema('blog').rpc('set_tag_entity', {p_tag_id: tag.id, p_entity_id: entity.id})
         .abortSignal(AbortSignal.timeout(10000));
       if (error) { say(error.message || '연결하지 못했어요. 다시 해 주세요.'); return; }
