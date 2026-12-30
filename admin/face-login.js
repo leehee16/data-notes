@@ -36,7 +36,7 @@ function client(temp) {
 function showGoogle(temp, message) {
   if (method) {
     method.href = '/admin/?method=google' + (temp ? '&session=once' : '');
-    method.textContent = 'Google로 계속';
+    method.textContent = 'Google이나 이메일로 계속';
   }
   note.textContent = message;
 }
@@ -52,7 +52,9 @@ async function signIn(temp) {
     const {auth} = client(temp);
     const attempt = await auth.signInWithPasskey();
     if (attempt.error || !attempt.data.session) {
-      showGoogle(temp, '패스키를 확인하지 못했습니다. 다시 누르거나 Google로 계속하세요.');
+      // 브라우저는 창을 닫은 것과 이 기기에 패스키가 없는 것을 구분해 주지 않는다.
+      showGoogle(temp, '패스키를 확인하지 못했습니다. 창을 닫았거나 이 기기에 패스키가 없을 수 있어요. ' + (temp
+        ? 'Google이나 이메일로도 일회용 로그인이 됩니다.' : '다시 누르거나 Google이나 이메일로 계속하세요.'));
       return;
     }
     const session = attempt.data.session;
