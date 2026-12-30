@@ -58,7 +58,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   const aliases = thingAliases(client), tags = productTags(client);
   // 카테고리의 이름. 관리 창은 글 관리와 같은 창이고 프로덕트 탭으로 열린다
   const categories = productCategories(client, {used:() => ({counts:countByCategory(data)}), onChange:() => redraw()});
-  const manager = nameList({title:'카테고리·태그', notice, lists:[postCategories(client).names, categories.names, postTags(client).names]});
+  const manager = nameList({title:'카테고리·태그', notice, lists:[postCategories(client).names, categories.names, postTags(client, {onChange:() => void tags.read().then(redraw, () => {})}).names]});
   element.append(manager.element);
 
   // ── 카테고리 나무: 목록 자리에 보이고, 뒤로 가면 목록으로 돌아온다 ──
