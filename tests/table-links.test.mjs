@@ -90,8 +90,8 @@ function requests(path) {
   const code = read(path), values = {}, found = [];
   const value = text => new Function(...Object.keys(values), 'return ' + text)(...Object.values(values));
   for (const [, name, text] of code.matchAll(/^const (columns|fields) = ((?:'[^']*'(?:\s*\+\s*)?)+);/gm)) values[name] = value(text);
-  // 구매 스키마의 요청은 여기서 읽는 표(public, blog)가 아니다
-  const starts = [...code.matchAll(/(?<!schema\('purchase'\))\.from\('(\w+)'\)/g)];
+  // 구매, 작업일지 스키마의 요청은 여기서 읽는 표(public, blog)가 아니다
+  const starts = [...code.matchAll(/(?<!schema\('purchase'\)|schema\('work'\)|work\(\))\.from\('(\w+)'\)/g)];
   starts.forEach((start, i) => {
     const part = code.slice(start.index, starts[i + 1]?.index), select = /\.select\((columns|'[^']*'|`[^`]*`)/.exec(part);
     if (select) found.push({table:start[1], select:value(select[1]), where:path});

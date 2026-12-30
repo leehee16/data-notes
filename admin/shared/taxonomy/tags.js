@@ -1,5 +1,5 @@
-// 태그. 표 public.tag(한 줄 = 태그 하나)를 글과 프로덕트가 같이 쓰고, 화면은 뷰 blog.tags, purchase.tags로 읽는다.
-// 글이나 프로덕트에 붙이면 생기고 어디에도 안 붙으면 없어진다. 그래서 여기서는 만들지 않는다.
+// 태그. 표 public.tag(한 줄 = 태그 하나)를 글, 프로덕트, 작업일지가 같이 쓰고, 화면은 뷰 blog.tags, purchase.tags, work.tags로 읽는다.
+// 어느 한 곳에 붙이면 생기고 어디에도 안 붙으면 없어진다. 그래서 여기서는 만들지 않는다.
 import { normalizeSearch } from './draft-taxonomy.js';
 
 // 대소문자만 다르면 같은 태그다(DB의 blog.tag_key와 같은 셈)
@@ -12,22 +12,25 @@ export function replaceTag(tags, from, to) {
 }
 
 // 붙은 곳의 수를 말로. 없으면 ''
-const places = ({posts, products}) => [posts && `글 ${posts}편`, products && `프로덕트 ${products}개`].filter(Boolean).join(', ');
+const places = ({posts, products, tasks}) => [posts && `글 ${posts}편`, products && `프로덕트 ${products}개`, tasks && `테스크 ${tasks}건`].filter(Boolean).join(', ');
 
 // 목록과, 관리 창(design/name-list.js)에 넣을 탭 names. onChange(): 창에서 바꾼 뒤. onMoved(옛 이름, 새 이름 또는 null): 글마다 적힌 이름이 DB에서 바뀐 뒤
 export function postTags(client, {onChange, onMoved} = {}) {
   let list = [];
   const table = () => client.schema('blog').from('tags');
-  // 휴지통의 글은 세지 않는다. 붙은 곳이 많은 태그부터. 프로덕트 수는 못 읽는 계정이면 0
+  // 휴지통의 글은 세지 않는다. 붙은 곳이 많은 태그부터. 프로덕트, 테스크 수는 못 읽는 계정이면 0
   async function read() {
-    const [{data, error}, sold] = await Promise.all([table().select('id,name,draft_tags(drafts(trashed_at))'),
-      client.schema('purchase').from('tags').select('tag_id,product_tags(product_number)')]);
+    const [{data, error}, sold, done] = await Promise.all([table().select('id,name,draft_tags(drafts(trashed_at))'),
+      client.schema('purchase').from('tags').select('tag_id,product_tags(product_number)'),
+      client.schema('work').from('tags').select('id,task_tag(count)')]);
     if (error) throw error;
     const products = new Map((sold.data ?? []).map(({tag_id, product_tags}) => [tag_id, product_tags?.length ?? 0]));
+    const tasks = new Map((done.data ?? []).map(({id, task_tag}) => [id, task_tag?.[0]?.count ?? 0]));
+    const total = one => one.posts + one.products + one.tasks;
     list = data.map(({id, name, draft_tags}) => {
-      const one = {id, name, posts:draft_tags.filter(({drafts}) => drafts && !drafts.trashed_at).length, products:products.get(id) ?? 0};
+      const one = {id, name, posts:draft_tags.filter(({drafts}) => drafts && !drafts.trashed_at).length, products:products.get(id) ?? 0, tasks:tasks.get(id) ?? 0};
       return {...one, note:places(one)};
-    }).sort((a, b) => b.posts + b.products - a.posts - a.products || a.name.localeCompare(b.name, 'ko'));
+    }).sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name, 'ko'));
   }
   const nameOf = id => list.find(one => one.id === id)?.name ?? null;
   // 저장되면 onMoved를 부른다
@@ -46,8 +49,8 @@ export function postTags(client, {onChange, onMoved} = {}) {
     rename:(id, name) => moving(id, name, table().update({name}).eq('id', id).select('id')),
     remove:id => remove(id),
     merge:remove,
-    askRemove:one => `'${one.name}' 태그를 지울까요?` + (places(one) ? ` ${places(one)}${one.products ? '는' : '은'} 그대로 남아요.` : ''),
-    askMerge:(from, into) => `'${into.name}'에 합칠까요?` + (places(from) ? ` ${places(from)}${from.products ? '가' : '이'} 옮겨 가요.` : ''),
+    askRemove:one => `'${one.name}' 태그를 지울까요?` + (places(one) ? ` ${places(one)}${places(one).endsWith('개') ? '는' : '은'} 그대로 남아요.` : ''),
+    askMerge:(from, into) => `'${into.name}'에 합칠까요?` + (places(from) ? ` ${places(from)}${places(from).endsWith('개') ? '가' : '이'} 옮겨 가요.` : ''),
   };
   // known(이름들): 이미 있는 태그면 그 표기로 맞춘다
   return {names, read, known:tags => tags.map(tag => list.find(one => sameTag(one.name, tag))?.name ?? tag)};
