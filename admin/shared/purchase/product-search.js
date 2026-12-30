@@ -1,13 +1,9 @@
 // 물건 화면과 프로덕트 화면이 같이 쓰는 검색 색인. 새 표는 없고, 화면이 읽어 둔 것에서 글을 모은다.
-// 띄어쓰기, 대소문자, 전각 차이는 무시하고(커피필터 → 커피 필터), 친 단어가 모두 어느 글에든 있으면 찾는다.
-import {normalizeSearch, searchWords} from '../../search.js';
+// 찾는 규칙은 작업공간 공통(search.js)이다.
+import {matchesWords, searchWords} from '../../search.js';
 import {platformText, tagNumbers} from './purchases-model.js';
 
-const squash = text => normalizeSearch(text).replace(/\s/g, '');
-export function matchesTyped(texts, typed) {
-  const haystack = texts.map(squash);
-  return searchWords(typed).every(word => haystack.some(text => text.includes(word)));
-}
+export const matchesTyped = (texts, typed) => matchesWords(texts, searchWords(typed));
 
 const fileNames = files => files.map(file => file.name);
 const attributeTexts = rows => rows.flatMap(one => [one.attribute.name, ...one.attribute.other_names, one.value, ...fileNames(one.files)]);
