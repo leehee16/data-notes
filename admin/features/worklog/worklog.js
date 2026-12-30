@@ -1,29 +1,35 @@
 // 작업일지: 에이전트들이 한 일을 날마다 한 줄씩 훑고, 하나를 열면 날마다 어떻게 흘러갔고 무엇을 배웠는지 읽는다.
-// 표는 work.task(일. number는 테스크 번호), work.epic(에픽), work.log_entry(날짜별 줄), work.request, work.fact. 적는 것은 에이전트가 MCP 도구 log_task로 하고, 화면은 읽기만 한다.
-import { card, el, empty, page, pageHead } from '../../design/ui.js';
+// 표는 work.task(일. number는 테스크 번호), work.epic(에픽), work.log_entry(날짜별 줄), work.request, work.fact.
+// 적기는 에이전트가 MCP 도구 log_task로, 또는 권한이 있는 계정이 이 화면의 쓰기 폼(worklog-form.js)으로 한다.
+import { canWrite } from '../../auth-session.js';
+import { button, card, el, empty, page, pageHead } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerName } from '../../design/badges.js';
 import { createListPager, revealPageTop } from '../../design/list-pager.js';
 import { byDay, dayName, factRows, hasStory, isFutureDay, kindName, taskDays } from './worklog-logic.js';
+import { mountWorklogForm, taskEditor } from './worklog-form.js';
 
 const pageSize = 30;
 const taskColumns = 'id,number,writer,title,recorded_at,epic(name),log_entry(log_date,result,lesson,better_ask),'
   + 'request(id,said_on,quote),fact(id,kind,subject,value,evidence,corrects_id)';
 const columns = `log_date,result,task(${taskColumns})`;
 
-export function mountWorklog({client, label, params}) {
+export function mountWorklog({client, label, params, access}) {
   const element = page({className:'worklog-page'});
   const notice = createNotice(element);
+  const editable = canWrite(access); // 읽기 계정에는 쓰기 버튼도 편집 칸도 만들지 않는다 (#200)
   const box = card(null, {className:'worklog-card'}), list = el('div', null, 'worklog-list');
   const pager = createListPager(list, '작업일지 쪽', direction => void load(index + direction, true));
   box.append(list, pager.element);
   box.hidden = true;
   const head = pageHead(label);
   head.heading.className = 'worklog-page-title'; // pageHead 기본값은 화면 낭독 전용이라 제목이 보이지 않는다
+  const form = editable ? mountWorklogForm({client, notice, onSaved: () => load(0, true)}) : null;
+  if (form) head.actions.append(button('+ 작업일지 쓰기', {className:'worklog-write', onClick:() => form.open()}));
   element.append(head.element, box);
   const sheet = popup({wide:true});
-  let writers = new Map(), index = 0, turn = 0, disposed = false;
+  let writers = new Map(), index = 0, turn = 0, disposed = false, editing = null;
 
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
 
@@ -55,7 +61,11 @@ export function mountWorklog({client, label, params}) {
     const meta = el('p', null, 'worklog-meta'), days = taskDays(task);
     meta.append(who(task.writer), el('span', `#${task.number}`, 'worklog-number'));
     if (task.epic) meta.append(el('span', task.epic.name, 'ui-tag'));
-    const nodes = [meta, dated(days.map(({log_date, result}) => [log_date, result]))];
+    const nodes = [meta];
+    editing?.dispose();
+    editing = null;
+    if (editable) { editing = taskEditor(task, {client, notice, onChange: () => load()}); nodes.push(editing.element); }
+    nodes.push(dated(days.map(({log_date, result}) => [log_date, result])));
     const section = (title, part) => { nodes.push(el('h3', title, 'worklog-heading'), part); };
     if (task.request.length) {
       section('요구사항', dated([...task.request].sort((a, b) => a.said_on.localeCompare(b.said_on) || a.id - b.id).map(({said_on, quote}) => [said_on, quote])));
@@ -83,7 +93,7 @@ export function mountWorklog({client, label, params}) {
     return table;
   }
 
-  // ---- 목록: 한 날이 늦은 것부터 한 쪽씩
+  // ---- 목록: 한 날이 늦은 것부터 한 쪽씩. 다 읽었으면 true를 돌려준다(저장 뒤 성공 안내를 가리기 위해)
   async function load(next = index, moved = false) {
     const mine = ++turn;
     pager.setBusy(true);
@@ -95,7 +105,7 @@ export function mountWorklog({client, label, params}) {
           .range(next * pageSize, next * pageSize + pageSize - 1),
         client.schema('blog').from('writers').select('key,name,badge'),
       ]);
-      if (disposed || mine !== turn) return;
+      if (disposed || mine !== turn) return false;
       if (entries.error || names.error) throw Error();
       writers = new Map(names.data.map(writer => [writer.key, writer]));
       index = next;
@@ -110,8 +120,10 @@ export function mountWorklog({client, label, params}) {
       box.hidden = false;
       notice.clear();
       if (moved) revealPageTop(list, true);
+      return true;
     } catch {
       if (!disposed && mine === turn) notice.bad('작업일지를 불러오지 못했어요. 메뉴를 다시 눌러 주세요.');
+      return false;
     } finally { if (mine === turn) pager.setBusy(false); }
   }
 
@@ -124,7 +136,9 @@ export function mountWorklog({client, label, params}) {
   }
 
   element.append(sheet.element);
+  if (form) element.append(form.element);
   const asked = params?.get('task') ?? '';
   void load().then(() => { if (!disposed && /^\d{1,9}$/.test(asked)) void openAsked(Number(asked)); });
-  return {element, show:() => void load(), leave:sheet.close, dispose() { disposed = true; sheet.close(); }};
+  return {element, show:() => void load(), leave:() => { editing?.dispose(); editing = null; sheet.close(); form?.close(); },
+    dispose() { disposed = true; editing?.dispose(); editing = null; sheet.close(); form?.close(); }};
 }

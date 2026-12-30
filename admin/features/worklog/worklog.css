@@ -35,3 +35,13 @@
 .worklog-facts td:first-child { white-space:nowrap; }
 .worklog-facts tbody tr:last-child td { border-bottom:0; }
 .worklog-facts del { color:var(--quiet); }
+/* 상세 팝업의 태그·에픽 편집. 쓰기 권한이 있는 계정에만 붙는다 */
+.worklog-edit { display:grid; gap:.6rem; padding:.75rem 0 .25rem; border-top:1px solid var(--line); }
+.worklog-tags { display:flex; flex-wrap:wrap; gap:.3rem; }
+.worklog-tags:empty { display:none; }
+.worklog-tag-chip { display:inline-flex; align-items:center; gap:.2rem; }
+.worklog-tag-remove { display:inline-grid; place-items:center; width:1.25rem; height:1.25rem; padding:0; border:0; border-radius:var(--radius-pill); background:transparent; color:var(--quiet); font:inherit; line-height:1; cursor:pointer; }
+.worklog-tag-remove:hover { background:var(--field); color:var(--ink); }
+.worklog-tag-add { display:flex; gap:.4rem; }
+.worklog-tag-add .control { flex:1 1 0; min-width:0; max-width:var(--width-field); }
+.worklog-tag-edit { display:grid; gap:.4rem; }
