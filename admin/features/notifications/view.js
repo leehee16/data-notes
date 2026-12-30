@@ -1,7 +1,7 @@
 // 알림센터(/notifications/): 계정 알림과 수신함 항목(안 연 글·주문)을 한 목록으로 보여 주는 화면.
 // 줄은 읽음 점 → 어디서 상자 → 작성자 배지 → 내용 → 시각 → 동작 순서다(#353). 읽음 점은 글 목록과 같이 안 읽음은 채운 점, 읽음은 빈 고리.
 // DB는 바꾸지 않고 기존 list_notifications·mark_notifications_read·inbox_views·list_pending_comments·list_messages를 그대로 쓴다.
-// 미해결 코멘트는 '미해결 코멘트' 탭에서 따로 보여 준다.
+// 답글이 아직 없는 코멘트(list_pending_comments)는 '새 코멘트' 탭에서 따로 보여 준다.
 import {writerMark} from '../../design/badges.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
@@ -22,10 +22,10 @@ const TABS = [
   {value:'all', label:'전체'},
   {value:'unread', label:'안 읽음'},
   {value:'inbox', label:'수신함'},
-  {value:'pending', label:'미해결 코멘트'},
+  {value:'pending', label:'새 코멘트'},
 ];
 const EMPTY_TEXT = {
-  all:'표시할 알림이 없어요.', unread:'안 읽은 알림이 없어요.', inbox:'새로 온 것이 없어요.', pending:'미해결 코멘트가 없어요.',
+  all:'표시할 알림이 없어요.', unread:'안 읽은 알림이 없어요.', inbox:'새로 온 것이 없어요.', pending:'새 코멘트가 없어요.',
 };
 
 async function readNotifications(client, before) {
@@ -383,7 +383,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
       pending = pendingResult.value.rows;
       pendingMore = pendingResult.value.more;
       pendingCursor = pending.at(-1) ?? null;
-    } else failures.push('미해결 코멘트를 불러오지 못했어요.');
+    } else failures.push('새 코멘트를 불러오지 못했어요.');
     if (failures.length === 3) {
       if (!loaded) { setState('error', {message:'알림을 불러오지 못했어요.', retry:() => void load()}); return; }
       failed = true;
