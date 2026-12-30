@@ -1,6 +1,7 @@
 // 알림센터의 계산. DOM 없이 Node에서 시험한다.
 // 계정 알림(list_notifications)과 수신함 항목(글·주문), 미해결 코멘트를 한 모양의 줄로 합친다.
 // DB는 그대로 두고(list_notifications + inbox 뷰/RPC), 화면에서 하나의 목록으로 묶는다(#333).
+// 아이폰 알림은 계정 알림처럼 읽어도 목록에 남는다(#375). 글·주문만 읽으면 '보관됨'으로 간다.
 // 줄은 어디서(kindLabel) → 작성자 배지(from, badge) → 내용(title) · 곁말(note) → 시각(at) 순서다(#353).
 import {rowKey, splitInbox} from '../../shared/inbox/inbox-logic.js';
 
@@ -46,20 +47,28 @@ export const messageUrl = (peer, base = '/messages/') => base + (peer ? query({p
 const newest = (a, b) => Date.parse(b.at) - Date.parse(a.at) || String(b.key).localeCompare(String(a.key));
 
 // 글은 쓴 이가 배지 자리에, 주문의 산 곳은 내용 옆 곁말에 온다.
-// 아이폰 알림은 앱 이름이 어디서 상자에 오고, 본문이 내용, 제목이 곁말이다.
 function sender(row) {
   if (row.kind === 'post') return {from:row.from ?? '', badge:row.badge ?? null, note:'', draftId:row.id};
-  if (row.kind !== 'iphone') return {from:'', badge:null, note:row.from ?? '', draftId:null};
-  const {title, subtitle, body} = row.phone, head = [title, subtitle].filter(Boolean).join(' · '), content = excerpt(body, 120);
-  return {
-    kindLabel:row.from || KIND_LABELS.iphone, from:'', badge:null, draftId:null, expired:Boolean(row.phone.expired),
-    title:content || excerpt(head, 120) || KIND_LABELS.notice, note:content ? excerpt(head, 60) : '',
-  };
+  return {from:'', badge:null, note:row.from ?? '', draftId:null};
+}
+
+// 아이폰 알림을 줄로 바꾼다. 앱 이름이 어디서 상자에 오고, 본문이 내용, 제목이 곁말이다.
+// 읽은 것(viewed_at이 있음)도 남는다. moves: 방금 눌렀지만 아직 다시 읽지 않은 것
+export function phoneRows(phones = [], moves = new Map()) {
+  return (phones ?? []).map(phone => {
+    const key = rowKey({kind:'iphone', id:phone.id}), readAt = moves.get(key)?.at ?? phone.viewed_at ?? null;
+    const head = [phone.title, phone.subtitle].filter(Boolean).join(' · '), content = excerpt(phone.body, 120);
+    return {
+      key, source:'iphone', kind:'iphone', kindLabel:phone.app || KIND_LABELS.iphone, from:'', badge:null,
+      id:phone.id, at:phone.at, title:content || excerpt(head, 120) || KIND_LABELS.notice, note:content ? excerpt(head, 60) : '',
+      tag:'', draftId:null, unread:!readAt, readAt, action:ACTION_LABELS.iphone, href:null, order:null,
+    };
+  });
 }
 
 // 수신함(아직 열지 않은 글·주문)을 줄로 바꾼다.
-export function inboxRows(posts = [], orders = [], moves = new Map(), phones = []) {
-  return splitInbox(posts, orders, moves, phones).inbox.map(row => ({
+export function inboxRows(posts = [], orders = [], moves = new Map()) {
+  return splitInbox(posts, orders, moves).inbox.map(row => ({
     key:rowKey(row), source:'inbox', kind:row.kind, kindLabel:KIND_LABELS[row.kind],
     id:row.id, at:row.at, title:row.title, ...sender(row),
     tag:'', unread:true, readAt:null,
@@ -69,8 +78,8 @@ export function inboxRows(posts = [], orders = [], moves = new Map(), phones = [
 }
 
 // 보관됨(이미 읽은 글·주문)을 같은 모양의 줄로 바꾼다.
-export function archivedInboxRows(posts = [], orders = [], moves = new Map(), phones = []) {
-  return splitInbox(posts, orders, moves, phones).archived.map(row => ({
+export function archivedInboxRows(posts = [], orders = [], moves = new Map()) {
+  return splitInbox(posts, orders, moves).archived.map(row => ({
     key:rowKey(row), source:'inbox', kind:row.kind, kindLabel:KIND_LABELS[row.kind],
     id:row.id, at:row.at, title:row.title, ...sender(row),
     tag:'', unread:false, readAt:row.viewed,
@@ -126,15 +135,18 @@ export function pendingRows(comments = [], writers = new Map()) {
   });
 }
 
-// 수신함 항목(안 연 글·주문)과 계정 알림을 새것부터 한 목록으로 합친다.
+// 수신함 항목(안 연 글·주문), 계정 알림, 아이폰 알림을 새것부터 한 목록으로 합친다.
 export function buildFeed({notifications = [], posts = [], orders = [], moves = new Map(), comments = new Map(), messages = new Map(), writers = new Map(), phones = []} = {}) {
-  const inbox = inboxRows(posts, orders, moves, phones);
+  const inbox = inboxRows(posts, orders, moves);
   const notes = notificationRows(notifications, comments, messages, writers);
-  const rows = [...inbox, ...notes].sort(newest);
+  const rows = [...inbox, ...notes, ...phoneRows(phones, moves)].sort(newest);
   return {rows, inbox, unread:rows.filter(row => row.unread).length};
 }
 
-// 탭 고르기: all 전체 · unread 안 읽음 · inbox 수신함(글·주문)
+// '더 보기' 전까지 보일 줄: 최근 limit줄과, 그 뒤에 있어도 안 읽은 줄
+export const visibleRows = (rows, limit) => rows.filter((row, at) => at < limit || row.unread);
+
+// 탭 고르기: all 전체 · unread 안 읽음 · inbox 수신함(안 연 글·주문)
 export function filterFeed(rows = [], tab = 'all') {
   if (tab === 'unread') return rows.filter(row => row.unread);
   if (tab === 'inbox') return rows.filter(row => row.source === 'inbox');
@@ -149,7 +161,7 @@ const count = value => {
   return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
 };
 
-// 알림센터 메뉴의 미읽음 점: 계정 알림 수(notification_unread_count) + 수신함 안 연 항목 수
+// 알림센터 메뉴의 미읽음 점: 계정 알림 수(notification_unread_count) + 안 연 글·주문과 안 읽은 아이폰 알림 수
 export function combinedUnread({notifications = 0, inbox = 0} = {}) {
   return count(notifications) + count(inbox);
 }

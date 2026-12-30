@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   archivedInboxRows, buildFeed, combinedUnread, commentUrl, excerpt, filterFeed, hintFor,
-  inboxRows, messageUrl, notificationRows, pendingRows, postUrl, rowContext, shortWhen, unreadHint,
+  inboxRows, messageUrl, notificationRows, pendingRows, postUrl, rowContext, shortWhen, unreadHint, visibleRows,
 } from '../admin/features/notifications/feed-logic.js';
 import { notificationsMenuHint } from '../admin/features/notifications/menu-hint.js';
 import { withPhoneViews } from '../admin/shared/inbox/inbox-data.js';
@@ -219,16 +219,29 @@ test('메시지 알림은 본문을 보이고, 작성자는 이름과 배지로 
   assert.equal(row.badge, 'muse');
 });
 
-test('아이폰 알림은 앱 이름이 어디서에 오고, 24시간이 지나면 읽음으로 보관됨에 있다(#355)', () => {
+test('아이폰 알림은 읽거나 24시간이 지나도 계정 알림처럼 목록에 읽음으로 남는다(#355, #375)', () => {
   const now = Date.parse('2026-12-30T12:00:00Z');
   const phones = withPhoneViews([
     {id:'new', at:'2026-12-30T11:00:00Z', app:'카카오톡', title:'보낸 사람', subtitle:null, body:'내용\n둘째 줄'},
     {id:'pressed', at:'2026-12-30T10:00:00Z', app:'토스', title:'입금', subtitle:null, body:null},
     {id:'old', at:'2026-12-29T11:00:00Z', app:null, title:null, subtitle:null, body:'지난 것'},
   ], [{item_id:'pressed', viewed_at:'2026-12-30T10:05:00Z'}], now);
-  const {rows, unread} = buildFeed({phones});
+  const {rows, unread, inbox} = buildFeed({phones});
   assert.equal(unread, 1);
-  assert.deepEqual(rows.map(row => [row.kindLabel, row.title, row.note, row.from]), [['카카오톡', '내용 둘째 줄', '보낸 사람', '']]);
-  const archived = archivedInboxRows([], [], new Map(), phones);
-  assert.deepEqual(archived.map(row => [row.id, row.kindLabel, row.title, row.expired]), [['old', '아이폰', '지난 것', true], ['pressed', '토스', '입금', false]]);
+  assert.deepEqual(rows.map(row => [row.id, row.kindLabel, row.title, row.unread]), [
+    ['new', '카카오톡', '내용 둘째 줄', true], ['pressed', '토스', '입금', false], ['old', '아이폰', '지난 것', false],
+  ]);
+  assert.equal(rows[0].note, '보낸 사람');
+  assert.deepEqual(inbox, []);
+  assert.deepEqual(filterFeed(rows, 'inbox'), []);
+  assert.deepEqual(archivedInboxRows([], [], new Map()), []);
+  // 누른 순간에도 줄은 그 자리에 남고 읽음이 된다
+  const moved = buildFeed({phones, moves:new Map([['iphone new', {at:'2026-12-30T12:00:00Z', saved:false}]])});
+  assert.deepEqual(moved.rows.map(row => [row.id, row.unread]), [['new', false], ['pressed', false], ['old', false]]);
+});
+
+test('더 보기 전에는 최근 줄만 보이되 안 읽은 줄은 빼지 않는다(#375)', () => {
+  const rows = [{key:'a', unread:false}, {key:'b', unread:false}, {key:'c', unread:false}, {key:'d', unread:true}];
+  assert.deepEqual(visibleRows(rows, 2).map(row => row.key), ['a', 'b', 'd']);
+  assert.deepEqual(visibleRows(rows, 10).map(row => row.key), ['a', 'b', 'c', 'd']);
 });
