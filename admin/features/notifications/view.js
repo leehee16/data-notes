@@ -7,7 +7,7 @@ import {writerMark} from '../../design/badges.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {createRefreshButton} from '../../design/refresh-button.js';
-import {button, chips, el, empty, page, pageHead} from '../../design/ui.js';
+import {button, chips, el, empty, icon, iconButton, page, pageHead} from '../../design/ui.js';
 import {createWidget} from '../../design/widget.js';
 import {readInboxOrders, readInboxPhones, readInboxPosts} from '../../shared/inbox/inbox-data.js';
 import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
@@ -112,7 +112,9 @@ export function notificationsWidgets({client, owner}) {
 
 export function mountNotifications({client, owner, setMenuHint, card = false}) {
 
-  const allRead = button('모두 읽음', {small:true, onClick:() => void markAll()});
+  const allRead = card
+    ? iconButton('모두 읽음', 'M18 6 7 17l-5-5M22 10l-7 7-2-2', {onClick:() => void markAll()})
+    : button('모두 읽음', {small:true, onClick:() => void markAll()});
   const archiveButton = button('보관됨', {small:true, onClick:() => openArchive()});
   const refreshButton = createRefreshButton('알림센터 새로고침');
   refreshButton.element.addEventListener('click', () => void load());
@@ -121,6 +123,15 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     actions:card ? [allRead, refreshButton.element] : [allRead, archiveButton, refreshButton.element],
     moreHref:card ? '/notifications/' : null, state:'loading',
   });
+  if (card) {
+    allRead.title = '모두 읽음';
+    widget.more.className = 'button button-icon widget-more';
+    widget.more.replaceChildren(icon('M4 6h16M4 12h16M4 18h16'));
+    widget.more.title = '전체 보기';
+    widget.more.setAttribute('aria-label', '전체 보기');
+    refreshButton.element.title = '알림센터 새로고침';
+    widget.actions.insertBefore(widget.more, refreshButton.element);
+  }
   const {body, setCount, setState} = widget;
   const element = card ? widget.element : page({className:'notifications-page'});
   if (!card) element.append(pageHead('알림센터').element, widget.element);
