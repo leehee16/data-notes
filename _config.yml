@@ -3,3 +3,7 @@
 blog_admin:
   url: "https://wdbkbzholdoenplilwni.supabase.co"
   publishable_key: "sb_publishable_6OTKTwtN1Ml1IF2w9iXQsA_CSaI5AG6"
+
+# Supabase의 마이그레이션과 함수는 사이트에 올리지 않는다(GitHub Pages).
+exclude:
+  - supabase

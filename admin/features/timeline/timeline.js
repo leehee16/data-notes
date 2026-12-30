@@ -43,7 +43,7 @@ export function mountTimeline(client) {
   let events = [];
   let newestFirst = stored(orderKey, true) !== false;
   const hidden = new Set(stored(hiddenKey, []).filter(s => SOURCE_LABEL.has(s)));
-  let warehouse = 'unknown'; // unknown | ok | missing | failed
+  let warehouse = 'unknown'; // unknown | ok | missing | gone | failed
   let busy = false;
   let trackers = null, trackerItems = null;
 
@@ -72,7 +72,7 @@ export function mountTimeline(client) {
     const waiting = key => WAREHOUSE_SOURCES.includes(key) && warehouse !== 'ok' && warehouse !== 'unknown';
     picks.set([
       {label:'종류', multi:true, active:hidden.size > 0,
-        options:SOURCES.map(([key, label]) => ({value:key, label:label + (waiting(key) ? ' · 연결 전' : ' ' + (counts.get(key) ?? 0)), pressed:!hidden.has(key) && !waiting(key), disabled:waiting(key)})),
+        options:SOURCES.map(([key, label]) => ({value:key, label:label + (waiting(key) ? (warehouse === 'gone' ? ' · 연결 종료' : ' · 연결 전') : ' ' + (counts.get(key) ?? 0)), pressed:!hidden.has(key) && !waiting(key), disabled:waiting(key)})),
         onPick:key => {
           if (hidden.has(key)) hidden.delete(key); else hidden.add(key);
           store(hiddenKey, [...hidden]);
@@ -165,7 +165,7 @@ export function mountTimeline(client) {
   }
 
   async function readWarehouse(f, t) {
-    if (warehouse === 'missing') return [];
+    if (warehouse === 'missing' || warehouse === 'gone') return [];
     const token = await accessToken(client);
     if (!token) throw new Error('session');
     let response;
@@ -177,8 +177,9 @@ export function mountTimeline(client) {
       warehouse = 'failed';
       return [];
     }
-    // 404(배포 전)와 410(2026-12-26에 비워 연결을 끊은 상태)은 오류가 아니라 연결 전이다
-    if (response.status === 404 || response.status === 410) { warehouse = 'missing'; return []; }
+    // 404(배포 전)와 410(2026-12-26에 비워 연결을 끊은 상태)은 오류가 아니다
+    if (response.status === 404) { warehouse = 'missing'; return []; }
+    if (response.status === 410) { warehouse = 'gone'; return []; }
     if (!response.ok) { warehouse = 'failed'; return []; }
     const body = await response.json();
     warehouse = 'ok';
@@ -203,6 +204,7 @@ export function mountTimeline(client) {
       if (apps.failed) notes.push('작업공간 기록(클립보드·기록 잔디·글)을 읽지 못했습니다.');
       if (dw.failed || warehouse === 'failed') notes.push('주문·쇼핑몰 배송·생활 기록·메일을 읽지 못했습니다.');
       if (warehouse === 'missing') notes.push('주문·쇼핑몰 배송·생활 기록·메일은 아직 연결 전이라 보이지 않습니다.');
+      if (warehouse === 'gone') notes.push('연결이 종료되어 주문·쇼핑몰 배송·생활 기록·메일은 표시되지 않습니다.');
       const failed = apps.failed || dw.failed || warehouse === 'failed';
       status.set(failed ? '' : notes.join(' '));
       if (failed) notice.bad(notes.join(' ')); else notice.clear();

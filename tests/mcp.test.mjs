@@ -3,8 +3,8 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { askBlock } from '../admin/shared/post/comment-logic.js';
 import { guideFile } from '../scripts/mcp-guide.mjs';
-import { addComment, allowed, createPost, groupPost, plain, planPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../_supabase/functions/mcp/posts.ts';
-import { listTasks, logTask } from '../_supabase/functions/mcp/worklog.ts';
+import { addComment, allowed, createPost, groupPost, plain, planPost, korean, like, listComments, listPosts, moment, postId, question, Refusal, updatePost } from '../supabase/functions/mcp/posts.ts';
+import { listTasks, logTask } from '../supabase/functions/mcp/worklog.ts';
 
 // 부른 순서를 적고, 준비한 답을 차례로 돌려주는 DB
 function fakeDb(...answers) {
@@ -36,7 +36,7 @@ test('질문 칸은 화면과 같은 규칙으로 읽는다', () => {
   }
 });
 test('글 쓰는 법은 문서와 같다', async () => {
-  assert.equal(await readFile(new URL('../_supabase/functions/mcp/guide.ts', import.meta.url), 'utf8'), await guideFile(), 'node scripts/mcp-guide.mjs를 돌리고 함수 mcp를 다시 올린다');
+  assert.equal(await readFile(new URL('../supabase/functions/mcp/guide.ts', import.meta.url), 'utf8'), await guideFile(), 'node scripts/mcp-guide.mjs를 돌리고 함수 mcp를 다시 올린다');
 });
 test('목록은 휴지통을 빼고, 낱말이 모두 든 글만 찾는다', async () => {
   const {db, calls, has} = fakeDb({data:'claude'}, {data:[row, {...row, publications:{comments_public:true, revision:1, published_at:'2026-12-28T16:00:00Z'}}], count:2});

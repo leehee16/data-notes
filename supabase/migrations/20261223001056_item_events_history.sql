@@ -19,6 +19,7 @@ grant select on public.item_events to authenticated;
 grant insert (item_id, kind, detail, happened_on) on public.item_events to authenticated;
 grant update (happened_on) on public.item_events to authenticated;
 
+-- 실제 날짜를 바꾸면 수정일을 남긴다. 기록한 때·무엇은 못 바꾼다(권한으로 막음).
 create or replace function public.item_events_touch() returns trigger language plpgsql set search_path to '' as $$
 begin
   if new.happened_on is distinct from old.happened_on then new.updated_at := now(); end if;
@@ -43,13 +44,13 @@ begin
   if new.kind is distinct from old.kind then
     insert into public.item_events(user_id, item_id, kind, detail) values (new.user_id, new.id, 'kind', jsonb_build_object('from', old.kind, 'to', new.kind));
   end if;
-  if new.name is distinct from old.name then fields := array_append(fields, 'name'); end if;
-  if new.tags is distinct from old.tags then fields := array_append(fields, 'tags'); end if;
-  if new.owned_on is distinct from old.owned_on then fields := array_append(fields, 'owned_on'); end if;
-  if new.gone_reason is distinct from old.gone_reason then fields := array_append(fields, 'gone_reason'); end if;
-  if new.note is distinct from old.note then fields := array_append(fields, 'note'); end if;
-  if new.warranty_until is distinct from old.warranty_until then fields := array_append(fields, 'warranty_until'); end if;
-  if new.reorder_every_days is distinct from old.reorder_every_days then fields := array_append(fields, 'reorder_every_days'); end if;
+  if new.name is distinct from old.name then fields := fields || 'name'; end if;
+  if new.tags is distinct from old.tags then fields := fields || 'tags'; end if;
+  if new.owned_on is distinct from old.owned_on then fields := fields || 'owned_on'; end if;
+  if new.gone_reason is distinct from old.gone_reason then fields := fields || 'gone_reason'; end if;
+  if new.note is distinct from old.note then fields := fields || 'note'; end if;
+  if new.warranty_until is distinct from old.warranty_until then fields := fields || 'warranty_until'; end if;
+  if new.reorder_every_days is distinct from old.reorder_every_days then fields := fields || 'reorder_every_days'; end if;
   if cardinality(fields) > 0 then
     insert into public.item_events(user_id, item_id, kind, detail) values (new.user_id, new.id, 'edit', jsonb_build_object('fields', to_jsonb(fields)));
   end if;
@@ -58,9 +59,12 @@ end $$;
 revoke all on function public.items_log_event() from public, anon, authenticated;
 create trigger items_log_event after insert or update on public.items for each row execute function public.items_log_event();
 
--- item_split: 떼어 낸 새 물건의 '나옴' 이력에 어디서 나왔는지 남긴다(set_config items.split_from, 트랜잭션 안에서만).
+-- 묶음 풀기로 떼어 낸 새 물건은 어디서 나왔는지 남긴다(같은 트랜잭션 안에서만).
 CREATE OR REPLACE FUNCTION public.item_split(p_item_id uuid, p_count integer DEFAULT 1)
- RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
 AS $function$
 declare uid uuid := auth.uid(); i public.items; nid uuid; ratio numeric; moved numeric;
 begin
