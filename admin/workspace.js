@@ -335,7 +335,14 @@ async function showView(view, force = false) {
     try {
       const mod = await loadModule(feature);
       if (ticket !== navigation) return;
-      const ctx = {client, owner, access:accessTo(user, view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams, passkey:passkeyFor()};
+      const entryLink = menu.find(item => item.dataset.workspaceView === view);
+      function setMenuHint(hint) {
+        if (current !== placeholder) return;
+        entryLink.toggleAttribute('data-unread', Boolean(hint));
+        if (hint) entryLink.setAttribute('aria-label', feature.label + ', ' + hint);
+        else entryLink.removeAttribute('aria-label');
+      }
+      const ctx = {client, owner, setMenuHint, access:accessTo(user, view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams, passkey:passkeyFor()};
       const instance = await feature.mount(mod, ctx);
       if (ticket !== navigation || current !== placeholder) { try { instance?.dispose?.(); } catch {} return; }
       placeholder.instance = instance;
