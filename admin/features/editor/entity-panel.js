@@ -1,4 +1,4 @@
-// 엔티티 패널: 은은한 밑줄이 있는 엔티티를 누르면 정의와 출처별 언급 문장을 보여 준다.
+// 엔티티 패널: 은은한 밑줄이 있는 엔티티를 누르면 정의, 주제인 글, 출처별 언급 문장을 따로 보여 준다.
 // 문장을 누르면 원문 자리로 이동하고, 그냥 닫으면 보던 자리와 초점으로 돌아간다.
 import { el } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
@@ -29,6 +29,40 @@ function drawInfo(body, entity) {
   body.append(info);
 }
 
+// 주제인 글: 연결한 태그가 붙은 글. 본문 언급도 가진 글은 그렇게 표시하고, 누르면 첫 언급 문장으로 간다.
+function drawTopics(body, context, jump) {
+  const section = el('section', null, 'entity-topics');
+  const tagName = context.tag?.name;
+  section.append(el('h3', tagName ? `주제인 글 · 태그 ${tagName}` : '주제인 글', 'entity-mentions-title'));
+  if (context.topics === null) {
+    section.append(el('p', '주제인 글을 불러오지 못했어요.', 'entity-loading'));
+  } else if (!context.topics.length) {
+    section.append(el('p', context.tag ? '이 태그가 붙은 글이 아직 없어요.' : '연결한 태그가 없어요. 카테고리·태그 창의 태그 탭에서 연결할 수 있어요.', 'entity-loading'));
+  } else {
+    const list = el('ul', null, 'entity-sentences');
+    for (const topic of context.topics) {
+      const item = el('li');
+      const row = el('button', null, 'entity-sentence');
+      row.type = 'button';
+      row.setAttribute('aria-label', `${topic.title || '제목 없는 글'} 열기${topic.mentioned ? ' (본문 언급도 있음)' : ''}`);
+      row.append(el('span', topic.title || '제목 없는 글', 'entity-sentence-text'),
+        el('span', topic.mentioned ? '언급도 있음' : '열기', 'entity-sentence-go'));
+      row.addEventListener('click', () => {
+        const source = topic.mentioned && context.sources.find(one => one.id === topic.id);
+        const sentence = source?.sentences[0];
+        jump(sentence
+          ? {draftId: source.id, title: source.title, paragraphId: sentence.paragraphId,
+             position: sentence.position, start: sentence.start, end: sentence.end, tokenIndex: sentence.tokenIndex}
+          : {draftId: topic.id, title: topic.title});
+      });
+      item.append(row);
+      list.append(item);
+    }
+    section.append(list);
+  }
+  body.append(section);
+}
+
 function drawMentions(body, context, jump) {
   const section = el('section', null, 'entity-mentions');
   const title = el('h3', `언급 문장 ${context.total}개 · ${context.postCount}개 글`, 'entity-mentions-title');
@@ -41,7 +75,10 @@ function drawMentions(body, context, jump) {
   for (const source of context.sources) {
     const block = el('section', null, 'entity-source');
     const heading = el('h4', null, 'entity-source-title');
-    heading.append(el('span', source.title || '제목 없는 글', 'entity-source-name'), el('span', source.sentences.length + '개', 'entity-source-count'));
+    const alsoTopic = context.topics?.some(topic => topic.id === source.id);
+    heading.append(el('span', source.title || '제목 없는 글', 'entity-source-name'),
+      ...(alsoTopic ? [el('span', '주제 태그도 있음', 'entity-source-count')] : []),
+      el('span', source.sentences.length + '개', 'entity-source-count'));
     const list = el('ul', null, 'entity-sentences');
     for (const sentence of source.sentences) {
       const item = el('li');
@@ -93,7 +130,7 @@ export function createEntityPanel({client, onJump}) {
     const panel = popup({title: entity.name, wide: true, className: 'entity-panel', onClose: () => finish(panel)});
     box = panel;
     drawInfo(panel.body, entity);
-    const loading = el('p', '언급 문장을 불러오는 중…', 'entity-loading');
+    const loading = el('p', '주제인 글과 언급 문장을 불러오는 중…', 'entity-loading');
     loading.setAttribute('role', 'status');
     panel.body.append(loading);
     panel.open();
@@ -101,9 +138,13 @@ export function createEntityPanel({client, onJump}) {
     if (mine !== token || box !== panel) return;
     loading.remove();
     if (!context) {
-      panel.body.append(el('p', '언급 문장을 불러오지 못했어요. 다시 열어 주세요.', 'entity-loading'));
+      panel.body.append(el('p', '주제인 글과 언급 문장을 불러오지 못했어요. 다시 열어 주세요.', 'entity-loading'));
       return;
     }
+    drawTopics(panel.body, context, target => {
+      jump = {...target, entityId: entity.id};
+      panel.close();
+    });
     drawMentions(panel.body, context, target => {
       jump = {...target, entityId: entity.id};
       panel.close();

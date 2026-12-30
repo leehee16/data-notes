@@ -43,19 +43,48 @@ export function buildEntityContext(drafts, entityId, {nameOf = () => ''} = {}) {
   return {sources, total, postCount: sources.length};
 }
 
-// 이 엔티티를 쓴 문장을 읽어 온다. 없으면 빈 목록, 못 읽으면 null.
+// 주제인 글 목록. mentionedIds에 든 글은 본문 언급도 함께 가진 글이다. 휴지통 글은 빠진다.
+export function buildTopicPosts(drafts, mentionedIds = new Set()) {
+  return (drafts ?? []).filter(draft => draft && !draft.trashed_at)
+    .map(draft => ({id: draft.id, title: draft.title ?? '',
+      updatedAt: draft.updated_at ?? draft.created_at ?? null, mentioned: mentionedIds.has(draft.id)}))
+    .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0) || String(a.id).localeCompare(String(b.id)));
+}
+
+// 이 엔티티를 쓴 문장과, 연결한 태그가 붙은 주제 글을 따로 읽어 온다.
+// 언급을 못 읽으면 null. 주제 쪽만 못 읽으면 topics가 null이고 언급은 그대로 온다.
+// tag: 연결한 태그 {id, name} 또는 null. topics: [{id, title, updatedAt, mentioned}]
 export async function loadEntityContext(client, entityId, {name = ''} = {}) {
   const blog = client.schema('blog');
-  const refs = await blog.from('draft_entity_refs').select('draft_id').eq('entity_id', entityId);
+  const [refs, roles, link] = await Promise.all([
+    blog.from('draft_entity_refs').select('draft_id').eq('entity_id', entityId),
+    blog.from('entity_post_roles').select('draft_id,role').eq('entity_id', entityId),
+    blog.from('tag_entities').select('tag_id').eq('entity_id', entityId),
+  ]);
   if (refs.error) return null;
   const ids = [...new Set((refs.data ?? []).map(row => row?.draft_id).filter(Boolean))];
-  if (!ids.length) return {sources: [], total: 0, postCount: 0};
-  const {data, error} = await blog.from('drafts')
-    .select('id,title,updated_at,created_at,trashed_at,draft_paragraphs(id,position,content)')
-    .in('id', ids).is('trashed_at', null)
-    .order('updated_at', {ascending: false}).order('id');
-  if (error) return null;
-  const drafts = (data ?? []).filter(row => row && !row.trashed_at);
+  const topicIds = roles.error ? null
+    : [...new Set((roles.data ?? []).filter(row => row?.role === 'tag').map(row => row.draft_id).filter(Boolean))];
+  let tag = null;
+  const tagId = link.error ? null : (link.data ?? [])[0]?.tag_id;
+  if (tagId) {
+    const found = await blog.from('tags').select('id,name').eq('id', tagId);
+    if (!found.error) tag = (found.data ?? [])[0] ?? {id: tagId, name: ''};
+  }
+  const [mention, topic] = await Promise.all([
+    ids.length ? blog.from('drafts')
+      .select('id,title,updated_at,created_at,trashed_at,draft_paragraphs(id,position,content)')
+      .in('id', ids).is('trashed_at', null)
+      .order('updated_at', {ascending: false}).order('id')
+      : Promise.resolve({data: [], error: null}),
+    topicIds?.length ? blog.from('drafts')
+      .select('id,title,updated_at,created_at,trashed_at')
+      .in('id', topicIds).is('trashed_at', null)
+      .order('updated_at', {ascending: false}).order('id')
+      : Promise.resolve({data: [], error: null}),
+  ]);
+  if (mention.error) return null;
+  const drafts = (mention.data ?? []).filter(row => row && !row.trashed_at);
   const allIds = new Set([entityId]);
   for (const draft of drafts) {
     for (const part of draft.draft_paragraphs ?? []) {
@@ -65,5 +94,8 @@ export async function loadEntityContext(client, entityId, {name = ''} = {}) {
   const names = await readEntities(client, [...allIds]);
   if (!names) return null;
   const nameOf = id => names.get(id)?.name || (id === entityId ? name : '');
-  return buildEntityContext(drafts, entityId, {nameOf});
+  const context = buildEntityContext(drafts, entityId, {nameOf});
+  const mentioned = new Set(context.sources.map(source => source.id));
+  return {...context, tag,
+    topics: topicIds === null || topic.error ? null : buildTopicPosts(topic.data, mentioned)};
 }

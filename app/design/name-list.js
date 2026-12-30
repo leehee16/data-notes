@@ -11,6 +11,7 @@ const gripIcon = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
 // read(다시 그리기): 창이나 탭을 열 때 목록을 새로 읽는다(없어도 된다). reload(): 저장한 뒤 목록을 다시 읽는다.
 // add(이름) · rename(id, 이름) · order([id]) · remove(id) · merge(id, 받을 id): 저장할 요청을 돌려준다. add, order, remove가 없으면 만들기, 손잡이, 지우기가 보이지 않는다. merge가 있으면 있는 이름으로 고칠 때 합칠지 묻는다. same(이름, 이름): 같은 이름으로 볼지(없으면 글자가 똑같을 때만)
 // askRemove(항목) · askMerge(항목, 받을 항목): 지우거나 합치기 전에 물을 말
+// extra(id): 줄마다 붙는 추가 동작 {element, sync(항목)} (예: 태그의 엔티티 연결). 없으면 붙지 않는다
 export function nameList({title, notice, lists}) {
   let now = lists[0];
   const list = el('ul', null, 'name-list');
@@ -71,8 +72,9 @@ export function nameList({title, notice, lists}) {
       // 지우면 되살릴 수 없으므로 창의 버튼 줄에서 먼저 묻는다.
       if (await box.ask(from.askRemove(item), '지우기')) void save(from, () => from.remove(id));
     }});
+    const extra = from.extra?.(id);
     let item = {}, current = '';
-    element.append(...from.order ? [grip] : [], name, total, ...from.remove ? [remove] : []);
+    element.append(...from.order ? [grip] : [], name, total, ...extra ? [extra.element] : [], ...from.remove ? [remove] : []);
 
     const commit = async () => {
       const next = name.value.trim();
@@ -129,6 +131,7 @@ export function nameList({title, notice, lists}) {
       if (name.value === current) name.value = next.name;
       current = next.name;
       total.textContent = next.note ?? (next.count === undefined ? '' : next.count.toLocaleString('ko-KR') + from.unit);
+      extra?.sync(next);
       name.setAttribute('aria-label', next.name + ' 이름');
       grip.setAttribute('aria-label', next.name + ' 순서 바꾸기');
       remove.setAttribute('aria-label', next.name + ' 지우기');

@@ -72,6 +72,17 @@
 .name-list-grip:hover { color:var(--ink); }
 .name-list-count { flex:none; color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
 .name-list-count:empty { display:none; }
+/* 태그 줄의 엔티티 연결 버튼과, 눌렀을 때 여는 찾기 창 */
+.name-list-entity { flex:none; max-width:11rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tag-entity-now, .tag-entity-status { margin:0; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
+.tag-entity-status:empty { display:none; }
+.tag-entity-results { margin:0; padding:0; list-style:none; }
+.tag-entity-results > li + li { border-top:1px solid var(--line); }
+.tag-entity-pick { display:flex; align-items:baseline; gap:.5rem; width:100%; min-height:44px; padding:.5rem; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
+.tag-entity-pick:hover { background:var(--field); }
+.tag-entity-pick:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.tag-entity-name { flex:none; font-weight:650; }
+.tag-entity-meta { min-width:0; color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
 /* 탭을 바꿔도 창의 높이와 탭 자리가 그대로이고, 긴 목록은 탭 아래에서 넘어간다 */
 .ui-popup-body:has(> .name-list-tabs) { align-content:start; height:30rem; padding-top:0; }
 .name-list-tabs { position:sticky; top:-1px; z-index:1; min-height:45px; background:var(--panel); }
