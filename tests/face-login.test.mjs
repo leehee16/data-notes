@@ -22,7 +22,7 @@ test('one-time clients share only tab storage; ordinary clients retain the exist
  assert.equal(sessionStorage.getItem('data-notes-admin'),null);
 });
 
-function run({owner=true, google=false, oneTime=false}={}) {
+function run({owner=true, google=false, oneTime=false, fail=false}={}) {
  const listeners={},blinks=[],dest=[],modes=[],note={},opts=[];
  const mode=fakeStore();
  const eye=i=>({animate:(_,options)=>{blinks.push([i,options.iterations]);return {playState:'running',cancel(){}}}});
@@ -33,14 +33,14 @@ function run({owner=true, google=false, oneTime=false}={}) {
  const document={body:{dataset:{url:'https://project.supabase.co',key:'sb_publishable_test',callback:'https://hojinlee.com/admin/google/callback/',oneTime:String(oneTime)}},
  querySelector:s=>s==='#login-note'?note:s==='#login-method-link'?method:s==='.login-face'?google?null:face:button,
  querySelectorAll:()=>[left,right,button]};
- const auth={signInWithPasskey:async()=>({data:{session:{access_token:'sample',user:{id:'id'}}}}),
+ const auth={signInWithPasskey:async()=>fail?{error:{name:'NotAllowedError'},data:{}}:({data:{session:{access_token:'sample',user:{id:'id'}}}}),
  getUser:async()=>({data:{user:{id:'id',app_metadata:{blog_admin:owner}}}}),signOut:async()=>({error:null}),
  signInWithOAuth:async args=>{assert.equal(args.options.redirectTo,'https://hojinlee.com/admin/google/callback/');return {data:{url:'https://project.supabase.co/auth/v1/authorize'}}}};
  runInNewContext(src.replace(/^import .*;$/gm,''),{document,matchMedia:()=>({matches:true,addEventListener(){}}),window:{PublicKeyCredential:true,addEventListener(){}},
  URL,URLSearchParams,location:{href:'https://hojinlee.com/admin/',origin:'https://hojinlee.com',hash:'',replace:x=>dest.push(x),assign:x=>dest.push(x)},
  sessionStorage:mode,localStorage:fakeStore(),authOptions:temp=>({temp,storageKey:'none'}),isOneTime:()=>false,workspaceOf:user=>user?.app_metadata?.blog_admin===true?user.id:null,setOneTime:x=>modes.push(x),googleStartedKey:'started',discardLocalAuth:()=>{},
  createClient:(_u,_k,o)=>{opts.push(o.auth.temp);return {auth}}});
- return {listeners,blinks,dest,modes,note,opts};
+ return {listeners,blinks,dest,modes,note,opts,method};
 }
 test('left eye uses tab-only session; right eye uses persistent session; only the selected eye blinks',async()=>{
  const left=run();await left.listeners.leftclick();
@@ -56,4 +56,34 @@ test('no admin claim means no workspace navigation; Google uses the matching tab
  const google=run({google:true,oneTime:true});await google.listeners.googleclick();
  assert.deepEqual(google.modes,[true]);assert.deepEqual(google.opts,[true]);
  assert.deepEqual(google.dest,['https://project.supabase.co/auth/v1/authorize']);
+});
+test('one-time passkey failure says why and keeps one-time on the other sign-in methods',async()=>{
+ const one=run({fail:true});await one.listeners.leftclick();
+ assert.match(one.note.textContent,/창을 닫았거나 이 기기에 패스키가 없을 수 있어요/);
+ assert.match(one.note.textContent,/일회용 로그인/);
+ assert.equal(one.method.href,'/admin/?method=google&session=once');
+ const usual=run({fail:true});await usual.listeners.rightclick();
+ assert.equal(usual.method.href,'/admin/?method=google');
+ assert.doesNotMatch(usual.note.textContent,/일회용/);
+ const page=await readFile(new URL('../lib/face-login.js',import.meta.url),'utf8');
+ assert.ok(page.includes("method=email${oneTime ? '&session=once' : ''}"));
+});
+
+const editor = await readFile(new URL('../admin/editor.js',import.meta.url),'utf8');
+async function emailLogin(oneTime) {
+ const sessionStorage=fakeStore(),localStorage=fakeStore(),elements={},used={},modes=[];
+ const element=()=>({elements:{},dataset:{},hidden:false,replaceChildren(){},reset(){},setAttribute(){},removeAttribute(){},querySelectorAll:()=>[]});
+ const get=id=>elements[id]??=element();
+ get('login').email={value:'a@b.c'};get('login').password={value:'pw'};
+ const auth={signInWithPassword:async()=>({error:null}),onAuthStateChange(){}};
+ runInNewContext(editor.replace(/^import .*;$/gm,''),{sessionStorage,localStorage,URL,location:{href:'https://hojinlee.com/admin/'},
+  window:{addEventListener(){}},document:{body:{dataset:{url:'https://project.supabase.co',key:'sb_publishable_test',app:'next',...oneTime&&{oneTime:'true'}}},getElementById:id=>id==='google-login'||id==='recover-request'?null:get(id)},
+  MarkdownIt:class{disable(){}},setOneTime:value=>modes.push(value),workspaceOf:()=>null,
+  createClient:(_u,_k,o)=>{used.storage=o.auth.storage;return {auth}}});
+ await get('login').onsubmit({preventDefault(){}});
+ return {store:used.storage===sessionStorage?'tab':used.storage===localStorage?'device':null,modes};
+}
+test('email sign-in reached from one-time login stays in this tab; otherwise it is kept on the device',async()=>{
+ assert.deepEqual(await emailLogin(true),{store:'tab',modes:[true]});
+ assert.deepEqual(await emailLogin(false),{store:'device',modes:[false]});
 });
