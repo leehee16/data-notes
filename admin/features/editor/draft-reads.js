@@ -1,11 +1,13 @@
 // blog.draft_reads를 읽고 쓴다. 로그인한 계정의 줄만 RLS가 보여 준다.
 // 표가 아직 없거나 읽지 못하면 ok:false를 돌려줘 화면이 알리고, 글 목록과 읽기는 그대로 연다.
 import { readRowFor } from './read-logic.js';
+import { postReadSettled } from '../../shared/inbox/post-read.js';
 
 const table = client => client.schema('blog').from('draft_reads');
 
 // 내 읽음 줄 모두. draft_id → {draft_id, read_at, read_revision}
 export async function loadReads(client, signal) {
+  await postReadSettled(); // 알림센터에서 방금 누른 읽음이 적힌 뒤에 읽는다
   let query = table(client).select('draft_id,read_at,read_revision');
   if (signal) query = query.abortSignal(signal);
   const {data, error} = await query;
@@ -15,6 +17,7 @@ export async function loadReads(client, signal) {
 
 // 글 하나의 내 읽음 줄. 없으면 null
 export async function loadRead(client, draftId) {
+  await postReadSettled(draftId);
   const {data, error} = await table(client).select('draft_id,read_at,read_revision').eq('draft_id', draftId).maybeSingle();
   if (error) return {ok:false, read:null};
   return {ok:true, read:data ?? null};

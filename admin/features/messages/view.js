@@ -1,23 +1,23 @@
-// 메시지함: 알림센터에서 분리한 직접 메시지(DM) 화면.
+// 메시지함: 알림센터에서 분리한 직접 메시지(DM). 보던 화면 위의 팝업으로 연다(#354). 주소는 바꾸지 않는다.
 // 왼쪽은 상대별 대화 목록(마지막 메시지 새것부터)과 아직 대화가 없는 등록 계정 목록, 오른쪽은 고른 상대의 스레드와 입력창이다.
 // 받은 상자·보낸 상자를 각각 list_messages로 읽어 상대별 스레드로 묶는다(새 DB 함수 없음).
 // 등록 계정을 누르면 바로 그 계정과의 대화를 열고 보낼 수 있다(받는 계정 고르기 드롭다운 없음).
-// 주소의 ?peer=<계정>으로 고른 대화를 열고, 알림센터의 '메시지 열기'가 이 주소로 온다.
-import {button, el, page, pageHead} from '../../design/ui.js';
-import {swapStep} from '../../back.js';
+// 알림센터의 '메시지 열기'는 /messages/?peer=<계정> 링크이고, 작업공간이 params로 넘겨 그 대화를 고른 팝업을 연다.
+import {button, el} from '../../design/ui.js';
+import {createRefreshButton} from '../../design/refresh-button.js';
 import {badgeDrawing, writerMark, writerName} from '../../design/badges.js';
 import {
   accountFor, buildDirectory, buildThreads, canSendTo, clockTime, dayKey, dayLabel, peerFromSearch,
-  peerUrl, shortWhen, threadFor, threadPreview, unreadByPeer, withBadges,
+  shortWhen, threadFor, threadPreview, unreadByPeer, withBadges,
 } from './threads.js';
 
 const PAGE = 100; // list_messages가 한 번에 주는 최대 줄 수
 const MAX_LENGTH = 4000;
 
-export function mountMessages({client}) {
-  const element = page({className: 'messages-page'});
-  const head = pageHead('메시지', {onRefresh: () => void load()});
-  element.append(head.element);
+export function mountMessages({client, params}) {
+  const element = el('div', null, 'messages-page');
+  const refreshButton = createRefreshButton('메시지 새로고침');
+  refreshButton.element.addEventListener('click', () => void load());
 
   const shell = el('div', null, 'messages-shell');
 
@@ -25,8 +25,8 @@ export function mountMessages({client}) {
   const listPane = el('aside', null, 'messages-list');
   listPane.setAttribute('aria-label', '대화 목록');
   const listHead = el('div', null, 'messages-list-head');
-  const listTitle = el('h2', '메시지', 'messages-list-title');
-  listHead.append(listTitle);
+  const listTitle = el('h3', '대화', 'messages-list-title');
+  listHead.append(listTitle, refreshButton.element);
 
   const listStatus = el('p', '불러오는 중…', 'ui-status messages-list-status');
   listStatus.setAttribute('role', 'status');
@@ -88,7 +88,7 @@ export function mountMessages({client}) {
 
   let received = [], sent = [], recipients = [], writerRows = [], notifications = [], threads = [], unread = new Map();
   let directoryData = {active: [], unused: []};
-  let peer = peerFromSearch(location.search);
+  let peer = peerFromSearch(params?.toString());
   let loaded = false, loadFailed = false, olderFailed = false, loading = 0, older = false, busy = false, disposed = false;
   let recvMore = false, sentMore = false, recvCursor = null, sentCursor = null;
   let pendingRequest = null, successTimer;
@@ -310,7 +310,7 @@ export function mountMessages({client}) {
 
   async function load({quiet = false} = {}) {
     const version = ++loading;
-    if (!quiet) head.setBusy(true);
+    if (!quiet) refreshButton.setBusy(true);
     if (!loaded && !quiet) { loadFailed = false; drawList(); }
     try {
       const [people, recv, sentRows, notes, writerData] = await Promise.all([
@@ -342,7 +342,7 @@ export function mountMessages({client}) {
       loadFailed = true;
       drawList();
     } finally {
-      if (!disposed && version === loading && !quiet) head.setBusy(false);
+      if (!disposed && version === loading && !quiet) refreshButton.setBusy(false);
     }
   }
 
@@ -409,7 +409,6 @@ export function mountMessages({client}) {
       setStatus(sendStatus, '', null);
       autosize();
     }
-    swapStep(peerUrl(location.pathname, peer));
     draw();
     scrollThreadBottom();
     void markReadForPeer(peer);
@@ -422,7 +421,6 @@ export function mountMessages({client}) {
     pendingRequest = null;
     clearTimeout(successTimer);
     setStatus(sendStatus, '', null);
-    swapStep(peerUrl(location.pathname, null));
     draw();
     listScroll.querySelector('.messages-thread-item, .messages-account-item')?.focus({preventScroll: true});
   }
@@ -480,7 +478,8 @@ export function mountMessages({client}) {
   draw();
   void load();
 
-  return {element, dispose() {
+  // changed: 쓰던 메시지가 있으면 팝업을 닫기 전에 묻는다
+  return {element, changed:() => Boolean(input.value.trim()), dispose() {
     disposed = true;
     loading++;
     clearTimeout(successTimer);

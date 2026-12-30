@@ -65,7 +65,7 @@ test('위젯 껍데기는 제목·본문·상태·동작 자리를 만들고 처
   assert.equal(widget.title.tag, 'h2');
   assert.equal(widget.title.id, 'inbox-title');
   assert.equal(widget.element.getAttribute('aria-labelledby'), 'inbox-title');
-  assert.equal(widget.title.textContent, '수신함');
+  assert.equal(widget.title.textContent, '알림센터');
   assert.equal(widget.state.hidden, false);
   assert.equal(widget.body.hidden, true);
   assert.equal(byClass(widget.state, 'widget-state-text')[0].textContent, '불러오는 중…');
@@ -76,16 +76,16 @@ test('건수 배지는 숫자가 있을 때만 제목 옆에 보인다', () => {
   const widget = createWidget({ id:'inbox', count:3 });
   assert.equal(widget.count.hidden, false);
   assert.equal(widget.count.textContent, '3');
-  assert.equal(widget.title.textContent, '수신함 3');
+  assert.equal(widget.title.textContent, '알림센터 3');
   widget.setCount(0);
   assert.equal(widget.count.hidden, true);
-  assert.equal(widget.title.textContent, '수신함');
+  assert.equal(widget.title.textContent, '알림센터');
   widget.setCount(12);
   assert.equal(widget.count.hidden, false);
   assert.equal(widget.count.textContent, '12');
-  assert.equal(widget.title.textContent, '수신함 12');
-  widget.setTitle('새 수신함');
-  assert.equal(widget.title.textContent, '새 수신함 12');
+  assert.equal(widget.title.textContent, '알림센터 12');
+  widget.setTitle('새 알림센터');
+  assert.equal(widget.title.textContent, '새 알림센터 12');
 });
 
 test('오른쪽 동작 자리와 전체 보기 링크를 둔다', () => {
@@ -186,8 +186,8 @@ test('위젯 껍데기 CSS는 토큰만 쓰고 공통 부품이 불러오며, �
   }
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
   assert.match(await readFile('app/design/parts.css', 'utf8'), /@import '\.\/widget\.css';/);
-  for (const file of ['inbox-card.js', 'search-card.js', 'quota-card.js', 'location-card.js']) {
-    const source = await readFile('admin/features/dashboard/' + file, 'utf8');
+  for (const file of ['notifications/view.js', 'dashboard/search-card.js', 'dashboard/quota-card.js', 'dashboard/location-card.js']) {
+    const source = await readFile('admin/features/' + file, 'utf8');
     assert.match(source, /createWidget/, file);
     assert.doesNotMatch(source, /workspace-section-head|inbox-head|el\(['"]section['"], null, ['"]workspace-section/);
   }

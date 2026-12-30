@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accountFor, buildDirectory, buildThreads, canSendTo, clockTime, dayKey, dayLabel, mergeMessages,
-  peerFromSearch, peerOf, peerUrl, previewText, recipientName, shortWhen, threadFor, threadPreview,
+  peerFromSearch, peerOf, previewText, recipientName, shortWhen, threadFor, threadPreview,
   unreadByPeer, withBadges,
 } from '../admin/features/messages/threads.js';
 
@@ -61,17 +61,14 @@ test('한 줄 미리보기는 줄바꿈을 접고 길면 자른다', () => {
   assert.equal(previewText(null), '');
 });
 
-test('주소의 peer로 대화를 고르고, 고른 상대의 주소를 만든다', () => {
+test('주소의 peer로 대화를 고른다', () => {
   assert.equal(peerFromSearch('?peer=dot'), 'dot');
   assert.equal(peerFromSearch('?x=1&peer=%20claude%20'), 'claude');
   assert.equal(peerFromSearch('?peer='), null);
   assert.equal(peerFromSearch('?peer=%20%20'), null);
   assert.equal(peerFromSearch('?other=dot'), null);
   assert.equal(peerFromSearch(''), null);
-  assert.equal(peerUrl('/messages/', 'dot'), '/messages/?peer=dot');
-  assert.equal(peerUrl('/messages/', null), '/messages/');
-  assert.equal(peerUrl('/messages/', 'a b'), '/messages/?peer=a+b');
-  assert.equal(peerFromSearch(peerUrl('/messages/', 'dot').slice('/messages/'.length)), 'dot');
+  assert.equal(peerFromSearch(new URLSearchParams({peer:'a b'}).toString()), 'a b');
 });
 
 test('받는 계정 이름과 보낼 수 있는지, 안 읽은 새 메시지 수를 센다', () => {

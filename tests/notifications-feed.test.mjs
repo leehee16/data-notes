@@ -4,9 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   archivedInboxRows, buildFeed, combinedUnread, commentUrl, excerpt, filterFeed, hintFor,
-  inboxRows, messageUrl, notificationRows, pendingRows, postUrl, rowSubtitle, shortWhen, unreadHint,
+  inboxRows, messageUrl, notificationRows, pendingRows, postUrl, rowContext, shortWhen, unreadHint,
 } from '../admin/features/notifications/feed-logic.js';
 import { notificationsMenuHint } from '../admin/features/notifications/menu-hint.js';
+import { withPhoneViews } from '../admin/shared/inbox/inbox-data.js';
 
 const postInbox = {
   id:'p1', title:'글 하나', created_at:'2026-12-30T08:00:00Z', writer_name:'Claude', writer_badge:'wave', viewed_at:null,
@@ -52,7 +53,8 @@ test('수신함 항목과 계정 알림을 한 목록으로 합치고 새것부�
   assert.equal(order.href, null);
   assert.equal(order.order.id, 'o1');
   assert.equal(order.unread, true);
-  assert.equal(rowSubtitle(order), '12월 30일 19:00');
+  assert.equal(order.from, '');
+  assert.equal(rowContext(order), '');
 
   const message = rows[1];
   assert.equal(message.kindLabel, '메시지');
@@ -60,7 +62,8 @@ test('수신함 항목과 계정 알림을 한 목록으로 합치고 새것부�
   assert.equal(message.action, '메시지 열기');
   assert.equal(message.href, '/messages/?peer=dot');
   assert.equal(message.unread, true);
-  assert.equal(rowSubtitle(message), 'dot · 12월 30일 18:00');
+  assert.equal(message.from, 'dot');
+  assert.equal(message.badge, null);
 
   const post = rows[2];
   assert.equal(post.kindLabel, '글');
@@ -69,12 +72,12 @@ test('수신함 항목과 계정 알림을 한 목록으로 합치고 새것부�
   assert.equal(post.badge, 'wave');
   assert.equal(post.action, '글 보기');
   assert.equal(post.href, '/editor/?read=p1');
-  assert.equal(rowSubtitle(post), 'Claude · 12월 30일 17:00');
+  assert.equal(rowContext(post), '');
 
   const comment = rows[3];
   assert.equal(comment.kindLabel, '코멘트');
-  assert.equal(comment.title, '글 제목');
-  assert.equal(comment.note, '본문이 좀 어색해요 다시 봐 주세요');
+  assert.equal(comment.title, '본문이 좀 어색해요 다시 봐 주세요');
+  assert.equal(comment.note, '글 제목');
   assert.equal(comment.from, 'hojin');
   assert.equal(comment.href, '/editor/?read=d1&comment=c-1');
   assert.equal(comment.action, '글 보기');
@@ -85,7 +88,7 @@ test('수신함 항목과 계정 알림을 한 목록으로 합치고 새것부�
   assert.equal(reopened.tag, '다시 열림');
   assert.equal(reopened.href, null);
   assert.equal(reopened.unread, true);
-  assert.equal(rowSubtitle(reopened), 'claude · 다시 열림 · 12월 28일 10:00');
+  assert.equal(rowContext(reopened), '다시 열림');
 
   const unknown = rows[5];
   assert.equal(unknown.kindLabel, '알림');
@@ -127,12 +130,13 @@ test('미해결 코멘트는 같은 모양의 줄이 되고, 읽음 상태가 �
   ]);
   assert.equal(rows[0].kindLabel, '코멘트');
   assert.equal(rows[0].source, 'pending');
-  assert.equal(rows[0].title, '글 제목');
-  assert.equal(rows[0].note, '고칠 곳이 있어요');
+  assert.equal(rows[0].title, '고칠 곳이 있어요');
+  assert.equal(rows[0].note, '글 제목');
   assert.equal(rows[0].action, '글 보기');
   assert.equal(rows[0].href, '/editor/?read=d1&comment=c-1');
   assert.equal(rows[0].unread, false);
-  assert.equal(rows[1].title, '제목 없는 글');
+  assert.equal(rows[1].title, '질문');
+  assert.equal(rows[1].note, '제목 없는 글');
   assert.equal(rows[1].href, null);
   assert.equal(rows[1].from, 'claude');
   assert.equal(pendingRows([]).length, 0);
@@ -203,4 +207,28 @@ test('메뉴 미읽음 점은 계정 알림과 수신함을 함께 읽고, 못 �
   // 알림 수를 못 읽고 수신함도 비었거나 못 읽었으면 던져서 보이던 점을 지키게 한다
   await assert.rejects(() => withOrders([], () => notificationsMenuHint({client:makeClient({count:'fail'}), owner:'u1', signal})), /unread unavailable/);
   await assert.rejects(() => noOrders(() => notificationsMenuHint({client:makeClient({count:0}), owner:'u1', signal})), /offline/);
+});
+
+test('메시지 알림은 본문을 보이고, 작성자는 이름과 배지로 바꾼다(#353)', () => {
+  const [row] = notificationRows(
+    [{id:'1', kind:'message.received', actor:'muse', source_id:'m-1', created_at:'2026-12-30T09:00:00Z', read_at:null}],
+    new Map(), new Map([['m-1', '초안 올렸어요\n확인해 주세요']]), new Map([['muse', {name:'뮤즈', badge:'muse'}]]),
+  );
+  assert.equal(row.title, '초안 올렸어요 확인해 주세요');
+  assert.equal(row.from, '뮤즈');
+  assert.equal(row.badge, 'muse');
+});
+
+test('아이폰 알림은 앱 이름이 어디서에 오고, 24시간이 지나면 읽음으로 보관됨에 있다(#355)', () => {
+  const now = Date.parse('2026-12-30T12:00:00Z');
+  const phones = withPhoneViews([
+    {id:'new', at:'2026-12-30T11:00:00Z', app:'카카오톡', title:'보낸 사람', subtitle:null, body:'내용\n둘째 줄'},
+    {id:'pressed', at:'2026-12-30T10:00:00Z', app:'토스', title:'입금', subtitle:null, body:null},
+    {id:'old', at:'2026-12-29T11:00:00Z', app:null, title:null, subtitle:null, body:'지난 것'},
+  ], [{item_id:'pressed', viewed_at:'2026-12-30T10:05:00Z'}], now);
+  const {rows, unread} = buildFeed({phones});
+  assert.equal(unread, 1);
+  assert.deepEqual(rows.map(row => [row.kindLabel, row.title, row.note, row.from]), [['카카오톡', '내용 둘째 줄', '보낸 사람', '']]);
+  const archived = archivedInboxRows([], [], new Map(), phones);
+  assert.deepEqual(archived.map(row => [row.id, row.kindLabel, row.title, row.expired]), [['old', '아이폰', '지난 것', true], ['pressed', '토스', '입금', false]]);
 });

@@ -10,7 +10,7 @@ export const WIDGET_KINDS = Object.freeze(['sub-widget', 'mini-widget']);
 // 대시보드 카드 4장의 분류(2:2). sub-widget은 큰 기능이 내놓는 요약 위젯, mini-widget은 전용 화면이 없는 독립 위젯이다.
 // ownerDomain은 sub-widget을 거느린 화면 이름, moreHref는 그 화면 주소다. #333(알림센터)의 수신함 위젯이 이 계약을 그대로 쓴다.
 export const WIDGET_META = Object.freeze({
-  inbox: Object.freeze({ id:'inbox', label:'수신함', kind:'sub-widget', ownerDomain:'알림센터', moreHref:'/notifications/' }),
+  inbox: Object.freeze({ id:'inbox', label:'알림센터', kind:'sub-widget', ownerDomain:'알림센터', moreHref:'/notifications/' }),
   search: Object.freeze({ id:'search', label:'통합 검색', kind:'sub-widget', ownerDomain:'작업공간 전체', moreHref:null }),
   quota: Object.freeze({ id:'quota', label:'Claude 사용량', kind:'mini-widget', ownerDomain:null, moreHref:null }),
   location: Object.freeze({ id:'location', label:'발자취', kind:'mini-widget', ownerDomain:null, moreHref:null }),
