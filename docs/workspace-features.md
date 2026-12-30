@@ -27,6 +27,7 @@
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
 - `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다
 - `match(url)`: 기본 경로 비교 외에 다른 주소 판별이 필요할 때.
+- `popup: true`: 화면을 바꾸지 않고 보던 화면 위의 공통 팝업으로 연다(메시지). `mount`는 주소의 쿼리를 `ctx.params`로 받고, 쓰던 것이 있으면 `changed()`로 알려 닫기 전에 묻게 한다.
 - `teardown(mod)`: 로그아웃할 때 정리(클립보드 실시간 채널).
 
 ## 뒤로 가기
