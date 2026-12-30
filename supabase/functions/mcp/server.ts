@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { addComment, addHomePiece, addImage, allowed, createPost, groupPost, listComments, listPosts, planPost, readPost, Refusal, updatePost, writingGuide } from "./posts.ts";
 import { listTasks, logTask } from "./worklog.ts";
+import { listMessages, messageRecipients, sendMessage } from "./messages.ts";
 
 const title = z.string().trim().min(1).max(200);
 const category = z.string().trim().min(1).describe("get_writing_guide가 알려 준 카테고리 이름. 처음 보는 이름이면 새로 생긴다");
@@ -48,6 +49,21 @@ export function workspaceServer(db: any) {
       }
     });
   const reads = {readOnlyHint: true, openWorldHint: false};
+  tool("list_message_recipients", {title: "메시지 수신자", annotations: reads,
+    description: "직접 메시지를 보낼 수 있는 계정의 key와 이름을 확인한다."},
+    z.strictObject({}), messageRecipients);
+
+  tool("list_messages", {title: "직접 메시지 보기", annotations: reads,
+    description: "받은 메시지 또는 보낸 메시지를 최신순으로 본다. 읽음 처리는 별도다. 다음 페이지는 마지막 id를 before로 준다. 답장은 sender에게 send_message로 보낸다."},
+    z.strictObject({
+      box: z.enum(["received", "sent"]).default("received"), limit: z.int().min(1).max(100).default(20),
+      before: z.uuid().optional(), id: z.uuid().optional(),
+    }), listMessages);
+
+  tool("send_message", {title: "직접 메시지 보내기", annotations: {destructiveHint: false, idempotentHint: true},
+    description: "수신자 key로 메시지를 보낸다. 매번 새 UUID를 만들고 응답 유실 등 같은 발송 재시도에는 반드시 같은 request_id와 내용을 쓴다."},
+    z.strictObject({recipient: z.string().min(1), body: z.string().min(1).max(4000), request_id: z.uuid()}), sendMessage);
+
 
   tool("list_notifications", {title:"내 알림", annotations:reads},
     z.object({before:z.string().regex(/^\d+$/).optional(),limit:z.int().min(1).max(100).default(50)}),
