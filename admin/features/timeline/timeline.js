@@ -177,7 +177,8 @@ export function mountTimeline(client) {
       warehouse = 'failed';
       return [];
     }
-    if (response.status === 404) { warehouse = 'missing'; return []; }
+    // 404(배포 전)와 410(2026-12-26에 비워 연결을 끊은 상태)은 오류가 아니라 연결 전이다
+    if (response.status === 404 || response.status === 410) { warehouse = 'missing'; return []; }
     if (!response.ok) { warehouse = 'failed'; return []; }
     const body = await response.json();
     warehouse = 'ok';
