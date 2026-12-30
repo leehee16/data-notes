@@ -4,7 +4,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { canWrite } from '../admin/auth-session.js';
-import { allEntries, byDay, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, keySuffix, kindName, kstDay, pageDays, tagNamesByTask, taskDays, taskKey, taskPayload, usedTags, writerSeqs } from '../admin/features/worklog/worklog-logic.js';
+import { allEntries, byDay, dayHeading, dayName, entityNamesByTask, factRows, filterEntries, groupDays, hasStory, isFutureDay, keySuffix, kindName, kstDay, pageDays, tagNamesByTask, taskDays, taskKey, taskPayload, usedTags, writerSeqs } from '../admin/features/worklog/worklog-logic.js';
 import { parseTags, replaceTag, sameTag, tagLimitMessage, validTags } from '../admin/shared/taxonomy/draft-taxonomy.js';
 import { workEpics } from '../admin/shared/taxonomy/epics.js';
 
@@ -135,7 +135,7 @@ function loadScreen({form, popup, screenNotice}) {
   return runInNewContext(worklogSource + '\n({mountWorklog})', {
     canWrite, card, controls, el, empty, filter, icon:() => el('svg'), writerMark, writerSeqs, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
     writerName, createListPager, revealPageTop,
-    allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName, pageDays, tagNamesByTask, taskDays, usedTags,
+    allEntries, dayHeading, dayName, entityNamesByTask, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName, pageDays, tagNamesByTask, taskDays, usedTags,
     mountWorklogForm:form.mountWorklogForm, taskEditor:form.taskEditor,
   });
 }

@@ -59,6 +59,28 @@ export function tagNamesByTask(links, tags) {
   }
   return found;
 }
+// 연결된 엔티티의 대표 이름·별칭을 테스크별로 모은다. 같은 public.tag 연결(#289)을 통해서만 찾고,
+// 보관한 엔티티와 읽을 수 없는 엔티티(목록에 없음)는 빠진다. 이름이 같다는 이유로 잇지 않는다.
+// links: work.task_tag [{task_id, tag_id}], tagEntities: blog.tag_entities [{tag_id, entity_id}],
+// entities: blog.entities [{id, name, aliases, archived_at}]
+export function entityNamesByTask(links, tagEntities, entities) {
+  const labelsOf = new Map();
+  for (const entity of entities ?? []) {
+    if (!entity || entity.archived_at) continue;
+    labelsOf.set(entity.id, [entity.name, ...(entity.aliases ?? [])].filter(Boolean));
+  }
+  const labelsByTag = new Map();
+  for (const {tag_id, entity_id} of tagEntities ?? []) {
+    const labels = labelsOf.get(entity_id);
+    if (labels?.length) labelsByTag.set(tag_id, labels);
+  }
+  const found = new Map();
+  for (const {task_id, tag_id} of links ?? []) {
+    const labels = labelsByTag.get(tag_id);
+    if (labels) found.set(task_id, [...new Set([...found.get(task_id) ?? [], ...labels])]);
+  }
+  return found;
+}
 // 일에 붙은 태그를 많이 쓴 순서로. 같은 수면 이름 순
 export function usedTags(tasks) {
   const counts = new Map();
@@ -66,9 +88,9 @@ export function usedTags(tasks) {
   return [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b, 'ko'));
 }
 
-// 검색할 칸: 제목, 그날 결과, 에픽, 태그, 요구사항, 팩트 대상. 번호는 따로 견준다
+// 검색할 칸: 제목, 그날 결과, 에픽, 태그, 연결된 엔티티 대표 이름·별칭, 요구사항, 팩트 대상. 번호는 따로 견준다
 export const entryTexts = ({task, result}) => [
-  task.title, result, task.epic?.name, ...(task.tags ?? []),
+  task.title, result, task.epic?.name, ...(task.tags ?? []), ...(task.entityNames ?? []),
   ...(task.request ?? []).map(one => one.quote),
   ...(task.fact ?? []).map(one => one.subject),
 ];
@@ -109,7 +131,7 @@ export function filterEntries(entries, {query = '', writer = '', epic = '', tag 
     const {task, log_date} = entry;
     if (writer && task.writer !== writer) return false;
     if (epicKey && nameKey(task.epic?.name) !== epicKey) return false;
-    if (tagKey && !(task.tags ?? []).some(name => nameKey(name) === tagKey)) return false;
+    if (tagKey && ![...(task.tags ?? []), ...(task.entityNames ?? [])].some(name => nameKey(name) === tagKey)) return false;
     if (onlyStory && !hasStory(task)) return false;
     if (since && (log_date < since || log_date > today)) return false;
     return matchesEntry(entry, words);

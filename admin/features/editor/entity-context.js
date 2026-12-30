@@ -51,15 +51,28 @@ export function buildTopicPosts(drafts, mentionedIds = new Set()) {
     .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0) || String(a.id).localeCompare(String(b.id)));
 }
 
-// 이 엔티티를 쓴 문장과, 연결한 태그가 붙은 주제 글을 따로 읽어 온다.
-// 언급을 못 읽으면 null. 주제 쪽만 못 읽으면 topics가 null이고 언급은 그대로 온다.
+// 연결한 태그가 붙은 작업일지 목록. 글과 따로 본다. 마지막으로 한 날이 늦은 순서.
+// 접근 권한 거르기는 DB(blog.entity_worklog_tasks)를 따른다. 권한이 없으면 빈 목록이 온다.
+export function buildWorklogTasks(rows) {
+  return (rows ?? []).filter(row => row && row.task_id)
+    .map(row => ({id: row.task_id, number: row.number ?? null, title: row.title ?? '',
+      writer: row.writer ?? '', lastDate: row.last_date ?? null, recordedAt: row.recorded_at ?? null}))
+    .sort((a, b) => String(b.lastDate ?? '').localeCompare(String(a.lastDate ?? ''))
+      || (Date.parse(b.recordedAt) || 0) - (Date.parse(a.recordedAt) || 0)
+      || String(a.id).localeCompare(String(b.id)));
+}
+
+// 이 엔티티를 쓴 문장과, 연결한 태그가 붙은 주제 글·작업일지를 따로 읽어 온다.
+// 언급을 못 읽으면 null. 주제·작업일지 쪽만 못 읽으면 그 칸만 null이고 나머지는 그대로 온다.
 // tag: 연결한 태그 {id, name} 또는 null. topics: [{id, title, updatedAt, mentioned}]
+// worklog: [{id, number, title, writer, lastDate, recordedAt}]
 export async function loadEntityContext(client, entityId, {name = ''} = {}) {
   const blog = client.schema('blog');
-  const [refs, roles, link] = await Promise.all([
+  const [refs, roles, link, worklog] = await Promise.all([
     blog.from('draft_entity_refs').select('draft_id').eq('entity_id', entityId),
     blog.from('entity_post_roles').select('draft_id,role').eq('entity_id', entityId),
     blog.from('tag_entities').select('tag_id').eq('entity_id', entityId),
+    blog.from('entity_worklog_tasks').select('task_id,number,title,writer,last_date,recorded_at').eq('entity_id', entityId),
   ]);
   if (refs.error) return null;
   const ids = [...new Set((refs.data ?? []).map(row => row?.draft_id).filter(Boolean))];
@@ -97,5 +110,6 @@ export async function loadEntityContext(client, entityId, {name = ''} = {}) {
   const context = buildEntityContext(drafts, entityId, {nameOf});
   const mentioned = new Set(context.sources.map(source => source.id));
   return {...context, tag,
-    topics: topicIds === null || topic.error ? null : buildTopicPosts(topic.data, mentioned)};
+    topics: topicIds === null || topic.error ? null : buildTopicPosts(topic.data, mentioned),
+    worklog: worklog.error ? null : buildWorklogTasks(worklog.data)};
 }

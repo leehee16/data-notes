@@ -25,7 +25,7 @@ import { settled } from '../../back.js';
 const columns = 'id,title,category_id,body,topics,revision';
 
 // head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다. rights: 이 계정이 할 수 있는 것(rights.js)
-export function mountDraftEditor(panel, client, owner, view, onSaved, head, rights) {
+export function mountDraftEditor(panel, client, owner, view, onSaved, head, rights, {worklogHref = null} = {}) {
   const element = id => panel.querySelector('#' + id);
   const editor = element('editor');
   const saveButton = element('save');
@@ -57,7 +57,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
   const markdown = createMarkdown();
   const entities = new Map(); // 미리보기에서 가리킨 엔티티 정보(번호 → 행). 이 화면에서 한 번 읽은 것은 둔다
   const checkedEntities = new Set(); // 읽어 본 번호. 없는 것은 다음에 다시 읽지 않는다
-  const entityPanel = createEntityPanel({client, onJump:target => { void openEntityTarget(target); }});
+  const entityPanel = createEntityPanel({client, worklogHref, onJump:target => { void openEntityTarget(target); }});
   let entityReading = 0;
   function paintPreview(body) {
     element('preview').innerHTML = markdown.render(body, {entities});
@@ -226,7 +226,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
       showDraft(row);
       return true;
     }, head, {rights, categories, catalog, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
-    reader = mountReader(client, owner, {rights, queries, catalog, onShow:id => {
+    reader = mountReader(client, owner, {rights, queries, catalog, worklogHref, onShow:id => {
       if (!enter('read', id)) return false;
       manager.element.hidden = true;
       return true;

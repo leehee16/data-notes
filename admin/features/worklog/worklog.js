@@ -9,7 +9,7 @@ import { createNotice } from '../../design/notice.js';
 import { writerMark, writerName } from '../../design/badges.js';
 import { createListPager, revealPageTop } from '../../design/list-pager.js';
 import {
-  allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, kindName,
+  allEntries, dayHeading, dayName, entityNamesByTask, factRows, filterEntries, groupDays, kindName,
   pageDays, tagNamesByTask, taskDays, usedTags, writerSeqs,
 } from './worklog-logic.js';
 import { mountWorklogForm, taskEditor } from './worklog-form.js';
@@ -213,18 +213,24 @@ export function mountWorklog({client, label, params, access}) {
     pager.setBusy(true);
     if (box.hidden || moved) notice.busy('불러오는 중…');
     try {
-      const [taskRows, links, tagRows, names, epics] = await Promise.all([
+      // 연결된 엔티티 이름·별칭은 검색·태그 필터 확장용이다. 못 읽으면(권한 없음 등) 이름 없이 목록은 그대로 연다
+      const optional = query => all(query).catch(() => []);
+      const [taskRows, links, tagRows, names, epics, tagEntities, entities] = await Promise.all([
         all(() => client.schema('work').from('task').select(taskColumns).order('number', {ascending:false})),
         all(() => client.schema('work').from('task_tag').select('task_id,tag_id').order('task_id').order('tag_id')),
         all(() => client.schema('work').from('tags').select('id,name').order('id')),
         client.schema('blog').from('writers').select('key,name,badge'),
         all(() => client.schema('work').from('epic').select('name').order('position').order('name')),
+        optional(() => client.schema('blog').from('tag_entities').select('tag_id,entity_id').order('tag_id')),
+        optional(() => client.schema('blog').from('entities').select('id,name,aliases,archived_at').order('id')),
       ]);
       if (disposed || mine !== turn) return false;
       if (names.error) throw Error();
       writers = new Map((names.data ?? []).map(writer => [writer.key, writer]));
       tagsOf = tagNamesByTask(links, tagRows);
-      tasks = taskRows.map(task => ({...task, tags:tagsOf.get(task.id) ?? []}));
+      const entityNamesOf = entityNamesByTask(links, tagEntities, entities);
+      tasks = taskRows.map(task => ({...task, tags:tagsOf.get(task.id) ?? [],
+        entityNames:entityNamesOf.get(task.id) ?? []}));
       entries = allEntries(tasks);
       seqs = writerSeqs(tasks);
       epicOrder = epics.map(epic => epic.name);

@@ -3,7 +3,7 @@ import { page, pageHead } from '../../design/ui.js';
 import { createNotice } from '../../design/notice.js';
 import { editorRights } from './rights.js';
 
-export function mountEditor({client, owner, access, label}) {
+export function mountEditor({client, owner, access, label, hrefOf}) {
   const element = page({className:'workspace-draft'});
   element.dataset.editorView = 'editor';
   let controller = null, listDirty = true, disposed = false;
@@ -19,7 +19,7 @@ export function mountEditor({client, owner, access, label}) {
   const view = {element, broken:false};
   Promise.all([import('./draft-editor.js'), editorRights(client, access)]).then(([{mountDraftEditor}, rights]) => {
     if (disposed) return;
-    controller = mountDraftEditor(element, client, owner, 'editor', () => { listDirty = true; }, head, rights);
+    controller = mountDraftEditor(element, client, owner, 'editor', () => { listDirty = true; }, head, rights, {worklogHref:hrefOf?.('worklog') ?? null});
     refresh();
   }).catch(() => {
     if (disposed) return;
