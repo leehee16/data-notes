@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barLabel, botName, browserName, clickName, countryName, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {barLabel, botName, browserName, clickName, countryName, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '직접 유입');
@@ -49,6 +49,15 @@ test('작업공간 화면은 메뉴의 주소로 가린다', () => {
 test('첫 기록부터의 날 수는 한국 날짜로 센다', () => {
   const now = Date.parse('2026-12-29T02:00:00Z');
   assert.deepEqual(['2026-12-29T00:00:00Z', '2026-12-28T15:00:00Z', '2026-12-28T14:59:00Z'].map(at => daysSince(at, now)), [1, 1, 2]);
+});
+
+test('기간의 첫 순간은 한국 시각 0시이고, daysSince가 그 날부터 days일로 센다', () => {
+  const now = Date.parse('2026-12-29T02:00:00Z');
+  assert.equal(daysAgoStart(1, now), '2026-12-29T00:00:00+09:00');
+  assert.equal(daysAgoStart(7, now), '2026-12-23T00:00:00+09:00');
+  assert.equal(daysSince('2026-12-22T15:00:00Z', now), 7);
+  assert.equal(daysSince('2026-12-22T14:59:00Z', now), 8);
+  assert.equal(daysAgoStart(30, now), '2026-11-30T00:00:00+09:00');
 });
 
 test('글자 없이 쌓인 클릭은 종류로 부른다', () => {
