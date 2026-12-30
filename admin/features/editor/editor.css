@@ -22,16 +22,6 @@
 .draft-read-badge[data-state="read"], .draft-read-badge[data-state="read-edited"] { color:var(--quiet); }
 .draft-read-note { color:var(--warn); font-weight:600; }
 .draft-read-note::before { content:"·"; margin-inline-end:.25rem; color:var(--quiet); }
-button.draft-read-toggle { margin:0; padding:.2rem .4rem; border:0; border-radius:var(--radius-pill); background:transparent; font:inherit; font-size:var(--type-label); line-height:1.35; cursor:pointer; }
-button.draft-read-toggle:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
-@media (hover:hover) { button.draft-read-toggle:hover { background:var(--hover); } }
-/* 카드 위 배지: 유리 카드 안에서도 읽히도록 테마의 바탕색 알약 위에 둔다 */
-.draft-card-read.draft-read-toggle { position:relative; z-index:1; align-self:flex-start; box-sizing:border-box; margin-top:4px; padding:.2rem .55rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); color:var(--quiet); }
-.draft-card-read[data-state="unread"] { color:var(--ink); }
-.draft-card-read[data-state="read"], .draft-card-read[data-state="read-edited"] { color:var(--quiet); }
-.draft-card-read .draft-read-note, .draft-card-read .draft-read-note::before { color:var(--warn); }
-.draft-line > .draft-state { flex-wrap:wrap; row-gap:.1rem; white-space:normal; }
-.draft-line-read { padding-block:.1rem; }
 .reader-read-state { margin:0 0 1.6rem; color:var(--quiet); font-size:var(--type-small); }
 .reader-meta:has(+ .reader-read-state) { margin-bottom:.45rem; }
 .reader-read-state[data-state="unread"] .draft-read-badge { color:var(--ink); }
@@ -58,34 +48,58 @@ button.draft-read-toggle:focus-visible { outline:2px solid var(--focus); outline
 .draft-more { position:absolute; z-index:1; top:0; right:0; }
 .draft-more::before { content:""; position:absolute; top:8px; right:8px; width:28px; height:28px; z-index:-1; border-radius:50%; }
 .draft-more > .ui-icon { position:absolute; top:13px; right:13px; width:18px; height:18px; stroke-width:3; }
-/* 공개 상태는 카테고리 유리 바로 아래. 카테고리가 없으면 그 자리에 놓인다. */
-.draft-card-state { position:absolute; z-index:1; top:8px; left:8px; max-width:calc(100% - 16px); box-sizing:border-box; display:flex; align-items:center; gap:.3rem; white-space:nowrap; pointer-events:none; margin:0; padding:.2rem .6rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); color:var(--quiet); font-size:var(--type-label); line-height:1.45; }
-.draft-state > .ui-icon { flex:none; width:13px; height:13px; }
-.draft-state > .draft-row-public { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.draft-state > :is(a, button) { pointer-events:auto; }
-.glass-card:has(> .glass-tag) ~ .draft-card-state { top:calc(12px + 1.55rem); }
-/* 리스트: 좁으면 제목 / 카테고리·태그 / 상태와 쓴 사람, 넓으면 한 줄. 어디를 눌러도 제목을 누른 것과 같다. */
+/* 읽음 점: 안 읽음은 채운 점, 읽음은 빈 고리. 누르면 바뀐다(알림센터와 같은 모양) */
+.draft-dot { position:relative; z-index:1; display:grid; place-items:center; width:1.4rem; height:1.4rem; box-sizing:border-box; margin:0; padding:0; border:0; border-radius:50%; background:none; color:inherit; cursor:pointer; }
+span.draft-dot { pointer-events:none; }
+button.draft-dot::before { content:""; width:.55rem; height:.55rem; border-radius:50%; background:var(--bad-mark); }
+button.draft-dot:is([data-state="read"], [data-state="read-edited"])::before { background:none; box-shadow:inset 0 0 0 1.5px var(--quiet); }
+button.draft-dot::after { content:""; position:absolute; inset:-.55rem -.25rem; }
+button.draft-dot:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.draft-notes { display:inline-flex; align-items:center; gap:.2rem; font-size:var(--type-label); font-weight:650; line-height:1.35; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.draft-notes > .ui-icon { flex:none; width:14px; height:14px; }
+/* 공개한 글의 ✓. 누르면 공개된 글이 열린다 */
+.draft-published { flex:none; display:inline-flex; align-items:center; gap:.3rem; }
+.draft-published:empty { display:none; }
+.draft-published > a, .draft-published > button { position:relative; z-index:1; }
+.draft-published-check { display:inline-grid; place-items:center; width:1.1rem; height:1.1rem; color:inherit; }
+.draft-published-check::after { content:""; position:absolute; inset:-.5rem -.3rem; }
+.draft-published-check > .ui-icon { width:1rem; height:1rem; stroke-width:3; }
+/* 카드: 왼쪽 위 유리에 읽음 점·카테고리·코멘트 수. 점만 눌리고 나머지는 카드를 누른 것과 같다 */
+.draft-card-lead { display:flex; align-items:center; gap:.4rem; }
+.draft-card-lead > .draft-dot { flex:none; width:.9rem; height:.9rem; pointer-events:auto; }
+.draft-card-lead > button.draft-dot:is([data-state="read"], [data-state="read-edited"])::before { box-shadow:inset 0 0 0 1.5px currentColor; opacity:.55; }
+.draft-card-category { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.draft-card-lead > .draft-notes { flex:none; font-size:inherit; }
+.draft-title-row { display:flex; align-items:flex-start; gap:.3rem; min-width:0; }
+.draft-title-row > .glass-title { flex:0 1 auto; min-width:0; }
+.draft-title-row > .draft-published { margin-top:.15em; }
+.draft-card-note { align-self:flex-start; margin-top:4px; padding:.2rem .55rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); font-size:var(--type-label); line-height:1.35; }
+.draft-card-note.draft-read-note::before { content:none; }
+/* 리스트: 읽음 점 → 카테고리 → 코멘트 수 → 제목 → 쓴 사람과 때. 좁으면 두 줄, 넓으면 한 줄. 어디를 눌러도 제목을 누른 것과 같다. */
 .draft-lines { list-style:none; margin:.4rem 0 0; padding:0; }
-.draft-line { position:relative; display:grid; grid-template-columns:auto minmax(0,1fr) 44px; grid-template-areas:"title title more" "labels labels more" "state by more"; column-gap:.75rem; row-gap:.15rem; align-items:center; padding:.6rem 0; border-top:1px solid var(--line); }
+.draft-line { position:relative; display:grid; grid-template-columns:1.2rem 4.6rem 2.2rem minmax(0,1fr) 2.5rem; grid-template-areas:"dot category notes by more" ". main main main more"; column-gap:.3rem; row-gap:.1rem; align-items:center; padding:.35rem 0; border-top:1px solid var(--line); }
 .draft-line:first-child { border-top:0; }
-.draft-line > p { margin:0; color:var(--quiet); font-size:var(--type-label); }
-.draft-line-title { grid-area:title; min-width:0; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-weight:650; line-height:1.4; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
+.draft-line > .draft-dot { grid-area:dot; }
+.draft-line-category { grid-area:category; box-sizing:border-box; overflow:hidden; padding:.1rem .35rem; border-radius:.3rem; background:var(--hover); color:var(--quiet); font-size:var(--type-label); font-weight:700; line-height:1.35; text-align:center; text-overflow:ellipsis; white-space:nowrap; }
+.draft-line-category:empty { visibility:hidden; }
+.draft-line > .draft-notes { grid-area:notes; color:var(--quiet); }
+.draft-line-main { grid-area:main; display:flex; align-items:center; gap:.4rem; min-width:0; }
+.draft-line-title { flex:0 1 auto; min-width:0; overflow:hidden; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-weight:650; line-height:1.4; text-align:start; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
 .draft-line-title::after { content:""; position:absolute; inset:0; }
 .draft-line-title:focus-visible { outline:0; }
 .draft-line:has(.draft-line-title:focus-visible) { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--radius-control); }
-.draft-line-labels { grid-area:labels; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.draft-line-labels:empty { display:none; }
-.draft-line > .draft-state { grid-area:state; position:relative; z-index:1; display:flex; align-items:center; gap:.3rem; white-space:nowrap; pointer-events:none; }
-.draft-line-by { grid-area:by; display:flex; align-items:center; gap:.5rem; min-width:0; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.draft-line > .draft-more { grid-area:more; position:relative; top:auto; right:auto; }
+.draft-line-tags { flex:1 100 0; min-width:0; overflow:hidden; color:var(--quiet); font-size:var(--type-label); text-overflow:ellipsis; white-space:nowrap; }
+.draft-line-by { grid-area:by; display:flex; align-items:center; justify-content:flex-end; gap:.35rem; min-width:0; overflow:hidden; margin:0; color:var(--quiet); font-size:var(--type-label); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.draft-line-by > * { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.draft-line-by > .draft-line-when { flex:none; }
+.draft-line-main > .draft-read-note { flex:none; font-size:var(--type-label); }
+.draft-line-main > .draft-read-note::before { content:none; }
+.draft-line > .draft-more { grid-area:more; justify-self:end; position:relative; top:auto; right:auto; }
 .draft-line > .draft-tick { top:50%; right:8px; translate:0 -50%; box-shadow:inset 0 0 0 1.5px var(--edge); }
 .draft-line[data-picked] { background:var(--active-surface); }
 @media (hover:hover) { .draft-line:hover .draft-line-title { text-decoration:underline; text-underline-offset:3px; } }
 @container (min-width:56rem) {
-  .draft-line { grid-template-columns:minmax(0,1fr) minmax(0,13rem) 11rem 10rem 44px; grid-template-areas:"title labels state by more"; padding:.15rem 0; }
-  .draft-line-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .draft-line-labels:empty { display:block; }
-  .draft-line-by { justify-content:space-between; }
+  .draft-line { grid-template-columns:1.4rem 7rem 2.8rem minmax(0,1fr) 14rem 44px; grid-template-areas:"dot category notes main by more"; column-gap:.6rem; padding:.1rem 0; }
 }
 .draft-row-title:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
 .draft-row-labels { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-top:.25rem; }

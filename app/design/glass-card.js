@@ -21,7 +21,7 @@ export function glassArt({id, image, cover, coverType}) {
   }
   return art;
 }
-// 글 카드. post.category: 카테고리(없으면 왼쪽 위가 빈다), post.at: 날짜(card-day.js). title: 제목 자리에 넣을 요소(누르면 열리는 버튼이나 링크), tag: 카드의 요소 이름
+// 글 카드. post.category: 카테고리(없으면 왼쪽 위가 빈다), post.at: 날짜(card-day.js). post.when: 날짜 대신 적을 글자. title: 제목 자리에 넣을 요소(누르면 열리는 버튼이나 링크), tag: 카드의 요소 이름
 export function postCard(post, title, tag = 'div') {
   const card = el(tag, null, 'glass-card'), pane = el('span', null, 'glass-pane');
   title.classList.add('glass-title');
@@ -29,7 +29,7 @@ export function postCard(post, title, tag = 'div') {
   if (post.summary) pane.append(el('span', post.summary, 'glass-summary'));
   const by = el('span', null, 'glass-by');
   if (post.writer) by.append(writerName(post.writer, post.badge, 'b'));
-  by.append(el('span', cardDay(post.at)));
+  by.append(el('span', post.when ?? cardDay(post.at)));
   pane.append(by);
   card.append(glassArt(post), ...(post.category ? [el('span', post.category, 'glass-tag')] : []), pane);
   return card;

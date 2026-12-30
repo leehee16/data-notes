@@ -16,14 +16,15 @@ export function readBadge(draft, read, tag = 'span') {
   return badge;
 }
 
-// 목록에서 누르면 읽음/안 읽음을 바로 바꾸는 배지. 누르면 지금과 반대가 된다
-export function readToggle(draft, read, onToggle) {
+// 목록의 읽음 점: 안 읽음은 채운 점, 읽음은 빈 고리. 누르면 지금과 반대가 된다
+export function readDot(draft, read, onToggle) {
   const state = readState(draft, read);
-  const button = readBadge(draft, read, 'button');
+  const button = el('button', null, 'draft-dot');
   button.type = 'button';
-  button.classList.add('draft-read-toggle');
+  button.dataset.state = state.kind;
   const action = state.kind === 'unread' ? '읽음으로 표시' : '안 읽음으로 표시';
   button.setAttribute('aria-label', `${draft.title} ${state.label}${state.edited ? ', ' + state.note : ''} — ${action}`);
+  button.title = action;
   button.addEventListener('click', event => { event.stopPropagation(); onToggle(); });
   return button;
 }

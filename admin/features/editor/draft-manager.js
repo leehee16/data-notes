@@ -34,6 +34,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   let reads = new Map(), readsOk = true; // 글 번호 → 내 읽음 줄. 못 읽었으면 readsOk=false이고 읽음 표시를 감춘다
   const readBusy = new Set(); // 저장 중인 글 번호
   const readOf = id => readsOk ? (reads.get(id) ?? null) : undefined;
+  let noteCounts = new Map(); // 글 번호 → 코멘트 수(답글 포함). 못 읽으면 비어 있고 수를 감춘다
   const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
@@ -257,8 +258,8 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       if (!disposed && token === opening) { loadNotice.clear(); notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.'); }
     } finally { if (control) control.disabled = false; }
   }
-  const {cardElement, lineElement} = draftTiles({rights, isPicking:() => picking.isOpen, toggle, readDraft, openMenu:menu.openMenu, openPublic, readOf, toggleRead});
-  const showsRead = item => ({...item, read:readOf(item.id)});
+  const {cardElement, lineElement} = draftTiles({rights, isPicking:() => picking.isOpen, toggle, readDraft, openMenu:menu.openMenu, openPublic, readOf, toggleRead, notesOf:id => noteCounts.get(id) ?? 0});
+  const showsRead = item => ({...item, read:readOf(item.id), notes:noteCounts.get(item.id) ?? 0});
   const drawCards = tileDrawer(rows, cardElement, showsRead), drawLines = tileDrawer(rows, lineElement, showsRead);
   function toggle(id) {
     if (!chosen.delete(id)) chosen.add(id);
@@ -282,8 +283,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       li.toggleAttribute('data-picked', picked);
       li.querySelector('.draft-more').hidden = on || !rights.edits(items.find(({id}) => id === li.dataset.id)?.writer);
       li.querySelector('.draft-tick').hidden = !on;
-      li.querySelector('.draft-state').inert = on;
-      for (const node of li.querySelectorAll('.draft-read-toggle')) node.inert = on;
+      for (const node of li.querySelectorAll('.draft-published, button.draft-dot')) node.inert = on;
       if (on) title.setAttribute('aria-pressed', String(picked)); else title.removeAttribute('aria-pressed');
     }
   }
@@ -384,6 +384,17 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   };
   sort.select.onchange = reset;
 
+  // 글마다 코멘트 수. 목록을 기다리게 하지 않는다
+  async function readNoteCounts(signal) {
+    const counts = new Map(), size = 1000;
+    for (let from = 0; ; from += size) {
+      const {data, error} = await client.schema('blog').from('comments').select('draft_id').order('id').range(from, from + size - 1).abortSignal(signal);
+      if (error || !data) return new Map();
+      for (const {draft_id} of data) counts.set(draft_id, (counts.get(draft_id) ?? 0) + 1);
+      if (data.length < size) return counts;
+    }
+  }
+
   async function refresh() {
     if (disposed) return false;
     const token = ++request;
@@ -396,6 +407,11 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       const namesRead = catalog.read(); // 요약과 코멘트에 보일 엔티티 이름. kept보다 먼저 시작한다
       const keptRead = kept.refresh(), groupRead = groups.refresh(), categoryRead = categories.read(), changedRead = changedPosts(client);
       const readsRead = loadReads(client, signal);
+      void readNoteCounts(signal).then(counts => {
+        if (disposed || token !== request) return;
+        noteCounts = counts;
+        if (loaded) render();
+      }, () => {});
       const found = [];
       let after = null;
       while (true) {

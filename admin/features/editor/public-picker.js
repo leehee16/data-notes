@@ -1,5 +1,5 @@
 // 공개 고르기: 홈에 보일 카드(여러 편이면 제목들) / 나만 보기, 글만, 글과 코멘트. 저장한 순간의 글과 코멘트가 나간다.
-import { button, el } from '../../design/ui.js';
+import { button, el, icon } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { postCard } from '../../design/glass-card.js';
 import { cardOf, summaryOf } from '../../shared/post/post-summary.js';
@@ -13,11 +13,7 @@ export function publicStatus(post, onChanged) {
   const live = post.publications, name = publicLabel(live);
   const state = el(live ? 'a' : 'span', name, 'draft-row-public');
   if (!live) return [state];
-  // 공개한 글은 누르면 방문자가 보는 글이 새 창에 열린다.
-  state.href = '/notes/published-' + post.id + '/';
-  state.target = '_blank';
-  state.rel = 'noopener';
-  state.setAttribute('aria-label', `${post.title} ${name}, 공개된 글 열기`);
+  openPublished(state, post, name);
   if (!post.changed) return [state];
   if (!onChanged) return [state, ' · 바뀜'];
   const changed = el('button', '바뀜', 'draft-row-changed');
@@ -25,6 +21,23 @@ export function publicStatus(post, onChanged) {
   changed.setAttribute('aria-label', post.title + ' 바뀜, 다시 공개하기');
   changed.onclick = onChanged;
   return [state, ' · ', changed];
+}
+// 공개한 글은 누르면 방문자가 보는 글이 새 창에 열린다.
+function openPublished(link, post, name) {
+  link.href = '/notes/published-' + post.id + '/';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.setAttribute('aria-label', `${post.title} ${name}, 공개된 글 열기`);
+}
+// 글 목록의 공개 표시: 공개한 글만 제목 뒤에 ✓. 공개한 뒤 바뀌었으면 '바뀜'을 덧붙인다. 공개하지 않은 글에는 아무것도 두지 않는다
+export function publishMark(post, onChanged) {
+  if (!post.publications) return [];
+  const [, ...changed] = publicStatus(post, onChanged);
+  const name = publicLabel(post.publications), link = el('a', null, 'draft-published-check');
+  openPublished(link, post, name);
+  link.title = name;
+  link.append(icon('check'));
+  return [link, ...changed];
 }
 // 공개한 뒤에 바뀐 글의 번호들. id를 주면 그 글만 본다. 못 읽으면 null
 export async function changedPosts(client, id) {
