@@ -21,7 +21,7 @@
   --warn-mark: var(--warn);
   --bad-mark: var(--bad);
   --focus: #ffffff;
-  /* 글 안의 색: 그래프의 첫째·둘째 이름, 형광펜, 요점 상자 */
+  /* 글 안의 색: 그래프의 첫째·둘째 이름, 형광펜 */
   --tone-1: #bda9ff;
   --tone-2: #7fd8d0;
   /* 그래프에서 나눠 쌓는 색. 차례대로 쓴다(통계: 방문자, 봇, 계정) */
@@ -36,8 +36,11 @@
   --syntax-comment: #9198a1;
   --syntax-tag: #7ee787;
   --marker: #ffd65a66;
-  --key-surface: #ffd65a1c;
-  --key-edge: #ffd65a;
+  /* 콜아웃: 참고의 선과 요점의 줄, 주의의 테두리와 이름표. 불투명한 색만 */
+  --call-line: #3a3a3a;
+  --call-warn-edge: #6b5531;
+  --call-warn-chip: #f2bb63;
+  --call-warn-ink: #161616;
   /* --ink으로 채운 버튼(주 동작)에 마우스를 올렸을 때 */
   --ink-hover: #ffffff;
   --featured-surface: #1c1c1c;
@@ -109,8 +112,10 @@
   --syntax-comment: #59636e;
   --syntax-tag: #116329;
   --marker: #ffdc6b;
-  --key-surface: #ffe9a6;
-  --key-edge: #b98900;
+  --call-line: #d9d1c0;
+  --call-warn-edge: #e7c48a;
+  --call-warn-chip: #f0a81c;
+  --call-warn-ink: #27221a;
   --ink-hover: #494234;
   --shadow-pop: 0 .45rem 1.5rem #0002;
   --scrim: #0006;

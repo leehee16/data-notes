@@ -26,16 +26,25 @@ a[data-post][data-tag] { color:var(--quiet); }
 a[data-post][data-tag]::after { content:attr(data-tag); margin-inline-start:.3em; padding:.1em .4em; border-radius:.35rem; background:var(--field); font-size:.8em; }
 a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn); }
 
-/* 콜아웃: 요점은 노란 상자, 참고는 옅은 바탕, 주의는 선 */
+/* 콜아웃: 읽어야 하는 만큼 세게. 요점은 굵은 가로줄과 큰 번호, 참고는 작고 흐리게, 색 강조는 주의에만. 색은 모두 불투명 */
 .blk-call { margin:1.8rem 0; font-size:var(--type-body); line-height:1.75; }
-.blk-call { padding:.95rem 1.1rem 1.05rem; border-radius:var(--radius-control); }
-.blk-call[data-call="key"] { border-inline-start:3px solid var(--key-edge); border-start-start-radius:0; border-end-start-radius:0; background:var(--key-surface); line-height:1.7; }
-.blk-call[data-call="note"] { background:var(--field); }
-.blk-call[data-call="note"] code { background:var(--hover); }
-.blk-call[data-call="warn"] { border:1px solid color-mix(in srgb, var(--warn) 55%, transparent); }
+.blk-call[data-call="key"] { padding:.7rem 0 .9rem; border-top:2px solid var(--ink); border-bottom:1px solid var(--call-line); line-height:1.7; }
+/* 이름표는 CSS가 그린다. 글자로 넣으면 코멘트 자리가 밀린다 */
+.blk-call[data-call="key"]::before { content:"요점"; display:block; margin-bottom:.55rem; font-size:var(--type-label); font-weight:650; letter-spacing:.12em; line-height:1.5; }
+.blk-call[data-call="key"] > .blk-call-text { font-weight:600; }
+.blk-call[data-call="key"] > .blk-call-text > ol:not([start]) { padding-inline-start:0; list-style:none; counter-reset:key; }
+.blk-call[data-call="key"] > .blk-call-text > ol:not([start]) > li { position:relative; padding-inline-start:1.7rem; counter-increment:key; }
+.blk-call[data-call="key"] > .blk-call-text > ol:not([start]) > li + li { margin-top:.55rem; padding-top:.55rem; border-top:1px solid var(--call-line); }
+.blk-call[data-call="key"] > .blk-call-text > ol:not([start]) > li::before { content:counter(key); position:absolute; top:-.1rem; inset-inline-start:0; font:400 1.45rem/1.7rem var(--display); }
+.blk-call[data-call="key"] > .blk-call-text > ol:not([start]) > li + li::before { top:.45rem; }
+.blk-call[data-call="key"] > .blk-call-text > ol:not([start]) > li > :last-child { margin-bottom:0; }
+.blk-call[data-call="note"] { padding-inline-start:1rem; border-inline-start:1px solid var(--call-line); color:var(--quiet); font-size:var(--type-small); line-height:1.7; }
+.blk-call[data-call="warn"] { padding:.85rem 1rem .95rem; border:1px solid var(--call-warn-edge); border-radius:var(--radius-control); }
 .blk-call .blk-call-title { display:flex; align-items:center; gap:.45rem; margin:0 0 .3rem; font-size:var(--type-small); font-weight:650; line-height:1.5; }
 .blk-call-title > svg { flex:none; }
-.blk-call[data-call="warn"] > .blk-call-title { color:var(--warn); }
+.blk-call[data-call="warn"] > .blk-call-title { width:fit-content; max-width:100%; box-sizing:border-box; margin-bottom:.55rem; padding:.2rem .6rem; border-radius:.35rem; background:var(--call-warn-chip); color:var(--call-warn-ink); }
+.blk-call[data-call="warn"] > .blk-call-title code { padding:0; background:none; }
+.blk-call[data-call="warn"] > .blk-call-title .tone { color:inherit; }
 .blk-call-text > :first-child { margin-top:0; }
 .blk-call-text > :last-child { margin-bottom:0; }
 .blk-call-text :is(p, ul, ol) { margin:0 0 .7rem; }
