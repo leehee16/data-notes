@@ -72,7 +72,7 @@ export function mountWorklog({client, label, params, access}) {
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
   const narrowed = () => Boolean(search.value.trim() || filters.writer || filters.epic || filters.tag || filters.period !== 'all' || filters.hasStory);
 
-  // 줄 앞의 알약 하나: '에픽 순번'을 붙여 두고 작성자 그림은 끝에. 색은 worklog.css가 에픽 이름으로 정한다
+  // 줄 앞의 배지 하나: '에픽 순번'을 붙여 두고 작성자 그림은 끝에. 색은 worklog.css가 에픽 이름으로 정한다
   function badge(task) {
     const pill = el('span', null, 'ui-tag worklog-badge'), writer = writers.get(task.writer);
     const mark = writerMark(writer?.name ?? task.writer, writer?.badge);
@@ -85,7 +85,7 @@ export function mountWorklog({client, label, params, access}) {
     return pill;
   }
 
-  // 목록의 한 줄은 알약, 제목, 번호만. 결과·태그·팩트는 눌러서 여는 상세에
+  // 목록의 한 줄은 배지, 제목, 번호만. 결과·태그·팩트는 눌러서 여는 상세에
   function row({task}) {
     const item = el('li'), open = el('button', null, 'worklog-row');
     open.type = 'button';
