@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { listWhen } from '../app/design/card-day.js';
 import { readState, matchesRead, filterByRead, readCounts, readChipLabels, readRowFor, readModes } from '../admin/features/editor/read-logic.js';
 
 const reads = new Map([
@@ -67,4 +68,11 @@ test('글 읽기 화면은 위와 맨 밑에 읽음 표시와 공개 버튼을 �
   assert.match(reader, /top\.append\([^;]*readButtons\[0\]/);
   assert.match(reader, /bottom\.append\(readButtons\[1\]\)/);
   assert.match(reader, /bottom\.append\(publishButton\(\)\)/);
+});
+
+test('목록의 때는 날짜와 시간, 올해가 아니면 해를 붙인다', () => {
+  const now = new Date('2026-12-30T12:00:00Z');
+  assert.equal(listWhen('2026-12-30T11:07:00Z', now), '12. 30. 20:07');
+  assert.equal(listWhen('2025-12-31T14:59:00Z', now), '2025. 12. 31. 23:59');
+  assert.equal(listWhen('2025-12-31T15:00:00Z', now), '1. 1. 00:00');
 });
