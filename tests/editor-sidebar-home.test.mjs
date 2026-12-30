@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // 방문 기록과 클릭만 흉내 낸 브라우저. 이동은 실제처럼 조금 뒤에 끝난다.
-const entries = [{state:null, url:'https://hojinlee.com/admin/?view=editor'}];
+const entries = [{state:null, url:'https://hojinlee.com/editor/'}];
 let now = 0;
 const pops = [], clicks = [];
 globalThis.location = {get href() { return entries[now].url; }};
@@ -34,7 +34,7 @@ globalThis.scrollTo = ({top}) => { globalThis.scrollY = top; };
 const { postSteps } = await import('../admin/features/editor/post-steps.js');
 
 const later = () => new Promise(resolve => setTimeout(resolve, 40));
-const LIST = 'https://hojinlee.com/admin/?view=editor';
+const LIST = 'https://hojinlee.com/editor/';
 
 let active = null;
 
@@ -71,7 +71,7 @@ function click(href, {button = 0, ctrlKey = false, target = '', link = true} = {
 test('글을 보는 중에 사이드바 글을 누르면 글 목록으로 돌아간다', async () => {
   const {steps, calls} = setup();
   assert.equal(steps.enter('read', '7'), true);
-  assert.equal(location.href, LIST + '&read=7');
+  assert.equal(location.href, LIST + '?read=7');
   assert.equal(entries.length, 2);
 
   const event = click(LIST);
@@ -91,7 +91,7 @@ test('글을 고치는 중에 사이드바 글을 누르면 목록으로와 같�
   click(LIST);
   await later();
   assert.deepEqual(calls.left, ['edit'], '쓰던 것을 묻는다');
-  assert.equal(location.href, LIST + '&edit=7', '닫지 않으면 그대로 둔다');
+  assert.equal(location.href, LIST + '?edit=7', '닫지 않으면 그대로 둔다');
   assert.equal(calls.shown, 0);
 
   allow();
@@ -114,7 +114,7 @@ test('이미 글 목록이면 사이드바 글이 막지 않는다', async () =>
 test('다른 화면·다른 글·새 글 링크와 새 창으로 여는 누름은 가로채지 않는다', async () => {
   const {steps, calls} = setup();
   steps.enter('read', '7');
-  for (const href of ['https://hojinlee.com/workspace/', LIST + '&read=8', 'https://hojinlee.com/admin/?view=new', 'https://other.example/admin/?view=editor']) {
+  for (const href of ['https://hojinlee.com/workspace/', LIST + '?read=8', 'https://hojinlee.com/editor/new/', 'https://other.example/editor/']) {
     const event = click(href);
     assert.equal(event.defaultPrevented, false, href);
   }
@@ -124,7 +124,7 @@ test('다른 화면·다른 글·새 글 링크와 새 창으로 여는 누름�
   assert.equal(click(LIST, {link:false}).defaultPrevented, false);
   await later();
   assert.deepEqual(calls.left, []);
-  assert.equal(location.href, LIST + '&read=7');
+  assert.equal(location.href, LIST + '?read=7');
 });
 
 test('다른 기능 화면에서 사이드바 글로 돌아오면 보던 글이 아니라 목록에서 시작한다', async () => {
@@ -149,16 +149,16 @@ test('다른 화면에서 돌아와도 쓰던 것이 있으면 보던 글을 그
   history.pushState(null, '', LIST);
   steps.show();
   assert.equal(calls.shown, 0);
-  assert.equal(location.href, LIST + '&edit=7');
+  assert.equal(location.href, LIST + '?edit=7');
 });
 
 test('다른 화면에서 글 하나를 골라 오면(대시보드 수신함) 그 글을 연다', async () => {
   const {steps, calls} = setup();
-  history.pushState(null, '', LIST + '&read=9');
+  history.pushState(null, '', LIST + '?read=9');
   steps.show();
   await later();
   assert.deepEqual(calls.opened, [{mode:'read', id:'9'}]);
-  assert.equal(location.href, LIST + '&read=9');
+  assert.equal(location.href, LIST + '?read=9');
 });
 
 test('화면을 치우면 사이드바 클릭을 더 받지 않는다', async () => {

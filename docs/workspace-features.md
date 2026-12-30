@@ -25,7 +25,7 @@
 - `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
 - `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다
-- `match(url)`: 주소 판별을 직접 할 때(글 관리 `/admin/?view=editor`).
+- `match(url)`: 기본 경로 비교 외에 다른 주소 판별이 필요할 때.
 - `teardown(mod)`: 로그아웃할 때 정리(클립보드 실시간 채널).
 
 ## 뒤로 가기
@@ -36,14 +36,14 @@
 |---|---|---|
 | 팝업, 필터 창, 휴대폰 메뉴 | 닫힌다. 쓰던 것이 있으면 X처럼 묻는다 | `design/popup.js`를 쓰면 저절로. 직접 만든 창은 열고 닫을 때 `announcePopup({isOpen, requestClose})` |
 | 글 관리의 고르기 | 고르기가 끝난다 | `announcePopup`을 팝업처럼 부른다(`editor/draft-manager.js`) |
-| 글 읽기·편집(`&read=`, `&edit=`) | 목록의 보던 탭·쪽·자리 | `editor/post-steps.js` |
+| 글 읽기·편집(`?read=`, `?edit=`) | 목록의 보던 탭·쪽·자리 | `editor/post-steps.js` |
 | 읽던 글의 글 링크와 백링크 | 앞의 글. '목록으로'는 한 번에 목록까지 간다 | `openNext(주소)`(`editor/post-steps.js`) |
 | 화면 안에서 주소가 바뀌는 보기(DB 구조) | 앞의 보기 | `goTo(주소)`와 `popstate` |
 | 다른 화면 | 앞의 화면 | 메뉴와 링크는 저절로 |
 
 `history.pushState`는 `admin/back.js` 밖에서 부르지 않는다(`npm test`가 확인한다). 사파리는 손가락으로 누르지 않고 만든 기록을 뒤로 가기에서 건너뛰므로, 기록은 누른 뒤에 만든다.
 
-글 관리에서 글을 보거나 고치는 중에 사이드바의 `글`(`/admin/?view=editor`)을 누르면 화면의 '목록으로'와 같이 묻고 글 목록으로 돌아간다. 다른 화면에서 `글`을 누를 때도 쓰던 것이 없으면 보던 글이 아니라 목록에서 시작한다(`editor/post-steps.js`).
+글 관리에서 글을 보거나 고치는 중에 사이드바의 `글`(`/editor/`)을 누르면 화면의 '목록으로'와 같이 묻고 글 목록으로 돌아간다. 다른 화면에서 `글`을 누를 때도 쓰던 것이 없으면 보던 글이 아니라 목록에서 시작한다(`editor/post-steps.js`).
 
 ## 새 화면 붙이기
 

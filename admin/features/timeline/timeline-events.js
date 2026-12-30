@@ -138,7 +138,7 @@ export function fromTracker(entries = [], trackers = [], categories = []) {
 // 글: 휴지통에 없는 초안을 처음 만든 때
 export function fromDrafts(rows = []) {
   return rows.filter(r => !r.trashed_at).map(r => make({id:'note:draft:' + r.id, at:r.created_at, source:'note', kind:'draft',
-    origin:'작업공간', title:r.title || '제목 없는 초안', detail:r.category || null, href:'/admin/?view=editor',
+    origin:'작업공간', title:r.title || '제목 없는 초안', detail:r.category || null, href:'/editor/',
     ref:{table:'blog.drafts', key:r.id}})).filter(Boolean);
 }
 

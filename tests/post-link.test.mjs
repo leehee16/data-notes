@@ -41,7 +41,7 @@ test('그린 링크에는 지금 제목과 주소가 붙고, 휴지통의 글은
   const posts = {[a]:{title:'지금 제목'}, [b]:{title:'버린 글', trashed:true}};
   drawLinks({querySelectorAll:() => links}, id => posts[id], title => title + '?');
   assert.deepEqual(links.map(({textContent, href, dataset}) => [textContent, href, dataset.tag]), [
-    ['지금 제목', '/admin/?view=editor&read=' + a, undefined], ['버린 글', undefined, '휴지통'], ['모르는 글', undefined, undefined], ['[[없는 글]]', undefined, '없는 글?']]);
+    ['지금 제목', '/editor/?read=' + a, undefined], ['버린 글', undefined, '휴지통'], ['모르는 글', undefined, undefined], ['[[없는 글]]', undefined, '없는 글?']]);
 });
 test('이을 글에서 휴지통과 쓰고 있는 글은 빠진다', async () => {
   const rows = [{id:a, title:'물 가설과 검증'}, {id:b, title:'버린 물', trashed_at:'2026-12-28'}, {id:'c', title:'물은 며칠마다 떨어지나'}, {id:'d', title:'같은 제목'}, {id:'e', title:'같은 제목 '}];

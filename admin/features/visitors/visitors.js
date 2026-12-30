@@ -89,8 +89,8 @@ export function mountVisitors({client, label, features}) {
   const blog = client.schema('blog');
   const element = page(), notice = createNotice(element);
   let tab = 'all', days = 7, account = null, turn = 0, disposed = false, accounts = null, first = null, span = 7, since = null, reports = {}, persons = [];
-  const screens = features.map(({href}) => href);
-  const titles = new Map([['/admin/?view=new', '새 글'], ...features.map(({href, label:name}) => [href, name])]);
+  const screens = [...features.map(({href}) => href), '/admin/?view=editor'];
+  const titles = new Map([['/editor/new/', '새 글'], ['/admin/?view=editor', '글'], ['/admin/?view=new', '새 글'], ...features.map(({href, label:name}) => [href, name])]);
   // 고른 칸이 세는 것들
   const shown = () => tab === 'all' ? audiences : [tab];
 

@@ -41,7 +41,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   const trashTab = tabs.querySelector('[data-value="trash"]');
   const keptTab = tabs.querySelector('[data-value="kept"]');
   // +는 글을 보는 동안 새 글, 묶음을 보는 동안 새 묶음
-  const addPost = addButton('새 글', {href:'/admin/?view=new'}), addGroup = addButton('새 묶음');
+  const addPost = addButton('새 글', {href:'/editor/new/'}), addGroup = addButton('새 묶음');
   addGroup.addEventListener('click', () => groups.make());
   // 새 글을 이 창에서 열면, 새 글에서 뒤로 갈 때 이 목록으로 돌아온다(compose.js)
   addPost.addEventListener('click', event => {

@@ -1,18 +1,18 @@
 // 글 관리 안의 세 화면을 주소와 맞춘다. 규칙은 admin/back.js.
-//   목록 /admin/?view=editor · 읽기 …&read=글 번호 · 편집 …&edit=글 번호
+//   목록 /editor/ · 읽기 …?read=글 번호 · 편집 …?edit=글 번호
 import { closeStep, openNext, openStep, settled, swapStep, takeSeat, undoBack } from '../../back.js';
 
-const list = '/admin/?view=editor';
-const address = step => step ? `${list}&${step.mode}=${step.id}` : list;
+const list = '/editor/';
+const address = step => step ? `${list}?${step.mode}=${step.id}` : list;
 const same = (one, other) => one?.mode === other?.mode && one?.id === other?.id;
 // 지금 주소가 가리키는 것. 목록이면 null, 글 관리가 아니면 undefined
 function here() {
-  const params = new URL(location.href).searchParams;
-  if (params.get('view') !== 'editor') return undefined;
+  const {pathname, searchParams:params} = new URL(location.href);
+  if (pathname !== list) return undefined;
   const mode = ['read', 'edit'].find(name => params.get(name));
   return mode ? {mode, id:params.get(mode)} : null;
 }
-// 사이드바의 '글'처럼 글 목록 주소(/admin/?view=editor)를 가리키는 링크인지
+// 사이드바의 '글'처럼 글 목록 주소(/editor/)를 가리키는 링크인지
 function listLink(href) {
   try {
     const url = new URL(href, location.href);

@@ -215,7 +215,7 @@ async function showWorkspace() {
     const returnTo = sessionStorage.getItem(returnKey);
     sessionStorage.removeItem(returnKey);
     if (initial === home && returnTo === 'new') {
-      location.replace('/admin/?view=new');
+      location.replace('/editor/new/');
       return;
     }
     if (initial === home && features.some(feature => feature.key === returnTo)) {
