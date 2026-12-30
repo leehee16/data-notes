@@ -1,6 +1,6 @@
 /* Claude 사용량 카드: 한도 고리 둘, 그 아래 24시간 사용량 그래프와 속도 */
 .quota-card { position:relative; }
-.quota-card > .workspace-section-head { position:absolute; inset-block-start:.35rem; inset-inline-end:.35rem; z-index:1; }
+.quota-card > .widget-head { position:absolute; inset-block-start:.35rem; inset-inline-end:.35rem; z-index:1; margin:0; }
 .quota-grid { display:grid; gap:1.1rem; }
 .quota-windows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
 .quota-window { min-width:0; }

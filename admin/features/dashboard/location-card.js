@@ -1,6 +1,6 @@
 // 대시보드 카드 '발자취': 휴대폰이 보낸 최근 30일의 위치를 옅은 지도 위에 길로 잇는다. 아래 날짜 띠에서 고른 날의 길만 짙고, 그날만 크게 볼 수 있다. 빨간 점은 기록된 가장 새 위치다.
-import {button, el, empty, icon, iconButton} from '../../design/ui.js';
-import {createNotice} from '../../design/notice.js';
+import {el, icon, iconButton} from '../../design/ui.js';
+import {createWidget} from '../../design/widget.js';
 import {readFunction} from '../../shared/warehouse.js';
 import {dayOf, dayPlaces, dayStart, dayStrip, firstDay, fitView, movedDay, trace, viewBetween} from './location-logic.js';
 import {drawMap, unpackMap, unpackNear} from './location-map.js';
@@ -172,34 +172,31 @@ function daySlider(strip, map, latest = null) {
 }
 
 export function createLocationCard({client}) {
-  const element = el('section', null, 'workspace-section location-card');
-  const title = el('h2', '발자취');
-  title.id = 'location-title';
-  element.setAttribute('aria-labelledby', title.id);
+  const widget = createWidget({id:'location', title:'발자취', className:'location-card', state:'loading'});
+  const {element, body:widgetBody, setState} = widget;
   const body = el('div', null, 'location-body');
-  element.append(title, body);
-  const notice = createNotice(element);
+  widgetBody.append(body);
   const request = new AbortController();
   let shown = null;
   const load = async () => {
     body.replaceChildren();
+    setState('loading');
     try {
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
       const [points, map] = await Promise.all([readPoints(client, signal), readJson('./location-map.json', signal).then(unpackMap)]);
       if (request.signal.aborted) return;
-      notice.clear();
       const route = trace(points);
       if (route) {
         shown = traceMap(map, route, request.signal);
         const view = el('div', null, 'location-view');
         view.append(shown.element, daySlider(dayStrip(route.legs, dayOf(Date.now())), shown, dayOf(route.to)));
         body.replaceChildren(view);
+        setState('ready');
       }
-      else body.replaceChildren(empty('아직 위치 기록이 없어요.'));
+      else setState('empty', {message:'아직 위치 기록이 없어요.'});
     } catch {
       if (request.signal.aborted) return;
-      notice.bad('위치 기록을 불러오지 못했어요. 다시 읽기를 눌러 주세요.');
-      body.replaceChildren(button('다시 읽기', {small:true, onClick:load}));
+      setState('error', {message:'위치 기록을 불러오지 못했어요.', retry:load, retryLabel:'다시 읽기'});
     }
   };
   void load();

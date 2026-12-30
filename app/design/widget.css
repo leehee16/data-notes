@@ -1,0 +1,18 @@
+/* 대시보드 카드 공통 껍데기(design/widget.js): 제목·건수 배지·오른쪽 동작 자리, 네 상태. 색은 토큰만 쓴다. */
+.widget { min-width:0; }
+.widget-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.35rem; min-width:0; }
+/* 대시보드 타일에서는 제목(h2)이 카드 위 이름표로 옮겨 가므로, 제목이 남아 있을 때만 아래 여백을 둔다. */
+.widget-head:has(> .widget-title) { margin-bottom:.6rem; }
+.widget-title { margin:0; font-size:var(--type-body); font-weight:650; color:var(--ink); }
+.widget-count { margin-inline-start:.15rem; color:var(--quiet); font-weight:500; font-variant-numeric:tabular-nums; }
+.widget-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem; margin-inline-start:auto; }
+.widget-actions:empty { display:none; }
+.widget-actions > .button { flex:none; }
+.widget-body { min-width:0; }
+.widget-body[hidden] { display:none; }
+.widget-state { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:.5rem 0; color:var(--quiet); font-size:var(--type-small); }
+.widget-state[hidden] { display:none; }
+.widget-state-text { margin:0; }
+.widget-state-text:empty { display:none; }
+.widget-retry { flex:none; }
+.widget-retry[hidden] { display:none; }
