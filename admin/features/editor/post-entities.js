@@ -25,5 +25,5 @@ export function createEntities(client, onRead) {
     return [alias, description].filter(Boolean).join(' · ');
   }
   // ready: 가장 나중에 시작한 읽기
-  return {read, find, about, nameOf:entityName, get ready() { return reading ?? read(); }};
+  return {read, find, about, nameOf:entityName, get map() { return all; }, get ready() { return reading ?? read(); }};
 }

@@ -15,7 +15,7 @@ begin
     '\*(\S|\S[^*\n]*\S)\*', '\1', 'g'), '^(#{1,6}|>|[-*+]|\d+\.)\s+', '', 'gn');
   if strpos(p_content, '((ref:') > 0 then
     for found in
-      select distinct m.entity_id as id, coalesce(e.name, '열 수 없는 참조') as name
+      select distinct m.entity_id as id, coalesce(e.name, '볼 수 없는 참조') as name
       from blog.entity_mentions(p_content) m
       left join blog.entities e on e.id = m.entity_id and e.archived_at is null
     loop

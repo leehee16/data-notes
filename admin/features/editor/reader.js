@@ -20,12 +20,15 @@ import { mountCompose } from './reader-compose.js';
 import { backlinkList, readLinks } from './reader-links.js';
 import { byline, noteBox } from './reader-parts.js';
 import { mountSelect } from './reader-select.js';
+import { createEntityPanel } from './entity-panel.js';
+import { readEntities } from './entity-context.js';
+import { entityIdsIn } from '../../shared/post/entity-ref.js';
 
 const fields = 'id,quote,before_text,after_text,content,created_at,reply_to,comment_set_id,draft_version_id,writers(name,badge)';
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // rights: 이 계정이 할 수 있는 것(rights.js). onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
-export function mountReader(client, owner, {rights, queries, entities, onShow, onBack, onEdit, onPublic}) {
+export function mountReader(client, owner, {rights, queries, catalog, onShow, onBack, onEdit, onPublic}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
@@ -39,6 +42,7 @@ export function mountReader(client, owner, {rights, queries, entities, onShow, o
   // 글자 고르기 → '코멘트' 버튼
   const select = mountSelect({element, isOpen:() => Boolean(text), places:() => places, writable:() => writable(), start:(place, anchor) => writing.start(place, anchor)});
   const {picker, hidePicker} = select;
+  const entityPanel = createEntityPanel({client, onJump:target => { void jumpEntity(target); }});
   element.append(top, card, picker);
 
   let versions = []; // 이 글의 버전 id를 오래된 것부터
@@ -46,6 +50,9 @@ export function mountReader(client, owner, {rights, queries, entities, onShow, o
   let post = null, status = null, when = null; // 지금 읽는 글과, 그 글의 공개 상태와 날짜가 놓인 자리
   let request = 0, disposed = false, places = [], text = null, side = null;
   let env = {};
+  let entities = new Map(); // 이 글에서 가리킨 엔티티 정보(번호 → 행). 보관·권한 밖은 빠진다
+  let openedEntity = null; // 패널을 연 참조(돌아올 때 초점을 다시 놓을 자리)
+  const returnSeats = new Map(); // 다른 글의 문장으로 갔다가 돌아올 때 이 글에서 누른 참조(글 번호 → {entityId, tokenIndex})
   let linked = new Map(), backlinks = []; // 이 글이 이은 글들(번호 → {title, trashed}), 이 글을 이은 글들 [{id, title, sentence}]
   const narrow = () => !side || getComputedStyle(side).display === 'none';
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => layout()) : null;
@@ -125,7 +132,7 @@ export function mountReader(client, owner, {rights, queries, entities, onShow, o
   }
   async function showVersion(place, comment, id) {
     notice.busy('불러오는 중…');
-    const box = await openVersion(client, {id, comment, content:place.content, markdown, queries});
+    const box = await openVersion(client, {id, comment, content:place.content, markdown, queries, entities:catalog.map});
     if (disposed) box?.close();
     else if (box) notice.clear();
     else notice.bad('그때 글을 열지 못했어요. 다시 눌러 주세요.');
@@ -287,20 +294,65 @@ export function mountReader(client, owner, {rights, queries, entities, onShow, o
 
   // ---- 글 링크와 백링크: 그 글을 이 자리에 연다. 뒤로 가면 보던 글의 보던 자리다. 새 창으로 여는 누르기는 브라우저에 맡긴다.
   element.addEventListener('click', event => {
-    const link = event.target.closest('a[data-post][href]');
-    if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('button.entity-ref[data-entity]');
+    if (link) {
+      const entity = entities.get(link.dataset.entity);
+      if (!entity) return;
+      event.preventDefault();
+      openedEntity = {entityId: entity.id, tokenIndex: entityButtons(entity.id).indexOf(link)};
+      void entityPanel.open(entity, {trigger: link});
+      return;
+    }
+    const postLink = event.target.closest('a[data-post][href]');
+    if (!postLink || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (link.dataset.post !== post?.id) void follow(link.dataset.post);
+    if (postLink.dataset.post !== post?.id) void follow(postLink.dataset.post);
   });
-  async function follow(id) {
-    if (dirty() && !await ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기')) return;
-    await open(id);
+  async function follow(id, target) {
+    if (dirty() && !await ask('저장하지 않은 내용이 있어요. 닫을까요?', '닫기')) return false;
+    return open(id, null, target);
+  }
+
+  // ---- 엔티티 문장: 같은 글이면 그 자리로, 다른 글이면 글을 열며 그 참조로 간다.
+  function entityButtons(entityId) {
+    return [...(text?.querySelectorAll('button.entity-ref[data-entity]') ?? [])].filter(node => node.dataset.entity === entityId);
+  }
+  let flashTimer = 0;
+  function flash(...nodes) {
+    const live = nodes.filter(Boolean);
+    if (!live.length) return;
+    clearTimeout(flashTimer);
+    for (const node of live) node.setAttribute('data-target', '');
+    flashTimer = setTimeout(() => { for (const node of live) node.removeAttribute('data-target'); }, 1800);
+  }
+  // target: {entityId, tokenIndex}. scroll: 그 참조를 화면 가운데로 (돌아올 때는 back.js가 보던 자리를 옮긴다)
+  function revealEntity(target, {scroll = true} = {}) {
+    const buttons = entityButtons(target.entityId);
+    const node = buttons[target.tokenIndex] ?? buttons[0];
+    if (!node) return false;
+    if (scroll) node.scrollIntoView({block: 'center'});
+    node.focus({preventScroll: true});
+    flash(node, node.closest('.reader-para'));
+    return true;
+  }
+  async function jumpEntity(target) {
+    if (!target || !post) return;
+    if (target.draftId === post.id) { revealEntity(target); return; }
+    const from = post.id, seat = openedEntity;
+    if (seat) returnSeats.set(from, seat);
+    await settled();
+    if (disposed || post?.id !== from) return;
+    const opened = await follow(target.draftId, target);
+    if (!opened) {
+      returnSeats.delete(from);
+      if (post?.id === from && seat) revealEntity(seat, {scroll: false});
+    }
   }
 
 
   // ---- 열기·닫기
   function render(draft) {
-    env = {};
+    env = {entities};
     markdown.parse(draft.body, env); // 글 아래쪽에 적은 링크 주소도 문단마다 쓸 수 있게
     const title = el('h2', draft.title, 'reader-title');
     title.tabIndex = -1;
@@ -351,7 +403,7 @@ export function mountReader(client, owner, {rights, queries, entities, onShow, o
     when.textContent = at ? cardDay(at) + ' ' + postTime(at) : cardDay(post.written);
   }
   // 못 열면 false
-  async function open(draftId, commentId) {
+  async function open(draftId, commentId, target) {
     const token = ++request;
     notice.busy('불러오는 중…');
     const [draft, rows, kept, made, writers, login, changed, links] = await Promise.all([
@@ -362,18 +414,23 @@ export function mountReader(client, owner, {rights, queries, entities, onShow, o
       client.schema('blog').from('writers').select('key,name'),
       client.schema('blog').rpc('login_writer'),
       changedPosts(client, draftId),
-      readLinks(client, draftId),
-      entities.read(), // 못 읽어도 글은 연다
+      catalog.read().then(() => readLinks(client, draftId)), // 백링크 문장에 엔티티 이름이 들어간다. 이름을 못 읽어도 연다
     ]);
     if (disposed || token !== request) return false;
     if ([draft, rows, kept, made, writers, login].some(one => one.error) || !changed || !links || !draft.data) {
       notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.');
       return false;
     }
+    // 본문이 가리키는 엔티티 정보. 읽을 수 없거나 보관한 것은 빠져 '볼 수 없는 참조'로 보인다.
+    const refIds = entityIdsIn(draft.data.body ?? '');
+    const foundEntities = refIds.length ? await readEntities(client, refIds) : new Map();
+    if (disposed || token !== request) return false;
+    if (!foundEntities) { notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.'); return false; }
     await settled();
     if (disposed || token !== request) return false;
     notice.clear();
     if (!onShow(draftId)) return false;
+    entityPanel.close();
     writing.drop();
     versions = kept.data.map(version => version.id);
     const names = new Map(writers.data.map(one => [one.key, one.name]));
@@ -382,23 +439,35 @@ export function mountReader(client, owner, {rights, queries, entities, onShow, o
     view = '';
     queries.open(rows.data);
     ({linked, backlinks} = links);
+    entities = foundEntities;
+    openedEntity = null;
+    if (target) returnSeats.delete(draftId);
     edit.hidden = !rights.edits(draft.data.writer);
     post = {id:draftId, title:draft.data.title, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
       comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
     element.hidden = false;
     const title = render(draft.data);
-    if (commentId) point(commentId);
-    else { title.focus({preventScroll:true}); if (element.getBoundingClientRect().top < 0) element.scrollIntoView({block:'start'}); }
+    const back = target ? null : returnSeats.get(draftId);
+    if (back) returnSeats.delete(draftId);
+    if (target) revealEntity(target);
+    else if (back && !revealEntity(back, {scroll: false})) title.focus({preventScroll:true});
+    else if (!back && commentId) point(commentId);
+    else if (!back) { title.focus({preventScroll:true}); if (element.getBoundingClientRect().top < 0) element.scrollIntoView({block:'start'}); }
     return true;
   }
   const dirty = () => Boolean(writing.now?.area.value.trim()) || places.some(place => place.area?.value.trim());
   function close() {
     request++;
+    entityPanel.close();
+    clearTimeout(flashTimer);
     writing.drop();
     places = [];
     text = side = post = status = when = picks = lostBox = null;
     sets = [];
+    entities = new Map();
+    openedEntity = null;
+    returnSeats.clear();
     view = '';
     observer?.disconnect();
     hidePicker();
@@ -419,6 +488,6 @@ export function mountReader(client, owner, {rights, queries, entities, onShow, o
     post = {...post, publications:publication, changed:false};
     drawStatus();
   }
-  return {element, open, close, dirty, setPublic, back:leave, leave() { request++; writing.closeSheet(); hidePicker(); },
+  return {element, open, close, dirty, setPublic, back:leave, leave() { request++; entityPanel.close(); writing.closeSheet(); hidePicker(); },
     dispose() { disposed = true; select.dispose(); writing.closeSheet(); close(); road.dispose(); }};
 }

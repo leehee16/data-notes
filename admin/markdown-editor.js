@@ -13,7 +13,7 @@ import { popup } from '../app/design/popup.js';
 import { blockList, insertion, placeFor } from './features/editor/block-list.js';
 import { lineBreak } from './features/editor/line-breaks.js';
 import { linkPattern, linkText, titlePattern } from './shared/post/post-link.js';
-import { kindNames, refPattern, refText } from './shared/post/entity-ref.js';
+import { entityKindName, entityRef, entityRefPattern } from './shared/post/entity-ref.js';
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -47,7 +47,7 @@ function chips(match, reread) {
 }
 const linkChips = titles => chips(new MatchDecorator({regexp:linkPattern('g'),
   decoration:([, id, title]) => Decoration.replace({widget:new Chip(titles.get(id)?.title ?? title)})}), titlesRead);
-const refChips = entities => chips(new MatchDecorator({regexp:refPattern('g'),
+const refChips = entities => chips(new MatchDecorator({regexp:entityRefPattern('g'),
   decorate:(add, from, to, [, id], view) => { if (!inCode(view.state, from)) add(from, to, Decoration.replace({widget:new Chip(entities.nameOf(id))})); }}), entitiesRead);
 // [[ 뒤에 치면 엔티티와 문서가 차례로 뜬다. 고르면 [[부터 저절로 닫힌 ]]까지 그것으로 바뀐다. 코드 안에서는 뜨지 않는다.
 const ENTITY = {name:'엔티티', rank:0}, POST = {name:'문서', rank:1};
@@ -60,7 +60,7 @@ const linkList = (titles, entities) => context => {
     view.dispatch({changes:{from:from - 2, to:end, insert}, selection:{anchor:from - 2 + insert.length}, userEvent:'input.complete'});
   };
   return {from:typed.from + 2, filter:false, options:[
-    ...entities.find(query).slice(0, 20).map(entity => ({section:ENTITY, label:entity.name, detail:kindNames[entity.kind], sub:entities.about(entity, query), apply:put(refText(entity.id))})),
+    ...entities.find(query).slice(0, 20).map(entity => ({section:ENTITY, label:entity.name, detail:entityKindName(entity.kind), sub:entities.about(entity, query), apply:put(entityRef(entity.id))})),
     ...titles.find(query).slice(0, 50).map(post => ({section:POST, label:post.title, sub:titles.about(post), apply:put(linkText(post))})),
   ]};
 };

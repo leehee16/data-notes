@@ -36,20 +36,20 @@ export const count = n => n.toLocaleString('ko-KR') + '줄';
 const wide = text => [...text.replaceAll('**', '')].reduce((sum, letter) => sum + (letter < '\u0100' ? .6 : 1), 0); // 글자 폭 어림(em)
 const tone = (col, k) => col.kind === 'number' && k ? 'num' : col.kind !== 'text' ? 'fix' : col.size > 14 ? 'long' : 'word';
 
-export function grid(table, rows = table.rows) {
+export function grid(table, rows = table.rows, entities) {
   const at = (col, k) => `class="blk-${tone(col, k)}"` + (col.align ? ` style="text-align:${col.align}"` : '');
   const first = table.cols[0] ? Math.min(12, Math.max(...[table.cols[0].name, ...table.rows.map(row => row[0] ?? '')].map(wide)) + .5).toFixed(1) : 0;
   return `<div class="blk-scroll" tabindex="-1"${table.cols.length > 3 ? ' data-wide' : ''}><table class="blk-table" style="--blk-first:${first}em"><thead><tr>` +
-    table.cols.map((col, k) => `<th scope="col" ${at(col, k)}>${inline(col.name)}</th>`).join('') + '</tr></thead><tbody>' +
-    rows.map(row => `<tr${row.strong ? ' data-strong' : ''}>${row.map((value, k) => `<td ${at(table.cols[k], k)}>${value === null ? NULL : `<span>${inline(value)}</span>`}</td>`).join('')}</tr>`).join('') +
+    table.cols.map((col, k) => `<th scope="col" ${at(col, k)}>${inline(col.name, entities)}</th>`).join('') + '</tr></thead><tbody>' +
+    rows.map(row => `<tr${row.strong ? ' data-strong' : ''}>${row.map((value, k) => `<td ${at(table.cols[k], k)}>${value === null ? NULL : `<span>${inline(value, entities)}</span>`}</td>`).join('')}</tr>`).join('') +
     '</tbody></table></div>';
 }
-export const record = (table, row) => `<dl class="blk-record">${row.map((value, k) => `<div><dt>${inline(table.cols[k].name)}</dt><dd>${value === null ? NULL : inline(value)}</dd></div>`).join('')}</dl>`;
+export const record = (table, row, entities) => `<dl class="blk-record">${row.map((value, k) => `<div><dt>${inline(table.cols[k].name, entities)}</dt><dd>${value === null ? NULL : inline(value, entities)}</dd></div>`).join('')}</dl>`;
 
-export function tableBody(table, buttons = '') {
+export function tableBody(table, buttons = '', entities) {
   const n = table.rows.length, short = n > MANY ? table.rows.slice(0, FEW) : table.rows;
-  return (n === 1 && table.cols.length > 2 ? record(table, table.rows[0]) : grid(table, short)) + (n ? '' : '<p class="blk-none">나온 줄이 없어요.</p>') +
+  return (n === 1 && table.cols.length > 2 ? record(table, table.rows[0], entities) : grid(table, short, entities)) + (n ? '' : '<p class="blk-none">나온 줄이 없어요.</p>') +
     foot(buttons + (short.length < n ? more('table', count(n) + ' 모두 보기') : ''));
 }
 
-export const table = (title, text) => { const read = readTable(text); return {html:figure('table', title, text, tableBody(read)), bad:read.bad}; };
+export const table = (title, text, entities) => { const read = readTable(text); return {html:figure('table', title, text, tableBody(read, '', entities), entities), bad:read.bad}; };

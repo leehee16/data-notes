@@ -23,15 +23,15 @@ export { flow, flowSources, hasFlow, paintRoles, readyFlow } from './block-flow.
 
 // ---- 콜아웃
 const icons = {note:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>', warn:'<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/>'};
-const callout = (kind, word) => (title, text, md) => ({bad:text.trim() ? [] : ['내용이 비어 있어요.'],
+const callout = (kind, word) => (title, text, md, edit, images, tones, result, entities) => ({bad:text.trim() ? [] : ['내용이 비어 있어요.'],
   html:`<aside class="blk-call" data-call="${kind}">` + (kind === 'key' ? '' : '<p class="blk-call-title"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    `${icons[kind]}</svg><span>${inline(title || word)}</span></p>`) + `<div class="blk-call-text">${md(text)}</div></aside>\n`});
+    `${icons[kind]}</svg><span>${inline(title || word, entities)}</span></p>`) + `<div class="blk-call-text">${md(text)}</div></aside>\n`});
 
 // ---- 숫자: 한 줄에 값 | 이름 | 덧붙일 말
-function number(title, text) {
+function number(title, text, md, edit, images, tones, result, entities) {
   const rows = text.split('\n').filter(line => line.trim()).map(cut);
   return {bad:rows.length ? [] : ['내용이 비어 있어요.'], html:figure('number', title, text, `<div class="blk-numbers"${rows.length === 1 ? ' data-one' : ''}>` +
-    rows.map(([value, name, extra]) => `<div><strong>${inline(value)}</strong>${name ? `<span>${inline(name)}</span>` : ''}${extra ? `<small>${inline(extra)}</small>` : ''}</div>`).join('') + '</div>')};
+    rows.map(([value, name, extra]) => `<div><strong>${inline(value, entities)}</strong>${name ? `<span>${inline(name, entities)}</span>` : ''}${extra ? `<small>${inline(extra, entities)}</small>` : ''}</div>`).join('') + '</div>')};
 }
 
 // ---- 이미지: 이미지 번호 한 줄. 공개 글은 부르는 쪽이 images(번호 → {src, width, height})를 넘기고, 작업공간은 비워 두면 blocks-view가 주소를 넣는다.
@@ -44,7 +44,7 @@ function image(title, text, md, edit, images) {
   return {bad:[], html:figure('image', title, id, `<img class="blk-image" data-image="${id}" alt="${esc(title.replace(/\*\*|`/g, ''))}"${size} decoding="async"${found ? ` loading="lazy" src="${esc(found.src)}"` : ''}>`)};
 }
 
-const kinds = {key:callout('key'), note:callout('note', '참고'), warn:callout('warn', '주의'), schema, query, data, table, chart, number, math, image};
+const kinds = {key:callout('key'), note:callout('note', '참고'), warn:callout('warn', '주의'), schema, query, data, table:(title, text, md, edit, images, tones, result, entities) => table(title, text, entities), chart, number, math, image};
 const words = {key:'요점', note:'참고', warn:'주의', schema:'구조', query:'쿼리', data:'데이터', table:'표', chart:'그래프', number:'숫자', math:'수식', image:'이미지'};
 
 // 한 글자 다르거나 이웃한 두 글자가 바뀐 이름
@@ -58,15 +58,15 @@ function almost(a, b) {
 }
 const hint = bad => bad.length ? `<p class="blk-hint">${esc(bad.slice(0, 3).join(' '))}</p>\n` : '';
 
-export const plainTable = (text, {edit = false} = {}) => { const {html, bad} = table('', text); return html + (edit ? hint(bad) : ''); };
+export const plainTable = (text, {edit = false, entities} = {}) => { const {html, bad} = table('', text, entities); return html + (edit ? hint(bad) : ''); };
 // 요소가 아니면 null. edit이면 무엇이 틀렸는지 아래에 적는다(글 관리에서만). md: 콜아웃 안의 글을 그리는 함수
-export function renderBlock(info, text, {edit = false, md = inline, images, tones, result} = {}) {
+export function renderBlock(info, text, {edit = false, md = inline, images, tones, result, entities} = {}) {
   const [, name, title] = /^(\S*)\s*(.*)$/.exec(info.trim());
   if (!Object.hasOwn(kinds, name)) {
     const known = edit && name.length > 2 && Object.keys(kinds).find(kind => almost(name, kind));
     return known ? {code:true, hint:hint([`모르는 이름이에요: ${name}. ${known}를 쓰려던 건가요?`])} : null;
   }
-  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit, images, tones, result);
+  const {html, bad} = kinds[name](title.trim(), text.replace(/\n$/, ''), md, edit, images, tones, result, entities);
   return {html:html + (edit ? hint(bad) : '')};
 }
 // 코멘트 목록처럼 한 줄로 부를 때: '표 · 제목'
