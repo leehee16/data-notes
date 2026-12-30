@@ -103,7 +103,7 @@ export async function readPost(db: Db, {id}: {id: string}) {
 export async function listComments(db: Db, {post_id, since, writer, limit}: {post_id?: string; since?: string; writer?: string; limit: number}) {
   await me(db);
   let found = db.schema("blog").from("comments")
-    .select("id,created_at,writer,quote,content,draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))", {count: "exact"})
+    .select("id,created_at,writer,quote,content,reply_to,resolved_at,thread_revision,draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))", {count: "exact"})
     .is("draft_paragraphs.drafts.trashed_at", null);
   if (post_id) found = found.eq("draft_paragraphs.draft_id", post_id);
   if (since) found = found.gte("created_at", moment(since));
@@ -111,9 +111,10 @@ export async function listComments(db: Db, {post_id, since, writer, limit}: {pos
   const {data, count, error} = await found.order("created_at", {ascending: false}).order("id").limit(limit);
   check(error);
   // deno-lint-ignore no-explicit-any
-  return {total: count, comments: data.map(({id, draft_paragraphs: place, created_at, writer, quote, content}: any) => {
+  return {total: count, comments: data.map(({id, draft_paragraphs: place, created_at, writer, quote, content, reply_to, resolved_at, thread_revision}: any) => {
     const asked = question(place.content);
     return {id, post_id: place.draft_id, post_title: place.drafts.title, writer, created_at: korean(created_at), in_post: place.position !== null,
+      ...(reply_to ? {reply_to} : asked === null && thread_revision != null ? {resolved_at, thread_revision} : {}),
       ...asked === null ? {kind: "comment", paragraph: place.content, quote} : {kind: "answer", question: asked}, content};
   })};
 }
