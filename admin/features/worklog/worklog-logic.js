@@ -1,11 +1,7 @@
 // 작업일지의 셈. 화면 없이 Node 테스트로 확인한다. 표에는 영어로 적힌 값을 화면의 말로 바꾼다.
 const kinds = {checked:'확인', answered:'답변', corrected:'정정', decided:'결정', made:'제작'};
 export const kindName = kind => kinds[kind] ?? '';
-// '2026-12-29' → '12월 29일'. 올해가 아니면 해도 적는다
-export function dayName(day, now = new Date()) {
-  const [year, month, date] = day.split('-').map(Number);
-  return `${year === now.getFullYear() ? '' : year + '년 '}${month}월 ${date}일`;
-}
+export { dayName } from '../../shared/day-name.js';
 // 한 날이 늦은 순서의 날짜별 줄을 [날, 줄들]로 묶는다. 같은 날 안에서는 늦게 적은 일이 먼저
 export function byDay(entries) {
   const days = [];
