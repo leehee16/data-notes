@@ -1,7 +1,7 @@
-/* DB 구조: 맨 위에서 프로젝트와 스키마를 고르고, 아래는 그 스키마의 그림(ERD·흐름)과 표 목록. 칸의 줄 높이와 여백은 erd-layout.js·flow-layout.js의 계산과 같아야 선이 맞는다. */
+/* 쿼리 편집기: 맨 위에서 프로젝트와 스키마를 고르고, 아래는 그 스키마의 그림(ERD·흐름)과 표 목록. 칸의 줄 높이와 여백은 erd-layout.js·flow-layout.js의 계산과 같아야 선이 맞는다. */
 .schema-page :is(ul, h3) { margin:0; padding:0; }
-.schema-page ul, .schema-popup ul { list-style:none; margin:0; padding:0; }
-.schema-page h3, .schema-popup h3 { margin:0; color:var(--quiet); font-size:var(--type-label); font-weight:600; letter-spacing:0; }
+.schema-page ul, .schema-detail ul { list-style:none; margin:0; padding:0; }
+.schema-page h3, .schema-detail h3 { margin:0; color:var(--quiet); font-size:var(--type-label); font-weight:600; letter-spacing:0; }
 
 .schema-where { margin-bottom:.875rem; }
 .schema-where > .ui-tabs { margin-bottom:.9rem; }
@@ -69,12 +69,12 @@
 .schema-row-name > .ui-tag { flex:none; }
 .schema-row-note { overflow:hidden; color:var(--quiet); font-size:var(--type-label); line-height:1.45; white-space:nowrap; text-overflow:ellipsis; }
 
-.schema-popup .ui-popup-title { font-family:var(--mono); }
-.schema-popup .ui-popup-title > .ui-tag { font-family:var(--sans); font-weight:500; }
-.schema-popup .ui-popup-body { gap:1.25rem; }
+.schema-detail .ui-popup-title { font-family:var(--mono); }
+.schema-detail .ui-popup-title > .ui-tag { font-family:var(--sans); font-weight:500; }
+.schema-detail .ui-popup-body { gap:1.25rem; }
 .schema-note { color:var(--quiet); font-size:var(--type-small); line-height:1.6; }
 /* 팝업의 흐름: 원천부터 이 표를 지나 쓰는 곳까지 위에서 아래로 */
-.schema-popup .schema-steps ol { display:grid; margin:.5rem 0 0; padding:0; list-style:none; }
+.schema-detail .schema-steps ol { display:grid; margin:.5rem 0 0; padding:0; list-style:none; }
 .schema-steps li { display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem .75rem; }
 .schema-steps li + li::before { content:'↓'; flex:0 0 100%; padding-block:.15rem; color:var(--quiet); font-size:var(--type-label); line-height:1.4; }
 .schema-step-label { flex:0 0 5.5rem; color:var(--quiet); font-size:var(--type-label); }
@@ -83,7 +83,7 @@
 .schema-step-text { padding:.2rem .1rem; font-size:var(--type-small); }
 .schema-step-text + .schema-step-text::before { content:'· '; color:var(--quiet); }
 .schema-step-text[data-self] { padding:.35rem .7rem; border-radius:var(--radius-control); background:var(--ink); color:var(--bg); font:650 var(--type-small)/1.3 var(--mono); overflow-wrap:anywhere; }
-.schema-popup .schema-near ul { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap:.4rem; margin-top:.5rem; }
+.schema-detail .schema-near ul { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap:.4rem; margin-top:.5rem; }
 .schema-near-row { box-sizing:border-box; display:flex; align-items:center; gap:.75rem; width:100%; height:100%; min-height:52px; padding:.45rem .75rem; border:0; border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
 .schema-near-row:hover { background:var(--hover); }
 .schema-near-row > :last-child { display:grid; min-width:0; }
@@ -91,8 +91,12 @@
 .schema-near-columns { color:var(--quiet); overflow-wrap:anywhere; font:var(--type-label)/1.45 var(--mono); }
 .schema-column-type { color:var(--quiet); font:var(--type-label)/1.4 var(--mono); }
 
-/* 칼럼 찾기: 왼쪽에서 찾아 누르면 오른쪽 쿼리 칸의 커서 자리에 들어간다. 좁으면 쿼리 칸이 위에 붙어 있다. */
-.schema-find { display:grid; grid-template-areas:"seek write" "seek result"; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto 1fr; gap:0 1.25rem; margin-bottom:.875rem; }
+/* 화면 전체가 팝업 하나(workspace.js가 'schema-popup'을 붙인다). 쿼리 칸이 넓게 놓이도록 창을 크게 연다. */
+@media (min-width:40.01rem) { .ui-popup.schema-popup { width:min(80rem, calc(100vw - 2rem)); max-height:calc(100dvh - 3rem); } }
+.schema-popup .schema-find-write { --header-offset:-.4rem; }
+
+/* 칼럼 찾기: 왼쪽 좁은 칸에서 찾아 누르면 오른쪽 넓은 쿼리 칸의 커서 자리에 들어가고 결과는 그 아래. 좁으면 쿼리 칸이 위에 붙어 있다. */
+.schema-find { display:grid; grid-template-areas:"seek write" "seek result"; grid-template-columns:minmax(14rem,19rem) minmax(0,1fr); grid-template-rows:auto 1fr; gap:0 1.25rem; margin-bottom:.875rem; }
 .schema-find-seek { grid-area:seek; min-width:0; }
 .schema-find-write { grid-area:write; min-width:0; }
 .schema-result { grid-area:result; min-width:0; }
@@ -114,14 +118,14 @@
 .schema-find-used { border-color:currentColor; color:var(--ok); }
 .schema-find-used[hidden] { display:none; }
 .schema-find-note { display:-webkit-box; overflow:hidden; color:var(--quiet); font-size:var(--type-small); line-height:1.45; overflow-wrap:anywhere; word-break:keep-all; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
-.schema-popup .schema-find-note { -webkit-line-clamp:none; }
+.schema-detail .schema-find-note { -webkit-line-clamp:none; }
 .schema-find-values { flex:0 0 100%; display:flex; flex-wrap:wrap; gap:.35rem; padding:.45rem 0 0 .25rem; }
 .schema-find-values > .ui-chip { background:var(--panel); }
 .schema-find-values > .ui-chip > span { color:var(--quiet); }
 
 .schema-query { max-height:24rem; overflow-y:auto; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--bg); scrollbar-width:thin; }
 .schema-query:focus-within { border-color:var(--ink); }
-.schema-query-layer { position:relative; min-height:12rem; }
+.schema-query-layer { position:relative; min-height:14rem; }
 .schema-query-back, .schema-query-input { box-sizing:border-box; margin:0; padding:.75rem .85rem; border:0; font:.88rem/1.65 var(--mono); letter-spacing:0; white-space:pre-wrap; overflow-wrap:anywhere; word-break:normal; }
 .schema-query-back { min-height:inherit; color:transparent; }
 .schema-query-back mark { border-radius:.2rem; background:color-mix(in srgb, var(--ok) 26%, transparent); color:transparent; }

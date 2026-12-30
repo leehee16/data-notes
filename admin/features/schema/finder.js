@@ -1,4 +1,4 @@
-// DB 구조 맨 위: 이름이나 설명으로 칼럼을 찾아 옆의 쿼리 칸에 넣고, 그 자리에서 실행한다.
+// 쿼리 편집기 맨 위: 이름이나 설명으로 칼럼을 찾아 옆의 쿼리 칸에 넣고, 그 자리에서 실행한다.
 // 넣는 규칙은 query-insert.js, 찾는 규칙은 column-index.js. 실행과 값 읽기는 글의 데이터 상자와 같은 함수(hojin-dw의 run-query)라 주인 로그인으로만 된다.
 import {button, card, chips, el, empty, searchBox} from '../../design/ui.js';
 import {popup} from '../../design/popup.js';
@@ -30,7 +30,7 @@ export function createFinder({client, notice, openTable, onChange}) {
   seek.append(search, tabs.element, list);
   element.append(seek, write, results);
 
-  const queries = createQueries(client, null), values = popup({wide:true, className:'schema-popup schema-values', onClose() { asked++; }});
+  const queries = createQueries(client, null), values = popup({wide:true, className:'schema-detail schema-values', onClose() { asked++; }});
   const past = [];
   let index = buildIndex([]), projects = [], note = '', most = STEP, marks = [], asked = 0, turn = 0, applying = false, undoTimer, disposed = false;
 
