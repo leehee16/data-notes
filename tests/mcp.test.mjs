@@ -120,5 +120,8 @@ test('작업일지 찾기는 낱말을 나눠 보내고 때는 한국 시간으�
   const found = fakeDb({data:{total:1, last_recorded_at:'2026-12-28T15:30:00+00:00', tasks:[{title:'마감', recorded_at:'2026-12-28T15:30:00+00:00'}]}});
   const list = await listTasks(found.db, {query:' 마감  공지 ', writer:'claude', limit:20});
   assert.ok(found.has('rpc', 'list_tasks', {p_writer:'claude', p_from:null, p_to:null, p_words:['마감', '공지'], p_limit:20}));
+  const narrowed = fakeDb({data:{last_recorded_at:null, total:0, tasks:[]}});
+  await listTasks(narrowed.db, {epic:'송장', tag:'택배', limit:5});
+  assert.ok(narrowed.has('rpc', 'list_tasks', {p_writer:null, p_from:null, p_to:null, p_words:null, p_limit:5, p_epic:'송장', p_tag:'택배'}));
   assert.deepEqual([list.last_recorded_at, list.tasks[0].recorded_at], ['2026-12-29T00:30:00+09:00', '2026-12-29T00:30:00+09:00']);
 });
