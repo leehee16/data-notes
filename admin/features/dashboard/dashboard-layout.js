@@ -41,7 +41,11 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal,acc
   }
   const layout=editing?draft:saved;
   const children=layout.map((key,index)=>{
-   const w=options.get(key);const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':''));
+   const w=options.get(key);
+   // 연결이 끊긴 트래커 슬롯은 평소 화면에서 숨긴다. 편집 중에는 숨기기·순서 바꾸기를 할 수 있게 남기고,
+   // 목록을 못 읽은 경우(trackersFailed)에는 다시 읽기 버튼을 보여 준다.
+   if(!w&&!editing&&!trackersFailed)return null;
+   const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':''));
    if(editing){
     const row=node('div',null,'dashboard-layout-controls');
     const name=w?.name??'트래커';
@@ -58,7 +62,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal,acc
    }
    cell.append(w?.element??missingTracker());
    return cell;
-  });
+  }).filter(Boolean);
   grid.replaceChildren(...children);
   if(!children.length)grid.append(empty(canEdit?'보여 줄 카드가 없어요. 대시보드 편집에서 추가할 수 있어요.':'보여 줄 카드가 없어요.'));
   if(focus){const controls=[...panel.querySelectorAll('[data-layout-focus]')];const matching=controls.find(x=>x.dataset.layoutFocus===focus&&!x.disabled);(matching??controls.find(x=>x.dataset.layoutFocus===focus.replace(/-(up|down)$/,(all,side)=>side==='up'?'-down':'-up')&&!x.disabled)??controls.find(x=>x.dataset.layoutFocus==='add'))?.focus();}
