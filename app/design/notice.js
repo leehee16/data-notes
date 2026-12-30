@@ -1,12 +1,20 @@
 // 안내 문구는 로고 옆 에이전트 말풍선에서 보여 준다. 한 번에 하나.
 // 색: 성공 초록 · 실패 빨강 · 되돌리기 하늘색 · 그 밖(진행·알림) 흰색. 모양은 parts.css.
-// 성공·알림은 잠깐 떴다 사라지고, 실패는 다음 안내나 화면을 옮길 때까지 남는다.
+// 성공·알림은 글자 수에 비례한 시간(4.5~8초) 동안 떴다 사라지고, 실패는 닫거나 다음 안내·화면 이동까지 남는다.
+// 마우스를 올리거나 말풍선 안에 포커스가 있는 동안에는 자동 사라짐을 멈춘다. 닫기 버튼으로 바로 닫을 수 있다.
 // 되돌리기가 떠 있는 동안 온 다른 안내는 되돌리기가 끝난 뒤에 보인다.
 // 공통 팝업(popup.js)이 열려 있으면 헤더가 가려지므로 안내를 모두 그 창에 띄우고, 창이 닫히면 로고 옆으로 돌아온다.
 // 아직 공통 팝업으로 옮기지 않은 창(물건·구매 연결)에서는 실패만 창에 띄운다.
-const SHOW_MS = 3000;
+// 한 화면에 하나만 띄우는 단일 슬롯이다(큐 FIFO가 아니다). 나중에 AI 말풍선(#210)과 공존할 때는 소스를 분리해 각자 슬롯을 둔다.
+export const showMs = text => Math.min(8000, Math.max(4500, 2500 + String(text ?? '').length * 80));
+
 const NS = 'http://www.w3.org/2000/svg';
-let region, bubble, shape, outline, check, label, button, timer;
+let region, bubble, shape, outline, check, label, button, close, timer;
+let active = false; // 자동 사라짐 타이머가 도는 중
+let endsAt = 0; // 타이머가 끝날 시각
+let remaining = 0; // 남은 표시 시간(밀리초)
+let hovered = false;
+let focused = false;
 let message = null; // {text, tone, from}
 let undo = null; // {text, run, from}
 
@@ -14,6 +22,34 @@ function svg(tag, attributes) {
   const element = document.createElementNS(NS, tag);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
   return element;
+}
+
+function pauseTimer() {
+  if (!active) return;
+  clearTimeout(timer);
+  active = false;
+  remaining = Math.max(0, endsAt - Date.now());
+}
+
+function startTimer(ms) {
+  clearTimeout(timer);
+  remaining = Math.max(0, ms);
+  endsAt = Date.now() + remaining;
+  active = true;
+  timer = setTimeout(() => { active = false; message = null; paint(); }, remaining);
+}
+
+function resumeTimer() {
+  if (active || hovered || focused) return;
+  const now = undo ? {text:undo.text, tone:'undo'} : message;
+  if (!now || (now.tone !== 'ok' && now.tone !== 'info')) return;
+  if (remaining <= 0) return;
+  startTimer(remaining);
+}
+
+function dismiss() {
+  message = undo = null;
+  paint();
 }
 
 function build() {
@@ -38,7 +74,22 @@ function build() {
   button.className = 'notice-undo';
   button.textContent = '되돌리기';
   button.addEventListener('click', () => undo?.run());
-  bubble.append(shape, check, label, button);
+  close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'notice-close';
+  close.setAttribute('aria-label', '안내 닫기');
+  close.textContent = '×';
+  close.hidden = true;
+  close.addEventListener('click', () => { close.blur?.(); focused = false; hovered = false; dismiss(); });
+  bubble.append(shape, check, label, button, close);
+  bubble.addEventListener('pointerenter', () => { hovered = true; pauseTimer(); });
+  bubble.addEventListener('pointerleave', () => { hovered = false; resumeTimer(); });
+  bubble.addEventListener('focusin', () => { focused = true; pauseTimer(); });
+  bubble.addEventListener('focusout', event => {
+    const next = event?.relatedTarget;
+    focused = !!(next && bubble.contains?.(next));
+    resumeTimer();
+  });
   region.append(bubble);
   if (typeof ResizeObserver === 'function') new ResizeObserver(draw).observe(bubble);
   return true;
@@ -75,16 +126,20 @@ function draw() {
 
 function paint() {
   clearTimeout(timer);
+  active = false;
   const now = undo ? {text:undo.text, tone:'undo'} : message;
   bubble.hidden = !now;
-  if (!now) { label.textContent = ''; return; }
+  if (!now) { label.textContent = ''; remaining = 0; hovered = focused = false; return; }
   place(now.tone);
   bubble.dataset.tone = now.tone;
   check.toggleAttribute('hidden', now.tone !== 'ok');
   button.hidden = now.tone !== 'undo';
+  close.hidden = now.tone === 'undo' || now.tone === 'busy';
   label.textContent = now.text;
   draw();
-  if (now.tone === 'ok' || now.tone === 'info') timer = setTimeout(() => { message = null; paint(); }, SHOW_MS);
+  const timed = now.tone === 'ok' || now.tone === 'info';
+  remaining = timed ? showMs(now.text) : 0;
+  if (timed && !hovered && !focused) startTimer(remaining);
 }
 
 // 화면을 옮기면 앞 화면의 안내는 지운다.
