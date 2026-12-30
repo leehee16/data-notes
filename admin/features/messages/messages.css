@@ -1,0 +1,120 @@
+/* 메시지함: 왼쪽 대화 목록 / 오른쪽 대화 스레드. 값은 design 토큰만 쓴다(밝은·어두운 화면 모두). */
+.messages-page [hidden] { display: none !important; }
+.messages-page .messages-shell {
+  display: grid;
+  grid-template-columns: minmax(14.5rem, 18.5rem) minmax(0, 1fr);
+  block-size: clamp(22rem, calc(100dvh - var(--header-offset, 5rem) - 6.5rem), 46rem);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* ── 왼쪽: 대화 목록 ── */
+.messages-list {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  border-inline-end: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel), var(--bg) 45%);
+}
+.messages-list-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .8rem .9rem .55rem; }
+.messages-list-title { margin: 0; font-size: var(--type-section); font-weight: 700; line-height: 1.2; }
+.messages-new { flex: none; }
+.messages-new-form { display: grid; gap: .5rem; padding: 0 .9rem .75rem; border-bottom: 1px solid var(--line); }
+.messages-recipient { width: 100%; }
+.messages-new-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.messages-list-state { display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem .25rem; }
+.messages-list-state .ui-status { margin: 0; }
+.messages-threads {
+  list-style: none; flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 .35rem .4rem;
+  overflow-y: auto; scrollbar-width: thin;
+}
+.messages-threads > li + li { border-top: 1px solid var(--line); }
+.messages-thread-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .7rem;
+  inline-size: 100%; min-height: 3.75rem; padding: .55rem .55rem;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink);
+  font: inherit; text-align: start; cursor: pointer;
+}
+.messages-thread-item:hover { background: var(--field); }
+.messages-thread-item[aria-current="true"] { background: var(--active-surface); }
+.messages-avatar {
+  display: grid; place-items: center; flex: none;
+  inline-size: 2.5rem; block-size: 2.5rem; border-radius: 1rem;
+  border: 1px solid var(--line); background: var(--field);
+  color: var(--quiet); font-size: var(--type-body); font-weight: 700;
+}
+.messages-thread-text { display: grid; gap: .1rem; min-width: 0; }
+.messages-thread-top { display: flex; align-items: baseline; gap: .35rem; min-width: 0; }
+.messages-thread-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-body); font-weight: 650; }
+.messages-handle { flex: none; color: var(--quiet); font-size: var(--type-label); white-space: nowrap; }
+.messages-thread-time { flex: none; margin-inline-start: auto; color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.messages-thread-bottom { display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.messages-thread-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); font-size: var(--type-small); }
+.messages-unread {
+  flex: none; min-width: 1.25rem; padding: 0 .35rem; border-radius: var(--radius-pill);
+  background: var(--bad-mark); color: var(--panel);
+  font-size: var(--type-label); font-weight: 700; line-height: 1.25rem; text-align: center; font-variant-numeric: tabular-nums;
+}
+.messages-list-more { padding: .35rem .75rem .7rem; text-align: center; }
+.messages-list-more .button { width: 100%; }
+
+/* ── 오른쪽: 스레드 ── */
+.messages-thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+.messages-thread-head { display: flex; align-items: center; gap: .5rem; min-height: 3.5rem; padding: .6rem .9rem; border-bottom: 1px solid var(--line); }
+.messages-back { display: none; flex: none; padding-inline: .65rem; font-size: 1.25rem; line-height: 1; }
+.messages-peer { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
+.messages-peer-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-body); font-weight: 700; }
+.messages-peer-handle { flex: none; color: var(--quiet); font-size: var(--type-label); }
+.messages-thread-body {
+  display: flex; flex: 1 1 auto; flex-direction: column; gap: .3rem; min-height: 0; padding: .9rem;
+  overflow-y: auto; scrollbar-width: thin;
+}
+.messages-day {
+  align-self: center; margin: .45rem 0 .3rem; padding: .12rem .65rem; border-radius: var(--radius-pill);
+  background: var(--field); color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums;
+}
+.messages-row { display: flex; min-width: 0; }
+.messages-row-sent { justify-content: flex-end; }
+.messages-bubble-group { display: flex; align-items: flex-end; gap: .35rem; min-width: 0; max-width: min(82%, 34rem); }
+.messages-row-sent .messages-bubble-group { flex-direction: row-reverse; }
+.messages-bubble {
+  margin: 0; padding: .55rem .8rem; border-radius: 1.05rem;
+  font-size: var(--type-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.messages-row-received .messages-bubble { background: var(--field); color: var(--ink); border-top-left-radius: .3rem; }
+.messages-row-sent .messages-bubble { background: var(--ink); color: var(--bg); border-top-right-radius: .3rem; }
+.messages-time { flex: none; color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.messages-thread-state { align-self: center; margin: auto; padding: 1rem .5rem; text-align: center; }
+.messages-placeholder { display: grid; flex: 1 1 auto; place-items: center; padding: 1.5rem; text-align: center; }
+.messages-placeholder .ui-empty { margin: 0; }
+
+.messages-compose { flex: none; padding: .6rem .75rem .5rem; border-top: 1px solid var(--line); background: var(--panel); }
+.messages-composer { display: flex; align-items: flex-end; gap: .5rem; }
+.messages-input {
+  flex: 1 1 auto; width: auto; min-height: var(--control-height); max-height: 10rem;
+  padding: .55rem .75rem; resize: none; line-height: 1.5;
+  border: 1px solid var(--edge); border-radius: var(--radius);
+  background: var(--field); color: var(--ink); font: inherit;
+}
+.messages-input:disabled { opacity: .6; cursor: not-allowed; }
+.messages-send { flex: none; }
+.messages-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.25rem; margin-top: .3rem; }
+.messages-send-status { margin: 0; }
+.messages-hint { color: var(--quiet); font-size: var(--type-label); white-space: nowrap; }
+@media (pointer: coarse) { .messages-hint { display: none; } }
+
+/* ── 좁은 화면: 목록과 대화를 번갈아 보여 준다(뒤로 버튼으로 목록). ── */
+@media (max-width: 53.75rem) {
+  .messages-page .messages-shell { display: block; block-size: auto; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  .messages-list, .messages-thread {
+    block-size: clamp(20rem, calc(100dvh - var(--header-offset, 5rem) - 9.5rem), 46rem);
+    border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel);
+  }
+  .messages-list { border-inline-end: 1px solid var(--line); }
+  .messages-page[data-view="list"] .messages-thread { display: none; }
+  .messages-page[data-view="thread"] .messages-list { display: none; }
+  .messages-back { display: inline-flex; }
+  .messages-bubble-group { max-width: 88%; }
+  .messages-thread-item { min-height: 4rem; }
+}

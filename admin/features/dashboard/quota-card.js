@@ -1,6 +1,7 @@
 import { createRefreshButton } from '../../design/refresh-button.js';
 import {el} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
+import {createWidget} from '../../design/widget.js';
 import {claudeWindow, countdown, resetText, usageAhead, usageDay, usageSpeed, weeklyPieces} from './quota-logic.js';
 
 const staleAfter = 60 * 60 * 1000;
@@ -137,17 +138,13 @@ function usageGraph({segments, resets, next, x:place}, speed, ahead) {
   return box;
 }
 export function createQuotaCard() {
-  const element = el('section', null, 'workspace-section quota-card');
-  element.setAttribute('aria-labelledby', 'quota-title');
-  const head = el('div', null, 'workspace-section-head');
-  const title = el('h2', 'Claude 사용량');
-  title.id = 'quota-title';
   const refresh = createRefreshButton('Claude 사용량 새로고침');
+  const widget = createWidget({id:'quota', title:'Claude 사용량', className:'quota-card', actions:[refresh.element], state:'ready'});
+  const {element, body} = widget;
   const status = el('p', null, 'quota-sr-only');
   status.setAttribute('role', 'status');
   const grid = el('div', null, 'quota-grid');
-  head.append(title, refresh.element);
-  element.append(head, grid, status);
+  body.append(grid, status);
   const notice = createNotice(element);
   let drawn = '';
   let timer;

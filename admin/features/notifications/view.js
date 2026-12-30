@@ -1,22 +1,13 @@
 import {mountPendingComments} from './pending-comments.js';
 import {button,el,page} from '../../design/ui.js';
-import {createMessages} from './messages.js';
 
 const names = {'comment.created':'새 코멘트','comment.reopened':'재개된 코멘트','message.received':'새 메시지'};
+// 알림센터는 알림만 보여 준다. 직접 메시지(DM)는 /messages/ 메시지함으로 분리했다(#335).
 export function mountNotifications({client,setMenuHint}) {
-  const messages = createMessages({client});
-  const inbox = mountInbox({client,setMenuHint}, messages);
-  inbox.element.append(messages.element);
-  window.addEventListener('account-inbox-changed',messages.refresh);
-  void messages.refresh();
-  return {element:inbox.element, dispose() {
-    window.removeEventListener('account-inbox-changed',messages.refresh);
-    messages.dispose();
-    inbox.dispose();
-  }};
+  return mountInbox({client,setMenuHint});
 }
 
-function mountInbox({client,setMenuHint}, messages) {
+function mountInbox({client,setMenuHint}) {
   const element = page({className:'notifications-page'});
   const heading = el('h1','알림센터'), status = el('p','불러오는 중…'), rows = el('ul');
   status.setAttribute('role','status');
@@ -51,7 +42,11 @@ function mountInbox({client,setMenuHint}, messages) {
         const row = el('li');
         row.append(el('strong',names[item.kind] ?? '알림'), ' · ', item.actor ?? '계정', ' · ',
           new Date(item.created_at).toLocaleString('ko-KR'), ' ');
-        if (item.kind === 'message.received') row.append(button('메시지 열기',{onClick:() => messages.open(item.source_id)}));
+        if (item.kind === 'message.received') {
+          const open = el('a','메시지 열기','button');
+          open.href = item.actor ? '/messages/?' + new URLSearchParams({peer:item.actor}) : '/messages/';
+          row.append(open);
+        }
         row.append(item.read_at ? el('span','읽음') : button('읽음으로 표시',{onClick:() => void mark(item.id)}));
         return row;
       }));

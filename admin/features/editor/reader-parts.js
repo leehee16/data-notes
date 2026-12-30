@@ -18,13 +18,12 @@ export const saveKey = (area, run) => area.addEventListener('keydown', event => 
   run();
 });
 
-// 누가 언제. set: 여러 판을 같이 볼 때 이름 뒤에 붙는 '#1'
-export function byline(comment, set) {
+// 누가 언제. 작성자 배지와 날짜만 보인다.
+export function byline(comment) {
   const line = el('p', null, 'note-by');
   const time = el('time', stamp(comment.created_at));
   time.dateTime = comment.created_at;
   if (comment.writers) line.append(writerName(comment.writers.name, comment.writers.badge));
-  if (set) line.append(el('span', set));
   line.append(time);
   return line;
 }

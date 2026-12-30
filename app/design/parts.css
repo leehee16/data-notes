@@ -1,3 +1,5 @@
+@import './widget.css';
+
 /* 작업공간 공통 부품. 값은 tokens.css의 무채색 토큰 위에서 정한다.
    기능 CSS는 여기 토큰(--ok, --type-small …)과 ui- 부품을 쓰고 색·글자 크기를 직접 적지 않는다. */
 :root {
