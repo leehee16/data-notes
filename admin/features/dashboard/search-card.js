@@ -1,4 +1,5 @@
-// 대시보드 맨 위 검색창. 치면 아래에 글, 테스크, 프로덕트를 묶음으로 보여 주고, 누르면 그 화면에서 그것이 열린다. 비우면 원래 대시보드다.
+// 대시보드 카드 '통합 검색'. 치면 아래에 글, 테스크, 프로덕트를 묶음으로 보여 주고, 누르면 그 화면에서 그것이 열린다.
+// 결과가 세 묶음이라 네모 칸이 아니라 한 줄 전체를 쓰고 결과만큼 길어진다(view.js의 full).
 import { button, el, searchBox } from '../../design/ui.js';
 import { searchWords } from '../../search.js';
 import { searchGroups } from './search-sources.js';
@@ -6,10 +7,13 @@ import { searchGroups } from './search-sources.js';
 const SHOWN = 5, MORE = 20; // 묶음마다 처음 보이는 줄, '더 보기'를 누를 때마다 더 보이는 줄
 
 export function createSearch(ctx, makeGroups = searchGroups) {
-  const element = el('section', null, 'workspace-search');
+  const element = el('section', null, 'workspace-section workspace-search');
+  const title = el('h2', '통합 검색');
+  title.id = 'search-title';
+  element.setAttribute('aria-labelledby', title.id);
   const input = searchBox('통합'), results = el('div', null, 'workspace-search-results');
   results.hidden = true;
-  element.append(input, results);
+  element.append(title, input, results);
   let groups = makeGroups(ctx), turn = 0, timer, disposed = false;
 
   function link(group, {title, meta, query}) {

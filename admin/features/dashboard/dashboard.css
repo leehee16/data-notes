@@ -27,6 +27,8 @@
 .dashboard-layout-grid{margin-top:0}
 .dashboard-layout-cell{min-width:0}
 .dashboard-layout-wide{grid-column:1/-1}
+.dashboard-layout-full{grid-column:1/-1}
+.dashboard-layout-full .workspace-tile > .workspace-section{aspect-ratio:auto;overflow:visible}
 .dashboard-layout-controls{margin-bottom:.35rem}
 .dashboard-layout-handle{cursor:grab;padding:.25rem .45rem}
 .dashboard-layout-handle:active{cursor:grabbing}

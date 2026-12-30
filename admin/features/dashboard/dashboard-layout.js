@@ -2,7 +2,7 @@ import {todayChecks} from '../tracker/today-checks.js';
 import {button,el as node,empty,iconButton,pick} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {canWrite} from '../../auth-session.js';
-const defaults=['quota','clipboard'];
+const defaults=['search','inbox','quota','clipboard'];
 const valid=new Set([...defaults,'location','iphone']);
 const tracker=/^tracker:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function normalizeLayout(value){
@@ -17,6 +17,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal,acc
  const notice=createNotice(panel);panel.append(bar,tools,grid);
  let saved=[...defaults],draft=[...saved],editing=false,ready=false,loading=false,writing=false,dragged=null,seq=0;
  const options=new Map(widgets), cache=new Map();
+ const kept=new Map(); // 키 → 편집 중이 아닐 때의 칸. 다시 그려도 제자리에 두어야 치던 검색창의 커서가 남는다
  if(signal)signal.addEventListener('abort',()=>cache.clear(),{once:true});
  function move(key,target,focus){const i=draft.indexOf(key);if(i<0||target<0||target>=draft.length)return;draft.splice(i,1);draft.splice(target,0,key);render(focus);}
  function render(focus){
@@ -40,12 +41,16 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal,acc
    select.disabled=writing;tools.append(select,add,cancel,save);
   }
   const layout=editing?draft:saved;
+  const active=typeof document==='undefined'?null:document.activeElement;
+  const typing=!focus&&active&&grid.contains(active)?active:null;
   const children=layout.map((key,index)=>{
    const w=options.get(key);
    // 연결이 끊긴 트래커 슬롯은 평소 화면에서 숨긴다. 편집 중에는 숨기기·순서 바꾸기를 할 수 있게 남기고,
    // 목록을 못 읽은 경우(trackersFailed)에는 다시 읽기 버튼을 보여 준다.
    if(!w&&!editing&&!trackersFailed)return null;
-   const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':''));
+   const before=!editing&&w?kept.get(key):null;
+   if(before&&before.firstChild===w.element)return before;
+   const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':'')+(w?.full?' dashboard-layout-full':''));
    if(editing){
     const row=node('div',null,'dashboard-layout-controls');
     const name=w?.name??'트래커';
@@ -61,9 +66,16 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal,acc
     row.append(handle,up,down,hide);cell.append(row);
    }
    cell.append(w?.element??missingTracker());
+   if(!editing&&w)kept.set(key,cell);
    return cell;
   }).filter(Boolean);
-  grid.replaceChildren(...children);
+  // 칸 안에 커서가 있으면 제자리에 있는 칸은 빼지 않는다(뺐다 넣으면 치던 자리와 한글 조합이 끊긴다)
+  if(typing){
+   let next=grid.firstChild;
+   for(const cell of children){if(cell===next)next=next.nextSibling;else grid.insertBefore(cell,next);}
+   while(next){const gone=next;next=next.nextSibling;gone.remove();}
+   if(typing.isConnected&&document.activeElement!==typing)typing.focus({preventScroll:true});
+  }else grid.replaceChildren(...children);
   if(!children.length)grid.append(empty(canEdit?'보여 줄 카드가 없어요. 대시보드 편집에서 추가할 수 있어요.':'보여 줄 카드가 없어요.'));
   if(focus){const controls=[...panel.querySelectorAll('[data-layout-focus]')];const matching=controls.find(x=>x.dataset.layoutFocus===focus&&!x.disabled);(matching??controls.find(x=>x.dataset.layoutFocus===focus.replace(/-(up|down)$/,(all,side)=>side==='up'?'-down':'-up')&&!x.disabled)??controls.find(x=>x.dataset.layoutFocus==='add'))?.focus();}
  }
