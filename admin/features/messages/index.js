@@ -1,7 +1,7 @@
 export default {
-  key:'messages', label:'메시지', group:null, order:2.6, href:'/messages/', accessArea:'dashboard',
-  // 주소의 ?peer= 가 바뀌면 그 대화를 고른 채로 다시 연다(알림센터의 '메시지 열기' 등).
-  reloadOnQuery:true,
+  key:'messages', label:'메시지', group:null, order:11, top:true, href:'/messages/', accessArea:'dashboard',
+  // 화면을 바꾸지 않고 보던 화면 위에 팝업으로 연다(admin/workspace.js). ?peer= 가 있으면 그 대화를 고른 채로 연다.
+  popup:true,
   icon:'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   module:() => import('./view.js'),
   mount:(mod,ctx) => mod.mountMessages(ctx),
