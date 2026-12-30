@@ -5,7 +5,7 @@ import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerName } from '../../design/badges.js';
 import { createListPager, revealPageTop } from '../../design/list-pager.js';
-import { byDay, dayName, factRows, hasStory, kindName, taskDays } from './worklog-logic.js';
+import { byDay, dayName, factRows, hasStory, isFutureDay, kindName, taskDays } from './worklog-logic.js';
 
 const pageSize = 30;
 const taskColumns = 'id,number,writer,title,recorded_at,epic(name),log_entry(log_date,result,lesson,better_ask),'
@@ -19,17 +19,20 @@ export function mountWorklog({client, label, params}) {
   const pager = createListPager(list, '작업일지 쪽', direction => void load(index + direction, true));
   box.append(list, pager.element);
   box.hidden = true;
-  element.append(pageHead(label).element, box);
+  const head = pageHead(label);
+  head.heading.className = 'worklog-page-title'; // pageHead 기본값은 화면 낭독 전용이라 제목이 보이지 않는다
+  element.append(head.element, box);
   const sheet = popup({wide:true});
   let writers = new Map(), index = 0, turn = 0, disposed = false;
 
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
 
-  function row({task, result}) {
+  function row({task, result, log_date}) {
     const item = el('li'), open = el('button', null, 'worklog-row'), name = el('span', null, 'worklog-name'), by = who(task.writer);
     open.type = 'button';
     name.append(el('span', `#${task.number}`, 'worklog-number'), el('span', task.title, 'worklog-title'));
     if (task.epic) name.append(el('span', task.epic.name, 'ui-tag worklog-epic'));
+    if (isFutureDay(log_date)) name.append(el('span', '예약', 'ui-tag worklog-reserved'));
     if (hasStory(task)) name.append(el('span', '글', 'ui-tag'));
     by.className = 'worklog-by';
     open.append(name, el('span', result, 'worklog-result'), by);

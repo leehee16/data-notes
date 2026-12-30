@@ -10,7 +10,8 @@ const num=n=>n.toLocaleString('ko-KR');
 
 // read(id): {topic, rows, sources} 또는 없으면 null. topic: {id,name,unit,size,closed,legacy}
 // on: add(topic,date) · remove(topic,row) · toggle(source,on) · attach(topic,sources) · edit(topic)
-export function topicPopup({today,read,on,onClose}){
+// editable가 false면(read 권한) 더하기·지우기·고치기·트래커 스위치를 감춘다.
+export function topicPopup({today,read,on,onClose,editable=true}){
  let id=null,month=today.slice(0,7),selected=today,view=null;
  const box=popup({wide:true,className:'topic-popup',onClose(){id=null;onClose?.()}});
  const move=n=>{month=n===null?today.slice(0,7):shiftMonth(month,n);if(n===null)selected=today;draw()};
@@ -33,7 +34,7 @@ export function topicPopup({today,read,on,onClose}){
   for(const r of rows)(byDay.get(r.record_date)??(byDay.set(r.record_date,[]),byDay.get(r.record_date))).push(r);
   const focused=box.element.contains(document.activeElement)?document.activeElement.dataset.key:null;
   box.heading.textContent=topic.name+(topic.closed&&!topic.legacy?' · 보관됨':'');
-  edit.hidden=Boolean(topic.legacy);
+  edit.hidden=Boolean(topic.legacy)||!editable;
   monthName.textContent=fmt(month+'-01',{year:'numeric',month:'long'});
   count.textContent=total(topic,rows.filter(r=>r.record_date.startsWith(month)));
   pages.next.disabled=month>=today.slice(0,7);
@@ -58,13 +59,17 @@ export function topicPopup({today,read,on,onClose}){
    words.append(el('span',topic.unit?num(r.amount??1)+topic.unit:topic.name));
    if(source)words.append(el('small',source.event_name,'ui-label'));
    const by=el('span',r.source_id?'자동':'직접','ui-tag');if(r.source_id)by.classList.add('topic-auto');
-   const remove=button('지우기',{small:true,onClick:()=>on.remove(topic,r)});
-   remove.setAttribute('aria-label',fmt(r.record_date,{month:'long',day:'numeric'})+' '+(clockText(r)||topic.name)+' 기록 지우기');
-   row.append(time,words,by,remove);return row;
+   row.append(time,words,by);
+   if(editable){
+    const remove=button('지우기',{small:true,onClick:()=>on.remove(topic,r)});
+    remove.setAttribute('aria-label',fmt(r.record_date,{month:'long',day:'numeric'})+' '+(clockText(r)||topic.name)+' 기록 지우기');
+    row.append(remove);
+   }
+   return row;
   }));
   const parts=[el('h3',fmt(selected,{month:'long',day:'numeric',weekday:'short'}))];
   parts.push(rows.length?list:empty('기록이 없어요.'));
-  if(!topic.closed){
+  if(!topic.closed&&editable){
    const add=button(topic.unit?'+ '+num(topic.size)+topic.unit:'+ 기록',{small:true,onClick:()=>on.add(topic,selected)});
    add.dataset.key='add';
    const line=el('div',null,'topic-line');line.append(add);parts.push(line);
@@ -81,15 +86,19 @@ export function topicPopup({today,read,on,onClose}){
    const last=lastFrom(rows,source.source_id);
    const since=last?'마지막 '+fmt(last.record_date,{month:'numeric',day:'numeric'})+(clockText(last)?' '+clockText(last):''):startLabel(source.starts_on);
    words.append(el('span',label),el('small',since,'ui-label'));
-   const node=el('button',null,'buy-switch');
-   node.type='button';node.dataset.key='source:'+source.source_id;
-   node.setAttribute('role','switch');node.setAttribute('aria-checked',String(isOn));node.setAttribute('aria-label',topic.name+' '+label);
-   node.onclick=()=>on.toggle(source,!isOn,node);
-   row.append(words,node);return row;
+   row.append(words);
+   if(editable){
+    const node=el('button',null,'buy-switch');
+    node.type='button';node.dataset.key='source:'+source.source_id;
+    node.setAttribute('role','switch');node.setAttribute('aria-checked',String(isOn));node.setAttribute('aria-label',topic.name+' '+label);
+    node.onclick=()=>on.toggle(source,!isOn,node);
+    row.append(node);
+   }else row.append(el('span',isOn?'켜짐':'꺼짐','ui-tag'));
+   return row;
   }));
   const parts=[el('h3','트래커')];
   if(shown.length)parts.push(list);
-  if(!topic.closed){
+  if(!topic.closed&&editable){
    const more=button('+ 트래커',{small:true,onClick:()=>on.attach(topic,view.sources)});
    more.dataset.key='attach';
    const line=el('div',null,'topic-line');line.append(more);parts.push(line);

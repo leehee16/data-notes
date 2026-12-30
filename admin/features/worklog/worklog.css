@@ -1,4 +1,6 @@
 /* 작업일지: 날마다 한 묶음, 일은 한 줄씩. 자세한 것은 팝업 */
+.worklog-page-title { margin:0; font-size:1.25rem; }
+.worklog-page .ui-page-head { justify-content:flex-start; }
 .worklog-day + .worklog-day { margin-top:1.25rem; }
 .worklog-date { margin:0 0 .25rem; color:var(--quiet); font-family:var(--sans); font-size:var(--type-small); font-weight:650; letter-spacing:0; }
 .worklog-day ul { margin:0; padding:0; list-style:none; }
