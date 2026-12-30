@@ -151,7 +151,6 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     if (await canLeave()) showDraft({ id: crypto.randomUUID(), title: '', category_id: null, body: '', revision: 0 });
   };
   if (view === 'editor') {
-    element('draft-list-title').hidden = true;
     element('list').hidden = true;
     picker = mountPublicPicker(client, owner, {notice, queries, showImages:images.show, onSaved:posts => {
       for (const {id, publication} of posts) reader.setPublic(id, publication);
