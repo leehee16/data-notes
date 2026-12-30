@@ -50,7 +50,7 @@ export function mountDashboardLayout({client,owner,widgets,trackerUrl,signal,acc
    if(!w&&!editing&&!trackersFailed)return null;
    const before=!editing&&w?kept.get(key):null;
    if(before&&before.firstChild===w.element)return before;
-   const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':'')+(w?.full?' dashboard-layout-full':''));
+   const cell=node('div',null,'dashboard-layout-cell'+(w?.wide?' dashboard-layout-wide':''));
    if(editing){
     const row=node('div',null,'dashboard-layout-controls');
     const name=w?.name??'트래커';

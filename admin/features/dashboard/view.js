@@ -37,7 +37,7 @@ export async function mountDashboard(ctx) {
   // 수신함 카드를 배치에서 숨겨도 메뉴의 점은 맞아야 해서, 카드가 아니라 화면이 떠 있는지를 본다
   const inbox = createInbox(ctx, {visible:() => element.isConnected}), search = createSearch(ctx);
   providers.push({widgets:[
-    {key:'search', order:1, name:'통합 검색', element:search.element, tile:true, full:true},
+    {key:'search', order:1, name:'통합 검색', element:search.element, tile:true},
     {key:'inbox', order:2, name:'수신함', element:inbox.element, tile:true},
   ]});
   // 트래커 권한은 대시보드 권한(ctx.access)과 따로다. '오늘 체크' 카드는 트래커 권한을 본다.
@@ -62,7 +62,7 @@ export async function mountDashboard(ctx) {
   } catch (error) { dispose(); throw error; }
   const widgets = providers.flatMap(provider => provider.widgets)
     .sort((a, b) => a.order - b.order)
-    .map(widget => [widget.key, {name:widget.name, element:widget.tile ? tile(widget.element) : widget.element, wide:widget.wide, full:widget.full}]);
+    .map(widget => [widget.key, {name:widget.name, element:widget.tile ? tile(widget.element) : widget.element, wide:widget.wide}]);
   // 카드는 크기가 정해져 있어 수신함을 기다리지 않고 바로 올린다
   void inbox.load();
   element.append(mountDashboardLayout({client:ctx.client, owner:ctx.owner, trackerUrl:ctx.hrefOf('tracker'), signal:request.signal, widgets, access:ctx.access, trackerAccess}));
