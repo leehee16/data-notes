@@ -147,3 +147,46 @@ div.planned-row { cursor:default; }
 .public-titles { max-height:9.5rem; margin:0; padding:0; overflow-y:auto; list-style:none; font-size:var(--type-small); }
 .public-titles > li { padding:.35rem 0; border-top:1px solid var(--line); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .public-titles > li:first-child { border-top:0; }
+
+/* 엔티티 참조: 글 읽기·미리보기의 은은한 밑줄. 누르면 정의와 언급 문장 패널이 열린다 */
+.entity-ref {
+  display:inline; padding:0; border:0; border-radius:.2rem; background:none; color:inherit; font:inherit; line-height:inherit;
+  text-align:inherit; text-decoration:underline; text-decoration-thickness:1px; text-decoration-color:color-mix(in srgb, var(--quiet) 55%, transparent);
+  text-underline-offset:.2em; text-decoration-skip-ink:auto; cursor:pointer;
+}
+.entity-ref:is(:hover, :focus-visible) { text-decoration-color:var(--ink); }
+.entity-ref:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.entity-ref[data-entity-missing] { color:var(--quiet); text-decoration-color:var(--line); cursor:default; }
+.entity-ref[data-target], .reader-para[data-target] { background:var(--active-surface); }
+.entity-ref[data-target] { text-decoration-color:var(--ink); }
+@media (prefers-reduced-motion:no-preference) {
+  .reader-para[data-target] { animation:entity-target 1.8s ease-out both; }
+  @keyframes entity-target { from { background:var(--active-surface); } to { background:transparent; } }
+}
+.markdown-compose-preview .entity-ref { cursor:pointer; }
+
+/* 엔티티 패널: 정의와 출처별 언급 문장 */
+.entity-panel .ui-popup-body { gap:.9rem; }
+.entity-info { display:grid; gap:.35rem; }
+.entity-kind { justify-self:start; margin:0; padding:.1rem .55rem; border:1px solid var(--edge); border-radius:var(--radius-pill); color:var(--quiet); font-size:var(--type-label); line-height:1.5; }
+.entity-description { margin:0; font-size:var(--type-body); line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
+.entity-aliases, .entity-url { margin:0; color:var(--quiet); font-size:var(--type-small); line-height:1.5; overflow-wrap:anywhere; }
+.entity-url a { color:var(--info); text-underline-offset:3px; }
+.entity-mentions { padding-top:.8rem; border-top:1px solid var(--line); }
+.entity-mentions-title { margin:0 0 .55rem; color:var(--quiet); font-size:var(--type-small); font-weight:650; letter-spacing:0; }
+.entity-source + .entity-source { margin-top:1rem; }
+.entity-source-title { display:flex; align-items:baseline; gap:.5rem; margin:0 0 .15rem; font-size:var(--type-small); font-weight:650; line-height:1.45; }
+.entity-source-name { min-width:0; overflow-wrap:anywhere; }
+.entity-source-count { flex:none; color:var(--quiet); font-size:var(--type-label); font-weight:400; font-variant-numeric:tabular-nums; }
+.entity-sentences { margin:0; padding:0; list-style:none; }
+.entity-sentences > li + li { border-top:1px solid var(--line); }
+.entity-sentence {
+  display:flex; align-items:flex-start; gap:.6rem; width:100%; padding:.6rem .4rem; border:0; border-radius:var(--radius-control);
+  background:transparent; color:var(--ink); font:inherit; font-size:var(--type-small); line-height:1.6; text-align:start; cursor:pointer;
+}
+.entity-sentence:hover { background:var(--field); }
+.entity-sentence:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.entity-sentence-text { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+.entity-sentence-go { flex:none; color:var(--quiet); font-size:var(--type-label); white-space:nowrap; padding-top:.12em; }
+.entity-sentence:hover .entity-sentence-go, .entity-sentence:focus-visible .entity-sentence-go { color:var(--ink); }
+.entity-loading { margin:0; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }

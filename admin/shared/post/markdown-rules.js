@@ -1,6 +1,7 @@
 // 글을 그리는 규칙 하나. 편집 미리보기·글 읽기(브라우저)와 공개 글(서버)이 같이 쓴다.
 import { askName } from './comment-logic.js';
 import { linkPattern, titlePattern } from './post-link.js';
+import { entityRefPattern } from './entity-ref.js';
 import { codeBox, flow, isData, paintNames, plainTable, renderBlock, tonesOf } from './blocks.js';
 
 // edit: 글 관리에서 그릴 때. 요소를 잘못 적은 곳을 알려 준다.
@@ -18,7 +19,7 @@ export function applyRules(markdown, base, {edit = false} = {}) {
     if (askName(token.info)) return `<div class="ask"><p class="ask-question">${markdown.utils.escapeHtml(token.content.trim())}</p><div class="ask-line"></div></div>\n`;
     if (/^ *mermaid(\s|$)/.test(token.info)) return flow(token.content, {edit});
     if (isData(token.info) && !token.meta?.alone) return fence() + (edit ? '<p class="blk-hint">데이터는 앞뒤로 한 줄씩 비우고, 다른 상자나 목록 밖에 넣어요.</p>\n' : '');
-    const block = renderBlock(token.info, token.content, {edit, md:text => markdown.render(text, {...env, inside:true}), images:env?.images, tones:env?.tones, result:env?.result});
+    const block = renderBlock(token.info, token.content, {edit, md:text => markdown.render(text, {...env, inside:true, entities:undefined}), images:env?.images, tones:env?.tones, result:env?.result});
     return block?.html ?? fence() + (block?.hint ?? '');
   };
   // 데이터 상자가 혼자 한 문단인지. 문단을 나누는 규칙은 DB의 blog.split_paragraphs와 같다.
@@ -73,12 +74,47 @@ export function applyRules(markdown, base, {edit = false} = {}) {
     state.pos += found[0].length;
     return true;
   });
+  // ((ref:엔티티 번호)) → 엔티티 이름. 이름은 env.entities(번호 → 엔티티)에서 읽고, 없으면 열 수 없는 참조로 표시한다.
+  // 공개 글(edit=false)에는 쓰지 않는다(#286). 코드 안의 글자는 inline 규칙이 돌지 않아 그대로 남는다.
+  if (edit) {
+    // 글자 읽기는 원래 '('에서 멈추지 않아 ((ref:...))를 inline 규칙이 보지 못한다. 괄호에서도 멈추게 한다.
+    // markdown-it의 text 규칙과 같은 글자 목록에 괄호만 더했다.
+    const stop = /[\n!#$%&*+\-:<=>@\[\\\]^_`{}~()]/;
+    markdown.inline.ruler.at('text', (state, silent) => {
+      let pos = state.pos;
+      while (pos < state.posMax && !stop.test(state.src[pos])) pos++;
+      if (pos === state.pos) return false;
+      if (!silent) state.pending += state.src.slice(state.pos, pos);
+      state.pos = pos;
+      return true;
+    });
+    const entity = entityRefPattern('y');
+    markdown.inline.ruler.before('link', 'entity_ref', (state, silent) => {
+      if (!state.env?.entities) return false; // 엔티티 표를 넘기지 않은 글(공개 글·코드 상자 속)은 글자 그대로 둔다
+      entity.lastIndex = state.pos;
+      const found = entity.exec(state.src);
+      if (!found || state.pos + found[0].length > state.posMax) return false;
+      if (!silent) {
+        const id = found[1], known = state.env.entities.get(id);
+        const token = state.push('entity_ref', '', 0);
+        token.meta = {id, known:Boolean(known), name:known?.name ?? '', interactive:state.linkLevel === 0};
+      }
+      state.pos += found[0].length;
+      return true;
+    });
+    markdown.renderer.rules.entity_ref = (tokens, index) => {
+      const {id, known, name, interactive} = tokens[index].meta, esc = markdown.utils.escapeHtml;
+      if (!known) return `<span class="entity-ref" data-entity-missing>볼 수 없는 참조</span>`;
+      if (!interactive) return `<span class="entity-ref">${esc(name)}</span>`;
+      return `<button type="button" class="entity-ref" data-entity="${esc(id)}">${esc(name)}</button>`;
+    };
+  }
   // 그래프에 나온 이름은 글 어디서나 같은 색. 글을 통째로 한 번 읽을 때(env가 비어 있을 때) 정하고, 문단마다 그릴 때는 그것을 따른다.
   markdown.core.ruler.push('tones', ({tokens, env}) => {
     env.tones ??= tonesOf(tokens.filter(token => token.type === 'fence' && /^chart(\s|$)/.test(token.info.trim())).map(token => token.content));
   });
   const render = markdown.render.bind(markdown);
   markdown.render = (source, env = {}) => { const html = render(source, env); return paintNames(html, env.tones); };
-  markdown.renderer.rules.plain_table = (tokens, index) => plainTable(tokens[index].content, {edit});
+  markdown.renderer.rules.plain_table = (tokens, index, options, env) => plainTable(tokens[index].content, {edit, entities:env?.entities});
   return markdown;
 }

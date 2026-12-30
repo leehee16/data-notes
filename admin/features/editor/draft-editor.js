@@ -16,6 +16,10 @@ import {ask, popup} from '../../design/popup.js';
 import {button, el} from '../../design/ui.js';
 import {autosave} from './autosave.js';
 import {postSteps} from './post-steps.js';
+import { entityIdsIn } from '../../shared/post/entity-ref.js';
+import { readEntities } from './entity-context.js';
+import { createEntityPanel } from './entity-panel.js';
+import { settled } from '../../back.js';
 
 const columns = 'id,title,category_id,body,topics,revision';
 
@@ -50,11 +54,59 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
   const tagField = categories.tagField(editor.elements.tags);
   panel.append(categories.element);
   const markdown = createMarkdown();
-  function preview(body) {
-    element('preview').innerHTML = markdown.render(body);
+  const entities = new Map(); // 미리보기에서 가리킨 엔티티 정보(번호 → 행). 이 화면에서 한 번 읽은 것은 둔다
+  const checkedEntities = new Set(); // 읽어 본 번호. 없는 것은 다음에 다시 읽지 않는다
+  const entityPanel = createEntityPanel({client, onJump:target => { void openEntityTarget(target); }});
+  let entityReading = 0;
+  function paintPreview(body) {
+    element('preview').innerHTML = markdown.render(body, {entities});
     mountBlocks(element('preview'), popup);
     drawLinks(element('preview'), titles.get, titles.problem);
     for (const link of element('preview').querySelectorAll('a[data-post][href]')) link.target = '_blank'; // 쓰던 글은 그대로 둔다
+  }
+  // 본문에 새로 생긴 엔티티 참조의 이름을 읽어 미리보기를 다시 그린다.
+  function syncEntities(body) {
+    const unknown = entityIdsIn(body).filter(id => !checkedEntities.has(id));
+    if (!unknown.length) return;
+    for (const id of unknown) checkedEntities.add(id);
+    const mine = ++entityReading;
+    void readEntities(client, unknown).then(found => {
+      if (!found) { for (const id of unknown) checkedEntities.delete(id); return; }
+      let added = false;
+      for (const [id, row] of found) if (!entities.has(id)) { entities.set(id, row); added = true; }
+      if (added && current && mine <= entityReading) paintPreview(editor.elements.body.value);
+    });
+  }
+  function preview(body) {
+    paintPreview(body);
+    syncEntities(body);
+  }
+  element('preview').addEventListener('click', event => {
+    const link = event.target.closest('button.entity-ref[data-entity]');
+    if (!link) return;
+    const entity = entities.get(link.dataset.entity);
+    if (entity) void entityPanel.open(entity, {trigger: link});
+  });
+  // 엔티티 패널의 문장을 눌렀을 때. 같은 글이면 미리보기의 그 자리로, 다른 글이면 글 읽기로 연다.
+  async function openEntityTarget(target) {
+    await settled();
+    if (!current) return;
+    if (target.draftId === current.id) {
+      const buttons = [...element('preview').querySelectorAll('button.entity-ref[data-entity]')].filter(node => node.dataset.entity === target.entityId);
+      const node = buttons[target.tokenIndex] ?? buttons[0];
+      if (!node) return;
+      node.scrollIntoView({block:'center'});
+      node.focus({preventScroll:true});
+      node.setAttribute('data-target', '');
+      setTimeout(() => node.removeAttribute('data-target'), 1800);
+      return;
+    }
+    if (!await canLeave()) return;
+    if (!current) return;
+    const id = target.draftId;
+    clearEditor();
+    if (head) head.actions.hidden = false;
+    await reader.open(id, null, target);
   }
   let markdownControl, markdownLoading;
   const titles = createPostTitles(client, owner, () => {
@@ -276,6 +328,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
       window.removeEventListener('beforeunload', beforeUnload);
       document.removeEventListener('visibilitychange', keep);
       window.removeEventListener('online', again);
+      entityPanel.close();
       clearEditor();
       categories.dispose();
       steps?.dispose();
