@@ -143,10 +143,11 @@ function requireLogin(remember = true) {
 function item(feature) {
   const a = link(feature.label, feature.href);
   a.dataset.workspaceView = feature.key;
+  if (feature.icon) a.prepend(icon(feature.icon));
   menu.push(a);
   return a;
 }
-// 메뉴(왼쪽 사이드바): 맨 위 화면(top)은 아이콘과 선으로 따로 두고, 묶음 없는 화면을 그 아래에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
+// 메뉴(왼쪽 사이드바): 모든 항목에 아이콘을 붙인다. 맨 위 화면(top)은 선으로 따로 두고, 묶음 없는 화면을 그 아래에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
 // '계정' 묶음은 여기서 그리지 않고 메뉴 맨 아래 계정 자리에 로그아웃과 같이 둔다.
 function buildNav() {
   const nav = el('nav', null, 'workspace-nav');
@@ -155,7 +156,6 @@ function buildNav() {
   for (const feature of features.filter(feature => !feature.group && feature.top)) {
     const entry = item(feature);
     entry.classList.add('workspace-nav-top');
-    entry.prepend(icon(feature.icon));
     nav.append(entry);
   }
   if (nav.childElementCount) nav.append(el('hr', null, 'workspace-nav-line'));
@@ -227,6 +227,7 @@ async function showWorkspace() {
   const side = el('aside', null, 'workspace-side');
   side.id = 'workspace-side';
   const out = button('로그아웃');
+  out.prepend(icon('M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9'));
   const nav = buildNav();
   // 계정 화면과 로그아웃은 메뉴 맨 아래
   const actions = el('div', null, 'workspace-account');
