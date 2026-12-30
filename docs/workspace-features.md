@@ -22,6 +22,7 @@
 
 - `widgets(mod, ctx)`: 대시보드에 카드를 올린다. `{widgets:[{key, order, name, element, tile?, wide?}], dispose()}`를 돌려준다. 새 카드의 key는 `dashboard-layout.js`의 `valid`에도 적는다. 따로 화면이 없는 카드(Claude 사용량, 발자취)는 대시보드 폴더에 둔다.
 - 대시보드 맨 위의 '수신함'(`dashboard/inbox-card.js`)은 카드 배치와 따로다. 저절로 들어왔고 아직 열지 않은 것(다른 이가 쓴 글, 최근 30일의 주문)을 새것부터 세 줄 보여 준다. 열거나 줄의 '읽음', 제목 옆 '모두 읽음'(안 보이는 것까지 전부)을 누르면 `blog.inbox_views`에 종류(`kind`)와 번호로 한 줄이 생기고, 제목 옆 '보관됨' 팝업(글은 전부)으로 옮겨 간다. 거기서 '수신함으로'를 누르면 그 줄이 지워지고 되돌아온다. 둘 다 비어 있으면 자리도 없다. 새 종류는 `kind`의 목록과 `inbox-logic.js`에 더한다. 주문은 hojin-dw의 함수 `recent-orders`가 읽어 준다. 주문을 열면 뜨는 팝업(`dashboard/inbox-order.js`)에서 인식·소유·받음을 정하고, 구매 화면과 같은 창구(`purchases/purchases-api.js`)로 적는다.
+- 대시보드 카드 '아이폰 알림'(`dashboard/phone-card.js`)은 주인의 로그인에만 올린다. 최근 24시간의 알림을 새것부터 쌓고, 누르면 `blog.inbox_views`에 `kind` `iphone`으로 적는다(누른 지 하루가 지난 줄은 예약 작업 `inbox-iphone-cleanup`이 매시간 비운다). 알림은 hojin-dw의 함수 `iphone-notifications`가 읽어 준다(원본은 `leehee16/hojin-infra`의 `supabase/functions`).
 - `menuHint(ctx)`: 메뉴에 알림 점(`data-unread`)을 붙일 때 쓸 말을 읽어 온다(예: 대시보드 수신함 미읽음). 그 화면을 열지 않고 다른 화면에서 들어와도 점을 보이게, 작업공간이 메뉴를 만든 뒤 한 번 부른다. 화면이 열려 있을 때는 `ctx.setMenuHint`로 바로 바꾼다.
 - `persistent: true`: 작업공간을 떠나기 전까지 화면을 남긴다(글 관리).
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).

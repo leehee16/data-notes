@@ -3,7 +3,7 @@ import {button,el as node,empty,iconButton,pick} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {canWrite} from '../../auth-session.js';
 const defaults=['quota','clipboard'];
-const valid=new Set([...defaults,'location']);
+const valid=new Set([...defaults,'location','iphone']);
 const tracker=/^tracker:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function normalizeLayout(value){
  if(!Array.isArray(value))return [...defaults];
