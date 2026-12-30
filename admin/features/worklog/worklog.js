@@ -8,10 +8,11 @@ import { createListPager, revealPageTop } from '../../design/list-pager.js';
 import { byDay, dayName, factRows, hasStory, kindName, taskDays } from './worklog-logic.js';
 
 const pageSize = 30;
-const columns = 'log_date,result,task(id,number,writer,title,recorded_at,epic(name),log_entry(log_date,result,lesson,better_ask),'
-  + 'request(id,said_on,quote),fact(id,kind,subject,value,evidence,corrects_id))';
+const taskColumns = 'id,number,writer,title,recorded_at,epic(name),log_entry(log_date,result,lesson,better_ask),'
+  + 'request(id,said_on,quote),fact(id,kind,subject,value,evidence,corrects_id)';
+const columns = `log_date,result,task(${taskColumns})`;
 
-export function mountWorklog({client, label}) {
+export function mountWorklog({client, label, params}) {
   const element = page({className:'worklog-page'});
   const notice = createNotice(element);
   const box = card(null, {className:'worklog-card'}), list = el('div', null, 'worklog-list');
@@ -111,7 +112,16 @@ export function mountWorklog({client, label}) {
     } finally { if (mine === turn) pager.setBusy(false); }
   }
 
+  // 주소에 ?task=번호가 있으면 그 테스크를 연다(대시보드 검색에서 온다)
+  async function openAsked(number) {
+    const {data, error} = await client.schema('work').from('task').select(taskColumns).eq('number', number).maybeSingle();
+    if (disposed) return;
+    if (error || !data) notice.bad('그 테스크를 열지 못했어요.');
+    else read(data);
+  }
+
   element.append(sheet.element);
-  void load();
+  const asked = params?.get('task') ?? '';
+  void load().then(() => { if (!disposed && /^\d{1,9}$/.test(asked)) void openAsked(Number(asked)); });
   return {element, show:() => void load(), leave:sheet.close, dispose() { disposed = true; sheet.close(); }};
 }

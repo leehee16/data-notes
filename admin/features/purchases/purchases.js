@@ -309,8 +309,8 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
     },
   };
 
-  // 물건 화면의 '주문'에서 왔으면(?order=주문) 그 주문을 연다
-  const asked = params?.get('order');
+  // 물건 화면의 '주문'에서 왔으면(?order=주문) 그 주문을, 대시보드 검색에서 왔으면(?product=번호) 그 프로덕트를 연다
+  const asked = params?.get('order'), wanted = params?.get('product');
   void load().then(() => {
     if (only) {
       const saved = data?.lineById.get(only);
@@ -319,8 +319,13 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
       else if (data) notice.bad('방금 넣은 것을 찾지 못했어요. 구매 화면에서 열어 주세요.');
       return;
     }
-    const line = asked && data?.lines.find(one => one.order_id === asked);
-    if (line && !stop.signal.aborted) open({view:'order', line:line.id});
+    if (stop.signal.aborted || !data) return;
+    const line = asked && data.lines.find(one => one.order_id === asked);
+    if (line) { open({view:'order', line:line.id}); return; }
+    if (!wanted) return;
+    const bought = data.lines.filter(one => one.product?.id === wanted), found = bought.find(one => one.recognized) ?? bought[0];
+    if (found) open({view:'product', line:found.id});
+    else { search.value = data.productById.get(wanted)?.name ?? ''; draw(); } // 산 기록 없이 등록한 것
   });
   return {element, dispose() { stop.abort(); notice.endUndo(); manager.close(); attributes.close(); sheet.close(); sheet.element.remove(); }};
 }
