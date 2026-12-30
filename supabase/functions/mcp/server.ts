@@ -1,4 +1,5 @@
 // 도구의 이름, 설명, 받는 값. 하는 일은 posts.ts에 있다.
+import { listPendingComments, setResolved } from "./comment-threads.ts";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { addComment, addHomePiece, addImage, allowed, createPost, groupPost, listComments, listPosts, planPost, readPost, Refusal, updatePost, writingGuide } from "./posts.ts";
@@ -124,6 +125,17 @@ export function workspaceServer(db: any) {
     description: "https 주소의 그림이나 data:image 글자(SVG 등)를 작업공간에 넣고 이미지 번호를 돌려준다. 파일은 몇 초 뒤에 들어온다. 글에는 `image` 상자에 번호를 적고, cover_of를 적으면 내가 쓴 그 글의 표지가 된다. " +
       "표지는 정사각형 SVG(viewBox=\"0 0 100 100\"): 밝은 바탕색 네모를 먼저 채우고, 아래쪽 절반에 도형 몇 개로 핵심을 그리고, 글자는 넣지 않는다."},
     z.object({source: z.string().min(1).max(200000).describe("https://… 또는 data:image/…. data: 안의 #은 %23"), cover_of: post.optional()}), addImage);
+
+  tool("list_pending_comments", {title: "내 글의 미해결 코멘트", annotations: reads,
+    description: "글쓴 계정의 미해결 요청을 읽는다. 읽음 처리하지 않는다. 다음 쪽은 next를 cursor로 보낸다. 답글은 add_comment의 reply_to로 남긴다."},
+    z.strictObject({limit: z.int().min(1).max(50).default(30),
+      cursor: z.strictObject({created_at: z.iso.datetime({offset: true}), id: z.uuid()}).optional()}), listPendingComments);
+  const thread = z.strictObject({id: z.uuid(), thread_revision: z.int().nonnegative().max(2147483647)});
+  const transition = {...writes, idempotentHint: true};
+  tool("resolve_comment", {title: "코멘트 해결", annotations: transition,
+    description: "내 글의 요청을 해결한다. list_pending_comments에서 받은 id와 thread_revision을 보낸다."}, thread, setResolved(true));
+  tool("reopen_comment", {title: "코멘트 재개", annotations: transition,
+    description: "글쓴이나 요청자가 해결된 요청을 다시 연다. list_comments에서 받은 루트 id와 thread_revision을 보낸다."}, thread, setResolved(false));
 
   tool("add_comment", {title: "코멘트 남기기", annotations: writes,
     description: "글의 문구에 코멘트를 남기거나(post_id, quote), 코멘트에 답글을 단다(reply_to). quote는 화면에 보이는 글자 그대로이고 글에서 한 곳만 가리켜야 한다."},
