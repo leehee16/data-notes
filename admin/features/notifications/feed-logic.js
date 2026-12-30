@@ -4,7 +4,7 @@
 // 줄은 어디서(kindLabel) → 작성자 배지(from, badge) → 내용(title) · 곁말(note) → 시각(at) 순서다(#353).
 import {rowKey, splitInbox} from '../../shared/inbox/inbox-logic.js';
 
-export const KIND_LABELS = Object.freeze({message:'메시지', comment:'코멘트', post:'글', order:'구매', notice:'알림'});
+export const KIND_LABELS = Object.freeze({message:'메시지', comment:'코멘트', post:'글', order:'구매', iphone:'아이폰', notice:'알림'});
 // list_notifications의 kind → 줄 종류. 모르는 종류는 '알림'으로 보여 준다.
 export const NOTIFICATION_KINDS = Object.freeze({
   'message.received':'message',
@@ -17,7 +17,7 @@ export const EVENT_TITLES = Object.freeze({
   'comment.reopened':'재개된 코멘트',
 });
 export const ACTION_LABELS = Object.freeze({
-  message:'메시지 열기', comment:'글 보기', post:'글 보기', order:'주문 보기', notice:'',
+  message:'메시지 열기', comment:'글 보기', post:'글 보기', order:'주문 보기', iphone:'', notice:'',
 });
 // 같은 코멘트라도 다시 연 알림은 그렇다고 적는다.
 export const EVENT_TAGS = Object.freeze({'comment.reopened':'다시 열림'});
@@ -46,13 +46,20 @@ export const messageUrl = (peer, base = '/messages/') => base + (peer ? query({p
 const newest = (a, b) => Date.parse(b.at) - Date.parse(a.at) || String(b.key).localeCompare(String(a.key));
 
 // 글은 쓴 이가 배지 자리에, 주문의 산 곳은 내용 옆 곁말에 온다.
-const sender = row => row.kind === 'post'
-  ? {from:row.from ?? '', badge:row.badge ?? null, note:'', draftId:row.id}
-  : {from:'', badge:null, note:row.from ?? '', draftId:null};
+// 아이폰 알림은 앱 이름이 어디서 상자에 오고, 본문이 내용, 제목이 곁말이다.
+function sender(row) {
+  if (row.kind === 'post') return {from:row.from ?? '', badge:row.badge ?? null, note:'', draftId:row.id};
+  if (row.kind !== 'iphone') return {from:'', badge:null, note:row.from ?? '', draftId:null};
+  const {title, subtitle, body} = row.phone, head = [title, subtitle].filter(Boolean).join(' · '), content = excerpt(body, 120);
+  return {
+    kindLabel:row.from || KIND_LABELS.iphone, from:'', badge:null, draftId:null, expired:Boolean(row.phone.expired),
+    title:content || excerpt(head, 120) || KIND_LABELS.notice, note:content ? excerpt(head, 60) : '',
+  };
+}
 
 // 수신함(아직 열지 않은 글·주문)을 줄로 바꾼다.
-export function inboxRows(posts = [], orders = [], moves = new Map()) {
-  return splitInbox(posts, orders, moves).inbox.map(row => ({
+export function inboxRows(posts = [], orders = [], moves = new Map(), phones = []) {
+  return splitInbox(posts, orders, moves, phones).inbox.map(row => ({
     key:rowKey(row), source:'inbox', kind:row.kind, kindLabel:KIND_LABELS[row.kind],
     id:row.id, at:row.at, title:row.title, ...sender(row),
     tag:'', unread:true, readAt:null,
@@ -62,8 +69,8 @@ export function inboxRows(posts = [], orders = [], moves = new Map()) {
 }
 
 // 보관됨(이미 읽은 글·주문)을 같은 모양의 줄로 바꾼다.
-export function archivedInboxRows(posts = [], orders = [], moves = new Map()) {
-  return splitInbox(posts, orders, moves).archived.map(row => ({
+export function archivedInboxRows(posts = [], orders = [], moves = new Map(), phones = []) {
+  return splitInbox(posts, orders, moves, phones).archived.map(row => ({
     key:rowKey(row), source:'inbox', kind:row.kind, kindLabel:KIND_LABELS[row.kind],
     id:row.id, at:row.at, title:row.title, ...sender(row),
     tag:'', unread:false, readAt:row.viewed,
@@ -120,8 +127,8 @@ export function pendingRows(comments = [], writers = new Map()) {
 }
 
 // 수신함 항목(안 연 글·주문)과 계정 알림을 새것부터 한 목록으로 합친다.
-export function buildFeed({notifications = [], posts = [], orders = [], moves = new Map(), comments = new Map(), messages = new Map(), writers = new Map()} = {}) {
-  const inbox = inboxRows(posts, orders, moves);
+export function buildFeed({notifications = [], posts = [], orders = [], moves = new Map(), comments = new Map(), messages = new Map(), writers = new Map(), phones = []} = {}) {
+  const inbox = inboxRows(posts, orders, moves, phones);
   const notes = notificationRows(notifications, comments, messages, writers);
   const rows = [...inbox, ...notes].sort(newest);
   return {rows, inbox, unread:rows.filter(row => row.unread).length};
