@@ -6,9 +6,11 @@ set local lock_timeout = '5s';
 
 create table work.epic (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique constraint epic_name_check check (name = btrim(name) and char_length(name) between 1 and 40),
+  name text not null constraint epic_name_check check (name = btrim(name) and char_length(name) between 1 and 40),
   position integer not null
 );
+-- 대소문자와 전각 차이만 있으면 같은 에픽이다(log_task가 이름을 찾는 셈과 같다)
+create unique index epic_name_key on work.epic (blog.tag_key(name));
 comment on table work.epic is '에픽. 한 줄 = 에픽 하나';
 comment on column work.epic.id is '에픽 번호';
 comment on column work.epic.name is '화면에 보이는 이름';
