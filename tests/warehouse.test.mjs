@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {askFunction, functionUrl, readFunction} from '../admin/shared/warehouse.js';
+import {reason} from '../admin/shared/purchase/purchases-api.js';
 
 const client = token => ({auth:{getSession:async () => ({data:{session:token ? {access_token:token} : null}})}});
 const signal = () => new AbortController().signal;
@@ -30,4 +31,11 @@ test('hojin-dw 창구: 본문이 있을 때만 Content-Type을 보내고, 오류
   await assert.rejects(askFunction(client(), 'u', {signal, body:{}}), {code:'auth'});
   await assert.rejects(readFunction(client(), 'timeline', {signal, missing:'session'}), {message:'session'});
   assert.equal(sent.length, before);
+});
+
+test('권한이 없다는 답은 로그인이 풀린 것으로 알리지 않는다', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({error:'forbidden'}, {status:403}));
+  const error = await askFunction(client('t'), functionUrl('data-fill'), {signal, body:{op:'save'}}).catch(error => error);
+  assert.equal(error.code, 'forbidden');
+  assert.equal(reason(error, '저장하지 못했어요.'), '이 계정에는 권한이 없어요.');
 });
