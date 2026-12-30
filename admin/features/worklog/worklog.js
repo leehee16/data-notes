@@ -9,7 +9,7 @@ import { createNotice } from '../../design/notice.js';
 import { writerMark, writerName } from '../../design/badges.js';
 import { createListPager, revealPageTop } from '../../design/list-pager.js';
 import {
-  allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName,
+  allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, kindName,
   pageDays, tagNamesByTask, taskDays, usedTags, writerSeqs,
 } from './worklog-logic.js';
 import { mountWorklogForm, taskEditor } from './worklog-form.js';
@@ -82,16 +82,11 @@ export function mountWorklog({client, label, params, access}) {
     return pill;
   }
 
-  function row({task, result, log_date}) {
-    const item = el('li'), open = el('button', null, 'worklog-row'), name = el('span', null, 'worklog-name');
-    const badges = el('span', null, 'worklog-badges');
+  // 목록의 한 줄은 알약, 제목, 번호만. 결과·태그·팩트는 눌러서 여는 상세에
+  function row({task}) {
+    const item = el('li'), open = el('button', null, 'worklog-row');
     open.type = 'button';
-    name.append(el('span', task.title, 'worklog-title'));
-    for (const tag of task.tags ?? []) badges.append(el('span', `#${tag}`, 'ui-tag worklog-tag'));
-    if (isFutureDay(log_date)) badges.append(el('span', '예약', 'ui-tag worklog-reserved'));
-    if (hasStory(task)) badges.append(el('span', '글', 'ui-tag'));
-    if (badges.childNodes.length) name.append(badges);
-    open.append(badge(task), name, el('span', result, 'worklog-result'), el('span', `#${task.number}`, 'worklog-number'));
+    open.append(badge(task), el('span', task.title, 'worklog-title'), el('span', `#${task.number}`, 'worklog-number'));
     open.addEventListener('click', () => read(task));
     item.append(open);
     return item;
