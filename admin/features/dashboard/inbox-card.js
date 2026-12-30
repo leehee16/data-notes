@@ -14,7 +14,7 @@ const shown = 3; // 한 번에 보이는 줄 수. 하나가 빠지면 다음 것
 const KIND = {post:'글', order:'구매'};
 const POST = 'id,title,created_at,writer_name,writer_badge';
 
-export function createInbox({client, owner, hrefOf}) {
+export function createInbox({client, owner, hrefOf, setMenuHint}) {
   const element = el('section', null, 'inbox');
   const head = el('div', null, 'inbox-head'), title = el('h2', '수신함', 'workspace-tile-label'), box = el('div', null, 'inbox-box');
   const actions = el('div', null, 'inbox-head-actions');
@@ -132,6 +132,7 @@ export function createInbox({client, owner, hrefOf}) {
   }
   function draw() {
     const {inbox, archived} = splitInbox(posts, orders, moves);
+    setMenuHint?.(inbox.length ? '수신함에 읽지 않은 항목이 있어요' : '');
     title.replaceChildren('수신함', ...inbox.length > shown ? [' ', el('span', String(inbox.length), 'inbox-count')] : []);
     box.replaceChildren(...inbox.slice(0, shown).map(inboxRow));
     box.hidden = readAll.hidden = !inbox.length;
