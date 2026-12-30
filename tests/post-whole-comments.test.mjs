@@ -44,12 +44,12 @@ const all = (node, name, found = []) => {
   return found;
 };
 const one = (node, name) => all(node, name)[0];
-test('글 전체 코멘트: 답글까지 센 수와 쓰는 칸, 남길 것도 쓸 권한도 없으면 감춘다', () => {
+test('글 전체 코멘트: 제목 없이 목록과 쓰는 칸, 남길 것도 쓸 권한도 없으면 감춘다', () => {
   const card = (place, comment) => Object.assign(createNode('article'), {textContent:comment.content});
   const show = (comments, {writable = true, failed = false} = {}) =>
     wholeSection({whole:true, comments, failed}, {writable:() => writable, commentCard:card});
   const box = show([{id:'a', content:'긴 것 같아요', created_at:'2026-12-30T11:40:00Z'}, {id:'b', reply_to:'a', content:'줄였어요', created_at:'2026-12-30T11:52:00Z'}]);
-  assert.equal(one(box, 'reader-whole-count').textContent, '2');
+  assert.equal(box.children.some(child => child.tag === 'h3'), false);
   assert.equal(one(box, 'note-list').children.length, 1);
   assert.equal(all(box, 'note-compose').length, 1);
   assert.equal(box.hidden, false);

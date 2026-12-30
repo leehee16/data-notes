@@ -123,8 +123,6 @@ button.draft-dot:focus-visible { outline:2px solid var(--focus); outline-offset:
 /* 글 맨 밑의 글 전체 코멘트 */
 .reader-whole { display:grid; gap:.6rem; margin-top:2.5rem; padding-top:1.2rem; border-top:1px solid var(--line); }
 .reader-whole[hidden] { display:none; }
-.reader-whole > h3 { margin:0; font-size:var(--type-small); font-weight:600; letter-spacing:0; }
-.reader-whole-count { margin-inline-start:.6rem; color:var(--quiet); font-variant-numeric:tabular-nums; }
 .reader-whole .note-card { margin:0 .2rem; }
 .reader-whole-failed { margin:0; color:var(--quiet); font-size:var(--type-small); }
 /* 좁은 화면에서는 아래에 떠 있는 메뉴 버튼이 가리지 않게 그만큼 띄운다 */

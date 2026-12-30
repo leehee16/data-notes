@@ -8,13 +8,9 @@ import { grow, noteBox, saveKey, textarea } from './reader-parts.js';
 export function wholeSection(seat, {writable, commentCard, save, redraw}) {
   const box = el('section', null, 'reader-whole');
   box.setAttribute('aria-label', '글 전체 코멘트');
-  const count = el('span', '', 'reader-whole-count');
-  const head = el('h3', '글 전체 코멘트');
-  head.append(count);
   const list = el('div', null, 'note-list');
-  box.append(head, list);
+  box.append(list);
   seat.list = () => {
-    count.textContent = seat.comments.length ? String(seat.comments.length) : '';
     list.replaceChildren(...threads(seat.comments).map(comment => commentCard(seat, comment)));
     box.hidden = !seat.failed && !seat.comments.length && !writable();
   };
