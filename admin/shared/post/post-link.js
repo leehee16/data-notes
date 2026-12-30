@@ -9,7 +9,7 @@ export const titlePattern = flags => new RegExp(`\\[\\[(?!${number} )([^\\][\\n]
 // 제목의 대괄호와 |는 링크나 표를 끊으므로 빈칸으로 적는다
 export const linkText = ({id, title}) => `[[${id} ${title.replace(/[\][|\s]+/g, ' ').trim() || '글'}]]`;
 export const unlinked = text => text.replace(linkPattern('g'), '$2');
-export const postAddress = id => '/admin/?view=editor&read=' + id;
+export const postAddress = id => '/editor/?read=' + id;
 
 // 이 글을 이은 문장. content: 링크가 든 문단. 표나 목록이면 그 줄, 아니면 그 문장만
 export function linkingSentence(content, id) {

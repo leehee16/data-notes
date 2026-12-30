@@ -9,7 +9,7 @@ const access = document.querySelector('#access-status');
 const root = document.querySelector('#private-workspace');
 const { url, key } = document.body.dataset;
 const login = '/admin/';
-const list = '/admin/?view=editor';
+const list = '/editor/';
 const returnKey = 'data-notes-return-to-workspace-view';
 let editor, owner, account, closed = false;
 

@@ -1,5 +1,5 @@
 import { renderFaceLogin } from '../../lib/face-login';
-import { renderWorkspace } from '../../lib/workspace-shell';
+import { legacyEditorPath } from '../../lib/editor-path.js';
 import { siteHeader } from '../../lib/site-header';
 import { readFile } from 'node:fs/promises';
 import { Liquid } from 'liquidjs';
@@ -11,9 +11,8 @@ import { publicSiteOrigin } from '../../lib/public-url';
 export const dynamic='force-dynamic';
 export async function GET(request){
   const params = new URL(request.url).searchParams;
-  const view = params.get('view');
-  if (view === 'new') return renderWorkspace('새 글', {compose:true});
-  if (view === 'editor') return renderWorkspace('글');
+  const destination = legacyEditorPath(params);
+  if (destination) return new Response(null, {status:307, headers:{Location:destination, 'Cache-Control':'no-store'}});
   const oneTime = params.get('session') === 'once';
   const site={blog_admin:await publicSettings(), next_app:true, one_time:oneTime, header_html:siteHeader('로그인')};
   // Recovery mail returns to this app's admin page, which handles the implicit recovery hash.
