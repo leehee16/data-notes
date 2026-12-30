@@ -18,11 +18,11 @@ const places = ({posts, products}) => [posts && `글 ${posts}편`, products && `
 export function postTags(client, {onChange, onMoved} = {}) {
   let list = [];
   const table = () => client.schema('blog').from('tags');
-  // 휴지통의 글은 세지 않는다. 붙은 곳이 많은 태그부터. 프로덕트 수는 못 읽는 계정이면 0
+  // 휴지통의 글은 세지 않는다. 붙은 곳이 많은 태그부터. 권한이 없는 곳의 수는 0이고, 읽기에 실패하면 수를 빼고 보이지 않는다
   async function read() {
     const [{data, error}, sold] = await Promise.all([table().select('id,name,draft_tags(drafts(trashed_at))'),
       client.schema('purchase').from('tags').select('tag_id,product_tags(product_number)')]);
-    if (error) throw error;
+    if (error ?? sold.error) throw error ?? sold.error;
     const products = new Map((sold.data ?? []).map(({tag_id, product_tags}) => [tag_id, product_tags?.length ?? 0]));
     list = data.map(({id, name, draft_tags}) => {
       const one = {id, name, posts:draft_tags.filter(({drafts}) => drafts && !drafts.trashed_at).length, products:products.get(id) ?? 0};
