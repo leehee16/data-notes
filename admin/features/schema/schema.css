@@ -136,14 +136,26 @@
 .schema-query-input::placeholder { color:var(--quiet); }
 .schema-find-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.6rem; }
 
-.schema-result-box { margin-top:.9rem; }
+/* 실행 결과: 쿼리 칸과 다른 면(머리줄·테두리·배경)으로 나누고, 표는 이 상자 안에서만 가로·세로로 스크롤한다.
+   칼럼이 많거나 값이 길어도 창과 카드는 그대로 두고, 칸마다 최소 너비를 둬 글자가 한 자씩 세로로 접히지 않게 한다. */
+.schema-result { min-width:0; max-width:100%; }
 .schema-result[data-old] { opacity:.45; }
-.schema-result-count { margin:0 0 .35rem; color:var(--quiet); font-size:var(--type-label); }
-.schema-result-scroll { max-height:24rem; overflow:auto; scrollbar-width:thin; }
-.schema-result table { width:100%; border-collapse:collapse; font-size:var(--type-small); line-height:1.45; }
-.schema-result :is(th, td) { max-width:22rem; padding:.45rem .9rem .45rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; text-align:start; vertical-align:top; }
-.schema-result th { color:var(--quiet); font-size:var(--type-label); font-weight:600; white-space:nowrap; }
-.schema-result [data-number] { text-align:end; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.schema-result-box { box-sizing:border-box; min-width:0; max-width:100%; margin-top:.9rem; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--bg); }
+.schema-result-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.15rem .75rem; padding:.55rem .85rem; border-bottom:1px solid var(--line); background:var(--panel); }
+.schema-page .schema-result-title { margin:0; color:var(--ink); font-size:var(--type-small); font-weight:650; }
+.schema-result-count { margin:0; color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.schema-result-box > .ui-empty { margin:0; padding:.75rem .85rem; }
+.schema-result-scroll { box-sizing:border-box; min-width:0; max-width:100%; max-height:min(60vh, 560px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.schema-result table { width:100%; border-collapse:separate; border-spacing:0; font-size:var(--type-small); line-height:1.45; }
+.schema-result :is(th, td) { box-sizing:border-box; padding:.45rem .75rem; border-bottom:1px solid var(--line); word-break:normal; overflow-wrap:anywhere; text-align:start; vertical-align:top; }
+.schema-result :is(th, td):first-child { padding-left:.85rem; }
+.schema-result :is(th, td):last-child { padding-right:.85rem; }
+.schema-result td { min-width:5.5rem; max-width:22rem; white-space:pre-wrap; }
+.schema-result th { position:sticky; top:0; z-index:1; min-width:4.5rem; max-width:18rem; border-bottom-color:var(--edge); background:var(--field); color:var(--quiet); font-size:var(--type-label); font-weight:600; white-space:normal; }
+.schema-result [data-number] { text-align:end; font-variant-numeric:tabular-nums; }
+.schema-result td[data-number] { white-space:nowrap; }
+.schema-result tbody tr:last-child > * { border-bottom:0; }
+.schema-result tbody tr:hover > * { background:var(--field); }
 
 /* 칼럼 하나의 값: [값] [뜻] [줄 수], 아래 막대는 가장 많은 값에 견준 길이 */
 .schema-values-top { display:flex; align-items:center; gap:.75rem; margin:0; }

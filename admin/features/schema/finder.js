@@ -166,12 +166,18 @@ export function createFinder({client, notice, openTable, onChange}) {
       notice.clear();
       results.replaceChildren(resultTable(result));
       if (kept.sql === sql) delete results.dataset.old; else results.dataset.old = '';
-      results.scrollIntoView?.({block:'nearest'});
+      revealResult();
     } catch (error) {
       if (!disposed && mine === turn) notice.bad(queryProblem(error));
     } finally {
       if (mine === turn) run.disabled = !kept.sql.trim();
     }
+  }
+  // 결과를 보여 줄 때: 좁은 화면에서는 위에 붙어 있는 쿼리 칸 높이만큼 띄워, 결과 머리줄이 가리지 않게 한다.
+  function revealResult() {
+    const stuck = matchMedia('(max-width:64rem)').matches ? Math.round(write.getBoundingClientRect().height) : 0;
+    results.style.scrollMarginTop = stuck ? `${stuck}px` : '';
+    results.scrollIntoView?.({block:'nearest'});
   }
   async function copyQuery() {
     endUndo();
@@ -278,20 +284,26 @@ function editor() {
   return {box, input, paint};
 }
 
+// 실행 결과: 쿼리 칸과 나눈 상자에 머리줄(실행 결과·줄·칼럼 수)을 두고, 표는 이 상자 안에서만 가로·세로로 스크롤한다.
 function resultTable({columns, rows}) {
-  const box = el('div', null, 'schema-result-box'), scroll = el('div', null, 'schema-result-scroll');
+  const box = el('section', null, 'schema-result-box'), head = el('div', null, 'schema-result-head');
+  head.append(el('h2', '실행 결과', 'schema-result-title'), el('p', `${count(rows.length)}줄 · ${count(columns.length)}칼럼`, 'schema-result-count'));
+  box.append(head);
   if (!rows.length) { box.append(empty('나온 줄이 없어요.')); return box; }
-  const table = el('table'), head = el('tr'), body = el('tbody'), thead = el('thead');
+  const scroll = el('div', null, 'schema-result-scroll'), table = el('table'), headRow = el('tr'), body = el('tbody'), thead = el('thead');
+  scroll.tabIndex = 0; // 칸을 골라 키보드로도 스크롤한다
+  scroll.setAttribute('role', 'region');
+  scroll.setAttribute('aria-label', '실행 결과 표');
   const number = columns.map((_, i) => rows.every(row => row[i] === null || /^-?\d+(\.\d+)?$/.test(row[i])) && rows.some(row => row[i] !== null));
-  head.append(...columns.map((name, i) => { const cell = el('th', name); cell.scope = 'col'; if (number[i]) cell.dataset.number = ''; return cell; }));
+  headRow.append(...columns.map((name, i) => { const cell = el('th', name); cell.scope = 'col'; if (number[i]) cell.dataset.number = ''; return cell; }));
   for (const row of rows) {
     const line = el('tr');
     line.append(...row.map((value, i) => { const cell = el('td', value); if (number[i]) cell.dataset.number = ''; return cell; }));
     body.append(line);
   }
-  thead.append(head);
+  thead.append(headRow);
   table.append(thead, body);
   scroll.append(table);
-  box.append(el('p', `${count(rows.length)}줄`, 'schema-result-count'), scroll);
+  box.append(scroll);
   return box;
 }
