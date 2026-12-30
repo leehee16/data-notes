@@ -7,6 +7,7 @@ import {
   inboxRows, messageUrl, notificationRows, pendingRows, postUrl, rowContext, shortWhen, unreadHint,
 } from '../admin/features/notifications/feed-logic.js';
 import { notificationsMenuHint } from '../admin/features/notifications/menu-hint.js';
+import { withPhoneViews } from '../admin/shared/inbox/inbox-data.js';
 
 const postInbox = {
   id:'p1', title:'글 하나', created_at:'2026-12-30T08:00:00Z', writer_name:'Claude', writer_badge:'wave', viewed_at:null,
@@ -216,4 +217,18 @@ test('메시지 알림은 본문을 보이고, 작성자는 이름과 배지로 
   assert.equal(row.title, '초안 올렸어요 확인해 주세요');
   assert.equal(row.from, '뮤즈');
   assert.equal(row.badge, 'muse');
+});
+
+test('아이폰 알림은 앱 이름이 어디서에 오고, 24시간이 지나면 읽음으로 보관됨에 있다(#355)', () => {
+  const now = Date.parse('2026-12-30T12:00:00Z');
+  const phones = withPhoneViews([
+    {id:'new', at:'2026-12-30T11:00:00Z', app:'카카오톡', title:'보낸 사람', subtitle:null, body:'내용\n둘째 줄'},
+    {id:'pressed', at:'2026-12-30T10:00:00Z', app:'토스', title:'입금', subtitle:null, body:null},
+    {id:'old', at:'2026-12-29T11:00:00Z', app:null, title:null, subtitle:null, body:'지난 것'},
+  ], [{item_id:'pressed', viewed_at:'2026-12-30T10:05:00Z'}], now);
+  const {rows, unread} = buildFeed({phones});
+  assert.equal(unread, 1);
+  assert.deepEqual(rows.map(row => [row.kindLabel, row.title, row.note, row.from]), [['카카오톡', '내용 둘째 줄', '보낸 사람', '']]);
+  const archived = archivedInboxRows([], [], new Map(), phones);
+  assert.deepEqual(archived.map(row => [row.id, row.kindLabel, row.title, row.expired]), [['old', '아이폰', '지난 것', true], ['pressed', '토스', '입금', false]]);
 });

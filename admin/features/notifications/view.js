@@ -8,7 +8,7 @@ import {popup} from '../../design/popup.js';
 import {createRefreshButton} from '../../design/refresh-button.js';
 import {button, chips, el, empty, page, pageHead} from '../../design/ui.js';
 import {createWidget} from '../../design/widget.js';
-import {readInboxOrders, readInboxPosts} from '../../shared/inbox/inbox-data.js';
+import {readInboxOrders, readInboxPhones, readInboxPosts} from '../../shared/inbox/inbox-data.js';
 import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
 import {markPostRead} from '../../shared/inbox/post-read.js';
 import {
@@ -138,7 +138,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
   const archiveList = el('div', null, 'notif-list');
   archive.body.append(archiveList);
 
-  let notifications = [], posts = [], orders = [], pending = [];
+  let notifications = [], posts = [], orders = [], phones = [], pending = [];
   let commentInfo = new Map(), writers = new Map();
   const messageBodies = new Map();
   let notificationUnread = 0;
@@ -206,6 +206,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
   }
 
   function archivedNode(row) {
+    if (row.expired) return rowNode(row); // 24시간이 지난 아이폰 알림은 다시 안 읽음이 되지 않는다
     const back = button('수신함으로', {small:true, className:'button-quiet notif-restore', onClick:() => void restoreInbox(row)});
     back.dataset.mark = 'restore ' + row.key;
     back.setAttribute('aria-label', row.title + ' 수신함으로');
@@ -213,7 +214,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
   }
 
   function drawArchive() {
-    const rows = archivedInboxRows(posts, orders, moves);
+    const rows = archivedInboxRows(posts, orders, moves, phones);
     const mark = archive.element.contains(document.activeElement) && document.activeElement.dataset.mark;
     archiveList.replaceChildren(...(rows.length ? rows.map(archivedNode) : loaded ? [empty('보관한 것이 없어요.')] : []));
     if (mark) [...archive.element.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
@@ -222,7 +223,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
   function draw() {
     drawArchive();
     if (!loaded) return;
-    const feed = buildFeed({notifications, posts, orders, moves, comments:commentInfo, messages:messageBodies, writers});
+    const feed = buildFeed({notifications, posts, orders, phones, moves, comments:commentInfo, messages:messageBodies, writers});
     const total = combinedUnread({notifications:notificationUnread, inbox:feed.inbox.length});
     setCount(total);
     allRead.disabled = busyAll || total === 0;
@@ -288,7 +289,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
   async function markAll() {
     if (busyAll || disposed) return;
     notice.clear('bad');
-    const feed = buildFeed({notifications, posts, orders, moves, comments:commentInfo});
+    const feed = buildFeed({notifications, posts, orders, phones, moves, comments:commentInfo});
     const inbox = feed.inbox, unread = notifications.filter(item => !item.read_at);
     if (!inbox.length && !unread.length && notificationUnread === 0) return;
     feed.rows.filter(row => row.unread).forEach(readPost);
@@ -361,10 +362,11 @@ export function mountNotifications({client, owner, setMenuHint}) {
     const current = ++version;
     if (!quiet) refreshButton.setBusy(true);
     const settledAtStart = new Set([...moves].filter(([, move]) => move.saved).map(([key]) => key));
-    const [notesResult, inboxResult, pendingResult] = await Promise.allSettled([
+    const [notesResult, inboxResult, pendingResult, phoneResult] = await Promise.allSettled([
       readNotifications(client, null),
       Promise.all([readInboxPosts(client, owner, signal), readInboxOrders(client, signal)]),
       readPending(client, null),
+      readInboxPhones(client, owner, signal),
     ]);
     if (disposed || current !== version) return;
     if (!quiet) refreshButton.setBusy(false);
@@ -377,14 +379,18 @@ export function mountNotifications({client, owner, setMenuHint}) {
     } else failures.push('알림을 불러오지 못했어요.');
     if (inboxResult.status === 'fulfilled') {
       [posts, orders] = inboxResult.value;
-      for (const key of settledAtStart) moves.delete(key);
+      for (const key of settledAtStart) if (!key.startsWith('iphone ')) moves.delete(key);
     } else failures.push('수신함을 불러오지 못했어요.');
+    if (phoneResult.status === 'fulfilled') {
+      phones = phoneResult.value;
+      for (const key of settledAtStart) if (key.startsWith('iphone ')) moves.delete(key);
+    } else failures.push('아이폰 알림을 불러오지 못했어요.');
     if (pendingResult.status === 'fulfilled') {
       pending = pendingResult.value.rows;
       pendingMore = pendingResult.value.more;
       pendingCursor = pending.at(-1) ?? null;
     } else failures.push('새 코멘트를 불러오지 못했어요.');
-    if (failures.length === 3) {
+    if (failures.length === 4) {
       if (!loaded) { setState('error', {message:'알림을 불러오지 못했어요.', retry:() => void load()}); return; }
       failed = true;
       draw();

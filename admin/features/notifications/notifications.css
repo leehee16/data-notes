@@ -37,10 +37,11 @@
 .notif-line[data-unread] .notif-text b { font-weight: 700; }
 .notif-text small { min-width: 0; color: var(--quiet); font-size: var(--type-label); overflow-wrap: anywhere; }
 .notif-when { grid-area: when; color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.notif-actions { grid-area: actions; display: flex; align-items: center; justify-content: flex-end; gap: .2rem; }
+.notif-actions { grid-area: actions; display: flex; align-items: center; justify-content: flex-end; gap: .2rem; min-width: 6rem; } /* 동작이 없는 줄도 시각의 자리가 같게 */
 .notif-actions > .button { flex: none; color: var(--quiet); font-weight: 500; background: none; }
 .notif-actions > .button:hover { color: var(--ink); }
 @container (max-width: 36rem) {
+  .notif-actions { min-width: 0; }
   .notif-line {
     grid-template-columns: 1.6rem 4.6rem 1.15rem minmax(0, 1fr) auto;
     grid-template-areas: "mark kind who . when" "mark text text text actions";

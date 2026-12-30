@@ -21,10 +21,11 @@ export const itemNote = (item, currency) => [item.option, item.quantity > 1 && `
 export const rowKey = row => row.kind + ' ' + row.id;
 // 글과 주문을 한 모양의 줄로 바꿔 수신함(안 연 것)과 보관됨(연 것)으로 나눈다. 수신함은 새로 온 것부터, 보관됨은 나중에 연 것부터.
 // viewed_at: 연 때, 안 열었으면 null. moves: 방금 옮겨서 아직 다시 읽지 않은 것(rowKey → {at}), DB의 답보다 앞선다
-export function splitInbox(posts, orders, moves = new Map()) {
+export function splitInbox(posts, orders, moves = new Map(), phones = []) {
   const rows = [
     ...posts.map(post => ({kind:'post', id:post.id, at:post.created_at, viewed:post.viewed_at, title:post.title, from:post.writer_name, badge:post.writer_badge})),
     ...orders.map(order => ({kind:'order', id:order.id, at:order.at, viewed:order.viewed_at, title:orderTitle(order), from:orderFrom(order), order})),
+    ...phones.map(phone => ({kind:'iphone', id:phone.id, at:phone.at, viewed:phone.viewed_at, title:phone.title ?? '', from:phone.app ?? '', phone})),
   ].map(row => moves.has(rowKey(row)) ? {...row, viewed:moves.get(rowKey(row)).at} : row);
   const newest = (a, b) => Date.parse(b.at) - Date.parse(a.at);
   return {
@@ -34,7 +35,7 @@ export function splitInbox(posts, orders, moves = new Map()) {
 }
 
 // 수신함(아직 열지 않은 글·주문)의 개수. 알림센터 메뉴의 미읽음 점과 수신함 위젯 건수가 쓴다.
-export const inboxUnreadCount = (posts, orders, moves) => splitInbox(posts, orders, moves).inbox.length;
+export const inboxUnreadCount = (posts, orders, moves, phones) => splitInbox(posts, orders, moves, phones).inbox.length;
 
 // ── 주문 팝업에서 정하는 것 ──
 // 주문의 물건마다 구매 화면의 줄. 아직 못 읽었거나 취소·반품이면 null
