@@ -7,7 +7,7 @@
 - 글쓴이는 편집기 쓰기 권한으로 해결하거나 재개한다. 요청자도 같은 권한으로 재개할 수 있다. 다른 계정과 읽기 전용 계정은 처리할 수 없다.
 - 작성 경로와 무관하게 INSERT 후 comment.created, 요청자가 재개하면 comment.reopened를 같은 트랜잭션에서 발행한다. 글쓴이가 직접 재개하면 변경 신호만 보낸다. 원본 ID와 재개 UUID는 각각 이벤트 재시도를 구분한다. 서로 다른 UUID로 두 번 작성한 글은 두 요청이다.
 - 해결 시각과 계정은 현재 상태, 재개 시각과 계정 및 UUID는 마지막 재개 정보다. thread_revision을 읽어 set_comment_resolved에 보낸다. 같은 상태는 그대로 반환하고, 다른 상태로 바꿀 때 버전이 오래되면 거부한다.
-- /notifications/의 미해결 코멘트는 list_pending_comments를 읽는다. 목록은 생성 시각과 UUID 내림차순이며 다음 페이지에 마지막 행의 두 값을 함께 보낸다. 읽음 처리와 무관하다. 목록에서 /editor/?read=글번호&comment=코멘트번호로 이동한다. 삭제·휴지통·권한 철회는 재조회 때 원본과 공통 큐 정책이 반영한다.
+- /notifications/의 '새 코멘트' 탭은 list_pending_comments를 읽는다. 목록은 생성 시각과 UUID 내림차순이며 다음 페이지에 마지막 행의 두 값을 함께 보낸다. 읽음 처리와 무관하다. 목록에서 /editor/?read=글번호&comment=코멘트번호로 이동한다. 삭제·휴지통·권한 철회는 재조회 때 원본과 공통 큐 정책이 반영한다.
 - 격리한 빈 PostgreSQL에서 psql -X -v ON_ERROR_STOP=1 -f tests/sql/comment-threads.sql 로 확인한다. 인증 ID와 메뉴 권한, Realtime 전송은 모형이며 실제 authenticated 역할, 공통 큐와 처리 함수가 실행된다.
 
 ## 글 읽기 화면
