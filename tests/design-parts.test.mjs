@@ -30,6 +30,13 @@ test('작업공간 CSS가 쓰는 토큰은 모두 정의돼 있다', async () =>
   }
 });
 
+test('사이드바 미읽음 점은 빨간 표시 색 토큰으로 메뉴 오른쪽 끝에 둔다', async () => {
+  const css = await readFile('admin/workspace.css', 'utf8');
+  const rule = css.match(/\.workspace-nav \[data-unread\]::after \{[^}]*\}/)?.[0] ?? '';
+  assert.match(rule, /background:\s*var\(--bad(-mark)?\)/);
+  assert.match(rule, /margin-inline-start:\s*auto/);
+});
+
 // 다시 설계하는 중이라 아직 공통 부품으로 옮기지 않은 화면. 옮기면 여기서 뺀다.
 const waiting = new Set(['timeline']);
 const featureJs = async () => {
