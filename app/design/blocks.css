@@ -26,11 +26,9 @@ a[data-post][data-tag] { color:var(--quiet); }
 a[data-post][data-tag]::after { content:attr(data-tag); margin-inline-start:.3em; padding:.1em .4em; border-radius:.35rem; background:var(--field); font-size:.8em; }
 a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn); }
 
-/* 콜아웃: 읽어야 하는 만큼 세게. 요점은 굵은 가로줄과 큰 번호, 참고는 작고 흐리게, 색 강조는 주의에만. 색은 모두 불투명 */
+/* 콜아웃: 읽어야 하는 만큼 세게. 요점은 위아래 가로줄과 큰 번호, 참고는 작고 흐리게, 색 강조는 주의에만. 색은 모두 불투명 */
 .blk-call { margin:1.8rem 0; font-size:var(--type-body); line-height:1.75; }
-.blk-call[data-call="key"] { padding:.7rem 0 .9rem; border-top:2px solid var(--ink); border-bottom:1px solid var(--call-line); line-height:1.7; }
-/* 이름표는 CSS가 그린다. 글자로 넣으면 코멘트 자리가 밀린다 */
-.blk-call[data-call="key"]::before { content:"요점"; display:block; margin-bottom:.55rem; font-size:var(--type-label); font-weight:650; letter-spacing:.12em; line-height:1.5; }
+.blk-call[data-call="key"] { padding:.8rem 0 .9rem; border-top:1px solid var(--quiet); border-bottom:1px solid var(--quiet); line-height:1.7; }
 .blk-call[data-call="key"] > .blk-call-text { font-weight:600; }
 .blk-call[data-call="key"] > .blk-call-text > ol:not([start]) { padding-inline-start:0; list-style:none; counter-reset:key; }
 .blk-call[data-call="key"] > .blk-call-text > ol:not([start]) > li { position:relative; padding-inline-start:1.7rem; counter-increment:key; }
@@ -62,6 +60,7 @@ a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn);
 :is(.blk-scroll, .blk-tex)[data-more] { -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 2.6rem), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 2.6rem), transparent); }
 .blk-scroll .blk-table { display:table; width:100%; border-collapse:separate; border-spacing:0; font-size:.95rem; line-height:1.45; }
 .blk-scroll .blk-table :is(th, td) { padding:.55rem 1.2rem .55rem 0; border-bottom:1px solid var(--line); text-align:start; vertical-align:top; font-variant-numeric:tabular-nums; }
+.blk-scroll .blk-table tbody tr:last-child > td { border-bottom-color:var(--quiet); }
 .blk-scroll .blk-table th { border-top:1px solid var(--quiet); color:var(--quiet); font-size:var(--type-small); font-weight:500; word-break:keep-all; }
 .blk-scroll .blk-table th:first-child { min-width:min(var(--blk-first), 34vw); }
 .blk-scroll .blk-table :is(th, td):last-child { padding-inline-end:0; }
@@ -78,6 +77,7 @@ a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn);
 /* 한 줄짜리 표와 줄 하나 자세히 보기: 이름과 값을 세로로 */
 .blk-record { margin:0; border-top:1px solid var(--quiet); }
 .blk-record > div { display:grid; grid-template-columns:minmax(5.5rem, 30%) minmax(0, 1fr); gap:1rem; padding:.55rem 0; border-bottom:1px solid var(--line); }
+.blk-record > div:last-child { border-bottom-color:var(--quiet); }
 .blk-record dt { color:var(--quiet); font-size:var(--type-small); line-height:1.65; }
 .blk-record dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 
@@ -94,6 +94,7 @@ a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn);
 .blk-entity > b { margin-inline-end:.4rem; color:var(--ink); font:650 var(--type-body) var(--mono); }
 .blk .blk-columns, .blk-popup .blk-columns { margin:0; padding:0; list-style:none; }
 .blk > .blk-columns { border-top:1px solid var(--quiet); }
+.blk > .blk-columns > li:last-child { border-bottom-color:var(--quiet); }
 .blk-columns > li { display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem 1rem; padding:.6rem 0; border-bottom:1px solid var(--line); }
 .blk-popup .blk-columns > li:last-child { border:0; }
 .blk-column { flex:1 1 0; display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; min-width:0; overflow-wrap:anywhere; font:600 .9rem/1.4 var(--mono); }
@@ -184,6 +185,8 @@ a[data-post=""][data-tag], a[data-post=""][data-tag]::after { color:var(--warn);
 .blk-popup .blk-scroll { overflow:visible; }
 .blk-popup .blk-table thead th { position:sticky; top:-.4rem; z-index:2; border-top:0; background:var(--panel); }
 .blk-popup .blk-scroll[data-wide] .blk-table thead th:first-child { z-index:3; }
+/* 팝업은 윗선이 없으므로 아랫선도 진하게 하지 않는다 */
+.blk-popup .blk-scroll .blk-table tbody tr:last-child > td { border-bottom-color:var(--line); }
 .blk-popup .blk-record { border-top:0; }
 .blk-popup .blk-record > div:last-child { border:0; }
 
