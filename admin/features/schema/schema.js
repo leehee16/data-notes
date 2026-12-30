@@ -9,6 +9,7 @@ import {goTo, takeSeat} from '../../back.js';
 import {readFunction} from '../../shared/warehouse.js';
 import {layoutFlow} from '../../shared/diagram/flow-layout.js';
 import {createFinder} from './finder.js';
+import {finderSource} from './finder-source.js';
 import {downstream, flowGraph, flowSteps, readFlow, scopeFlow, upstream} from './flow-logic.js';
 import {createPicture, svg} from './picture.js';
 import {planErd, schemaOrder, scopeLinks} from './scope.js';
@@ -207,7 +208,7 @@ export function mountSchema({client, label, params}) {
   const box = popup({wide:true, className:'schema-popup'});
   const finder = createFinder({client, notice, openTable, onChange:() => finder.refresh(box.body)});
   const loaded = new Map(), ready = new Map(); // 프로젝트마다: 읽는 중인 약속, 다 읽은 구조
-  let now = {project:projects[0].key, schema:null}, picture = null, view;
+  let now = {project:projects[0].key, schema:null}, picture = null, view, failure = null;
 
   const where = card(null, {className:'schema-where'});
   const projectTabs = chips(projects.map(({key}) => ({value:key, label:key})), {tabs:true, label:'프로젝트', onChange:project => go({project})});
@@ -221,12 +222,22 @@ export function mountSchema({client, label, params}) {
       const reading = projects.find(project => project.key === key).read(client, AbortSignal.any([request.signal, AbortSignal.timeout(15000)])).then(data => {
         const flow = readFlow(data.tables, data.flows ?? []);
         ready.set(key, {...data, flow, schemas:schemaOrder(data.tables, flow), views:new Map()});
-        finder.set(projects.filter(project => ready.has(project.key)).map(project => ({key:project.key, ...ready.get(project.key)})));
+        syncFinder();
       });
       loaded.set(key, reading);
       reading.catch(() => loaded.delete(key));
     }
     return loaded.get(key);
+  }
+
+  // 위 칼럼 찾기 칸은 지금 고른 프로젝트를 읽었을 때만 그 구조를 보여 준다.
+  // 그 프로젝트를 읽지 못했으면 다른 프로젝트의 목록을 대신 보여 주지 않고, 어느 DB인지 적은 안내만 띄운다.
+  function syncFinder() {
+    const list = finderSource(projects, ready, now.project);
+    if (list) { finder.set(list); return; }
+    finder.set([], failure === now.project
+      ? `${now.project} 구조를 불러오지 못해 칼럼을 찾을 수 없어요.`
+      : `${now.project} 구조를 불러오는 중이에요.`);
   }
 
   // 다른 곳으로 넘어간다. 뒤로 가기로 돌아올 수 있게 주소에도 적는다. pick: 넘어가서 또렷하게 할 표
@@ -238,17 +249,21 @@ export function mountSchema({client, label, params}) {
   function show(next, pick) {
     now = {project:projects.some(({key}) => key === next.project) ? next.project : projects[0].key, schema:next.schema};
     projectTabs.set(now.project);
+    failure = null;
     const data = ready.get(now.project);
-    if (data) { draw(data, pick); return; }
+    if (data) { syncFinder(); draw(data, pick); return; }
     clear();
     schemaBox.replaceChildren();
+    syncFinder();
     notice.busy('불러오는 중…');
     const {project} = now, mine = () => !request.signal.aborted && now.project === project;
-    read(project).then(() => { if (mine()) { notice.clear(); draw(ready.get(project)); } }, () => {
+    read(project).then(() => { if (mine()) { notice.clear(); syncFinder(); draw(ready.get(project)); } }, () => {
       if (!mine()) return;
+      failure = project;
+      syncFinder();
       notice.bad(project + ' 구조를 불러오지 못했어요. 다시 읽기를 눌러 주세요.');
-      const retry = card();
-      retry.append(button('다시 읽기', {small:true, onClick:() => show(now)}));
+      const retry = card(null, {className:'schema-error'});
+      retry.append(el('p', `${project} 구조를 불러오지 못했어요.`, 'schema-note'), button('다시 읽기', {small:true, onClick:() => show(now)}));
       body.replaceChildren(retry);
     });
   }
