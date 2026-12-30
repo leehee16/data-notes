@@ -1,7 +1,21 @@
 import {button,el,page} from '../../design/ui.js';
+import {createMessages} from './messages.js';
 
 const names = {'comment.created':'새 코멘트','comment.reopened':'재개된 코멘트','message.received':'새 메시지'};
 export function mountNotifications({client,setMenuHint}) {
+  const messages = createMessages({client});
+  const inbox = mountInbox({client,setMenuHint}, messages);
+  inbox.element.append(messages.element);
+  window.addEventListener('account-inbox-changed',messages.refresh);
+  void messages.refresh();
+  return {element:inbox.element, dispose() {
+    window.removeEventListener('account-inbox-changed',messages.refresh);
+    messages.dispose();
+    inbox.dispose();
+  }};
+}
+
+function mountInbox({client,setMenuHint}, messages) {
   const element = page({className:'notifications-page'});
   const heading = el('h1','알림센터'), status = el('p','불러오는 중…'), rows = el('ul');
   status.setAttribute('role','status');
@@ -32,6 +46,7 @@ export function mountNotifications({client,setMenuHint}) {
         const row = el('li');
         row.append(el('strong',names[item.kind] ?? '알림'), ' · ', item.actor ?? '계정', ' · ',
           new Date(item.created_at).toLocaleString('ko-KR'), ' ');
+        if (item.kind === 'message.received') row.append(button('메시지 열기',{onClick:() => messages.open(item.source_id)}));
         row.append(item.read_at ? el('span','읽음') : button('읽음으로 표시',{onClick:() => void mark(item.id)}));
         return row;
       }));
