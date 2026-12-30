@@ -10,21 +10,15 @@
   --series-teal: #64dbca;
   --series-red: #f28e8e;
   --series-slate: #a5b4c6;
-  /* 작업일지 에픽 배지: 채운 바탕과 그 위의 글자(Notion 태그 색) */
-  --epic-research: #c09c8c;
-  --epic-research-bg: #434040;
-  --epic-build: #c9cbcc;
-  --epic-build-bg: #454b4e;
-  --epic-ops: #529cca;
-  --epic-ops-bg: #364954;
-  --epic-schedule: #ffdc49;
-  --epic-schedule-bg: #59563b;
-  --epic-errand: #ff7369;
-  --epic-errand-bg: #594141;
-  --epic-writing: #e255a1;
-  --epic-writing-bg: #533b4c;
-  --epic-study: #b08ae6;
-  --epic-study-bg: #443f57;
+  /* 작업일지 에픽 상자: 파스텔 바탕(Tailwind)에 검은 글씨. 두 화면에서 같다 */
+  --epic-research: #bef264;
+  --epic-build: #cbd5e1;
+  --epic-ops: #67e8f9;
+  --epic-schedule: #fde047;
+  --epic-errand: #fda4af;
+  --epic-writing: #f9a8d4;
+  --epic-study: #d6d3d1;
+  --epic-ink: #0a0a0a;
   /* 같은 분류색을 밝기만 달리할 때 섞는 두 색(tracker/today-checks.js의 shade) */
   --series-lift: #ffffff;
   --series-sink: #000000;
@@ -50,20 +44,14 @@
   --series-teal: #0f8a7c;
   --series-red: #c93f3f;
   --series-slate: #5f7288;
-  --epic-research: #64473a;
-  --epic-research-bg: #e9e5e3;
-  --epic-build: #55534e;
-  --epic-build-bg: #ebeced;
-  --epic-ops: #0b6e99;
-  --epic-ops-bg: #ddebf1;
-  --epic-schedule: #8a6a00;
-  --epic-schedule-bg: #fbf3db;
-  --epic-errand: #c4302b;
-  --epic-errand-bg: #fbe4e4;
-  --epic-writing: #ad1a72;
-  --epic-writing-bg: #f4dfeb;
-  --epic-study: #6940a5;
-  --epic-study-bg: #eae4f2;
+  --epic-research: #bef264;
+  --epic-build: #cbd5e1;
+  --epic-ops: #67e8f9;
+  --epic-schedule: #fde047;
+  --epic-errand: #fda4af;
+  --epic-writing: #f9a8d4;
+  --epic-study: #d6d3d1;
+  --epic-ink: #0a0a0a;
   --series-lift: #000000;
   --series-sink: #ffffff;
 }
