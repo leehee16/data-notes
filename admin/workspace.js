@@ -6,6 +6,7 @@ import { createClient } from './vendor/editor-deps.js';
 import allFeatures from './features/registry.js';
 import {createNotice, clearNotice} from './design/notice.js';
 import {announcePopup} from './design/ui.js';
+import {watchInbox} from './features/notifications/watch.js';
 import {createMenuHints} from './menu-hints.js';
 import {goTo, settled, stopBack, takeSeat} from './back.js';
 
@@ -34,6 +35,7 @@ function locationView(target = new URL(location.href)) {
 
 // owner: 보고 있는 작업공간의 주인. account: 지금 로그인한 계정(에이전트면 owner와 다르다). user: 그 계정의 정보와 권한.
 let client, owner, account, user, activeView, activeLocation = null, closed = false;
+let stopInboxWatch;
 let viewRoot, menu, menuHints, drawer, navHandler, historyHandler, navigation = 0;
 // current: 지금 보이는 화면. persistentViews: 한 번 연 persistent 화면(글 관리).
 // behind: persistent 화면을 보는 동안 세워 둔 keepBehindPersistent 화면 하나(대시보드·클립보드).
@@ -123,6 +125,8 @@ function clear() {
     const pending = feature.teardown && loadedModules.get(feature.key);
     if (pending) void pending.then(mod => feature.teardown(mod)).catch(() => {});
   }
+  stopInboxWatch?.();
+  stopInboxWatch = null;
   menuHints?.clear();
   menuHints = null;
   owner = null;
@@ -197,7 +201,7 @@ async function showWorkspace() {
     return;
   }
   if (!auth?.user) { requireLogin(); return; }
-  features = allFeatures.filter(feature => accessTo(auth.user, feature.key));
+  features = allFeatures.filter(feature => accessTo(auth.user, feature.accessArea ?? feature.key));
   if (!workspaceOf(auth.user) || !features.length) {
     clear();
     access.replaceChildren('이 계정은 작업공간을 쓸 수 없어요.');
@@ -287,6 +291,11 @@ async function showWorkspace() {
   root.addEventListener('click', navHandler);
   window.addEventListener('popstate', historyHandler);
   showView(initial);
+  if (features.some(feature => feature.key === 'notifications')) {
+    stopInboxWatch = watchInbox(client, account,
+      count => menuHints?.set('notifications', count ? '안 읽은 알림 ' + count + '건' : ''),
+      () => window.dispatchEvent(new Event('account-inbox-changed')));
+  }
   void readMenuHints();
   // 다른 화면의 코드도 미리 받아 두어 메뉴를 누르면 바로 열린다.
   for (const feature of features) void loadModule(feature).catch(() => {});
@@ -356,7 +365,7 @@ async function showView(view, force = false) {
       if (ticket !== navigation) return;
       // 화면을 연 뒤에는 placeholder가 바뀌므로, 알림은 화면이 아니라 메뉴 항목 이름(view)에 붙인다
       const setMenuHint = hint => menuHints.set(view, hint);
-      const ctx = {client, owner, setMenuHint, access:accessTo(user, view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams, passkey:passkeyFor()};
+      const ctx = {client, owner, setMenuHint, access:accessTo(user, feature.accessArea ?? view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams, passkey:passkeyFor()};
       const instance = await feature.mount(mod, ctx);
       if (ticket !== navigation || current !== placeholder) { try { instance?.dispose?.(); } catch {} return; }
       placeholder.instance = instance;
