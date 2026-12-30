@@ -136,6 +136,7 @@
 | 파일 | `admin/files.js` `createFiles(client)`: `add(파일)`, `chips(파일들)`(이미지는 작은 그림, 나머지는 확장자와 이름), `show(그린 곳)`(잠깐 쓰는 주소 넣기). 고르는 클립은 `clip(onFiles, onBig)`, 저장 전에 고른 것은 `heldChips(파일들)` |
 | 이름 목록 관리 창 | `design/name-list.js` `nameList({title, notice, lists:[{value, label, word, unit, items, read, reload, add, rename, order, remove, merge, …}]})`. 목록이 둘 이상이면 탭으로 나뉜다. 만들기, 이름을 눌러 고치기, 끌어서 순서, 지우기. `merge`를 주면 있는 이름으로 고칠 때 합칠지 묻는다. 클립보드의 분류와, 글·프로덕트의 카테고리와 글의 태그(한 창, 세 탭)가 쓴다 |
 | 밀어서 옮기는 줄 | `design/swipe-row.js` `swipeRow(줄, 내용, {left, right, onSwipe})`, 줄 끝 아이콘 버튼 `.ui-row-action` |
+| 대시보드 위젯 껍데기 | `design/widget.js` `createWidget({id, title, count, actions, moreHref, state})`, 모양은 `design/widget.css`. 제목·건수 배지·오른쪽 동작 자리와 `loading`·`empty`·`ready`·`error`(재시도) 네 상태. `WIDGET_META`가 카드 4장의 분류(`sub-widget`·`mini-widget`), `ownerDomain`, `moreHref`를 정한다 | 대시보드 카드 `수신함`·`통합 검색`·`Claude 사용량`·`발자취` |
 
 검색·필터·정렬은 모든 화면에서 **[검색] [필터] [정렬] 한 줄**이다. 검색이 없는 화면은 그 자리에 '○건 · 전체'를 둔다. 필터는 줄에 늘어놓지 않고 필터 판 안에 둔다. 검색칸 안내 글은 '○○ 검색'이고, 띄어 쓴 단어가 모두 있으면 찾는다(`admin/search.js`). 정렬은 고르기 하나이고 '최신순'·'오래된순'으로 쓴다. 목록을 바꾸는 보기(휴지통·보관함·분류 탭)는 그 위의 탭 줄에 둔다.
 
