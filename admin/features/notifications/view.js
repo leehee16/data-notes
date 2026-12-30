@@ -1,8 +1,8 @@
 // 알림센터(/notifications/): 계정 알림과 수신함 항목(안 연 글·주문)을 한 목록으로 보여 주는 화면.
+// 대시보드의 '알림센터' 카드(card:true)도 같은 것을 탭과 '보관됨' 없이 보인다(#356).
 // 줄은 읽음 점 → 어디서 상자 → 작성자 배지 → 내용 → 시각 → 동작 순서다(#353). 읽음 점은 글 목록과 같이 안 읽음은 채운 점, 읽음은 빈 고리.
 // DB는 바꾸지 않고 기존 list_notifications·mark_notifications_read·inbox_views·list_pending_comments·list_messages를 그대로 쓴다.
 // 미해결 코멘트는 '미해결 코멘트' 탭에서 따로 보여 준다.
-// 대시보드의 '알림센터' 카드(card:true)도 같은 것을 탭과 '보관됨' 없이 보인다(#356).
 import {writerMark} from '../../design/badges.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
