@@ -4,7 +4,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { canWrite } from '../admin/auth-session.js';
-import { byDay, dayName, factRows, hasStory, isFutureDay, keySuffix, kindName, taskDays, taskKey, taskPayload, todayKst } from '../admin/features/worklog/worklog-logic.js';
+import { allEntries, byDay, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, keySuffix, kindName, kstDay, pageDays, tagNamesByTask, taskDays, taskKey, taskPayload, usedTags } from '../admin/features/worklog/worklog-logic.js';
 import { parseTags, tagLimitMessage, validTags } from '../admin/shared/taxonomy/draft-taxonomy.js';
 import { replaceTag, sameTag } from '../admin/shared/taxonomy/tags.js';
 import { workEpics } from '../admin/shared/taxonomy/epics.js';
@@ -13,7 +13,13 @@ import { workEpics } from '../admin/shared/taxonomy/epics.js';
 function fakeNode(tag) {
   const node = {
     tag, children: [], className: '', textContent: '', type: '', hidden: false, disabled: false,
-    value: '', placeholder: '', maxLength: 0, rows: 0, dataset: {}, attrs: {}, handlers: {},
+    value: '', placeholder: '', maxLength: 0, rows: 0, dataset: {}, attrs: {}, handlers: {}, classes: new Set(),
+    get childNodes() { return node.children; },
+    classList: {
+      add(...names) { for (const name of names) node.classes.add(name); },
+      remove(...names) { for (const name of names) node.classes.delete(name); },
+      contains(name) { return node.classes.has(name); },
+    },
     setAttribute(name, value) { node.attrs[name] = value; },
     getAttribute(name) { return node.attrs[name]; },
     addEventListener(type, run) { node.handlers[type] = run; },
@@ -49,6 +55,22 @@ const pageHead = title => {
   return {element, heading, actions};
 };
 const writerName = name => el('span', name);
+const chips = (items, {selected, onChange} = {}) => {
+  const element = el('div', null, 'ui-chips');
+  let current = selected ?? items[0]?.value;
+  const buttons = items.map(item => {
+    const node = el('button', item.label, 'ui-chip');
+    node.type = 'button';
+    node.dataset.value = item.value;
+    node.addEventListener('click', () => { current = item.value; onChange?.(item.value); });
+    element.append(node);
+    return node;
+  });
+  return {element, set(value) { current = value; }, get value() { return current; }};
+};
+const controls = (...nodes) => { const node = el('div', null, 'ui-controls'); node.append(...nodes); return node; };
+const searchBox = subject => { const node = el('input', null, 'control ui-search'); node.type = 'search'; node.placeholder = subject + ' 검색'; return node; };
+const summaryLine = () => el('p', null, 'ui-summary');
 const createListPager = () => ({element:el('div', null, 'list-pager'), setBusy() {}, update() {}});
 const revealPageTop = () => {};
 const notice = () => {
@@ -77,12 +99,11 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 10));
 const plain = value => JSON.parse(JSON.stringify(value));
 
 // 표와 함수를 답하는 가짜 Supabase 클라이언트. rpc는 부른 기록을 남긴다
-function makeClient({writers = [], entries = [], task = null, epics = [], taskTags = [], tags = [], rpc = {}} = {}) {
+function makeClient({writers = [], tasks = [], task = null, epics = [], taskTags = [], tags = [], rpc = {}} = {}) {
   const calls = [];
   const tables = new Map([
     ['blog.writers', {data:writers, error:null}],
-    ['work.log_entry', {data:entries, error:null, count:entries.length}],
-    ['work.task', {data:task, error:null}],
+    ['work.task', {data:task ? [...tasks, task] : tasks, error:null}],
     ['work.task_tag', {data:taskTags, error:null}],
     ['work.tags', {data:tags, error:null}],
     ['work.epic', {data:epics, error:null}],
@@ -108,20 +129,22 @@ function makeClient({writers = [], entries = [], task = null, epics = [], taskTa
   return {client, calls};
 }
 
-const strip = source => source.replaceAll('export ', '').replace(/^import .*;$/gm, '');
+// import 문은 여러 줄에 걸칠 수 있다(worklog.js의 worklog-logic.js 불러오기)
+const strip = source => source.replaceAll('export ', '').replace(/^import[\s\S]*?from\s+['"][^'"]+['"];$/gm, '');
 const formSource = strip(await readFile(new URL('../admin/features/worklog/worklog-form.js', import.meta.url), 'utf8'));
 const worklogSource = strip(await readFile(new URL('../admin/features/worklog/worklog.js', import.meta.url), 'utf8'));
 
 // worklog-form.js를 브라우저 없이 돌린다
 function loadForm(popup) {
   return runInNewContext(formSource + '\n({mountWorklogForm, taskEditor})',
-    {el, field, button, popup, parseTags, tagLimitMessage, validTags, replaceTag, sameTag, workEpics, keySuffix, taskPayload, todayKst, AbortSignal});
+    {el, field, button, popup, parseTags, tagLimitMessage, validTags, replaceTag, sameTag, workEpics, keySuffix, taskPayload, kstDay, AbortSignal});
 }
 // worklog.js를 브라우저 없이 돌린다. form은 화면이 쓰는 쓰기 폼과 편집 칸
 function loadScreen({form, popup, screenNotice}) {
   return runInNewContext(worklogSource + '\n({mountWorklog})', {
-    canWrite, button, card, el, empty, page, pageHead, popup, createNotice:() => screenNotice,
-    writerName, createListPager, revealPageTop, byDay, dayName, factRows, hasStory, isFutureDay, kindName, taskDays,
+    canWrite, button, card, chips, controls, el, empty, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
+    writerName, createListPager, revealPageTop,
+    allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName, pageDays, tagNamesByTask, taskDays, usedTags,
     mountWorklogForm:form.mountWorklogForm, taskEditor:form.taskEditor,
   });
 }
@@ -137,7 +160,7 @@ test('쓰기 폼 칸으로 work.log_task에 보낼 p_task를 만든다', () => {
   assert.equal(taskPayload({title:'제목', result:'  '}), null);
   // 날짜를 비워 두면 한국 날짜 기준 오늘
   assert.equal(taskPayload({title:'제목', result:'결과', log_date:''}, {now:new Date('2026-12-29T15:30:00Z'), suffix:'s'}).log_date, '2026-12-30');
-  assert.equal(todayKst(new Date('2026-12-29T15:30:00Z')), '2026-12-30');
+  assert.equal(kstDay(new Date('2026-12-29T15:30:00Z')), '2026-12-30');
   // 제목이 글자·숫자 없이 기호뿐이면 task로
   assert.equal(taskKey('!!!', '2026-12-30', 'abc123'), 'web-2026-12-30-task-abc123');
   assert.match(keySuffix(), /^[0-9a-z]{6}$/);

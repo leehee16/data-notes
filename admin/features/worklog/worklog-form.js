@@ -5,7 +5,7 @@ import { popup } from '../../design/popup.js';
 import { parseTags, tagLimitMessage, validTags } from '../../shared/taxonomy/draft-taxonomy.js';
 import { replaceTag, sameTag } from '../../shared/taxonomy/tags.js';
 import { workEpics } from '../../shared/taxonomy/epics.js';
-import { keySuffix, taskPayload, todayKst } from './worklog-logic.js';
+import { kstDay, keySuffix, taskPayload } from './worklog-logic.js';
 
 // DB가 한국어로 이유를 말한 오류(22023, PT404)는 그대로 보여 주고, 권한(42501)과 그 밖의 오류는 화면의 말로 바꾼다
 const problem = (error, fallback = '저장하지 못했어요. 다시 해 주세요.') =>
@@ -192,7 +192,7 @@ export function mountWorklogForm({client, notice, onSaved}) {
 
   function reset() {
     title.value = '';
-    date.value = todayKst();
+    date.value = kstDay();
     result.value = '';
     epic.value = '';
     tags.value = '';

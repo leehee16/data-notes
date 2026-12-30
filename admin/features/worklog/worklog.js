@@ -1,45 +1,78 @@
 // 작업일지: 에이전트들이 한 일을 날마다 한 줄씩 훑고, 하나를 열면 날마다 어떻게 흘러갔고 무엇을 배웠는지 읽는다.
-// 표는 work.task(일. number는 테스크 번호), work.epic(에픽), work.log_entry(날짜별 줄), work.request, work.fact.
-// 적기는 에이전트가 MCP 도구 log_task로, 또는 권한이 있는 계정이 이 화면의 쓰기 폼(worklog-form.js)으로 한다.
+// 표는 work.task(일. number는 테스크 번호), work.epic(에픽), work.task_tag(일에 붙은 태그), work.log_entry(날짜별 줄), work.request, work.fact.
+// 적기는 에이전트가 MCP 도구 log_task로, 또는 쓰기 권한이 있는 계정이 이 화면의 쓰기 폼으로 한다(worklog-form.js).
+// 한 번에 모든 일을 읽어 두고 화면 안에서 찾고 거르고 날짜 경계로 쪽을 나눈다(통합 검색과 같은 방식).
 import { canWrite } from '../../auth-session.js';
-import { button, card, el, empty, page, pageHead } from '../../design/ui.js';
+import { button, card, chips, controls, el, empty, page, pageHead, searchBox, summary as summaryLine } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerName } from '../../design/badges.js';
 import { createListPager, revealPageTop } from '../../design/list-pager.js';
-import { byDay, dayName, factRows, hasStory, isFutureDay, kindName, taskDays } from './worklog-logic.js';
+import {
+  allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName,
+  pageDays, tagNamesByTask, taskDays, usedTags,
+} from './worklog-logic.js';
 import { mountWorklogForm, taskEditor } from './worklog-form.js';
 
-const pageSize = 30;
+const pageSize = 30; // 한 쪽의 줄 수. 하루는 쪼개지 않으므로 길이 조금 넘칠 수 있다
+const batch = 1000; // 한 번에 읽는 줄. 더 있으면 이어 읽는다
 const taskColumns = 'id,number,writer,title,recorded_at,epic(name),log_entry(log_date,result,lesson,better_ask),'
   + 'request(id,said_on,quote),fact(id,kind,subject,value,evidence,corrects_id)';
-const columns = `log_date,result,task(${taskColumns})`;
+
+async function all(query) {
+  const rows = [];
+  while (true) {
+    const {data, error} = await query().range(rows.length, rows.length + batch - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < batch) return rows;
+  }
+}
 
 export function mountWorklog({client, label, params, access}) {
   const element = page({className:'worklog-page'});
   const notice = createNotice(element);
   const editable = canWrite(access); // 읽기 계정에는 쓰기 버튼도 편집 칸도 만들지 않는다 (#200)
-  const box = card(null, {className:'worklog-card'}), list = el('div', null, 'worklog-list');
-  const pager = createListPager(list, '작업일지 쪽', direction => void load(index + direction, true));
-  box.append(list, pager.element);
+  const box = card(null, {className:'worklog-card'});
+  const search = searchBox('작업일지');
+  search.maxLength = 200;
+  const count = summaryLine();
+  count.classList.add('worklog-count');
+  const filterBox = el('div', null, 'worklog-filters');
+  filterBox.hidden = true;
+  const list = el('div', null, 'worklog-list');
+  const pager = createListPager(list, '작업일지 쪽', direction => void turnPage(direction));
+  box.append(controls(search, count), filterBox, list, pager.element);
   box.hidden = true;
   const head = pageHead(label);
   head.heading.className = 'worklog-page-title'; // pageHead 기본값은 화면 낭독 전용이라 제목이 보이지 않는다
-  const form = editable ? mountWorklogForm({client, notice, onSaved: () => load(0, true)}) : null;
+  const form = editable ? mountWorklogForm({client, notice, onSaved: async () => {
+    const loaded = await load(true);
+    if (loaded) { index = 0; draw(true); } // 새로 적은 일이 가장 위에 보이게 첫 쪽으로
+    return loaded;
+  }}) : null;
   if (form) head.actions.append(button('+ 작업일지 쓰기', {className:'worklog-write', onClick:() => form.open()}));
   element.append(head.element, box);
   const sheet = popup({wide:true});
-  let writers = new Map(), index = 0, turn = 0, disposed = false, editing = null;
+
+  // 고른 조건. ''와 'all'은 전체
+  const filters = {writer:'', epic:'', tag:'', period:'all', hasStory:false};
+  let tasks = [], entries = [], writers = new Map(), pages = [], index = 0, turn = 0, disposed = false, editing = null;
+  let tagsOf = new Map();
 
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
+  const narrowed = () => Boolean(search.value.trim() || filters.writer || filters.epic || filters.tag || filters.period !== 'all' || filters.hasStory);
 
   function row({task, result, log_date}) {
-    const item = el('li'), open = el('button', null, 'worklog-row'), name = el('span', null, 'worklog-name'), by = who(task.writer);
+    const item = el('li'), open = el('button', null, 'worklog-row'), name = el('span', null, 'worklog-name');
+    const badges = el('span', null, 'worklog-badges'), by = who(task.writer);
     open.type = 'button';
     name.append(el('span', `#${task.number}`, 'worklog-number'), el('span', task.title, 'worklog-title'));
-    if (task.epic) name.append(el('span', task.epic.name, 'ui-tag worklog-epic'));
-    if (isFutureDay(log_date)) name.append(el('span', '예약', 'ui-tag worklog-reserved'));
-    if (hasStory(task)) name.append(el('span', '글', 'ui-tag'));
+    if (task.epic) badges.append(el('span', task.epic.name, 'ui-tag worklog-epic'));
+    for (const tag of task.tags ?? []) badges.append(el('span', `#${tag}`, 'ui-tag worklog-tag'));
+    if (isFutureDay(log_date)) badges.append(el('span', '예약', 'ui-tag worklog-reserved'));
+    if (hasStory(task)) badges.append(el('span', '글', 'ui-tag'));
+    if (badges.childNodes.length) name.append(badges);
     by.className = 'worklog-by';
     open.append(name, el('span', result, 'worklog-result'), by);
     open.addEventListener('click', () => read(task));
@@ -60,7 +93,10 @@ export function mountWorklog({client, label, params, access}) {
   function read(task) {
     const meta = el('p', null, 'worklog-meta'), days = taskDays(task);
     meta.append(who(task.writer), el('span', `#${task.number}`, 'worklog-number'));
-    if (task.epic) meta.append(el('span', task.epic.name, 'ui-tag'));
+    if (!editable) { // 쓰기 권한이 있으면 아래 편집 칸이 에픽과 태그를 보여 주므로 여기서는 읽기 계정에만 붙인다
+      if (task.epic) meta.append(el('span', task.epic.name, 'ui-tag'));
+      for (const tag of task.tags ?? []) meta.append(el('span', `#${tag}`, 'ui-tag'));
+    }
     const nodes = [meta];
     editing?.dispose();
     editing = null;
@@ -93,33 +129,104 @@ export function mountWorklog({client, label, params, access}) {
     return table;
   }
 
-  // ---- 목록: 한 날이 늦은 것부터 한 쪽씩. 다 읽었으면 true를 돌려준다(저장 뒤 성공 안내를 가리기 위해)
-  async function load(next = index, moved = false) {
+  // ---- 필터 칩: 작성자, 에픽, 태그, 기간, 글 있는 일만
+  function filterRow(labelText, items, current, onChange, extra = null) {
+    const row = el('div', null, 'worklog-filter');
+    const pick = chips(items, {selected:current, label:labelText, scroll:true, onChange:value => {
+      onChange(value);
+      index = 0;
+      draw();
+    }});
+    row.append(el('span', labelText, 'worklog-filter-label'), pick.element, ...(extra ? [extra] : []));
+    return row;
+  }
+  function buildFilters(epics) {
+    const used = new Set(tasks.map(task => task.writer));
+    const writerKeys = [...writers.keys()].filter(key => used.has(key));
+    for (const key of used) if (!writerKeys.includes(key)) writerKeys.push(key);
+    if (filters.writer && !used.has(filters.writer)) filters.writer = '';
+    const writerItems = [{value:'', label:'전체'}, ...writerKeys.map(key => ({value:key, label:writers.get(key)?.name ?? key}))];
+
+    const presentEpics = new Set(tasks.map(task => task.epic?.name).filter(Boolean));
+    const epicNames = epics.map(epic => epic.name).filter(name => presentEpics.has(name));
+    for (const name of presentEpics) if (!epicNames.includes(name)) epicNames.push(name);
+    if (filters.epic && !presentEpics.has(filters.epic)) filters.epic = '';
+    const epicItems = [{value:'', label:'전체'}, ...epicNames.map(name => ({value:name, label:name}))];
+
+    const tagNames = usedTags(tasks);
+    if (filters.tag && !tagNames.includes(filters.tag)) filters.tag = '';
+    const tagItems = [{value:'', label:'전체'}, ...tagNames.map(name => ({value:name, label:`#${name}`}))];
+
+    const periodItems = [{value:'all', label:'전체'}, {value:'7', label:'최근 7일'}, {value:'30', label:'최근 30일'}];
+    const story = el('button', '글 있는 일만', 'ui-chip');
+    story.type = 'button';
+    story.setAttribute('aria-pressed', String(filters.hasStory));
+    story.addEventListener('click', () => {
+      filters.hasStory = !filters.hasStory;
+      story.setAttribute('aria-pressed', String(filters.hasStory));
+      index = 0;
+      draw();
+    });
+
+    const rows = [];
+    if (writerItems.length > 1) rows.push(filterRow('작성자', writerItems, filters.writer, value => { filters.writer = value; }));
+    if (epicItems.length > 1) rows.push(filterRow('에픽', epicItems, filters.epic, value => { filters.epic = value; }));
+    if (tagItems.length > 1) rows.push(filterRow('태그', tagItems, filters.tag, value => { filters.tag = value; }));
+    rows.push(filterRow('기간', periodItems, filters.period, value => { filters.period = value; }, story));
+    filterBox.replaceChildren(...rows);
+    filterBox.hidden = false;
+  }
+
+  // ---- 목록: 거른 날짜별 줄을 하루 단위로 쪽 나눠 그린다
+  function draw(moved = false) {
+    const shown = filterEntries(entries, {...filters, query:search.value}, new Date());
+    const groups = groupDays(shown);
+    pages = pageDays(groups, pageSize);
+    if (index >= pages.length) index = Math.max(0, pages.length - 1);
+    if (index < 0) index = 0;
+    const days = (pages[index] ?? []).map(({day, lines}) => {
+      const group = el('section', null, 'worklog-day'), ul = el('ul');
+      ul.append(...lines.map(row));
+      group.append(el('h2', dayHeading(day, lines.length), 'worklog-date'), ul);
+      return group;
+    });
+    list.replaceChildren(...days.length ? days : [empty(narrowed() ? '조건에 맞는 일이 없어요.' : '적힌 일이 없어요.')]);
+    const shownCount = groups.reduce((sum, group) => sum + group.count, 0);
+    count.textContent = narrowed() ? `${shownCount}건 · 전체 ${entries.length}건` : `${entries.length}건`;
+    pager.update(index, index + 1 < pages.length, pages.length);
+    if (moved) revealPageTop(list, true);
+  }
+
+  function turnPage(direction) {
+    const next = index + direction;
+    if (next < 0 || next >= pages.length) return;
+    index = next;
+    draw(true);
+  }
+
+  // 모두 읽었으면 true를 돌려준다(저장 안내가 이 읽기의 notice.clear에 지워지지 않게)
+  async function load(moved = false) {
     const mine = ++turn;
     pager.setBusy(true);
     if (box.hidden || moved) notice.busy('불러오는 중…');
     try {
-      const [entries, names] = await Promise.all([
-        client.schema('work').from('log_entry').select(columns, {count:'exact'})
-          .order('log_date', {ascending:false}).order('task_id')
-          .range(next * pageSize, next * pageSize + pageSize - 1),
+      const [taskRows, links, tagRows, names, epics] = await Promise.all([
+        all(() => client.schema('work').from('task').select(taskColumns).order('number', {ascending:false})),
+        all(() => client.schema('work').from('task_tag').select('task_id,tag_id').order('task_id').order('tag_id')),
+        all(() => client.schema('work').from('tags').select('id,name').order('id')),
         client.schema('blog').from('writers').select('key,name,badge'),
+        all(() => client.schema('work').from('epic').select('name').order('position').order('name')),
       ]);
       if (disposed || mine !== turn) return false;
-      if (entries.error || names.error) throw Error();
-      writers = new Map(names.data.map(writer => [writer.key, writer]));
-      index = next;
-      const days = byDay(entries.data).map(([day, items]) => {
-        const group = el('section', null, 'worklog-day'), lines = el('ul');
-        lines.append(...items.map(row));
-        group.append(el('h2', dayName(day), 'worklog-date'), lines);
-        return group;
-      });
-      list.replaceChildren(...days.length ? days : [empty('적힌 일이 없어요.')]);
-      pager.update(index, (index + 1) * pageSize < entries.count, Math.ceil(entries.count / pageSize));
+      if (names.error) throw Error();
+      writers = new Map((names.data ?? []).map(writer => [writer.key, writer]));
+      tagsOf = tagNamesByTask(links, tagRows);
+      tasks = taskRows.map(task => ({...task, tags:tagsOf.get(task.id) ?? []}));
+      entries = allEntries(tasks);
+      buildFilters(epics);
+      draw();
       box.hidden = false;
       notice.clear();
-      if (moved) revealPageTop(list, true);
       return true;
     } catch {
       if (!disposed && mine === turn) notice.bad('작업일지를 불러오지 못했어요. 메뉴를 다시 눌러 주세요.');
@@ -127,18 +234,23 @@ export function mountWorklog({client, label, params, access}) {
     } finally { if (mine === turn) pager.setBusy(false); }
   }
 
+  search.addEventListener('input', () => { index = 0; draw(); });
+
   // 주소에 ?task=번호가 있으면 그 테스크를 연다(대시보드 검색에서 온다)
   async function openAsked(number) {
+    const found = tasks.find(task => task.number === number);
+    if (found) { read(found); return; }
     const {data, error} = await client.schema('work').from('task').select(taskColumns).eq('number', number).maybeSingle();
     if (disposed) return;
     if (error || !data) notice.bad('그 테스크를 열지 못했어요.');
-    else read(data);
+    else read({...data, tags:tagsOf.get(data.id) ?? []});
   }
 
   element.append(sheet.element);
   if (form) element.append(form.element);
   const asked = params?.get('task') ?? '';
   void load().then(() => { if (!disposed && /^\d{1,9}$/.test(asked)) void openAsked(Number(asked)); });
-  return {element, show:() => void load(), leave:() => { editing?.dispose(); editing = null; sheet.close(); form?.close(); },
+  return {element, show:() => void load(),
+    leave:() => { editing?.dispose(); editing = null; sheet.close(); form?.close(); },
     dispose() { disposed = true; editing?.dispose(); editing = null; sheet.close(); form?.close(); }};
 }
