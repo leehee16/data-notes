@@ -5,10 +5,11 @@ import { accessTo, authOptions, isOneTime, workspaceOf } from './auth-session.js
 import { createClient } from './vendor/editor-deps.js';
 import allFeatures from './features/registry.js';
 import {createNotice, clearNotice} from './design/notice.js';
+import {popup} from './design/popup.js';
 import {announcePopup} from './design/ui.js';
 import {watchInbox} from './features/notifications/watch.js';
 import {createMenuHints} from './menu-hints.js';
-import {goTo, settled, stopBack, takeSeat} from './back.js';
+import {goTo, settled, stopBack, swapStep, takeSeat} from './back.js';
 
 const root = document.querySelector('#private-workspace');
 const access = document.querySelector('#access-status');
@@ -112,8 +113,47 @@ function buildDrawer(side) {
   return {opener, scrim, setLabel:text => { label.textContent = text; }};
 }
 
+// 팝업 화면(popup:true)은 보던 화면 위에 띄운다. 주소와 지금 화면은 그대로이고 X·Esc·뒤로 가기로 닫는다.
+let overlay = null;
+function closeOverlay() {
+  const open = overlay;
+  if (!open) return;
+  overlay = null;
+  open.box.close();
+  open.box.element.remove();
+  dispose(open);
+}
+async function openOverlay(view, params) {
+  const feature = byKey.get(view);
+  closeOverlay();
+  const mine = {instance:null, box:null};
+  mine.box = popup({title:feature.label, wide:true, className:view + '-popup',
+    changed:() => mine.instance?.changed?.(), onClose:() => { if (overlay === mine) closeOverlay(); }});
+  overlay = mine;
+  mine.box.open();
+  try {
+    const mod = await loadModule(feature);
+    if (overlay !== mine) return;
+    const instance = await feature.mount(mod, context(view, params));
+    if (overlay !== mine) { try { instance?.dispose?.(); } catch {} return; }
+    mine.instance = instance;
+    mine.box.body.append(instance.element);
+  } catch {
+    if (overlay === mine) createNotice(mine.box.body).bad('화면을 열지 못했어요. 메뉴를 다시 눌러 주세요.');
+  }
+}
+
+// 화면에 넘기는 것
+function context(view, params) {
+  const feature = byKey.get(view);
+  // 화면을 연 뒤에는 placeholder가 바뀌므로, 알림은 화면이 아니라 메뉴 항목 이름(view)에 붙인다
+  const setMenuHint = hint => menuHints.set(view, hint);
+  return {client, owner, setMenuHint, access:accessTo(user, feature.accessArea ?? view), hrefOf, features, label:feature.label, params, passkey:passkeyFor()};
+}
+
 function clear() {
   stopBack();
+  closeOverlay();
   navigation++;
   closeDrawer = () => {};
   dispose(current);
@@ -276,6 +316,12 @@ async function showWorkspace() {
     const view = !anchor.hash && locationView(new URL(anchor.href));
     if (!view) return;
     event.preventDefault();
+    if (byKey.get(view).popup) {
+      const params = new URL(anchor.href).searchParams;
+      await settled();
+      if (owner) void openOverlay(view, params);
+      return;
+    }
     const target = anchor.pathname + anchor.search;
     if (view === activeView && !queryChanged(view, target) && !current?.instance?.broken) return;
     await settled(); // 메뉴나 팝업이 닫히는 중이면 그 기록부터 지운다
@@ -290,7 +336,14 @@ async function showWorkspace() {
   };
   root.addEventListener('click', navHandler);
   window.addEventListener('popstate', historyHandler);
-  showView(initial);
+  // 팝업 화면의 주소로 바로 들어오면 첫 화면을 열고 그 위에 띄운다
+  if (byKey.get(initial)?.popup) {
+    const view = initial, params = new URL(location.href).searchParams;
+    initial = home;
+    swapStep(hrefOf(home));
+    void showView(initial);
+    void openOverlay(view, params);
+  } else showView(initial);
   if (features.some(feature => feature.key === 'notifications')) {
     stopInboxWatch = watchInbox(client, account,
       refreshNotificationsHint,
@@ -373,10 +426,7 @@ async function showView(view, force = false) {
     try {
       const mod = await loadModule(feature);
       if (ticket !== navigation) return;
-      // 화면을 연 뒤에는 placeholder가 바뀌므로, 알림은 화면이 아니라 메뉴 항목 이름(view)에 붙인다
-      const setMenuHint = hint => menuHints.set(view, hint);
-      const ctx = {client, owner, setMenuHint, access:accessTo(user, feature.accessArea ?? view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams, passkey:passkeyFor()};
-      const instance = await feature.mount(mod, ctx);
+      const instance = await feature.mount(mod, context(view, new URL(location.href).searchParams));
       if (ticket !== navigation || current !== placeholder) { try { instance?.dispose?.(); } catch {} return; }
       placeholder.instance = instance;
       viewRoot.replaceChildren(instance.element);

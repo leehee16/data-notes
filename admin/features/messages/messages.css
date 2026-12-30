@@ -1,9 +1,11 @@
-/* 메시지함: 왼쪽 대화 목록 / 오른쪽 대화 스레드. 값은 design 토큰만 쓴다(밝은·어두운 화면 모두). */
+/* 메시지함(팝업): 왼쪽 대화 목록 / 오른쪽 대화 스레드. 값은 design 토큰만 쓴다(밝은·어두운 화면 모두). */
+.ui-popup.messages-popup { width: min(56rem, calc(100vw - 2rem)); }
+.ui-popup.messages-popup .ui-popup-body { padding: .4rem .75rem .75rem; }
 .messages-page [hidden] { display: none !important; }
 .messages-page .messages-shell {
   display: grid;
   grid-template-columns: minmax(14.5rem, 18.5rem) minmax(0, 1fr);
-  block-size: clamp(22rem, calc(100dvh - var(--header-offset, 5rem) - 6.5rem), 46rem);
+  block-size: min(36rem, calc(100dvh - 13rem));
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -109,8 +111,9 @@
 /* ── 좁은 화면: 목록과 대화를 번갈아 보여 준다(뒤로 버튼으로 목록). ── */
 @media (max-width: 53.75rem) {
   .messages-page .messages-shell { display: block; block-size: auto; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  .ui-popup.messages-popup { width: 100%; }
   .messages-list, .messages-thread {
-    block-size: clamp(20rem, calc(100dvh - var(--header-offset, 5rem) - 9.5rem), 46rem);
+    block-size: calc(100dvh - 11rem);
     border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel);
   }
   .messages-list { border-inline-end: 1px solid var(--line); }

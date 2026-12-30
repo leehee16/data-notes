@@ -83,11 +83,6 @@ export function peerFromSearch(search) {
   return value || null;
 }
 
-// 대화를 고른 주소. peer가 없으면 목록 주소 그대로.
-export function peerUrl(pathname, peer) {
-  return peer ? pathname + '?' + new URLSearchParams({peer}) : pathname;
-}
-
 // 받는 계정의 화면 이름. 목록에 없으면(권한이 바뀐 상대) 계정 이름을 그대로 보여 준다.
 export function recipientName(recipients = [], peer) {
   return recipients.find(person => person.key === peer)?.name || peer || '';

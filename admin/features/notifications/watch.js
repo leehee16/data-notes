@@ -17,7 +17,7 @@ export function watchInbox(client, account, refreshHint, onChange) {
   });
   document.addEventListener('visibilitychange',resume);
   window.addEventListener('online',schedule);
-  // 대시보드 수신함 카드에서 읽음·되돌리기를 하면 알림센터 메뉴의 점도 다시 센다
+  // 알림센터 화면이나 대시보드 카드에서 수신함 항목을 읽음·되돌리기 하면 알림센터 메뉴의 점도 다시 센다
   window.addEventListener('inbox-views-changed',schedule);
   schedule();
   return () => {
