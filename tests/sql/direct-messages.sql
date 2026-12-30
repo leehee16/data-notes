@@ -25,7 +25,7 @@ grant usage on schema auth,blog to authenticated;
 grant select on public.account,blog.drafts,blog.draft_paragraphs,blog.comments to authenticated;
 \ir ../../supabase/migrations/20261230090000_account_notifications.sql
 insert into public.account values ('a','00000000-0000-0000-0000-000000000001'),('b','00000000-0000-0000-0000-000000000002');
-\ir ../../supabase/migrations/20261230122300_direct_messages.sql
+\ir ../../supabase/migrations/20261230090300_direct_messages.sql
 insert into public.account values ('c','00000000-0000-0000-0000-000000000003'),('d','00000000-0000-0000-0000-000000000004');
 update public.account set name=upper(key);
 insert into public.account_access select key,case when key='d' then 'd' else 'a' end,'editor','write' from public.account;
