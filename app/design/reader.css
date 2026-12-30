@@ -29,9 +29,9 @@
 .reader-para-text li + li { margin-top:.4em; }
 .reader-para-text a { color:inherit; text-underline-offset:3px; }
 
-/* 코멘트 판 고르기 */
-.reader-sets { margin:-.8rem 0 1.6rem; }
-:is(.reader-sets, .reader-gone, .reader-add, .ask-line)[hidden] { display:none; }
+/* 해결된 코멘트 접기 */
+.reader-resolved { margin:-.8rem 0 1.6rem; }
+:is(.reader-resolved, .reader-gone, .reader-add, .ask-line)[hidden] { display:none; }
 
 /* 문단 옆 버튼: 넓으면 마우스를 올렸을 때만 +, 좁으면 늘 보이고 코멘트가 있으면 개수 */
 .reader-add {
@@ -55,6 +55,7 @@
 .hand-shape.note-shape > path { fill:var(--panel); stroke:color-mix(in srgb, var(--quiet) 50%, var(--panel)); stroke-width:1.4px; transition:stroke .15s ease; }
 .note-by { display:flex; flex-wrap:wrap; gap:0 .45rem; margin:0; color:var(--quiet); font-size:var(--type-label); line-height:1.5; font-variant-numeric:tabular-nums; }
 .note-by > span { color:var(--ink); font-weight:600; }
+.note-state { margin:.1rem 0 0; color:var(--quiet); font-size:var(--type-label); line-height:1.5; }
 .note-text { margin:.15rem 0 0; font-size:.95rem; line-height:1.6; white-space:pre-wrap; }
 .note-quote { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin:.15rem 0; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
 .reader-side > .note-card { margin-bottom:.6rem; }

@@ -7,3 +7,10 @@
 - 해결 시각과 계정은 현재 상태, 재개 시각과 계정 및 UUID는 마지막 재개 정보다. thread_revision을 읽어 set_comment_resolved에 보낸다. 같은 상태는 그대로 반환하고, 다른 상태로 바꿀 때 버전이 오래되면 거부한다.
 - /notifications/의 미해결 코멘트는 list_pending_comments를 읽는다. 목록은 생성 시각과 UUID 내림차순이며 다음 페이지에 마지막 행의 두 값을 함께 보낸다. 읽음 처리와 무관하다. 목록에서 /editor/?read=글번호&comment=코멘트번호로 이동한다. 삭제·휴지통·권한 철회는 재조회 때 원본과 공통 큐 정책이 반영한다.
 - 격리한 빈 PostgreSQL에서 psql -X -v ON_ERROR_STOP=1 -f tests/sql/comment-threads.sql 로 확인한다. 인증 ID와 메뉴 권한, Realtime 전송은 모형이며 실제 authenticated 역할, 공통 큐와 처리 함수가 실행된다.
+
+## 글 읽기 화면
+
+- 상태는 미해결/해결됨 두 가지만 보인다. 해결된 루트와 그 답글은 기본으로 접고, 글 위의 `해결됨 N개` 토글로 펼친다. 알림에서 해결된 코멘트로 바로 들어오면 펼친 상태로 연다.
+- 글쓴이는 `해결`/`다시 열기`, 요청자는 자기 코멘트의 `다시 열기`만 누를 수 있다. 웹 버튼과 MCP `resolve_comment`/`reopen_comment`는 같은 `blog.set_comment_resolved`와 `blog.comments` 상태를 쓴다. 읽기 전용 계정에는 버튼을 보이지 않고, 조회나 처리 오류는 화면 알림으로 남긴다.
+- `comment_sets`와 `comment_set_id`는 기존 데이터와 직접 SQL 호환을 위해 DB에만 남긴다. 글 읽기 화면에서는 판을 고르거나 새로 만들지 않으며, 새 코멘트 저장 때 트리거가 판과 `draft_version_id`를 자동 기록한다. 평소 구분은 작성자 배지와 날짜로 한다.
+- 남길 때의 글 버전이 지금 버전보다 앞인 코멘트에만 `그때 글 보기`를 붙인다.
