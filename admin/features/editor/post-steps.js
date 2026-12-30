@@ -12,6 +12,13 @@ function here() {
   const mode = ['read', 'edit'].find(name => params.get(name));
   return mode ? {mode, id:params.get(mode)} : null;
 }
+// 사이드바의 '글'처럼 글 목록 주소(/admin/?view=editor)를 가리키는 링크인지
+function listLink(href) {
+  try {
+    const url = new URL(href, location.href);
+    return url.origin === new URL(location.href).origin && url.pathname + url.search === list;
+  } catch { return false; }
+}
 
 // open({mode, id}): 그 글을 연다. 열었으면 true. showList(): 연 글을 치우고 목록을 보인다.
 // unsaved(): 쓰던 것이 있는지. leave(mode): 화면의 '목록으로'. 쓰던 것이 있으면 저장하거나 묻는다.
@@ -49,15 +56,39 @@ export function postSteps(panel, {open, showList, unsaved, leave}) {
     back();
     closeStep(address(null));
   }
+  // '목록으로'와 같이 묻고 목록으로 돌아간다. 취소하면 그대로 둔다.
+  function askLeave() {
+    if (leaving) return;
+    leaving = true;
+    void leave(shown.mode).finally(() => { leaving = false; });
+  }
+  // 사이드바의 '글'을 누르면 쓰던 것을 묻고 목록으로 돌아간다('목록으로' 버튼과 같은 길).
+  // 아직 글을 여는 중이었으면 연 것을 치우고 목록 주소로 맞춘다.
+  async function home() {
+    if (shown) { askLeave(); return; }
+    if (!here()) return;
+    opening = null;
+    await settled();
+    back();
+    if (here()) closeStep(address(null));
+  }
+  // 사이드바 링크는 작업공간(admin/workspace.js)이 받는다. 그 사이에 이 화면 안에서 쿼리만 바뀐
+  // 글 읽기·편집 주소는 작업공간이 같은 화면으로 보고 넘기므로, 목록 링크만 여기서 먼저 받는다.
+  function onListLink(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target?.closest?.('a[href]');
+    if (!link || link.target || link.hasAttribute?.('download')) return;
+    if (!here() || !listLink(link.href)) return;
+    event.preventDefault();
+    void home();
+  }
   function follow() {
     const now = here();
     if (now === undefined || same(now, shown)) return;
     if (shown && unsaved()) {
       if (!panel.isConnected) return; // 다른 화면에서 돌아오는 중. show가 쓰던 글을 다시 올린다
       undoBack();
-      if (leaving) return;
-      leaving = true;
-      void leave(shown.mode).finally(() => { leaving = false; });
+      askLeave();
       return;
     }
     // 읽던 글에서 앞의 글로 가면 새 글이 뜰 때까지 지금 글을 둔다
@@ -65,12 +96,13 @@ export function postSteps(panel, {open, showList, unsaved, leave}) {
     if (now) void openHere(); else opening = null;
   }
   window.addEventListener('popstate', follow, {capture:true});
+  document.addEventListener('click', onListLink, true);
 
   return {
     enter, exit,
     // 주소가 글이면 그 글부터 연다(새로고침)
     start() { if (!here()) return false; void openHere(); return true; },
-    // 메뉴로 다시 오면 보던 글이 그대로 있고, 뒤로 가면 목록이다.
+    // 메뉴로 다시 오면 목록에서 시작한다. 쓰던 것이 있으면 보던 글을 그대로 두고, 뒤로 가면 목록이다.
     // 다른 화면이 글 하나를 골라 보냈으면(대시보드) 그 글을 연다. 쓰던 것이 있으면 쓰던 글이 먼저다.
     show() {
       const now = here();
@@ -78,8 +110,12 @@ export function postSteps(panel, {open, showList, unsaved, leave}) {
       if (now && !(shown && unsaved())) {
         if (shown) back();
         void openHere();
-      } else if (shown) openStep(address(shown));
+      } else if (shown && now === null && !unsaved()) back();
+      else if (shown) openStep(address(shown));
     },
-    dispose() { window.removeEventListener('popstate', follow, {capture:true}); },
+    dispose() {
+      window.removeEventListener('popstate', follow, {capture:true});
+      document.removeEventListener('click', onListLink, true);
+    },
   };
 }
