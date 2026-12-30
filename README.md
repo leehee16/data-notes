@@ -164,7 +164,7 @@ npm start
 <details>
 <summary>브랜치와 배포</summary>
 
-작업 브랜치와 PR의 기준은 `main`이다. 이슈·라벨·마일스톤·브랜치 규칙은 [이슈·백로그·브랜치 운영](docs/workflow.md)에 있다. Vercel 프로젝트 `data-notes`는 저장소 루트에서 Next.js 앱을 빌드한다. Git 연결 시 `main`에 병합하면 자동 배포되며, 연결하지 않은 경우 Vercel 대시보드나 API에서 직접 배포한다.
+작업 브랜치와 PR의 기준은 `main`이다. 이슈·라벨·마일스톤·브랜치 규칙은 [이슈·백로그·브랜치 운영](docs/workflow.md)과 [GitHub 이슈 규칙](docs/github-issue-rules.md)에 있다. Vercel 프로젝트 `data-notes`는 저장소 루트에서 Next.js 앱을 빌드한다. Git 연결 시 `main`에 병합하면 자동 배포되며, 연결하지 않은 경우 Vercel 대시보드나 API에서 직접 배포한다.
 
 기존 `/data-notes/` 주소는 [리디렉션 설정](next.config.mjs)에 따라 루트 경로로 이동한다. 2026년 12월 29일에 `production`을 `main`으로 합쳤고, 이전 Jekyll 사이트는 [8078ebc](https://github.com/leehee16/hojinlee.com/tree/8078ebc)에 남아 있다.
 
