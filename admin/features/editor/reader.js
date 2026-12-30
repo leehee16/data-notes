@@ -25,7 +25,7 @@ import { createEntityPanel } from './entity-panel.js';
 import { readEntities } from './entity-context.js';
 import { entityIdsIn } from '../../shared/post/entity-ref.js';
 import { readBadge } from './draft-read-view.js';
-import { readRowFor } from './read-logic.js';
+import { readRowFor, readState } from './read-logic.js';
 import { loadRead, saveRead, clearRead } from './draft-reads.js';
 
 const fields = 'id,writer,resolved_at,resolved_by,reopened_at,reopened_by,thread_revision,quote,before_text,after_text,content,created_at,reply_to,draft_version_id,writers(name,badge)';
