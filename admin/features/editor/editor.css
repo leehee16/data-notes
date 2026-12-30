@@ -10,6 +10,32 @@
 .draft-count { font-size:var(--type-small); color:var(--quiet); }
 .draft-count { margin:.25rem 0; }
 .draft-count:empty { display:none; }
+/* 읽음 상태: 점+글자(안 읽음), 옅은 체크+글자(읽음), 읽은 뒤 고치면 '읽은 뒤 수정됨'. 색만으로 구분하지 않는다 */
+.draft-read-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .75rem; margin:.25rem 0; }
+.draft-read-bar [hidden] { display:none; }
+.draft-read-bar .draft-read-filter { margin:0; }
+.draft-read-badge { display:inline-flex; align-items:center; gap:.25rem; font-size:var(--type-label); line-height:1.35; white-space:nowrap; }
+.draft-read-mark { flex:none; display:inline-grid; place-items:center; width:.8rem; height:.8rem; }
+.draft-read-mark > .ui-icon { width:.8rem; height:.8rem; stroke-width:2.6; }
+.draft-read-dot { width:.45rem; height:.45rem; border-radius:50%; background:currentColor; }
+.draft-read-badge[data-state="unread"] { color:var(--ink); font-weight:650; }
+.draft-read-badge[data-state="read"], .draft-read-badge[data-state="read-edited"] { color:var(--quiet); }
+.draft-read-note { color:var(--warn); font-weight:600; }
+.draft-read-note::before { content:"·"; margin-inline-end:.25rem; color:var(--quiet); }
+button.draft-read-toggle { margin:0; padding:.2rem .4rem; border:0; border-radius:var(--radius-pill); background:transparent; font:inherit; font-size:var(--type-label); line-height:1.35; cursor:pointer; }
+button.draft-read-toggle:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+@media (hover:hover) { button.draft-read-toggle:hover { background:var(--hover); } }
+/* 카드 위 배지: 유리 카드 안에서도 읽히도록 테마의 바탕색 알약 위에 둔다 */
+.draft-card-read.draft-read-toggle { position:relative; z-index:1; align-self:flex-start; box-sizing:border-box; margin-top:4px; padding:.2rem .55rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); color:var(--quiet); }
+.draft-card-read[data-state="unread"] { color:var(--ink); }
+.draft-card-read[data-state="read"], .draft-card-read[data-state="read-edited"] { color:var(--quiet); }
+.draft-card-read .draft-read-note, .draft-card-read .draft-read-note::before { color:var(--warn); }
+.draft-line > .draft-state { flex-wrap:wrap; row-gap:.1rem; white-space:normal; }
+.draft-line-read { padding-block:.1rem; }
+.reader-read-state { margin:0 0 1.6rem; color:var(--quiet); font-size:var(--type-small); }
+.reader-meta:has(+ .reader-read-state) { margin-bottom:.45rem; }
+.reader-read-state[data-state="unread"] .draft-read-badge { color:var(--ink); }
+.reader-read-state[hidden], .reader-top > [hidden] { display:none; }
 .draft-rows { list-style:none; padding:0; margin:.4rem 0 0; }
 /* 휴지통의 줄: [제목 되살리기] / 카테고리·태그 / 쓴 사람 · 날짜 */
 .draft-row { position:relative; padding:.65rem 0; border-top:1px solid var(--line); }
