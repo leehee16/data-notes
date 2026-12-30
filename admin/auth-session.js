@@ -29,3 +29,7 @@ export function accessTo(user, area) {
   if (meta?.blog_admin === true) return 'manage';
   return meta?.access?.[area]?.access || meta?.areas?.[area] || null;
 }
+// 이 메뉴에서 더하고 고칠 수 있는지: write와 manage. read는 보기만 하므로 버튼을 감춘다.
+export function canWrite(access) {
+  return access === 'write' || access === 'manage';
+}

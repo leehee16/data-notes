@@ -15,7 +15,8 @@ markdown.validateLink = href => {
 };
 let client, owner, current;
 let dirty = false;
-const { url, key, app } = document.body.dataset;
+const { url, key, app, oneTime: once } = document.body.dataset;
+const oneTime = once === 'true'; // 일회용 로그인에서 넘어온 화면. 로그인은 이 탭에만 둔다
 // Next 앱에서 이 파일은 로그인만 맡고, 로그인하면 작업공간으로 간다.
 // 글 목록과 편집은 next_app 없이 그린 admin/index.html(GitHub Pages의 Jekyll)에서만 닿는다.
 const isNext = app === 'next';
@@ -114,7 +115,7 @@ login.onsubmit = async event => {
   event.preventDefault();
   if (!lockLogin(element('email-login'), '로그인 중…')) return;
   try {
-    setOneTime(false);
+    setOneTime(oneTime);
     const {error} = await client.auth.signInWithPassword({email: login.email.value.trim(), password: login.password.value});
     if (error) throw error;
     login.reset();
@@ -189,7 +190,7 @@ if (!key.startsWith('sb_publishable_') || !url) {
   status('관리자 연결 설정이 필요합니다.');
 } else {
   try {
-    client = createClient(url, key, {auth:{storage: isNext ? localStorage : sessionStorage, storageKey:'data-notes-admin', flowType:'pkce', detectSessionInUrl:false}});
+    client = createClient(url, key, {auth:{storage: isNext && !oneTime ? localStorage : sessionStorage, storageKey:'data-notes-admin', flowType:'pkce', detectSessionInUrl:false}});
     const google = element('google-login');
     if (google) {
       google.onclick = async () => {
@@ -197,7 +198,7 @@ if (!key.startsWith('sb_publishable_') || !url) {
         try {
           const redirectTo = google.dataset.callback;
           if (redirectTo !== location.origin + '/admin/google/callback/') throw new Error();
-          sessionStorage.removeItem('hojin-login-this-tab');
+          setOneTime(oneTime);
           sessionStorage.setItem('data-notes-google-start', String(Date.now()));
           const result = await client.auth.signInWithOAuth({provider:'google', options:{redirectTo}});
           if (result.error) throw result.error;
