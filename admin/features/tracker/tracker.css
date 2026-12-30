@@ -16,6 +16,8 @@
 :is(.record-garden,.tracker-today) .track-total:empty{display:none}
 .unit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 :is(.record-garden,.tracker-today) :is(.track-done[aria-pressed="true"],.track-on){color:var(--ok);border-color:var(--ok)}
+/* 보기만 하는 계정의 오늘 체크 카드: 버튼 대신 했음 이름표 */
+.tracker-today .track-state{color:var(--ok);border-color:var(--ok)}
 :is(.record-garden,.tracker-today) .track-name{min-width:0;font-size:var(--type-small);overflow-wrap:anywhere}
 .colors{display:flex;gap:.4rem;flex-wrap:wrap}
 .color{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--dot);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}
