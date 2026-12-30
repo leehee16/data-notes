@@ -61,3 +61,10 @@ test('마이그레이션: 계정마다 한 줄, RLS로 자기 줄만, 글을 읽
   // 수신함 확인 상태(blog.inbox_views)를 읽거나 옮기지 않는다
   assert.doesNotMatch(sql, /(from|into|update|table)\s+blog\.inbox_views/i);
 });
+
+test('글 읽기 화면은 위와 맨 밑에 읽음 표시와 공개 버튼을 둔다', async () => {
+  const reader = await readFile(new URL('../admin/features/editor/reader.js', import.meta.url), 'utf8');
+  assert.match(reader, /top\.append\([^;]*readButtons\[0\]/);
+  assert.match(reader, /bottom\.append\(readButtons\[1\]\)/);
+  assert.match(reader, /bottom\.append\(publishButton\(\)\)/);
+});
