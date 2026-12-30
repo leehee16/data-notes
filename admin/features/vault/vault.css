@@ -10,6 +10,14 @@
 .vault-page .vault-field { inline-size: min(100%, var(--width-field)); }
 .vault-page .vault-panel > .button { align-self: flex-start; }
 .vault-open { display: flex; flex-direction: column; gap: .65rem; min-width: 0; }
+.vault-quick-add {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto; gap: .4rem; align-items: center;
+}
+.vault-quick-add .vault-input { inline-size: 100%; }
+.vault-secret-field { position: relative; display: flex; align-items: center; min-inline-size: 0; }
+.vault-secret-field .vault-input { inline-size: 100%; padding-inline-end: 2.45rem; }
+.vault-secret-field .vault-secret-eye { position: absolute; inset-inline-end: .2rem; display: inline-flex; }
+.vault-secret-field .vault-eye { inline-size: 2rem; block-size: 2rem; min-inline-size: 2rem; min-height: 0; }
 .vault-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
 .vault-toolbar .vault-search { flex: 1 1 12rem; min-inline-size: 8rem; }
 .vault-toolbar .ui-chips { flex: 0 1 auto; }
@@ -42,9 +50,7 @@
   border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel);
 }
 .vault-form-title { margin: 0; font-size: var(--type-body); font-weight: 700; }
-.vault-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-.vault-form-grid .vault-span { grid-column: 1 / -1; }
-.vault-form .ui-field { display: flex; flex-direction: column; gap: .2rem; font-size: var(--type-label); color: var(--quiet); }
+.vault-edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: .4rem; }
 .vault-form .vault-input { inline-size: 100%; }
 .vault-form-actions { display: flex; justify-content: flex-end; gap: .35rem; }
 
@@ -66,6 +72,6 @@
 .vault-widget .vault-widget-empty { margin: .35rem 0; }
 
 @media (max-width: 40rem) {
-  .vault-form-grid { grid-template-columns: 1fr; }
+  .vault-quick-add, .vault-edit-grid { grid-template-columns: 1fr; }
   .vault-row-secret { max-inline-size: 8rem; }
 }

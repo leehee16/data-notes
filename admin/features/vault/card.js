@@ -166,7 +166,7 @@ export function vaultWidgets(ctx) {
       return item;
     }));
     recentEmpty.hidden = shown.length > 0;
-    recentEmpty.textContent = entries.length ? '찾는 항목이 없어요.' : '보관함이 비어 있어요. 팝업에서 + 추가로 넣어 보세요.';
+    recentEmpty.textContent = entries.length ? '찾는 항목이 없어요.' : '보관함이 비어 있어요. 팝업에서 키와 값을 넣어 보세요.';
   }
 
   search.addEventListener('input', () => { query = search.value; drawRecent(); });

@@ -1,7 +1,7 @@
 // 보관함(팝업): 개인 비밀번호·토큰·비밀값을 브라우저에서 암호화해 secret 스키마에 보관한다.
 // 화면 상태는 셋: 최초 설정(setup) · 잠김(locked) · 열림(open). 15분이 지나면 세션이 잠근다.
 // 팝업을 닫아도 열어 둔 세션은 남고, 대시보드 카드와는 admin/shared/vault/session.js 구독으로 맞춘다.
-import { button, chips, el, field, iconButton, searchBox } from '../../design/ui.js';
+import { button, el, iconButton, searchBox } from '../../design/ui.js';
 import { createNotice } from '../../design/notice.js';
 import {
   decryptJson, deriveKekFromPassword, encryptJson, fromBytea, generateDek, generateSalt,
@@ -14,13 +14,7 @@ import {
 
 export { vaultWidgets } from './card.js';
 
-const KINDS = [
-  { value: 'login', label: '로그인', secretLabel: '비밀번호' },
-  { value: 'token', label: '토큰', secretLabel: '토큰' },
-  { value: 'secret', label: '비밀값', secretLabel: '비밀값' },
-];
-const KIND_LABEL = Object.fromEntries(KINDS.map(kind => [kind.value, kind.label]));
-const FILTERS = [{ value: '', label: '전체' }, ...KINDS.map(({ value, label }) => ({ value, label }))];
+const KIND_LABEL = { login: '로그인', token: '토큰', secret: '비밀값' };
 const EYE = 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z';
 const EYE_OFF = 'M3 3l18 18 M10.6 10.6a2 2 0 0 0 2.8 2.8 M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1 M6.6 6.6C3.7 8.6 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.1-.9';
 const MIN_PASSWORD = 8;
@@ -52,7 +46,6 @@ export function mountVault({ client, owner, isOwner = false }) {
   let disposed = false;
   let version = 0;
   let query = '';
-  let kindFilter = '';
   let revealed = new Set();
   let form = null; // {id: string|null, dirty: boolean}
   let armed = null; // 삭제 두 번째 누름을 기다리는 항목 id
@@ -244,31 +237,67 @@ export function mountVault({ client, owner, isOwner = false }) {
     const dek = getDek();
     if (!dek) { showLocked(); return; }
     const wrap = el('div', null, 'vault-open');
+    const quickAdd = el('form', null, 'vault-quick-add');
+    quickAdd.setAttribute('aria-label', '항목 빠른 추가');
+    const keyInput = el('input', null, 'control vault-input');
+    keyInput.type = 'text';
+    keyInput.autocomplete = 'off';
+    keyInput.spellcheck = false;
+    keyInput.placeholder = '키 (예: OPENAI_API_KEY, 네이버 로그인)';
+    keyInput.setAttribute('aria-label', '키');
+    const quickValue = secretField('', '값', '값');
+    const addButton = button('저장', { primary: true, small: true, submit: true });
+    quickAdd.append(keyInput, quickValue.box, addButton);
     const toolbar = el('div', null, 'vault-toolbar');
     const search = searchBox('보관함');
     search.classList.add('vault-search');
     search.value = query;
-    const filter = chips(FILTERS, {
-      selected: kindFilter,
-      label: '항목 종류',
-      onChange: value => { kindFilter = value; drawList(); },
-    });
-    const addButton = button('+ 추가', { primary: true, small: true, onClick: () => openForm(null) });
     const lockButton = button('잠금', { small: true, className: 'button-quiet', onClick: () => { lock(); } });
-    toolbar.append(search, filter.element, addButton, lockButton);
+    toolbar.append(search, lockButton);
     const formHost = el('div', null, 'vault-form-host');
     formHost.hidden = true;
     const list = el('ul', null, 'vault-list');
     list.setAttribute('aria-label', '보관함 항목');
     const empty = el('p', null, 'ui-empty vault-empty');
     empty.hidden = true;
-    wrap.append(toolbar, formHost, list, empty);
+    wrap.append(quickAdd, toolbar, formHost, list, empty);
     screen.replaceChildren(wrap);
 
     search.addEventListener('input', () => { query = search.value; drawList(); });
 
     function secretOf(entry) {
       return typeof entry.detail?.secret === 'string' ? entry.detail.secret : '';
+    }
+
+    // 값 입력칸: 기본은 password(가림), 옆 눈 아이콘으로 보이기/숨기기를 토글한다.
+    function secretField(value, ariaLabel, placeholder) {
+      const box = el('div', null, 'vault-secret-field');
+      const input = el('input', null, 'control vault-input');
+      input.type = 'password';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.setAttribute('aria-label', ariaLabel);
+      if (placeholder) input.placeholder = placeholder;
+      if (value) input.value = value;
+      let shown = false;
+      const eyeHost = el('span', null, 'vault-secret-eye');
+      const paintEye = () => {
+        const eye = iconButton(shown ? '값 숨기기' : '값 보기', shown ? EYE_OFF : EYE, {
+          className: 'button button-icon vault-eye',
+          hint: shown ? '값 숨기기' : '값 보기',
+          onClick: () => {
+            shown = !shown;
+            input.type = shown ? 'text' : 'password';
+            paintEye();
+            input.focus();
+          },
+        });
+        eye.setAttribute('aria-pressed', String(shown));
+        eyeHost.replaceChildren(eye);
+      };
+      paintEye();
+      box.append(input, eyeHost);
+      return { box, input };
     }
 
     async function copyEntry(entry) {
@@ -316,95 +345,66 @@ export function mountVault({ client, owner, isOwner = false }) {
     }
 
     function openForm(entry) {
-      form = { id: entry?.id ?? null, dirty: false };
+      form = { id: entry.id, dirty: false };
       formHost.hidden = false;
       renderForm(entry);
       formHost.scrollIntoView?.({ block: 'nearest' });
+      formHost.querySelector('input')?.focus?.();
     }
 
+    // 수정도 키·값 두 칸만 고친다. 기존 login·token 항목의 나머지 필드는 그대로 둔다.
     function renderForm(entry) {
-      const editing = Boolean(entry);
-      const initial = {
-        kind: entry?.kind ?? 'login',
-        title: entry?.overview?.title ?? '',
-        site: entry?.overview?.site ?? '',
-        username: entry?.overview?.username ?? '',
-        secret: entry?.detail?.secret ?? '',
-        url: entry?.detail?.url ?? '',
-        note: entry?.detail?.note ?? '',
-      };
+      const initialKey = entry.overview?.title
+        ?? [entry.overview?.site, entry.overview?.username].filter(Boolean).join(' ');
+      const initialValue = typeof entry.detail?.secret === 'string' ? entry.detail.secret : '';
       const formNode = el('form', null, 'vault-form');
-      formNode.setAttribute('aria-label', editing ? '항목 수정' : '항목 추가');
-      const kindSelect = el('select', null, 'control vault-input');
-      kindSelect.setAttribute('aria-label', '종류');
-      kindSelect.append(...KINDS.map(({ value, label }) => {
-        const option = el('option', label);
-        option.value = value;
-        return option;
-      }));
-      kindSelect.value = initial.kind;
-      kindSelect.addEventListener('change', () => {
-        if (form) form.dirty = true;
-        const picked = KINDS.find(kind => kind.value === kindSelect.value);
-        if (picked) secretCaption.textContent = picked.secretLabel;
-      });
-      const titleInput = inputControl('text', initial.title, '제목', { placeholder: '제목' });
-      const siteInput = inputControl('text', initial.site, '사이트·서비스', { placeholder: '사이트·서비스' });
-      const userInput = inputControl('text', initial.username, '아이디·이름', { placeholder: '아이디·이름' });
-      const secretInput = inputControl('text', initial.secret, '비밀 값', { placeholder: '값' });
-      const secretField = el('label', null, 'ui-field');
-      const secretCaption = el('span', KINDS.find(kind => kind.value === initial.kind)?.secretLabel ?? '비밀값');
-      secretField.append(secretCaption, secretInput);
-      const urlInput = inputControl('text', initial.url, '주소', { placeholder: 'https://…' });
-      const noteInput = inputControl('text', initial.note, '메모', { placeholder: '메모' });
-      const grid = el('div', null, 'vault-form-grid');
-      const titleWrap = field('제목', titleInput);
-      const kindWrap = field('종류', kindSelect);
-      const siteWrap = field('사이트·서비스', siteInput);
-      const userWrap = field('아이디·이름', userInput);
-      const urlWrap = field('주소 (선택)', urlInput);
-      const noteWrap = field('메모 (선택)', noteInput);
-      for (const node of [secretField, urlWrap, noteWrap]) node.classList.add('vault-span');
-      grid.append(kindWrap, titleWrap, siteWrap, userWrap, secretField, urlWrap, noteWrap);
+      formNode.setAttribute('aria-label', '항목 수정');
+      const editKeyInput = inputControl('text', initialKey, '키', { placeholder: '키' });
+      const editValue = secretField(initialValue, '값', '값');
+      editValue.input.addEventListener('input', () => { if (form) form.dirty = true; });
+      const grid = el('div', null, 'vault-edit-grid');
+      grid.append(editKeyInput, editValue.box);
       const saveButton = button('저장', { primary: true, small: true, submit: true });
       const cancelButton = button('취소', { small: true, className: 'button-quiet', onClick: () => closeForm() });
       const actionsRow = el('div', null, 'vault-form-actions');
       actionsRow.append(cancelButton, saveButton);
-      formNode.append(el('h3', editing ? '항목 수정' : '항목 추가', 'vault-form-title'), grid, actionsRow);
+      formNode.append(el('h3', '항목 수정', 'vault-form-title'), grid, actionsRow);
+      let composing = false;
+      let composedAt = 0;
+      formNode.addEventListener('compositionstart', () => { composing = true; });
+      formNode.addEventListener('compositionend', () => { composing = false; composedAt = Date.now(); });
+      formNode.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.target?.tagName !== 'INPUT') return;
+        if (event.isComposing || composing || event.keyCode === 229) return; // 한글 IME 조합 확정용 Enter
+        event.preventDefault();
+        formNode.requestSubmit?.();
+      });
       formNode.addEventListener('submit', async event => {
         event.preventDefault();
-        if (busy) return;
-        const kind = kindSelect.value;
-        const title = titleInput.value.trim();
-        const secret = secretInput.value;
-        if (!title) { notice.bad('제목을 입력해 주세요.'); titleInput.focus(); return; }
-        if (!secret) { notice.bad('비밀 값을 입력해 주세요.'); secretInput.focus(); return; }
+        if (busy || Date.now() - composedAt < 60) return;
+        const key = editKeyInput.value.trim();
+        const secret = editValue.input.value;
+        if (!key) { notice.bad('키를 입력해 주세요.'); editKeyInput.focus(); return; }
+        if (!secret) { notice.bad('값을 입력해 주세요.'); editValue.input.focus(); return; }
         const currentDek = getDek();
         if (!currentDek) { notice.bad('보관함이 잠겼어요. 다시 잠금을 풀어 주세요.'); return; }
-        const overview = { title, site: siteInput.value.trim(), username: userInput.value.trim() };
-        const detail = { secret, url: urlInput.value.trim(), note: noteInput.value.trim() };
+        const overview = { ...(entry.overview ?? {}), title: key };
+        const detail = { ...(entry.detail ?? {}), secret };
+        const kind = entry.kind;
         busy = true;
         saveButton.disabled = true;
         notice.busy('저장하는 중…');
         try {
           const encOverview = await encryptJson(overview, currentDek);
           const encDetail = await encryptJson(detail, currentDek);
-          if (editing) {
-            const { data, error } = await updateVaultEntry(client, entry.id, { kind, overview: encOverview, detail: encDetail });
-            if (error || !data) throw error ?? new Error('update');
-            entries = entries.map(item => item.id === entry.id
-              ? { ...item, kind, overview, detail, updated_at: data.updated_at ?? new Date().toISOString() }
-              : item);
-            notice.ok('수정했어요.');
-          } else {
-            const { data, error } = await createVaultEntry(client, { ownerId: owner, kind, overview: encOverview, detail: encDetail });
-            if (error || !data) throw error ?? new Error('create');
-            entries = [{ id: data.id, kind, overview, detail, updated_at: data.updated_at ?? new Date().toISOString() }, ...entries];
-            notice.ok('추가했어요.');
-          }
-          entries = sortEntries(entries);
+          const { data, error } = await updateVaultEntry(client, entry.id, { kind, overview: encOverview, detail: encDetail });
+          if (error || !data) throw error ?? new Error('update');
+          entries = sortEntries(entries.map(item => item.id === entry.id
+            ? { ...item, kind, overview, detail, updated_at: data.updated_at ?? new Date().toISOString() }
+            : item));
           busy = false;
           closeForm();
+          notice.ok('수정했어요.');
           drawList();
         } catch {
           busy = false;
@@ -413,19 +413,66 @@ export function mountVault({ client, owner, isOwner = false }) {
         }
       });
       formNode.addEventListener('input', () => { if (form) form.dirty = true; });
-      formNode.addEventListener('change', () => { if (form) form.dirty = true; });
       formHost.replaceChildren(formNode);
     }
+
+    let quickComposing = false;
+    let quickComposedAt = 0;
+    quickAdd.addEventListener('compositionstart', () => { quickComposing = true; });
+    quickAdd.addEventListener('compositionend', () => { quickComposing = false; quickComposedAt = Date.now(); });
+    quickAdd.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.target?.tagName !== 'INPUT') return;
+      if (event.isComposing || quickComposing || event.keyCode === 229) return; // 한글 IME 조합 확정용 Enter
+      event.preventDefault();
+      quickAdd.requestSubmit?.();
+    });
+    quickAdd.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (busy || Date.now() - quickComposedAt < 60) return;
+      const key = keyInput.value.trim();
+      const secret = quickValue.input.value;
+      if (!key) { notice.bad('키를 입력해 주세요.'); keyInput.focus(); return; }
+      if (!secret) { notice.bad('값을 입력해 주세요.'); quickValue.input.focus(); return; }
+      const currentDek = getDek();
+      if (!currentDek) { notice.bad('보관함이 잠겼어요. 다시 잠금을 풀어 주세요.'); return; }
+      const overview = { title: key };
+      const detail = { secret };
+      busy = true;
+      addButton.disabled = true;
+      notice.busy('저장하는 중…');
+      try {
+        const encOverview = await encryptJson(overview, currentDek);
+        const encDetail = await encryptJson(detail, currentDek);
+        const { data, error } = await createVaultEntry(client, {
+          ownerId: owner, kind: 'secret', overview: encOverview, detail: encDetail,
+        });
+        if (error || !data) throw error ?? new Error('create');
+        entries = sortEntries([
+          { id: data.id, kind: 'secret', overview, detail, updated_at: data.updated_at ?? new Date().toISOString() },
+          ...entries,
+        ]);
+        keyInput.value = '';
+        quickValue.input.value = '';
+        busy = false;
+        addButton.disabled = false;
+        notice.ok('추가했어요.');
+        drawList();
+        keyInput.focus();
+      } catch {
+        busy = false;
+        addButton.disabled = false;
+        if (!disposed) notice.bad('저장하지 못했어요. 다시 눌러 주세요.');
+      }
+    });
 
     function row(entry) {
       const item = el('li', null, 'vault-row');
       item.dataset.id = entry.id;
       const main = el('div', null, 'vault-row-main');
       const titleLine = el('div', null, 'vault-row-title-line');
-      titleLine.append(
-        el('strong', entry.overview?.title || '(제목 없음)', 'vault-row-title'),
-        el('span', KIND_LABEL[entry.kind] ?? entry.kind, 'vault-kind'),
-      );
+      titleLine.append(el('strong', entry.overview?.title || '(제목 없음)', 'vault-row-title'));
+      // 새 항목은 모두 '비밀값'이라 배지를 붙이지 않는다. 예전 로그인·토큰 항목만 종류를 보여 준다.
+      if (entry.kind !== 'secret') titleLine.append(el('span', KIND_LABEL[entry.kind] ?? entry.kind, 'vault-kind'));
       main.append(titleLine);
       const sub = [entry.overview?.site, entry.overview?.username].filter(Boolean).join(' · ');
       if (sub) main.append(el('span', sub, 'vault-row-sub'));
@@ -468,13 +515,12 @@ export function mountVault({ client, owner, isOwner = false }) {
     function drawList() {
       if (disposed) return;
       const words = query.trim().toLowerCase();
-      const shown = entries.filter(entry => {
-        if (kindFilter && entry.kind !== kindFilter) return false;
-        return !words || searchable(entry).includes(words);
-      });
+      const shown = entries.filter(entry => !words || searchable(entry).includes(words));
       list.replaceChildren(...shown.map(row));
       empty.hidden = shown.length > 0;
-      empty.textContent = entries.length ? '찾는 항목이 없어요.' : '보관함이 비어 있어요. + 추가로 첫 항목을 넣어 보세요.';
+      empty.textContent = entries.length
+        ? '찾는 항목이 없어요.'
+        : '보관함이 비어 있어요. 위 칸에 키와 값을 넣어 첫 항목을 추가해 보세요.';
     }
 
     drawList();
