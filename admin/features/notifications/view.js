@@ -141,6 +141,11 @@ export function mountNotifications({client, owner, setMenuHint}) {
       open.href = row.href;
       open.dataset.mark = 'open ' + row.key;
       if (row.kind === 'post') open.addEventListener('click', event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey) archive.close(); });
+      // 계정 알림(메시지·코멘트)은 여는 순간 읽음으로 적는다. 새 탭(Ctrl·⌘·휠 누르기)으로 열어도 같다.
+      if (row.source === 'notification' && row.unread) {
+        open.addEventListener('click', () => void markNotification(row));
+        open.addEventListener('auxclick', event => { if (event.button === 1) void markNotification(row); });
+      }
       actions.append(open);
     } else if (row.order) {
       const open = button(row.action, {small:true, className:'button-quiet notif-open', onClick:() => openOrder(row)});
