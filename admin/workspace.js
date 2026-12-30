@@ -293,7 +293,7 @@ async function showWorkspace() {
   showView(initial);
   if (features.some(feature => feature.key === 'notifications')) {
     stopInboxWatch = watchInbox(client, account,
-      count => menuHints?.set('notifications', count ? '안 읽은 알림 ' + count + '건' : ''),
+      refreshNotificationsHint,
       () => window.dispatchEvent(new Event('account-inbox-changed')));
   }
   void readMenuHints();
@@ -301,15 +301,25 @@ async function showWorkspace() {
   for (const feature of features) void loadModule(feature).catch(() => {});
 }
 
-// 메뉴의 알림 점(대시보드 수신함 미읽음). 그 화면을 열지 않고 다른 화면에서 들어와도 보이게, 기능이 menuHint를 내놓으면 한 번 읽는다.
-// 지금 여는 화면은 mount가 직접 알리므로 건너뛴다. 읽는 동안 그 메뉴가 바뀌었으면 늦게 온 답은 버린다.
+// 알림센터 메뉴의 미읽음 점(계정 알림 + 수신함 항목). 그 화면을 열지 않고 다른 화면에서 들어와도 보이게,
+// 기능이 menuHint를 내놓으면 한 번 읽는다. 지금 여는 화면은 mount가 직접 알리므로 건너뛴다.
+// 읽는 동안 그 메뉴가 바뀌었으면 늦게 온 답은 버린다. 못 읽으면 던져서, 보이던 점을 그대로 둔다.
+async function refreshNotificationsHint() {
+  const feature = byKey.get('notifications');
+  if (!feature?.menuHint || !menuHints || !owner) return;
+  const mine = owner, version = menuHints.version('notifications');
+  try {
+    const hint = await feature.menuHint({client, owner:mine, signal:() => AbortSignal.timeout(10000)});
+    if (owner === mine) menuHints?.apply('notifications', version, hint);
+  } catch {}
+}
+
 async function readMenuHints() {
-  const mine = owner;
   for (const feature of features) {
     if (!feature.menuHint || feature.key === activeView) continue;
-    const version = menuHints.version(feature.key);
+    const mine = owner, version = menuHints.version(feature.key);
     try {
-      const hint = await feature.menuHint({client, owner, signal:() => AbortSignal.timeout(10000)});
+      const hint = await feature.menuHint({client, owner:mine, signal:() => AbortSignal.timeout(10000)});
       if (owner === mine) menuHints?.apply(feature.key, version, hint);
     } catch {}
   }

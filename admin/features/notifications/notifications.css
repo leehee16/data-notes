@@ -1,0 +1,38 @@
+/* 알림센터: 대시보드 '수신함' 카드와 같은 둥근 카드·구분선·왼쪽 종류 배지·오른쪽 동작/읽음 버튼. 색은 토큰만 쓴다. */
+.notifications-page .notifications.workspace-section {
+  width: 100%; min-width: 0; margin: 0; padding: .9rem 1rem 1rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card);
+}
+.notifications .widget-head { align-items: center; gap: .5rem; margin-bottom: .35rem; }
+.notifications .widget-title { font-size: var(--type-section); font-weight: 700; line-height: 1.2; }
+.notifications .widget-count { font-size: var(--type-body); }
+.notifications .widget-actions { gap: .15rem; }
+.notifications .widget-actions > .button { color: var(--quiet); font-weight: 500; background: none; }
+.notifications .widget-actions > .button:hover { color: var(--ink); }
+.notifications .widget-actions > .button[hidden] { display: none; }
+.notifications .ui-tabs { margin-bottom: .1rem; }
+.notifications .widget-state { margin: .75rem .25rem .25rem; }
+
+/* 한 줄: 왼쪽 종류 배지 + 제목·작성자/출처·짧은 시각, 오른쪽 동작 · 읽음 버튼 */
+.notif-list { display: flex; flex-direction: column; min-width: 0; }
+.notif-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .1rem 0; }
+.notif-line + .notif-line { border-top: 1px solid var(--line); }
+.notif-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .75rem; min-width: 0; padding: .55rem .1rem; }
+.notif-kind { min-width: 3em; padding-top: .1rem; color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; }
+.notif-text { display: grid; gap: .1rem; min-width: 0; }
+.notif-row b { display: block; font-size: var(--type-body); font-weight: 600; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.notif-row small { color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.notif-note { color: var(--quiet); font-size: var(--type-small); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.notif-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: .2rem; }
+.notif-actions > .button { flex: none; color: var(--quiet); font-weight: 500; background: none; }
+.notif-actions > .button:hover { color: var(--ink); }
+.notif-readstate { padding-inline: .5rem; color: var(--quiet); font-size: var(--type-label); }
+.notif-more { padding-top: .5rem; text-align: center; }
+.notif-more[hidden] { display: none; }
+
+/* 좁은 화면: 동작 버튼을 글 아래 줄로 내려 누르기 쉽게 한다 */
+@media (max-width: 30rem) {
+  .notifications-page .notifications.workspace-section { padding: .75rem .7rem .9rem; }
+  .notif-line { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .notif-actions { justify-content: flex-start; padding: 0 0 .45rem 3.75rem; }
+}

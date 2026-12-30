@@ -5,7 +5,7 @@
 import {button, el, empty} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {readFunction} from '../../shared/warehouse.js';
-import {arrivedText} from './inbox-logic.js';
+import {arrivedText} from '../../shared/inbox/inbox-logic.js';
 import {unpressed} from './phone-logic.js';
 
 // 대시보드를 떠났다 돌아와도 남는다. 로그아웃하거나 계정이 바뀌면 페이지가 새로 열려 사라진다.

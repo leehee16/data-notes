@@ -1,0 +1,147 @@
+// 알림센터의 계산. DOM 없이 Node에서 시험한다.
+// 계정 알림(list_notifications)과 수신함 항목(글·주문), 미해결 코멘트를 한 모양의 줄로 합친다.
+// DB는 그대로 두고(list_notifications + inbox 뷰/RPC), 화면에서 하나의 목록으로 묶는다(#333).
+import {rowKey, splitInbox} from '../../shared/inbox/inbox-logic.js';
+
+export const KIND_LABELS = Object.freeze({message:'메시지', comment:'코멘트', post:'글', order:'구매', notice:'알림'});
+// list_notifications의 kind → 줄 종류. 모르는 종류는 '알림'으로 보여 준다.
+export const NOTIFICATION_KINDS = Object.freeze({
+  'message.received':'message',
+  'comment.created':'comment',
+  'comment.reopened':'comment',
+});
+export const EVENT_TITLES = Object.freeze({
+  'message.received':'새 메시지',
+  'comment.created':'새 코멘트',
+  'comment.reopened':'재개된 코멘트',
+});
+export const ACTION_LABELS = Object.freeze({
+  message:'메시지 열기', comment:'글 보기', post:'글 보기', order:'주문 보기', notice:'',
+});
+// 같은 코멘트라도 다시 연 알림은 그렇다고 적는다.
+export const EVENT_TAGS = Object.freeze({'comment.reopened':'다시 열림'});
+
+const seoul = options => new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', ...options});
+const monthDay = seoul({month:'long', day:'numeric'}), clock = seoul({hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+
+// 짧은 한국 시각: "12월 30일 18:45" (메시지함·수신함과 같은 표기)
+export function shortWhen(value) {
+  const at = value instanceof Date ? value : new Date(typeof value === 'number' ? value : Date.parse(value));
+  if (Number.isNaN(at.getTime())) return '';
+  return `${monthDay.format(at)} ${clock.format(at)}`;
+}
+
+// 한 줄 미리보기: 줄바꿈과 여러 공백을 한 칸으로 접고, 길면 자른다.
+export function excerpt(value, max = 80) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text;
+}
+
+const query = params => '?' + new URLSearchParams(params).toString();
+export const postUrl = (id, base = '/editor/') => base + query({read:id});
+export const commentUrl = (draftId, commentId, base = '/editor/') => base + query({read:draftId, comment:commentId});
+export const messageUrl = (peer, base = '/messages/') => base + (peer ? query({peer}) : '');
+
+const newest = (a, b) => Date.parse(b.at) - Date.parse(a.at) || String(b.key).localeCompare(String(a.key));
+
+// 수신함(아직 열지 않은 글·주문)을 줄로 바꾼다.
+export function inboxRows(posts = [], orders = [], moves = new Map()) {
+  return splitInbox(posts, orders, moves).inbox.map(row => ({
+    key:rowKey(row), source:'inbox', kind:row.kind, kindLabel:KIND_LABELS[row.kind],
+    id:row.id, at:row.at, title:row.title, from:row.from ?? '', badge:row.badge ?? null,
+    tag:'', note:'', unread:true, readAt:null,
+    action:ACTION_LABELS[row.kind], href:row.kind === 'post' ? postUrl(row.id) : null,
+    order:row.kind === 'order' ? row.order : null,
+  }));
+}
+
+// 보관됨(이미 읽은 글·주문)을 같은 모양의 줄로 바꾼다.
+export function archivedInboxRows(posts = [], orders = [], moves = new Map()) {
+  return splitInbox(posts, orders, moves).archived.map(row => ({
+    key:rowKey(row), source:'inbox', kind:row.kind, kindLabel:KIND_LABELS[row.kind],
+    id:row.id, at:row.at, title:row.title, from:row.from ?? '', badge:row.badge ?? null,
+    tag:'', note:'', unread:false, readAt:row.viewed,
+    action:ACTION_LABELS[row.kind], href:row.kind === 'post' ? postUrl(row.id) : null,
+    order:row.kind === 'order' ? row.order : null,
+  }));
+}
+
+// 계정 알림을 줄로 바꾼다. comments: 코멘트 id → {draft_id, title, content} (미해결 코멘트·코멘트 조회로 채운다)
+export function notificationRows(notifications = [], comments = new Map()) {
+  return (notifications ?? []).map(item => {
+    const kind = NOTIFICATION_KINDS[item.kind] ?? 'notice';
+    const info = kind === 'comment' ? comments.get(String(item.source_id)) ?? null : null;
+    const row = {
+      key:'notification ' + item.id, source:'notification', kind, kindLabel:KIND_LABELS[kind],
+      id:item.id, at:item.created_at, title:'', from:item.actor ?? '', badge:null,
+      tag:EVENT_TAGS[item.kind] ?? '', note:'', unread:!item.read_at, readAt:item.read_at ?? null,
+      action:ACTION_LABELS[kind], href:null, order:null,
+    };
+    if (kind === 'message') {
+      row.title = EVENT_TITLES[item.kind] ?? '새 메시지';
+      row.href = messageUrl(item.actor ?? null);
+    } else if (kind === 'comment') {
+      row.title = info?.title || EVENT_TITLES[item.kind] || '코멘트';
+      row.note = info?.content ? excerpt(info.content, 90) : '';
+      if (info?.draft_id && item.source_id) row.href = commentUrl(info.draft_id, item.source_id);
+    } else {
+      row.title = EVENT_TITLES[item.kind] ?? item.kind ?? '알림';
+    }
+    return row;
+  });
+}
+
+// 미해결 코멘트(list_pending_comments)를 같은 모양의 줄로 바꾼다. 읽음 상태는 없다.
+export function pendingRows(comments = []) {
+  return (comments ?? []).map(row => ({
+    key:'comment ' + row.id, source:'pending', kind:'comment', kindLabel:KIND_LABELS.comment,
+    id:row.id, at:row.created_at, title:row.title || '제목 없는 글', from:row.writer ?? '', badge:null,
+    tag:'', note:row.content ? excerpt(row.content, 110) : '', unread:false, readAt:null,
+    action:ACTION_LABELS.comment, href:row.draft_id ? commentUrl(row.draft_id, row.id) : null, order:null,
+  }));
+}
+
+// 수신함 항목(안 연 글·주문)과 계정 알림을 새것부터 한 목록으로 합친다.
+export function buildFeed({notifications = [], posts = [], orders = [], moves = new Map(), comments = new Map()} = {}) {
+  const inbox = inboxRows(posts, orders, moves);
+  const notes = notificationRows(notifications, comments);
+  const rows = [...inbox, ...notes].sort(newest);
+  return {rows, inbox, unread:rows.filter(row => row.unread).length};
+}
+
+// 탭 고르기: all 전체 · unread 안 읽음 · inbox 수신함(글·주문)
+export function filterFeed(rows = [], tab = 'all') {
+  if (tab === 'unread') return rows.filter(row => row.unread);
+  if (tab === 'inbox') return rows.filter(row => row.source === 'inbox');
+  return rows;
+}
+
+// 줄의 둘째 줄: 작성자/출처 · (다시 열림) · 12월 30일 18:45
+export function rowSubtitle(row, when = shortWhen) {
+  return [row.from, row.tag, when(row.at)].filter(Boolean).join(' · ');
+}
+
+const count = value => {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
+};
+
+// 알림센터 메뉴의 미읽음 점: 계정 알림 수(notification_unread_count) + 수신함 안 연 항목 수
+export function combinedUnread({notifications = 0, inbox = 0} = {}) {
+  return count(notifications) + count(inbox);
+}
+
+// 메뉴 이름표에 붙는 말. 0이면 빈 글자(점 없음).
+export function unreadHint(total) {
+  const number = count(total);
+  return number ? `안 읽은 알림 ${number}건` : '';
+}
+
+// 메뉴 점의 계산: 한쪽을 못 읽었으면(null) 아는 쪽만으로 점을 정한다.
+// 못 읽은 쪽이 있을 수 있는데 합이 0이면 null(보이던 점 유지), 둘 다 못 읽어도 null.
+export function hintFor({notifications = null, inbox = null} = {}) {
+  if (notifications === null && inbox === null) return null;
+  const total = combinedUnread({notifications:notifications ?? 0, inbox:inbox ?? 0});
+  if (total === 0 && (notifications === null || inbox === null)) return null;
+  return unreadHint(total);
+}

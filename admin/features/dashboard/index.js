@@ -6,6 +6,4 @@ export default {
   mount:(mod, ctx) => mod.mountDashboard(ctx),
   // 따로 화면이 없는, 대시보드에만 있는 카드
   widgets:(mod, ctx) => mod.dashboardWidgets(ctx),
-  // 대시보드를 열지 않은 화면에서도 메뉴의 수신함 미읽음 점을 보이게, 메뉴를 만든 뒤 한 번 읽는다
-  menuHint:(ctx) => import('./inbox-card.js').then(mod => mod.inboxMenuHint(ctx)),
 };

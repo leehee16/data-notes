@@ -1,13 +1,10 @@
 // One private channel per workspace session. A missed signal is recovered on focus/reconnect.
-export function watchInbox(client, account, onCount, onChange) {
-  let closed = false, version = 0, timer;
+// refreshHint()는 알림센터 메뉴의 미읽음 점(계정 알림 + 수신함 항목)을 다시 읽는다. onChange()는 화면에 바뀐 것을 알린다.
+export function watchInbox(client, account, refreshHint, onChange) {
+  let closed = false, timer;
   async function refresh() {
-    const request = ++version;
     onChange();
-    try {
-      const {data,error} = await client.rpc('notification_unread_count');
-      if (!closed && request === version && !error) onCount(data);
-    } catch {}
+    try { await refreshHint(); } catch {}
   }
   function schedule() {
     clearTimeout(timer);
@@ -20,12 +17,15 @@ export function watchInbox(client, account, onCount, onChange) {
   });
   document.addEventListener('visibilitychange',resume);
   window.addEventListener('online',schedule);
+  // 대시보드 수신함 카드에서 읽음·되돌리기를 하면 알림센터 메뉴의 점도 다시 센다
+  window.addEventListener('inbox-views-changed',schedule);
   schedule();
   return () => {
     closed = true;
     clearTimeout(timer);
     document.removeEventListener('visibilitychange',resume);
     window.removeEventListener('online',schedule);
+    window.removeEventListener('inbox-views-changed',schedule);
     void client.removeChannel(channel).catch(() => {});
   };
 }
