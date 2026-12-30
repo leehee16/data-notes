@@ -68,6 +68,11 @@
 .notifications-card.workspace-section { padding: 0 .5rem .25rem; }
 .notifications-card > .widget-head { position: sticky; top: 0; z-index: 1; justify-content: flex-end; margin: 0; background: var(--panel); }
 
+.notifications-card .notif-mark[data-read]::before { content: none; }
+.notifications-card .widget-actions { gap: .25rem; flex-wrap: nowrap; }
+.notifications-card .widget-actions > .button-icon { color: var(--quiet); }
+.notifications-card .widget-actions > .button-icon:not(:disabled):hover { color: var(--ink); }
+
 /* 주문 팝업(shared/inbox/inbox-order.js): 물건 이름, 인식, 소유. 스위치와 상자는 구매 화면의 것(purchases.css) */
 .inbox-item b { display:block; font-size:var(--type-body); font-weight:600; line-height:1.4; word-break:keep-all; overflow-wrap:anywhere; }
 .inbox-item small, .inbox-when { color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
