@@ -100,7 +100,7 @@ export function workspaceServer(db: any) {
     z.object({id: post}), readPost);
 
   tool("list_comments", {title: "코멘트와 답", annotations: reads,
-    description: "글에 남긴 코멘트와 질문 칸의 답을 새것부터 보여 준다. kind가 answer면 question에 대한 답이다. quote는 고른 문구이고, 없으면 paragraph 전체에 남긴 것이다. " +
+    description: "글에 남긴 코멘트와 질문 칸의 답을 새것부터 보여 준다. kind가 answer면 question에 대한 답이다. quote는 고른 문구이고, 없으면 paragraph 전체에 남긴 것이다. whole_post가 true면 문단 없이 글 전체에 남긴 것이다. " +
       "in_post가 false면 지금 글에는 없는 문단이다."},
     z.object({
       post_id: post.optional(),
@@ -154,10 +154,10 @@ export function workspaceServer(db: any) {
     description: "글쓴이나 요청자가 해결된 요청을 다시 연다. list_comments에서 받은 루트 id와 thread_revision을 보낸다."}, thread, setResolved(false));
 
   tool("add_comment", {title: "코멘트 남기기", annotations: writes,
-    description: "글의 문구에 코멘트를 남기거나(post_id, quote), 코멘트에 답글을 단다(reply_to). quote는 화면에 보이는 글자 그대로이고 글에서 한 곳만 가리켜야 한다."},
+    description: "글의 문구에 코멘트를 남기거나(post_id, quote), 글 전체에 남기거나(post_id만), 코멘트에 답글을 단다(reply_to). quote는 화면에 보이는 글자 그대로이고 글에서 한 곳만 가리켜야 한다."},
     z.object({
       content: z.string().trim().min(1).max(4000).describe("남길 말"), post_id: post.optional(),
-      quote: z.string().min(1).max(500).optional().describe("코멘트를 붙일 문구"),
+      quote: z.string().min(1).max(500).optional().describe("코멘트를 붙일 문구. 비우면 글 전체에 남긴다"),
       reply_to: z.uuid().optional().describe("답글을 달 코멘트 번호. list_comments의 id"),
     }), addComment);
 

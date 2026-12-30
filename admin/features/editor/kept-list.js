@@ -4,7 +4,7 @@ import { writerName } from '../../design/badges.js';
 import { el, empty as emptyText } from '../../design/ui.js';
 import { askBlock, brief, stamp } from '../../shared/post/comment-logic.js';
 
-const columns = 'id,quote,content,created_at,reply_to,writers(name,badge),draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))';
+const columns = 'id,draft_id,quote,content,created_at,reply_to,writers(name,badge),drafts!comments_draft_id_fkey!inner(title,trashed_at),draft_paragraphs(position,content)';
 
 export function mountKeptList(client, {catalog, onOpen, onChange, onFail}) {
   const element = el('div', null, 'kept');
@@ -21,19 +21,19 @@ export function mountKeptList(client, {catalog, onOpen, onChange, onFail}) {
   element.append(empty, rows, pager.element);
 
   function rowElement(item) {
-    const place = item.draft_paragraphs, asked = askBlock(place.content);
+    const place = item.draft_paragraphs, asked = place && askBlock(place.content); // 글 전체 코멘트는 문단이 없다
     const li = el('li', null, 'kept-row');
     const open = el('button', null, 'kept-open');
     open.type = 'button';
-    open.addEventListener('click', () => onOpen(place.draft_id, item.id));
+    open.addEventListener('click', () => onOpen(item.draft_id, item.id));
     const head = el('span', null, 'kept-head');
     const time = el('time', stamp(item.created_at));
     time.dateTime = item.created_at;
     if (item.writers) head.append(writerName(item.writers.name, item.writers.badge));
-    head.append(time, el('span', item.reply_to ? '답글' : asked ? '답' : '코멘트', 'ui-tag'), el('span', place.drafts.title, 'kept-title'));
-    const source = el('span', asked?.question ?? item.quote ?? brief(place.content), 'kept-source');
+    head.append(time, el('span', item.reply_to ? '답글' : asked ? '답' : '코멘트', 'ui-tag'), el('span', item.drafts.title, 'kept-title'));
+    const source = el('span', asked?.question ?? item.quote ?? (place ? brief(place.content) : '글 전체'), 'kept-source');
     if (asked) source.dataset.ask = '';
-    if (place.position === null) source.dataset.gone = '';
+    if (place && place.position === null) source.dataset.gone = '';
     open.append(head, source, el('span', item.content, 'kept-text'));
     li.append(open);
     return li;
@@ -44,7 +44,7 @@ export function mountKeptList(client, {catalog, onOpen, onChange, onFail}) {
     const token = ++request;
     const from = page * listPageSize;
     const {data, error, count} = await client.schema('blog').from('comments').select(columns, {count:'exact'})
-      .is('draft_paragraphs.drafts.trashed_at', null)
+      .is('drafts.trashed_at', null)
       .order('created_at', {ascending:false}).order('id').range(from, from + listPageSize - 1);
     await catalog.ready;
     if (disposed || token !== request) return false;

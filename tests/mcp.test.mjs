@@ -48,10 +48,12 @@ test('목록은 휴지통을 빼고, 낱말이 모두 든 글만 찾는다', asy
 });
 test('코멘트와 답을 가른다', async () => {
   const place = {position:3, draft_id:'p1', drafts:{title:'제목'}}, at = {id:'c1', created_at:'2026-12-28T08:30:00Z', writer:'hojin', content:'이거는 다른게 좋을듯'};
-  const {db} = fakeDb({data:'claude'}, {count:2, data:[{...at, quote:'문구', draft_paragraphs:{...place, content:'문단'}}, {...at, quote:null, draft_paragraphs:{...place, position:null, content:'```ask 표본\n어느 쪽?\n```'}}]});
+  const on = {...at, draft_id:place.draft_id, drafts:place.drafts};
+  const {db} = fakeDb({data:'claude'}, {count:3, data:[{...on, quote:'문구', draft_paragraphs:{position:3, content:'문단'}}, {...on, quote:null, draft_paragraphs:{position:null, content:'```ask 표본\n어느 쪽?\n```'}}, {...on, quote:null, draft_paragraphs:null}]});
   const {comments} = await listComments(db, {limit:50});
   assert.deepEqual(comments[0], {id:'c1', post_id:'p1', post_title:'제목', writer:'hojin', created_at:'2026-12-28T17:30:00+09:00', in_post:true, kind:'comment', paragraph:'문단', quote:'문구', content:at.content});
   assert.deepEqual([comments[1].kind, comments[1].question, comments[1].in_post], ['answer', '어느 쪽?', false]);
+  assert.deepEqual([comments[2].kind, comments[2].whole_post, comments[2].in_post, comments[2].paragraph], ['comment', true, true, undefined]);
 });
 test('같은 key로 다시 부르면 이미 있는 글을 알려 준다', async () => {
   const again = fakeDb({data:'claude'}, {error:{code:'23505'}}, {data:{...row, trashed_at:null}});
@@ -107,6 +109,11 @@ test('코멘트는 문구가 든 문단 하나에, 앞뒤 글자와 함께 남�
   assert.ok(made.has('insert', {paragraph_id:'a', quote:'크면', before_text:'표본이 ', after_text:' 믿어도 될까', content:'왜?'}));
   await assert.rejects(addComment(fakeDb({data:'claude'}, {data:[{id:'a', content:'x x'}, {id:'b', content:'x'}]}).db, {post_id:'p1', quote:'x', content:'y'}), /2곳/);
   await assert.rejects(addComment(fakeDb({data:'claude'}).db, {content:'y'}), /reply_to/);
+  // 문구를 비우면 글 전체에 남긴다
+  const whole = fakeDb({data:'claude'}, {data:{id:'p1'}}, {data:{id:'c2'}});
+  assert.deepEqual(await addComment(whole.db, {post_id:'p1', content:'전체'}), {id:'c2'});
+  assert.ok(whole.has('insert', {draft_id:'p1', content:'전체'}));
+  await assert.rejects(addComment(fakeDb({data:'claude'}, {data:null}).db, {post_id:'p9', content:'y'}), /없어요/);
 });
 test('작업일지는 DB 함수 하나로 적고, 권한이 없으면 까닭을 알려 준다', async () => {
   const task = {key:'deadline', title:'마감 확인', result:'3월 14일', log_date:'2026-12-29', requests:[], facts:[]};

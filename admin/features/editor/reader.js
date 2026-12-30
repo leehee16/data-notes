@@ -19,6 +19,7 @@ import { askElement } from './reader-ask.js';
 import { mountCompose } from './reader-compose.js';
 import { backlinkList, readLinks } from './reader-links.js';
 import { byline, noteBox } from './reader-parts.js';
+import { wholeSection } from './reader-whole.js';
 import { mountSelect } from './reader-select.js';
 import { createEntityPanel } from './entity-panel.js';
 import { readEntities } from './entity-context.js';
@@ -61,6 +62,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
 
   let versions = []; // 이 글의 버전 id를 오래된 것부터
   let lostBox = null; // 지금 글에 없는 자리
+  let whole = null; // 글 전체에 남긴 코멘트 {whole, comments, row, list, area}
   let post = null, status = null, when = null; // 지금 읽는 글과, 그 글의 공개 상태와 날짜가 놓인 자리
   let readRow = null, readOk = true, readLine = null, readBusy = false; // 내 읽음 줄, 읽음 상태를 쓸 수 있는지, 상태를 적을 자리
   let request = 0, disposed = false, places = [], text = null, side = null;
@@ -102,7 +104,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
       acts.append(node);
     };
     if (rights.create) act('답글', () => writing.startReply(place, comment.id));
-    const old = oldVersion(comment);
+    const old = !place.whole && oldVersion(comment);
     if (old) act('그때 글 보기', () => void showVersion(place, comment, old));
     return acts.childNodes.length ? [...nodes, acts] : nodes;
   }
@@ -137,14 +139,15 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     notice.busy('저장 중…');
     // comment_set_id와 draft_version_id는 보내지 않는다. DB 트리거가 기존 판 호환과 남길 때의 버전을 자동 기록한다.
     const {data, error} = await client.schema('blog').from('comments')
-      .insert(replyTo ? {reply_to:replyTo, content:words} : {paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
+      .insert(replyTo ? {reply_to:replyTo, content:words} : place.whole ? {draft_id:post.id, content:words} : {paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
     if (disposed) return null;
     if (error || !data) {
       notice.bad(error?.code === '42501' || error?.code === '23503' ? '그 사이에 글이 바뀌었어요. 글을 다시 열어 주세요.' : '저장하지 못했어요. 쓰던 글은 그대로 있어요.');
       return null;
     }
     place.comments.push(data);
-    if (post?.publications?.comments_public) { post = {...post, changed:true}; drawStatus(); }
+    // 글 전체 코멘트는 공개에 싣지 않으므로 '바뀜'이 아니다.
+    if (!place.whole && post?.publications?.comments_public) { post = {...post, changed:true}; drawStatus(); }
     notice.ok('저장했어요.');
     return data;
   }
@@ -234,8 +237,10 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
 
   // 코멘트 하나를 짚는다: 카드와 글 속 밑줄이 같이 밝아진다.
   const nodesOf = id => element.querySelectorAll(`[data-comment="${id}"]`);
+  // 코멘트가 놓인 곳: 문단들과 글 전체 자리
+  const seats = () => whole ? [...places, whole] : places;
   // 답글이면 그 위 코멘트를 짚는다.
-  const rootOf = id => places.flatMap(place => place.comments).find(comment => comment.id === id)?.reply_to ?? id;
+  const rootOf = id => seats().flatMap(place => place.comments).find(comment => comment.id === id)?.reply_to ?? id;
   function light(id) {
     for (const node of element.querySelectorAll('[data-lit]')) node.removeAttribute('data-lit');
     if (!id) return;
@@ -247,7 +252,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   function point(any) {
     const id = rootOf(any);
     light(id);
-    const place = places.find(item => item.comments.some(comment => comment.id === id));
+    const place = seats().find(item => item.comments.some(comment => comment.id === id));
     const target = [...nodesOf(id)].find(node => node.getClientRects().length) ?? place?.row;
     if (!target?.scrollIntoView) return;
     const {top, bottom} = target.getBoundingClientRect();
@@ -347,6 +352,8 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     lostBox = el('section', null, 'reader-gone');
     text.append(lostBox);
     drawLost();
+    whole.row = wholeSection(whole, {writable, commentCard, save, redraw});
+    text.append(whole.row);
     drawRead();
     const body = el('div', null, 'reader-body');
     body.append(text, side);
@@ -413,13 +420,14 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   async function open(draftId, commentId, target) {
     const token = ++request;
     notice.busy('불러오는 중…');
-    const [draft, rows, kept, changed, links, savedRead] = await Promise.all([
+    const [draft, rows, kept, changed, links, savedRead, general] = await Promise.all([
       client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,revision,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
       client.schema('blog').from('draft_versions').select('id').eq('draft_id', draftId).order('revision'),
       changedPosts(client, draftId),
       catalog.read().then(() => readLinks(client, draftId)), // 백링크 문장에 엔티티 이름이 들어간다. 이름을 못 읽어도 연다
       loadRead(client, draftId), // 읽음 상태를 못 읽어도 글은 연다
+      client.schema('blog').from('comments').select(fields).eq('draft_id', draftId).is('paragraph_id', null).order('created_at'), // 글 전체 코멘트. 못 읽어도 글은 연다
     ]);
     if (disposed || token !== request) return false;
     if ([draft, rows, kept].some(one => one.error) || !changed || !links || !draft.data) {
@@ -449,6 +457,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     post = {id:draftId, writer:draft.data.writer, title:draft.data.title, revision:draft.data.revision, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
       comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
+    whole = {whole:true, position:null, failed:Boolean(general.error), comments:[...general.data ?? []]};
     element.hidden = false;
     const title = render(draft.data);
     const back = target ? null : returnSeats.get(draftId);
@@ -456,21 +465,21 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     if (target) revealEntity(target);
     else if (back && !revealEntity(back, {scroll: false})) title.focus({preventScroll:true});
     else if (!back && commentId) {
-      const place = places.find(item => item.comments.some(one => one.id === commentId));
+      const place = seats().find(item => item.comments.some(one => one.id === commentId));
       if (narrow() && place && !place.ask && place.position !== null) writing.openSheet(place, null);
       point(commentId);
     }
     else if (!back) { title.focus({preventScroll:true}); if (element.getBoundingClientRect().top < 0) element.scrollIntoView({block:'start'}); }
     return true;
   }
-  const dirty = () => Boolean(writing.now?.area.value.trim()) || places.some(place => place.area?.value.trim());
+  const dirty = () => Boolean(writing.now?.area.value.trim()) || seats().some(place => place.area?.value.trim());
   function close() {
     request++;
     entityPanel.close();
     clearTimeout(flashTimer);
     writing.drop();
     places = [];
-    text = side = post = status = when = lostBox = null;
+    text = side = post = status = when = lostBox = whole = null;
     readRow = null; readLine = null; readOk = true;
     entities = new Map();
     openedEntity = null;

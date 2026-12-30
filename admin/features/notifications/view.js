@@ -52,18 +52,11 @@ async function readCommentInfo(client, ids) {
   if (!ids.length) return [];
   try {
     const blog = client.schema('blog');
-    const {data:comments, error} = await blog.from('comments').select('id,content,paragraph_id').in('id', ids);
+    const {data:comments, error} = await blog.from('comments').select('id,content,draft_id').in('id', ids);
     if (error || !comments?.length) return [];
-    const paragraphIds = [...new Set(comments.map(row => row.paragraph_id).filter(Boolean))];
-    const {data:paragraphs} = await blog.from('draft_paragraphs').select('id,draft_id').in('id', paragraphIds);
-    const draftOf = new Map((paragraphs ?? []).map(row => [row.id, row.draft_id]));
-    const draftIds = [...new Set([...draftOf.values()].filter(Boolean))];
-    const {data:drafts} = draftIds.length ? await blog.from('drafts').select('id,title').in('id', draftIds) : {data:[]};
+    const {data:drafts} = await blog.from('drafts').select('id,title').in('id', [...new Set(comments.map(row => row.draft_id))]);
     const titleOf = new Map((drafts ?? []).map(row => [row.id, row.title]));
-    return comments.map(row => {
-      const draftId = draftOf.get(row.paragraph_id);
-      return draftId ? {id:row.id, draft_id:draftId, title:titleOf.get(draftId) ?? '', content:row.content ?? ''} : null;
-    }).filter(Boolean);
+    return comments.map(row => ({id:row.id, draft_id:row.draft_id, title:titleOf.get(row.draft_id) ?? '', content:row.content ?? ''}));
   } catch { return []; }
 }
 
