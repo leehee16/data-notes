@@ -7,21 +7,16 @@ import {button, el, empty} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {createWidget, WIDGET_META} from '../../design/widget.js';
 import {popup} from '../../design/popup.js';
-import {INBOX_HINT, arrivedText, inboxHint, rowKey, splitInbox} from './inbox-logic.js';
-import {readInbox, readInboxOrders, readInboxPosts} from './inbox-data.js';
-import {createOrderSheet} from './inbox-order.js';
+import {arrivedText, rowKey, splitInbox} from '../../shared/inbox/inbox-logic.js';
+import {readInboxOrders, readInboxPosts} from '../../shared/inbox/inbox-data.js';
+import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
 
 const KIND = {post:'글', order:'구매'};
+// 알림센터 메뉴의 미읽음 점이 이 카드의 변화(읽음·되돌리기·새로 읽기)를 다시 세도록 알린다.
+const announceInbox = () => window.dispatchEvent(new Event('inbox-views-changed'));
 
-// 대시보드를 열지 않은 화면에서도 메뉴의 미읽음 점을 보이게 한다(workspace.js가 부른다).
-// 읽지 못하면 던져서, 보이던 점을 그대로 둔다.
-export async function inboxMenuHint({client, owner, signal = () => AbortSignal.timeout(10000)}) {
-  const {posts, orders} = await readInbox(client, owner, signal);
-  return inboxHint(posts, orders);
-}
-
-// visible: 대시보드가 떠 있는지. 카드를 숨겨도 메뉴의 점은 맞춰야 해서 카드 자리와는 따로 본다
-export function createInbox({client, owner, hrefOf, setMenuHint}, {visible} = {}) {
+// visible: 대시보드가 떠 있는지. 카드를 숨겨도 알림센터 메뉴의 점은 맞춰야 해서 카드 자리와는 따로 본다
+export function createInbox({client, owner, hrefOf}, {visible} = {}) {
   const readAll = button('모두 읽음', {small:true, onClick:() => void markAll()});
   readAll.hidden = true;
   const openArchive = button('보관됨', {small:true, onClick() { draw(); archive.open(); void load(); }});
@@ -121,7 +116,6 @@ export function createInbox({client, owner, hrefOf, setMenuHint}, {visible} = {}
   }
   function draw() {
     const {inbox, archived} = splitInbox(posts, orders, moves);
-    setMenuHint?.(inbox.length ? INBOX_HINT : '');
     setCount(inbox.length);
     box.replaceChildren(...inbox.map(inboxRow));
     box.hidden = readAll.hidden = !inbox.length;
@@ -133,6 +127,7 @@ export function createInbox({client, owner, hrefOf, setMenuHint}, {visible} = {}
     const mark = archive.element.contains(document.activeElement) && document.activeElement.dataset.mark;
     archive.body.replaceChildren(...archived.length ? archived.map(archivedRow) : loaded ? [empty('보관한 것이 없어요.')] : []);
     if (mark) [...archive.body.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
+    announceInbox();
   }
   // 글과 주문은 다른 DB라 따로 읽고, 먼저 온 것부터 보인다. 하나가 실패하면 보이던 줄을 그대로 두고 알린다
   async function load() {

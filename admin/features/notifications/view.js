@@ -1,76 +1,401 @@
-import {mountPendingComments} from './pending-comments.js';
-import {button,el,page} from '../../design/ui.js';
+// 알림센터(/notifications/): 계정 알림과 수신함 항목(안 연 글·주문)을 한 목록으로 보여 주는 화면.
+// 대시보드 '수신함' 카드의 전체 화면이라, 카드와 같은 둥근 카드·구분선·왼쪽 종류 배지·오른쪽 동작/읽음 버튼을 쓴다(#333).
+// DB는 바꾸지 않고 기존 list_notifications·mark_notifications_read·inbox_views·list_pending_comments를 그대로 쓴다.
+// 미해결 코멘트는 '미해결 코멘트' 탭에서 따로 보여 준다.
+import {writerName} from '../../design/badges.js';
+import {createNotice} from '../../design/notice.js';
+import {popup} from '../../design/popup.js';
+import {createRefreshButton} from '../../design/refresh-button.js';
+import {button, chips, el, empty, page, pageHead} from '../../design/ui.js';
+import {createWidget} from '../../design/widget.js';
+import {readInboxOrders, readInboxPosts} from '../../shared/inbox/inbox-data.js';
+import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
+import {
+  archivedInboxRows, buildFeed, combinedUnread, filterFeed, pendingRows, rowSubtitle, shortWhen, unreadHint,
+} from './feed-logic.js';
 
-const names = {'comment.created':'새 코멘트','comment.reopened':'재개된 코멘트','message.received':'새 메시지'};
-// 알림센터는 알림만 보여 준다. 직접 메시지(DM)는 /messages/ 메시지함으로 분리했다(#335).
-export function mountNotifications({client,setMenuHint}) {
-  return mountInbox({client,setMenuHint});
+const PAGE = 25;          // list_notifications 한 번에 보여 줄 줄 수(하나 더 읽어 더 있는지 본다)
+const COMMENT_PAGE = 30;  // list_pending_comments 한 번에 보여 줄 줄 수
+const COMMENT_KINDS = new Set(['comment.created', 'comment.reopened']);
+const TABS = [
+  {value:'all', label:'전체'},
+  {value:'unread', label:'안 읽음'},
+  {value:'inbox', label:'수신함'},
+  {value:'pending', label:'미해결 코멘트'},
+];
+const EMPTY_TEXT = {
+  all:'표시할 알림이 없어요.', unread:'안 읽은 알림이 없어요.', inbox:'새로 온 것이 없어요.', pending:'미해결 코멘트가 없어요.',
+};
+
+async function readNotifications(client, before) {
+  const [list, count] = await Promise.all([
+    client.rpc('list_notifications', {p_before:before ?? null, p_limit:PAGE + 1}),
+    client.rpc('notification_unread_count'),
+  ]);
+  if (list.error) throw list.error;
+  if (count.error) throw count.error;
+  const data = Array.isArray(list.data) ? list.data : [];
+  return {rows:data.slice(0, PAGE), more:data.length > PAGE, unread:Number(count.data) || 0};
 }
 
-function mountInbox({client,setMenuHint}) {
-  const element = page({className:'notifications-page'});
-  const heading = el('h1','알림센터'), status = el('p','불러오는 중…'), rows = el('ul');
-  status.setAttribute('role','status');
-  const cursors = [null];
-  let version = 0, disposed = false, last = null;
-  const retry = button('새로고침',{onClick:() => void refresh()});
-  const all = button('모두 읽음',{onClick:() => void mark(null)});
-  const prev = button('이전',{onClick:() => { cursors.pop(); void refresh(); }});
-  const next = button('다음',{onClick:() => { cursors.push(last); void refresh(); }});
-  element.append(heading,status,retry,all,rows,prev,next);
-  const pending = el('section');
-  element.append(el('h2','미해결 코멘트'),pending);
-  const comments = mountPendingComments(client,pending);
+async function readPending(client, cursor) {
+  const {data, error} = await client.schema('blog').rpc('list_pending_comments', {
+    p_limit:COMMENT_PAGE + 1, p_before:cursor?.created_at ?? null, p_id:cursor?.id ?? null,
+  });
+  if (error) throw error;
+  const rows = Array.isArray(data) ? data : [];
+  return {rows:rows.slice(0, COMMENT_PAGE), more:rows.length > COMMENT_PAGE};
+}
 
-  function clear() {
-    rows.replaceChildren();
-    prev.disabled = next.disabled = all.disabled = true;
+// 미해결 목록에 없는 코멘트 알림(이미 해결한 코멘트)의 글 제목·본문·글 번호를 읽어 온다. 못 읽으면 빈 목록.
+async function readCommentInfo(client, ids) {
+  if (!ids.length) return [];
+  try {
+    const blog = client.schema('blog');
+    const {data:comments, error} = await blog.from('comments').select('id,content,paragraph_id').in('id', ids);
+    if (error || !comments?.length) return [];
+    const paragraphIds = [...new Set(comments.map(row => row.paragraph_id).filter(Boolean))];
+    const {data:paragraphs} = await blog.from('draft_paragraphs').select('id,draft_id').in('id', paragraphIds);
+    const draftOf = new Map((paragraphs ?? []).map(row => [row.id, row.draft_id]));
+    const draftIds = [...new Set([...draftOf.values()].filter(Boolean))];
+    const {data:drafts} = draftIds.length ? await blog.from('drafts').select('id,title').in('id', draftIds) : {data:[]};
+    const titleOf = new Map((drafts ?? []).map(row => [row.id, row.title]));
+    return comments.map(row => {
+      const draftId = draftOf.get(row.paragraph_id);
+      return draftId ? {id:row.id, draft_id:draftId, title:titleOf.get(draftId) ?? '', content:row.content ?? ''} : null;
+    }).filter(Boolean);
+  } catch { return []; }
+}
+
+async function collectCommentInfo(client, pendingList, notes) {
+  const info = new Map();
+  for (const row of pendingList) info.set(String(row.id), {id:row.id, draft_id:row.draft_id, title:row.title ?? '', content:row.content ?? ''});
+  const missing = [...new Set(notes
+    .filter(item => COMMENT_KINDS.has(item.kind) && item.source_id && !info.has(String(item.source_id)))
+    .map(item => String(item.source_id)))];
+  for (const row of await readCommentInfo(client, missing)) info.set(String(row.id), row);
+  return info;
+}
+
+export function mountNotifications({client, owner, setMenuHint}) {
+  const element = page({className:'notifications-page'});
+  element.append(pageHead('알림센터').element);
+  const notice = createNotice(element);
+
+  const allRead = button('모두 읽음', {small:true, onClick:() => void markAll()});
+  const archiveButton = button('보관됨', {small:true, onClick:() => openArchive()});
+  const refreshButton = createRefreshButton('알림센터 새로고침');
+  refreshButton.element.addEventListener('click', () => void load());
+  const widget = createWidget({
+    id:'notifications', title:'알림센터', className:'notifications',
+    actions:[allRead, archiveButton, refreshButton.element], state:'loading',
+  });
+  const {element:card, body, setCount, setState} = widget;
+  element.append(card);
+
+  let tab = 'all';
+  const tabs = chips(TABS, {selected:tab, label:'알림 보기', tabs:true, onChange:value => { tab = value; draw(); }});
+  const list = el('div', null, 'notif-list');
+  const moreWrap = el('div', null, 'notif-more');
+  const moreButton = button('더 보기', {small:true, onClick:() => void loadMore()});
+  moreWrap.append(moreButton);
+  moreWrap.hidden = true;
+  body.append(tabs.element, list, moreWrap);
+
+  const stop = new AbortController();
+  const signal = () => AbortSignal.any([stop.signal, AbortSignal.timeout(10000)]);
+  const sheet = createOrderSheet({client, signal:stop.signal, notice, onClose() { notice.clear(); draw(); }});
+  const archive = popup({title:'보관됨'});
+  const archiveList = el('div', null, 'notif-list');
+  archive.body.append(archiveList);
+
+  let notifications = [], posts = [], orders = [], pending = [];
+  let commentInfo = new Map();
+  let notificationUnread = 0;
+  let notesMore = false, notesCursor = null, pendingMore = false, pendingCursor = null;
+  let moves = new Map(); // 방금 읽음·되돌리기 한 수신함 항목(rowKey → {at, saved}). DB의 답보다 앞선다
+  let version = 0, disposed = false, loaded = false, failed = false, busyAll = false, loadingMore = false;
+
+  const readFocus = () => [...list.querySelectorAll('.notif-read')].indexOf(document.activeElement);
+  function keepReadFocus(at) {
+    if (at < 0) return;
+    const left = [...list.querySelectorAll('.notif-read')];
+    (left[Math.min(at, left.length - 1)] ?? tabs.element.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
-  async function refresh() {
-    const current = ++version;
-    void comments.refresh();
+
+  function rowNode(row, {extra = null} = {}) {
+    const line = el('div', null, 'notif-line');
+    if (row.unread) line.dataset.unread = '';
+    const text = el('span', null, 'notif-text');
+    const small = el('small');
+    if (row.kind === 'post' && row.from) small.append(writerName(row.from, row.badge), ' · ', shortWhen(row.at));
+    else small.textContent = rowSubtitle(row);
+    text.append(el('b', row.title), small);
+    if (row.note) text.append(el('span', row.note, 'notif-note'));
+    const content = el('div', null, 'notif-row');
+    content.append(el('span', row.kindLabel, 'notif-kind'), text);
+    const actions = el('div', null, 'notif-actions');
+    if (extra) actions.append(extra);
+    if (row.href) {
+      const open = el('a', row.action, 'button button-small button-quiet notif-open');
+      open.href = row.href;
+      open.dataset.mark = 'open ' + row.key;
+      if (row.kind === 'post') open.addEventListener('click', event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey) archive.close(); });
+      actions.append(open);
+    } else if (row.order) {
+      const open = button(row.action, {small:true, className:'button-quiet notif-open', onClick:() => openOrder(row)});
+      open.dataset.mark = 'open ' + row.key;
+      actions.append(open);
+    }
+    if (row.unread) {
+      const read = button('읽음', {small:true, className:'notif-read', onClick:() => void markRead(row)});
+      read.dataset.mark = 'read ' + row.key;
+      read.setAttribute('aria-label', row.title + ' 읽음');
+      actions.append(read);
+    } else if (row.source === 'notification') {
+      actions.append(el('span', '읽음', 'notif-readstate'));
+    }
+    line.append(content, actions);
+    return line;
+  }
+
+  function archivedNode(row) {
+    const back = button('수신함으로', {small:true, className:'button-quiet notif-restore', onClick:() => void restoreInbox(row)});
+    back.dataset.mark = 'restore ' + row.key;
+    back.setAttribute('aria-label', row.title + ' 수신함으로');
+    return rowNode(row, {extra:back});
+  }
+
+  function drawArchive() {
+    const rows = archivedInboxRows(posts, orders, moves);
+    const mark = archive.element.contains(document.activeElement) && document.activeElement.dataset.mark;
+    archiveList.replaceChildren(...(rows.length ? rows.map(archivedNode) : loaded ? [empty('보관한 것이 없어요.')] : []));
+    if (mark) [...archive.element.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
+  }
+
+  function draw() {
+    drawArchive();
+    if (!loaded) return;
+    const feed = buildFeed({notifications, posts, orders, moves, comments:commentInfo});
+    const total = combinedUnread({notifications:notificationUnread, inbox:feed.inbox.length});
+    setCount(total);
+    allRead.disabled = busyAll || total === 0;
+    setMenuHint?.(unreadHint(total));
+    const nothing = !feed.rows.length && !pending.length;
+    if (failed) setState('error', {message:'새로 불러오지 못했어요.', retry:() => void load(), keepBody:true});
+    else if (nothing) setState('empty', {message:EMPTY_TEXT[tab] ?? EMPTY_TEXT.all});
+    else setState('ready');
+    const active = document.activeElement;
+    const mark = active?.dataset?.mark && list.contains(active) ? active.dataset.mark : null;
+    const rows = tab === 'pending' ? pendingRows(pending) : filterFeed(feed.rows, tab);
+    if (rows.length) list.replaceChildren(...rows.map(row => rowNode(row)));
+    else list.replaceChildren(empty(EMPTY_TEXT[tab] ?? EMPTY_TEXT.all));
+    const canMore = tab === 'pending' ? pendingMore : tab === 'inbox' ? false : notesMore;
+    moreWrap.hidden = nothing || !canMore;
+    moreButton.disabled = loadingMore;
+    if (mark) [...list.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
+  }
+
+  async function markNotification(row) {
+    const item = notifications.find(one => String(one.id) === String(row.id));
+    if (!item || item.read_at) return;
+    const before = item.read_at, at = new Date().toISOString(), focus = readFocus();
+    item.read_at = at;
+    notificationUnread = Math.max(0, notificationUnread - 1);
+    draw(); keepReadFocus(focus);
     try {
-      const [list,count] = await Promise.all([
-        client.rpc('list_notifications',{p_before:cursors.at(-1),p_limit:26}),
-        client.rpc('notification_unread_count'),
-      ]);
-      if (disposed || current !== version) return;
-      if (list.error || count.error) throw Error();
-      const shown = list.data.slice(0,25);
-      last = shown.at(-1)?.id;
-      rows.replaceChildren(...shown.map(item => {
-        const row = el('li');
-        row.append(el('strong',names[item.kind] ?? '알림'), ' · ', item.actor ?? '계정', ' · ',
-          new Date(item.created_at).toLocaleString('ko-KR'), ' ');
-        if (item.kind === 'message.received') {
-          const open = el('a','메시지 열기','button');
-          open.href = item.actor ? '/messages/?' + new URLSearchParams({peer:item.actor}) : '/messages/';
-          row.append(open);
-        }
-        row.append(item.read_at ? el('span','읽음') : button('읽음으로 표시',{onClick:() => void mark(item.id)}));
-        return row;
-      }));
-      prev.disabled = cursors.length === 1;
-      next.disabled = list.data.length <= 25;
-      all.disabled = !count.data;
-      status.textContent = shown.length ? '안 읽은 알림 ' + count.data + '건' : '표시할 알림이 없어요.';
-      setMenuHint(count.data ? '안 읽은 알림 ' + count.data + '건' : '');
+      const {error} = await client.rpc('mark_notifications_read', {p_id:item.id, p_all:false});
+      if (error) throw error;
     } catch {
-      if (disposed || current !== version) return;
-      clear();
-      prev.disabled = cursors.length === 1;
-      status.textContent = '알림을 불러오지 못했어요.';
+      if (disposed || item.read_at !== at) return;
+      item.read_at = before;
+      notificationUnread += 1;
+      draw();
+      notice.bad('읽음으로 적지 못했어요. 다시 눌러 주세요.');
     }
   }
-  async function mark(id) {
+
+  async function markInbox(row) {
+    const move = {at:new Date().toISOString(), saved:false}, focus = readFocus();
+    moves.set(row.key, move);
+    draw(); keepReadFocus(focus);
     try {
-      const {error} = await client.rpc('mark_notifications_read',{p_id:id,p_all:id === null});
+      const {error} = await client.schema('blog').from('inbox_views')
+        .upsert([{kind:row.kind, item_id:row.id}], {onConflict:'kind,item_id', ignoreDuplicates:true});
       if (error) throw error;
-      if (!disposed) await refresh();
-    } catch { if (!disposed) status.textContent = '읽음 상태를 저장하지 못했어요.'; }
+      move.saved = true;
+    } catch {
+      if (disposed || moves.get(row.key) !== move) return;
+      moves.delete(row.key);
+      draw();
+      notice.bad('읽음으로 적지 못했어요. 다시 눌러 주세요.');
+    }
   }
-  clear();
-  window.addEventListener('account-inbox-changed',refresh);
-  void refresh();
-  return {element,dispose() { disposed = true; comments.dispose(); window.removeEventListener('account-inbox-changed',refresh); }};
+
+  const markRead = row => row.source === 'inbox' ? markInbox(row) : row.source === 'notification' ? markNotification(row) : Promise.resolve();
+
+  async function markAll() {
+    if (busyAll || disposed) return;
+    notice.clear('bad');
+    const feed = buildFeed({notifications, posts, orders, moves, comments:commentInfo});
+    const inbox = feed.inbox, unread = notifications.filter(item => !item.read_at);
+    if (!inbox.length && !unread.length && notificationUnread === 0) return;
+    busyAll = true;
+    const at = new Date().toISOString(), sent = new Map();
+    for (const row of inbox) { const move = {at, saved:false}; moves.set(row.key, move); sent.set(row.key, move); }
+    const previousUnread = notificationUnread;
+    for (const item of unread) item.read_at = at;
+    notificationUnread = 0;
+    draw();
+    let ok = true;
+    if (unread.length || previousUnread) {
+      try {
+        const {error} = await client.rpc('mark_notifications_read', {p_id:null, p_all:true});
+        if (error) throw error;
+      } catch {
+        ok = false;
+        for (const item of unread) if (item.read_at === at) item.read_at = null;
+        notificationUnread = previousUnread;
+      }
+    }
+    if (inbox.length) {
+      try {
+        const {error} = await client.schema('blog').from('inbox_views')
+          .upsert(inbox.map(row => ({kind:row.kind, item_id:row.id})), {onConflict:'kind,item_id', ignoreDuplicates:true});
+        if (error) throw error;
+        for (const move of sent.values()) move.saved = true;
+      } catch {
+        ok = false;
+        for (const [key, move] of sent) if (moves.get(key) === move) moves.delete(key);
+      }
+    }
+    busyAll = false;
+    if (disposed) return;
+    draw();
+    if (!ok) notice.bad('모두 읽음으로 적지 못했어요. 다시 눌러 주세요.');
+  }
+
+  function openOrder(row) {
+    if (row.unread) void markInbox(row);
+    sheet.open(row.title, row.order);
+  }
+
+  async function restoreInbox(row) {
+    const move = {at:null, saved:false};
+    moves.set(row.key, move);
+    drawArchive(); draw();
+    try {
+      const {error} = await client.schema('blog').from('inbox_views').delete().eq('kind', row.kind).eq('item_id', row.id);
+      if (error) throw error;
+      move.saved = true;
+      if (disposed) return;
+      notice.ok('수신함으로 옮겼어요.');
+    } catch {
+      if (disposed || moves.get(row.key) !== move) return;
+      moves.delete(row.key);
+      drawArchive(); draw();
+      notice.bad('수신함으로 옮기지 못했어요. 다시 눌러 주세요.');
+      return;
+    }
+    drawArchive(); draw();
+  }
+
+  function openArchive() {
+    drawArchive();
+    archive.open();
+  }
+
+  async function load({quiet = false} = {}) {
+    const current = ++version;
+    if (!quiet) refreshButton.setBusy(true);
+    const settledAtStart = new Set([...moves].filter(([, move]) => move.saved).map(([key]) => key));
+    const [notesResult, inboxResult, pendingResult] = await Promise.allSettled([
+      readNotifications(client, null),
+      Promise.all([readInboxPosts(client, owner, signal), readInboxOrders(client, signal)]),
+      readPending(client, null),
+    ]);
+    if (disposed || current !== version) return;
+    if (!quiet) refreshButton.setBusy(false);
+    const failures = [];
+    if (notesResult.status === 'fulfilled') {
+      notifications = notesResult.value.rows;
+      notificationUnread = notesResult.value.unread;
+      notesMore = notesResult.value.more;
+      notesCursor = notifications.at(-1)?.id ?? null;
+    } else failures.push('알림을 불러오지 못했어요.');
+    if (inboxResult.status === 'fulfilled') {
+      [posts, orders] = inboxResult.value;
+      for (const key of settledAtStart) moves.delete(key);
+    } else failures.push('수신함을 불러오지 못했어요.');
+    if (pendingResult.status === 'fulfilled') {
+      pending = pendingResult.value.rows;
+      pendingMore = pendingResult.value.more;
+      pendingCursor = pending.at(-1) ?? null;
+    } else failures.push('미해결 코멘트를 불러오지 못했어요.');
+    if (failures.length === 3) {
+      if (!loaded) { setState('error', {message:'알림을 불러오지 못했어요.', retry:() => void load()}); return; }
+      failed = true;
+      draw();
+      return;
+    }
+    loaded = true;
+    failed = false;
+    commentInfo = await collectCommentInfo(client, pending, notifications);
+    if (disposed || current !== version) return;
+    if (failures.length) notice.bad(failures.length === 1 ? failures[0] + ' 새로고침을 눌러 주세요.' : '일부를 불러오지 못했어요. 새로고침을 눌러 주세요.');
+    else notice.clear('bad');
+    draw();
+  }
+
+  async function loadMore() {
+    if (loadingMore || disposed) return;
+    loadingMore = true;
+    draw();
+    const current = version;
+    try {
+      if (tab === 'pending') {
+        const next = await readPending(client, pendingCursor ? {created_at:pendingCursor.created_at, id:pendingCursor.id} : null);
+        if (disposed || current !== version) return;
+        const seen = new Set(pending.map(row => String(row.id)));
+        pending = pending.concat(next.rows.filter(row => !seen.has(String(row.id))));
+        pendingMore = next.more;
+        if (next.rows.length) pendingCursor = next.rows.at(-1);
+      } else {
+        const next = await readNotifications(client, notesCursor);
+        if (disposed || current !== version) return;
+        const seen = new Set(notifications.map(item => String(item.id)));
+        const added = next.rows.filter(item => !seen.has(String(item.id)));
+        notifications = notifications.concat(added);
+        notesMore = next.more;
+        if (next.rows.length) notesCursor = next.rows.at(-1).id;
+        notificationUnread = next.unread;
+        const missing = [...new Set(added
+          .filter(item => COMMENT_KINDS.has(item.kind) && item.source_id && !commentInfo.has(String(item.source_id)))
+          .map(item => String(item.source_id)))];
+        for (const row of await readCommentInfo(client, missing)) commentInfo.set(String(row.id), row);
+      }
+    } catch {
+      if (!disposed) notice.bad('더 불러오지 못했어요. 다시 눌러 주세요.');
+    } finally {
+      loadingMore = false;
+      if (!disposed) draw();
+    }
+  }
+
+  const onInboxChanged = () => { if (!disposed) void load({quiet:true}); };
+  const onVisible = () => { if (!disposed && !document.hidden && element.isConnected && !sheet.isOpen && !archive.isOpen) void load({quiet:true}); };
+  window.addEventListener('account-inbox-changed', onInboxChanged);
+  document.addEventListener('visibilitychange', onVisible);
+
+  void load();
+
+  return {element, dispose() {
+    disposed = true;
+    version++;
+    stop.abort();
+    sheet.dispose();
+    archive.element.remove();
+    window.removeEventListener('account-inbox-changed', onInboxChanged);
+    document.removeEventListener('visibilitychange', onVisible);
+  }};
 }

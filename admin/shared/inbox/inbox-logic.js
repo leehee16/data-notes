@@ -1,6 +1,7 @@
 // '수신함'의 계산. 화면 없이 Node에서 시험한다.
-import {PLATFORM_LABEL, hasParcel, isGoods} from '../../shared/purchase/purchases-model.js';
-import {amountLabel} from '../../shared/amount.js';
+// 대시보드 수신함 카드와 알림센터(/notifications/)가 같이 쓴다.
+import {PLATFORM_LABEL, hasParcel, isGoods} from '../purchase/purchases-model.js';
+import {amountLabel} from '../amount.js';
 
 const korea = options => new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', ...options});
 const date = korea({month:'long', day:'numeric'}), clock = korea({hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
@@ -32,9 +33,8 @@ export function splitInbox(posts, orders, moves = new Map()) {
   };
 }
 
-// 사이드바 '대시보드' 메뉴의 미읽음 점이 읽어 줄 말. 수신함이 비면 빈 글자(점 없음).
-export const INBOX_HINT = '수신함에 읽지 않은 항목이 있어요';
-export const inboxHint = (posts, orders, moves) => splitInbox(posts, orders, moves).inbox.length ? INBOX_HINT : '';
+// 수신함(아직 열지 않은 글·주문)의 개수. 알림센터 메뉴의 미읽음 점과 수신함 위젯 건수가 쓴다.
+export const inboxUnreadCount = (posts, orders, moves) => splitInbox(posts, orders, moves).inbox.length;
 
 // ── 주문 팝업에서 정하는 것 ──
 // 주문의 물건마다 구매 화면의 줄. 아직 못 읽었거나 취소·반품이면 null

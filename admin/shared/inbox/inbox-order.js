@@ -3,9 +3,9 @@
 // 이름과 값은 먼저 보이고, 스위치는 창구의 답이 오면 붙는다.
 import {button, el} from '../../design/ui.js';
 import {popup} from '../../design/popup.js';
-import {createApi, reason} from '../../shared/purchase/purchases-api.js';
-import {connect, setReceived} from '../../shared/purchase/purchases-model.js';
-import {receiveIcon} from '../../shared/purchase/receive-icon.js';
+import {createApi, reason} from '../purchase/purchases-api.js';
+import {connect, setReceived} from '../purchase/purchases-model.js';
+import {receiveIcon} from '../purchase/receive-icon.js';
 import {arrivedText, askOwned, itemNote, orderLines, parcels} from './inbox-logic.js';
 
 export function createOrderSheet({client, signal, notice, onClose}) {
