@@ -194,17 +194,23 @@ insert into blog.comment_sets (draft_id, writer) values ('글 번호', 'claude')
 insert into blog.comments (reply_to, content, writer) values ('위 코멘트 id', '답글', 'claude');
 ```
 
+글 전체에 남길 때는 문단 대신 글 번호를 적는다. 글 맨 밑에 모여 보이고, 공개에는 싣지 않는다.
+
+```sql
+insert into blog.comments (draft_id, content, writer) values ('글 번호', '남길 말', 'claude');
+```
+
 ## 남긴 것 읽기
 
 ```sql
 select c.id, c.comment_set_id, c.reply_to, c.created_at, c.writer, d.title, p.content as paragraph, c.quote, c.content
 from blog.comments c
-join blog.draft_paragraphs p on p.id = c.paragraph_id
-join blog.drafts d on d.id = p.draft_id
+join blog.drafts d on d.id = c.draft_id
+left join blog.draft_paragraphs p on p.id = c.paragraph_id
 order by c.created_at desc;
 ```
 
-`p.content`가 ` ```ask `로 시작하면 그 질문의 답이고, 아니면 코멘트다. 표나 그림에 남긴 코멘트는 문구 없이 요소 전체에 붙는다. `p.position`이 비어 있으면 지금 글에 없는 문단이다.
+`p.content`가 비어 있으면 글 전체에 남긴 것이다. ` ```ask `로 시작하면 그 질문의 답이고, 아니면 코멘트다. 표나 그림에 남긴 코멘트는 문구 없이 요소 전체에 붙는다. `p.position`이 비어 있으면 지금 글에 없는 문단이다.
 
 어느 글이 어느 글을 이었는지는 뷰 `blog.draft_links`(`from_draft_id`, `to_draft_id`)로 읽는다.
 

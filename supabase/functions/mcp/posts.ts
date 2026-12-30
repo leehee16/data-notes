@@ -103,19 +103,19 @@ export async function readPost(db: Db, {id}: {id: string}) {
 export async function listComments(db: Db, {post_id, since, writer, limit}: {post_id?: string; since?: string; writer?: string; limit: number}) {
   await me(db);
   let found = db.schema("blog").from("comments")
-    .select("id,created_at,writer,quote,content,reply_to,resolved_at,thread_revision,draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))", {count: "exact"})
-    .is("draft_paragraphs.drafts.trashed_at", null);
-  if (post_id) found = found.eq("draft_paragraphs.draft_id", post_id);
+    .select("id,created_at,writer,draft_id,quote,content,reply_to,resolved_at,thread_revision,drafts!comments_draft_id_fkey!inner(title,trashed_at),draft_paragraphs(position,content)", {count: "exact"})
+    .is("drafts.trashed_at", null);
+  if (post_id) found = found.eq("draft_id", post_id);
   if (since) found = found.gte("created_at", moment(since));
   if (writer) found = found.eq("writer", writer);
   const {data, count, error} = await found.order("created_at", {ascending: false}).order("id").limit(limit);
   check(error);
   // deno-lint-ignore no-explicit-any
-  return {total: count, comments: data.map(({id, draft_paragraphs: place, created_at, writer, quote, content, reply_to, resolved_at, thread_revision}: any) => {
-    const asked = question(place.content);
-    return {id, post_id: place.draft_id, post_title: place.drafts.title, writer, created_at: korean(created_at), in_post: place.position !== null,
+  return {total: count, comments: data.map(({id, draft_id, drafts, draft_paragraphs: place, created_at, writer, quote, content, reply_to, resolved_at, thread_revision}: any) => {
+    const asked = place ? question(place.content) : null; // 문단이 없으면 글 전체에 남긴 것
+    return {id, post_id: draft_id, post_title: drafts.title, writer, created_at: korean(created_at), in_post: !place || place.position !== null,
       ...(reply_to ? {reply_to} : asked === null && thread_revision != null ? {resolved_at, thread_revision} : {}),
-      ...asked === null ? {kind: "comment", paragraph: place.content, quote} : {kind: "answer", question: asked}, content};
+      ...!place ? {kind: "comment", whole_post: true} : asked === null ? {kind: "comment", paragraph: place.content, quote} : {kind: "answer", question: asked}, content};
   })};
 }
 
@@ -205,13 +205,18 @@ export async function addComment(db: Db, {content, post_id, quote, reply_to}: {c
   const blog = db.schema("blog");
   let row: Record<string, unknown>;
   if (reply_to) {
-    // 문단은 DB 트리거가 위 코멘트에 맞춘다. 칸은 비울 수 없어서 위 코멘트의 문단을 적는다
-    const parent = await blog.from("comments").select("paragraph_id").eq("id", reply_to).maybeSingle();
+    // 글과 문단은 DB 트리거가 위 코멘트에 맞춘다
+    const parent = await blog.from("comments").select("id").eq("id", reply_to).maybeSingle();
     check(parent.error);
     if (!parent.data) throw new Refusal("그 번호의 코멘트가 없어요. list_comments로 번호를 확인해 주세요.");
-    row = {reply_to, paragraph_id: parent.data.paragraph_id, content};
+    row = {reply_to, content};
+  } else if (post_id && !quote?.trim()) {
+    const found = await blog.from("drafts").select("id").eq("id", post_id).is("trashed_at", null).maybeSingle();
+    check(found.error);
+    if (!found.data) throw new Refusal("그 번호의 글이 없어요. list_posts로 번호를 확인해 주세요.");
+    row = {draft_id: post_id, content};
   } else {
-    if (!post_id || !quote?.trim()) throw new Refusal("코멘트를 남길 글(post_id)과 문구(quote), 또는 답글이면 reply_to를 적어 주세요.");
+    if (!post_id || !quote?.trim()) throw new Refusal("코멘트를 남길 글(post_id), 또는 답글이면 reply_to를 적어 주세요.");
     const {data, error} = await blog.from("draft_paragraphs").select("id,content").eq("draft_id", post_id).not("position", "is", null).order("position");
     check(error);
     const found = (data as {id: string; content: string}[]).map(({id, content}) => ({id, text: plain(content)})).filter(({text}) => text.includes(quote));
