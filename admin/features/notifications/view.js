@@ -10,6 +10,7 @@ import {button, chips, el, empty, page, pageHead} from '../../design/ui.js';
 import {createWidget} from '../../design/widget.js';
 import {readInboxOrders, readInboxPosts} from '../../shared/inbox/inbox-data.js';
 import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
+import {markPostRead} from '../../shared/inbox/post-read.js';
 import {
   archivedInboxRows, buildFeed, combinedUnread, filterFeed, pendingRows, rowContext, shortWhen, unreadHint,
 } from './feed-logic.js';
@@ -187,11 +188,13 @@ export function mountNotifications({client, owner, setMenuHint}) {
       open.href = row.href;
       open.dataset.mark = 'open ' + row.key;
       if (row.kind === 'post') open.addEventListener('click', event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey) archive.close(); });
-      // 계정 알림(메시지·코멘트)은 여는 순간 읽음으로 적는다. 새 탭(Ctrl·⌘·휠 누르기)으로 열어도 같다.
-      if (row.source === 'notification' && row.unread) {
-        open.addEventListener('click', () => void markNotification(row));
-        open.addEventListener('auxclick', event => { if (event.button === 1) void markNotification(row); });
-      }
+      // 여는 순간 읽음으로 적는다: 계정 알림(메시지·코멘트)과, 글·코멘트 줄의 그 글. 새 탭(Ctrl·⌘·휠 누르기)으로 열어도 같다.
+      const opened = () => {
+        readPost(row);
+        if (row.source === 'notification' && row.unread) void markNotification(row);
+      };
+      open.addEventListener('click', opened);
+      open.addEventListener('auxclick', event => { if (event.button === 1) opened(); });
       actions.append(open);
     } else if (row.order) {
       const open = button(row.action, {small:true, className:'button-quiet notif-open', onClick:() => openOrder(row)});
@@ -275,7 +278,12 @@ export function mountNotifications({client, owner, setMenuHint}) {
     }
   }
 
-  const markRead = row => row.source === 'inbox' ? markInbox(row) : row.source === 'notification' ? markNotification(row) : Promise.resolve();
+  // 글 줄과 코멘트 줄에서 누른 것은 그 글도 읽은 것이다(글 목록의 읽음)
+  const readPost = row => { if (row.draftId) void markPostRead(client, row.draftId); };
+  const markRead = row => {
+    readPost(row);
+    return row.source === 'inbox' ? markInbox(row) : row.source === 'notification' ? markNotification(row) : Promise.resolve();
+  };
 
   async function markAll() {
     if (busyAll || disposed) return;
@@ -283,6 +291,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
     const feed = buildFeed({notifications, posts, orders, moves, comments:commentInfo});
     const inbox = feed.inbox, unread = notifications.filter(item => !item.read_at);
     if (!inbox.length && !unread.length && notificationUnread === 0) return;
+    feed.rows.filter(row => row.unread).forEach(readPost);
     busyAll = true;
     const at = new Date().toISOString(), sent = new Map();
     for (const row of inbox) { const move = {at, saved:false}; moves.set(row.key, move); sent.set(row.key, move); }
