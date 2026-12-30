@@ -4,6 +4,7 @@
 // 등록 계정을 누르면 바로 그 계정과의 대화를 열고 보낼 수 있다(받는 계정 고르기 드롭다운 없음).
 // 알림센터의 '메시지 열기'는 /messages/?peer=<계정> 링크이고, 작업공간이 params로 넘겨 그 대화를 고른 팝업을 연다.
 import {button, el} from '../../design/ui.js';
+import {createNotice} from '../../design/notice.js';
 import {createRefreshButton} from '../../design/refresh-button.js';
 import {badgeDrawing, writerMark, writerName} from '../../design/badges.js';
 import {
@@ -16,6 +17,7 @@ const MAX_LENGTH = 4000;
 
 export function mountMessages({client, params}) {
   const element = el('div', null, 'messages-page');
+  const notice = createNotice(element);
   const refreshButton = createRefreshButton('메시지 새로고침');
   refreshButton.element.addEventListener('click', () => void load());
 
@@ -75,12 +77,7 @@ export function mountMessages({client, params}) {
   input.setAttribute('aria-label', '메시지 입력');
   const sendButton = button('보내기', {primary: true, small: true, submit: true, className: 'messages-send'});
   composer.append(input, sendButton);
-  const composerFoot = el('div', null, 'messages-composer-foot');
-  const sendStatus = el('p', null, 'ui-status messages-send-status');
-  sendStatus.setAttribute('role', 'status');
-  const hint = el('span', 'Ctrl+Enter로 보내기', 'messages-hint');
-  composerFoot.append(sendStatus, hint);
-  compose.append(composer, composerFoot);
+  compose.append(composer);
 
   threadPane.append(threadHead, threadBody, placeholder, compose);
   shell.append(listPane, threadPane);
@@ -91,7 +88,7 @@ export function mountMessages({client, params}) {
   let peer = peerFromSearch(params?.toString());
   let loaded = false, loadFailed = false, olderFailed = false, loading = 0, older = false, busy = false, disposed = false;
   let recvMore = false, sentMore = false, recvCursor = null, sentCursor = null;
-  let pendingRequest = null, successTimer;
+  let pendingRequest = null, blockedPeer = null;
 
   // ── 그리기 ──
   const handleOf = key => key ? '@' + key : '';
@@ -251,8 +248,14 @@ export function mountMessages({client, params}) {
     input.disabled = busy || !canSend;
     sendButton.disabled = busy || !canSend || !input.value.trim();
     sendButton.setAttribute('aria-busy', String(busy));
-    if (peer && loaded && !canSend) setStatus(sendStatus, '이 계정에는 메시지를 보낼 수 없어요.', null);
-    else if (sendStatus.textContent === '이 계정에는 메시지를 보낼 수 없어요.') setStatus(sendStatus, '', null);
+    const blocked = Boolean(peer && loaded && !canSend);
+    if (blocked && blockedPeer !== peer) {
+      notice.info('이 계정에는 메시지를 보낼 수 없어요.');
+      blockedPeer = peer;
+    } else if (!blocked && blockedPeer !== null) {
+      notice.clear('info');
+      blockedPeer = null;
+    }
   }
 
   function draw() {
@@ -405,8 +408,8 @@ export function mountMessages({client, params}) {
       peer = nextPeer;
       input.value = '';
       pendingRequest = null;
-      clearTimeout(successTimer);
-      setStatus(sendStatus, '', null);
+      blockedPeer = null;
+      notice.clear();
       autosize();
     }
     draw();
@@ -419,8 +422,8 @@ export function mountMessages({client, params}) {
     peer = null;
     input.value = '';
     pendingRequest = null;
-    clearTimeout(successTimer);
-    setStatus(sendStatus, '', null);
+    blockedPeer = null;
+    notice.clear();
     draw();
     listScroll.querySelector('.messages-thread-item, .messages-account-item')?.focus({preventScroll: true});
   }
@@ -435,8 +438,7 @@ export function mountMessages({client, params}) {
       pendingRequest = {p_recipient: target, p_body: body, p_request_id: crypto.randomUUID()};
     }
     busy = true;
-    clearTimeout(successTimer);
-    setStatus(sendStatus, '보내는 중…', null);
+    notice.busy('보내는 중…');
     updateComposer();
     try {
       const {error} = await client.rpc('send_message', pendingRequest);
@@ -445,17 +447,14 @@ export function mountMessages({client, params}) {
       pendingRequest = null;
       input.value = '';
       autosize();
-      setStatus(sendStatus, '보냈어요.', 'ok');
+      notice.ok('보냈어요.');
       await load({quiet: true});
       if (disposed) return;
       scrollThreadBottom();
-      successTimer = setTimeout(() => {
-        if (!disposed && sendStatus.textContent === '보냈어요.') setStatus(sendStatus, '', null);
-      }, 4000);
     } catch (error) {
-      if (!disposed) setStatus(sendStatus, error?.code === '42501'
+      if (!disposed) notice.bad(error?.code === '42501'
         ? '발송 권한과 받는 계정을 확인하세요.'
-        : '발송을 확인하지 못했어요. 내용과 수신자를 그대로 두고 다시 보내세요.', 'bad');
+        : '발송을 확인하지 못했어요. 내용과 수신자를 그대로 두고 다시 보내세요.');
     } finally {
       busy = false;
       if (!disposed) updateComposer();
@@ -482,7 +481,7 @@ export function mountMessages({client, params}) {
   return {element, changed:() => Boolean(input.value.trim()), dispose() {
     disposed = true;
     loading++;
-    clearTimeout(successTimer);
+    notice.clear();
     window.removeEventListener('account-inbox-changed', onInbox);
   }};
 }

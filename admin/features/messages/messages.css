@@ -103,10 +103,6 @@
 }
 .messages-input:disabled { opacity: .6; cursor: not-allowed; }
 .messages-send { flex: none; }
-.messages-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.25rem; margin-top: .3rem; }
-.messages-send-status { margin: 0; }
-.messages-hint { color: var(--quiet); font-size: var(--type-label); white-space: nowrap; }
-@media (pointer: coarse) { .messages-hint { display: none; } }
 
 /* ── 좁은 화면: 목록과 대화를 번갈아 보여 준다(뒤로 버튼으로 목록). ── */
 @media (max-width: 53.75rem) {
