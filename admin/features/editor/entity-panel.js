@@ -157,7 +157,7 @@ export function createEntityPanel({client, onJump, worklogHref = null}) {
     const mine = ++token;
     seat = {scrollY: window.scrollY, trigger: trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)};
     jump = null;
-    const panel = popup({title: entity.name, wide: true, className: 'entity-panel', onClose: () => finish(panel)});
+    const panel = popup({title: entity.name, wide: true, frameHeight: '34rem', className: 'entity-panel', onClose: () => finish(panel)});
     box = panel;
     drawInfo(panel.body, entity);
     const loading = el('p', '주제인 글과 작업일지, 언급 문장을 불러오는 중…', 'entity-loading');

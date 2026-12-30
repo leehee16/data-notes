@@ -8,9 +8,11 @@ import { announcePopup, button, el, iconButton } from './ui.js';
 let count = 0;
 const BUSY_MS = 10000; // 저장이 이보다 오래 걸리면 닫을 수 있게 풀어 준다.
 
+// frameHeight: 비동기 내용에 미리 확보할 CSS 높이. 생략하면 내용에 맞춘다.
 // wide: 자세히 보기 폭. changed(): 쓰던 내용이 있는지. onSubmit(): 저장(Enter 포함). onClose(): 닫힌 뒤.
-export function popup({title = '', wide = false, className = '', changed, onSubmit, onClose} = {}) {
-  const element = el('dialog', null, ['ui-popup', wide && 'ui-popup-wide', className].filter(Boolean).join(' '));
+export function popup({title = '', wide = false, frameHeight, className = '', changed, onSubmit, onClose} = {}) {
+  const element = el('dialog', null, ['ui-popup', wide && 'ui-popup-wide', frameHeight && 'ui-popup-framed', className].filter(Boolean).join(' '));
+  if (frameHeight) element.style.setProperty('--popup-frame-height', frameHeight);
   const form = el('form', null, 'ui-popup-form');
   const head = el('header', null, 'ui-popup-head');
   const heading = el('h2', title, 'ui-popup-title');
