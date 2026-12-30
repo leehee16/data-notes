@@ -85,3 +85,5 @@ body[data-editor-view="new"] #fresh { display:none; }
 .markdown-compose-editor .cm-entity-option .cm-completionDetail { margin-left:auto; }
 .markdown-compose-editor .cm-completion-sub { flex-basis:100%; color:var(--quiet); font-size:var(--type-label); }
 .markdown-compose-editor li[aria-selected] > .cm-completion-sub { color:inherit; }
+.markdown-compose-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li.cm-completion-divider { min-height:0; padding:0; margin:.3rem .6rem; border-top:1px solid color-mix(in srgb, var(--quiet) 40%, transparent); }
+.markdown-compose-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li.cm-completion-divider:first-child { display:none; }

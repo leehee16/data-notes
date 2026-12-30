@@ -1,4 +1,4 @@
-import { autocompletion } from '@codemirror/autocomplete';
+import { autocompletion, closeCompletion } from '@codemirror/autocomplete';
 import { basicSetup } from 'codemirror';
 import { syntaxTree } from '@codemirror/language';
 import { Compartment, EditorState, Prec, StateEffect } from '@codemirror/state';
@@ -49,19 +49,23 @@ const linkChips = titles => chips(new MatchDecorator({regexp:linkPattern('g'),
   decoration:([, id, title]) => Decoration.replace({widget:new Chip(titles.get(id)?.title ?? title)})}), titlesRead);
 const refChips = entities => chips(new MatchDecorator({regexp:entityRefPattern('g'),
   decorate:(add, from, to, [, id], view) => { if (!inCode(view.state, from)) add(from, to, Decoration.replace({widget:new Chip(entities.nameOf(id))})); }}), entitiesRead);
-// [[ 뒤에 치면 엔티티와 문서가 차례로 뜬다. 고르면 [[부터 저절로 닫힌 ]]까지 그것으로 바뀐다. 코드 안에서는 뜨지 않는다.
+// [[ 뒤에 치면 엔티티, 문서, 새 엔티티 등록이 차례로 뜬다. 고르면 [[부터 저절로 닫힌 ]]까지 그것으로 바뀐다. 코드 안에서는 뜨지 않는다.
+// register(view, from, to, 적은 글자): 새 엔티티 창을 열고, 만들거나 고른 것을 그 자리에 넣는다
 const ENTITY = {name:'엔티티', rank:0}, POST = {name:'문서', rank:1};
-const linkList = (titles, entities) => context => {
+const ADD = {name:'등록', rank:2, header:() => make('li', 'cm-completion-divider')}; // 이름 없이 선 하나
+const linkList = (titles, entities, register) => context => {
   const typed = context.matchBefore(/\[\[[^\][\n]*$/);
   if (!typed || inCode(context.state, typed.from)) return null;
   const query = typed.text.slice(2);
+  const closing = (view, to) => to + /^\]{0,2}/.exec(view.state.sliceDoc(to, to + 2))[0].length;
   const put = insert => (view, _, from, to) => {
-    const end = to + /^\]{0,2}/.exec(view.state.sliceDoc(to, to + 2))[0].length;
+    const end = closing(view, to);
     view.dispatch({changes:{from:from - 2, to:end, insert}, selection:{anchor:from - 2 + insert.length}, userEvent:'input.complete'});
   };
   return {from:typed.from + 2, filter:false, options:[
     ...entities.find(query).slice(0, 20).map(entity => ({section:ENTITY, label:entity.name, detail:entityKindName(entity.kind), sub:entities.about(entity, query), apply:put(entityRef(entity.id))})),
     ...titles.find(query).slice(0, 50).map(post => ({section:POST, label:post.title, sub:titles.about(post), apply:put(linkText(post))})),
+    ...(query.trim() ? [{section:ADD, label:'+ 새 엔티티 등록: ' + query.trim(), apply:(view, _, from, to) => register(view, from - 2, closing(view, to), query.trim())}] : []),
   ]};
 };
 const listLook = autocompletion({icons:false, optionClass:option => option.section === ENTITY ? 'cm-entity-option' : '',
@@ -149,7 +153,21 @@ export function mountMarkdownEditor(form, images, titles, entities) {
     void putImages(at, images.add(files));
     return true;
   }
-  const lists = [{autocomplete:linkList(titles, entities)}]; // 편집기는 목록을 주는 함수가 같은 것인지로 찾으므로 한 번만 만든다
+  // 새 엔티티 창이 열린 동안에는 글을 그대로 둔다. 그만두면 적은 글자와 커서가 남는다.
+  const spots = new Set();
+  async function register(view, from, to, name) {
+    const spot = {from, to};
+    spots.add(spot);
+    closeCompletion(view);
+    const entity = await entities.register(name);
+    spots.delete(spot);
+    if (!view.dom.isConnected) return;
+    view.focus();
+    if (!entity || view.state.sliceDoc(spot.from, spot.from + 2) !== '[[') return;
+    const insert = entityRef(entity.id);
+    view.dispatch({changes:{from:spot.from, to:spot.to, insert}, selection:{anchor:spot.from + insert.length}, userEvent:'input.complete'});
+  }
+  const lists = [{autocomplete:linkList(titles, entities, register)}]; // 편집기는 목록을 주는 함수가 같은 것인지로 찾으므로 한 번만 만든다
   const extensions = [
     basicSetup, markdown({extensions: GFM}), theme.of(themeNow()), EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'마크다운 본문',autocapitalize:'sentences',spellcheck:'true'}),
@@ -165,6 +183,7 @@ export function mountMarkdownEditor(form, images, titles, entities) {
       if (update.docChanged || update.selectionSet) queueMicrotask(() => { if (view.dom.isConnected && !view.composing) titlesToLinks(view, titles); });
       if (!update.docChanged) return;
       for (const place of places) place.at = update.changes.mapPos(place.at, 1);
+      for (const spot of spots) { spot.from = update.changes.mapPos(spot.from, -1); spot.to = update.changes.mapPos(spot.to, 1); }
       textarea.value = update.state.sliceDoc();
       textarea.dispatchEvent(new Event('input', {bubbles:true}));
     })
@@ -244,6 +263,7 @@ export function mountMarkdownEditor(form, images, titles, entities) {
       open('write');
     },
     destroy() {
+      entities.cancel();
       removeEventListener('themechange', onTheme);
       view.destroy();
       originalPreviewParent.append(heading,article);
