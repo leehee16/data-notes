@@ -10,7 +10,7 @@ import {topicPopup} from './topic-popup.js';
 import {colorKeys,pickColor,trackerPalette} from './today-checks.js';
 import {canWrite} from '../../auth-session.js';
 
-export function mountRecordGarden(client,initialTracker,access){
+export function mountRecordGarden(client,initialTracker,access,params){
 // read 권한이면 보기만: 쓰기 버튼(했음·고치기·추가·되살리기)은 감춘다.
 const canEdit=canWrite(access);
 const root=page({width:'wide',className:'record-garden'});
@@ -319,6 +319,13 @@ bubble.busy('불러오는 중…');
 load().then(()=>{
  if(signal.aborted)return;
  bubble.clear();draw();
+ // 타임라인에서 넘어온 날짜는 실제 기록이 있는 날만 연다.
+ const topic=findTopic(params?.get('topic')),date=params?.get('date');
+ if(topic&&topic.group===initialTracker){
+  const recorded=date&&dayRows(topic,date).length;
+  sheet.open(topic.id,recorded?date:today);
+  return;
+ }
  // 예전 주소(?tracker=묶음)로 들어오면 그 묶음 자리로 간다.
  const wanted=groups.findIndex(g=>g.id===initialTracker);
  if(wanted>0)list.querySelectorAll('.topic-group')[wanted]?.scrollIntoView({block:'nearest'});
