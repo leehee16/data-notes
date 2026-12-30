@@ -1,12 +1,12 @@
 // 통계: visitor가 어디서 와서 무엇을 읽었는지, bot이 무엇을 가져갔는지, 로그인한 account가 작업공간을 어떻게 쓰는지.
 // 구성은 Vercel 웹 분석을 따른다. 위의 숫자 칸(전체, visitor, bot, account)이 곧 탭이고, 고르면 그래프와 아래 상자들이 모두 그것만 센다. 상자는 모두 이름과 숫자 하나씩인 같은 줄이다.
 // 어느 칸이든 세는 것은 요청(페이지를 연 것 하나하나)이라, 상자의 줄을 더하면 위의 숫자가 된다. 머문 시간과 스크롤은 줄을 누른 팝업에 있다.
-// 원본은 한 표 blog.page_events이고 public/visit-events.js와 proxy.js가 보낸다. 셋으로 나누는 기준은 뷰 blog.page_visits, 숫자는 함수 visit_report·visit_list에 있다. hojinlee.com에서 연 것을 연 만큼 그대로 센다.
+// 원본은 한 표 blog.page_events이고 public/visit-events.js와 proxy.js가 보낸다. 셋으로 나누는 기준은 뷰 blog.page_visits, 숫자는 함수 visit_report·visit_list·visit_accounts에 있다. hojinlee.com에서 연 것을 연 만큼 그대로 센다.
 import {button, card, chips, el, empty, page, pageHead, pick} from '../../design/ui.js';
 import {createListPager, listPageSize} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {audienceNames, audiences, barLabel, botName, browserName, clickName, clock, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitorName, visitsOf, whenText} from './visitors-logic.js';
+import {accountCells, accountColumns, audienceNames, audiences, barLabel, botName, browserName, clickName, clock, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitorName, visitsOf, whenText} from './visitors-logic.js';
 
 const count = value => value.toLocaleString('ko-KR');
 const names = audienceNames;
@@ -88,7 +88,7 @@ function chart(points, shown) {
 export function mountVisitors({client, label, features}) {
   const blog = client.schema('blog');
   const element = page(), notice = createNotice(element);
-  let tab = 'all', days = 7, account = null, turn = 0, disposed = false, accounts = null, first = null, span = 7, since = null, reports = {}, persons = [];
+  let tab = 'all', days = 7, account = null, turn = 0, disposed = false, accounts = null, first = null, span = 7, since = null, reports = {}, persons = [], accountRows = [];
   const screens = [...features.map(({href}) => href), '/admin/?view=editor'];
   const titles = new Map([['/editor/new/', '새 글'], ['/admin/?view=editor', '글'], ['/admin/?view=new', '새 글'], ...features.map(({href, label:name}) => [href, name])]);
   // 고른 칸이 세는 것들
@@ -145,10 +145,12 @@ export function mountVisitors({client, label, features}) {
     try {
       await readNames(ask);
       const length = days ?? daysSince(first);
-      const [list, found] = await Promise.all([Promise.all(audiences.map(audience => ask(blog.rpc('visit_report', {p_days:length, p_audience:audience, p_account_id:audience === 'account' ? account : null})))), readPeople(length, ask)]);
+      const [list, found, summary] = await Promise.all([Promise.all(audiences.map(audience => ask(blog.rpc('visit_report', {p_days:length, p_audience:audience, p_account_id:audience === 'account' ? account : null})))), readPeople(length, ask), ask(blog.rpc('visit_accounts', {p_days:length}))]);
       if (disposed || mine !== turn) return;
       reports = Object.fromEntries(audiences.map((audience, i) => [audience, list[i]]));
-      [persons, span, since] = [found, length, `${list[0].bars[0].from_day}T00:00:00+09:00`];
+      // account마다 한 줄인 visit_accounts가 표의 숫자와 최근 방문의 마지막 시각·기기를 함께 준다.
+      accountRows = summary ?? [];
+      [persons, span, since] = [[...found, ...accountRows.map(row => ({...row, audience:'account'}))].sort((a, b) => b.last_visit_at.localeCompare(a.last_visit_at)), length, `${list[0].bars[0].from_day}T00:00:00+09:00`];
       draw();
       notice.clear();
       // 제목이 통계보다 늦게 도착하면 경로 표시를 제목으로 바꿔 다시 그린다
@@ -160,25 +162,17 @@ export function mountVisitors({client, label, features}) {
       if (loading === controller) loading = null;
     }
   }
-  // account의 마지막 방문은 account마다 따로 묻지 않고 기간 안의 줄을 한 번에 읽는다. 최근 순서라 account마다 처음 나온 줄이 마지막 방문이다.
-  async function readAccounts(length, ask) {
-    const latest = new Map(), ids = accounts.map(({login_id}) => login_id);
-    for (let from = 0, rows; latest.size < ids.length && (!rows || rows.length === 1000); from += 1000) {
-      rows = await ask(visits().eq('audience', 'account').in('account_id', ids).gte('visited_at', daysAgoStart(length)).range(from, from + 999));
-      for (const row of rows) if (!latest.has(row.account_id)) latest.set(row.account_id, row);
-    }
-    return [...latest.values()];
-  }
-  // 온 사람들, 최근에 온 순서. visitor와 bot은 함수가, account는 마지막으로 연 줄이 알려 준다. 한 번에 천 줄까지 읽혀서 남으면 이어 읽는다.
+  // 온 사람들, 최근에 온 순서. visitor와 bot은 함수가 알려 주고, account는 visit_accounts가 준 줄을 load에서 붙인다. 한 번에 천 줄까지 읽혀서 남으면 이어 읽는다.
   async function readPeople(length, ask) {
     const every = async audience => { const all = []; for (let from = 0, rows; !rows || rows.length === 1000; from += 1000) all.push(...rows = await ask(blog.rpc('visit_list', {p_days:length, p_audience:audience}).range(from, from + 999))); return all.map(row => ({...row, audience})); };
-    const [visitors, bots, logins] = await Promise.all([every('visitor'), every('bot'), readAccounts(length, ask)]);
-    return [...visitors, ...bots, ...logins.filter(row => daysSince(row.visited_at) <= length).map(row => ({...row, last_visit_at:row.visited_at}))].sort((a, b) => b.last_visit_at.localeCompare(a.last_visit_at));
+    const [visitors, bots] = await Promise.all([every('visitor'), every('bot')]);
+    return [...visitors, ...bots];
   }
 
-  function show(title, nodes) {
+  function show(title, nodes, foot = []) {
     const box = popup({title, onClose:() => box.element.remove()});
     box.body.append(...nodes);
+    if (foot.length) box.foot.append(...foot);
     box.open();
   }
 
@@ -224,7 +218,43 @@ export function mountVisitors({client, label, features}) {
       panel([ranking('기기', 'agents', row => deviceName(row.user_agent) || '알 수 없음'), ranking('브라우저', 'agents', row => browserName(row.user_agent) || '알 수 없음'), ranking('시간대', 'hours', row => `${row.hour}시`)]),
       panel([ranking('클릭', 'clicks', row => clickName(row.name), {unit:'횟수', by:'count'}), ranking('검색어', 'searches', row => row.name, {unit:'횟수', by:'count'})]));
     const recent = persons.filter(({audience}) => now.includes(audience));
-    body.replaceChildren(figures(now), two, three, panel([{name:'최근 방문', unit:'', rows:recent.map(person => () => personLine(person))}]));
+    body.replaceChildren(figures(now), ...tab === 'account' ? [accountPanel()] : [], two, three, panel([{name:'최근 방문', unit:'', rows:recent.map(person => () => personLine(person))}]));
+  }
+  // account 탭: account마다 한 줄. 줄을 누르면 그 account의 상세를 연다.
+  function accountPanel() {
+    const box = card(null, {className:'visit-panel visit-accounts'}), head = el('div', null, 'visit-head');
+    head.append(el('h2', 'account별 접근'), el('span', '조회 많은 순', 'visit-unit'));
+    box.append(head);
+    if (!accountRows.length) { box.append(empty('아직 기록이 없어요.')); return box; }
+    const wrap = el('div', null, 'visit-table-wrap'), table = el('table', null, 'visit-table'), thead = el('thead'), top = el('tr'), tbody = el('tbody');
+    accountColumns.forEach((name, i) => { const cell = el('th', name); cell.scope = 'col'; if (i) cell.classList.add('visit-num'); top.append(cell); });
+    thead.append(top);
+    for (const row of accountRows) {
+      const tr = el('tr'), nameCell = el('th'), person = {...row, audience:'account'}, openIt = () => openers.account(person), pickAccount = el('button', accountName(row.account_id), 'visit-account');
+      pickAccount.type = 'button';
+      pickAccount.addEventListener('click', event => { event.stopPropagation(); openIt(); });
+      tr.addEventListener('click', openIt);
+      if (row.account_id === account) tr.setAttribute('aria-current', 'true');
+      nameCell.scope = 'row';
+      nameCell.append(pickAccount);
+      tr.append(nameCell, ...accountCells(row).map(text => el('td', text, 'visit-num')));
+      tbody.append(tr);
+    }
+    table.append(thead, tbody);
+    wrap.append(table);
+    box.append(wrap);
+    return box;
+  }
+  // account 하나의 기간 집계. 표의 칸과 같은 글자를 쓴다.
+  function accountFacts(row) {
+    const facts = el('dl', null, 'visit-facts'), cells = accountCells(row);
+    for (const [name, value] of [['방문', cells[0]], ['조회', cells[1]], ['본 화면', cells[2]], ['평균 시간', cells[3]], ['스크롤', cells[4]], ['클릭 / 검색', cells[5]]]) { const cell = el('div'); cell.append(el('dt', name), el('dd', value)); facts.append(cell); }
+    return facts;
+  }
+  // 지금 고른 account면 필터를 풀고, 아니면 그 account만 보게 한다.
+  function filterAccount(id) {
+    const on = account === id, node = button(on ? '모든 account 보기' : '이 account만 보기', {small:true, onClick:() => { account = on ? null : id; node.closest('dialog')?.close(); void load(); }});
+    return node;
   }
 
   // 숫자 칸과 그래프
@@ -282,7 +312,11 @@ export function mountVisitors({client, label, features}) {
   });
   const pageLine = visit => line(nameOf(visit.path), stay(visit), {note:whenText(visit.visited_at)});
   const openBot = bot => open(async () => [botName(bot.bot_name), [el('p', bot.user_agent, 'visit-agent'), ...(await read(readVisits().eq('bot_name', bot.bot_name).limit(50))).map(pageLine)]]);
-  const openAccount = person => open(async () => [accountName(person.account_id), (await read(readVisits().eq('account_id', person.account_id).limit(50))).map(pageLine)]);
+  // account 하나: 기간 안의 집계와 최근 기록 50번. account 필터가 다른 account를 골라 두었어도 그 account의 기록을 읽는다.
+  const openAccount = person => open(async () => {
+    const rows = await read(visits().eq('audience', 'account').eq('account_id', person.account_id).gte('visited_at', since).limit(50)), summary = accountRows.find(row => row.account_id === person.account_id);
+    return [accountName(person.account_id), [...summary ? [accountFacts(summary)] : [], ...rows.map(pageLine)], [filterAccount(person.account_id)]];
+  });
   const openVisitor = person => open(async () => {
     const [rows, acts] = await Promise.all([read(visits().eq('audience', 'visitor').eq('visitor_id', person.visitor_id).limit(200)),
       read(blog.from('page_events').select('view_id,event,detail').eq('visitor_id', person.visitor_id).in('event', ['click', 'search']).order('id', {ascending:false}).limit(500))]);
