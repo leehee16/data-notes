@@ -14,6 +14,8 @@ import { keepShown, pickAll } from './pick-logic.js';
 import { bodyPattern, isFound, isPicked } from './find-logic.js';
 import { shows } from './public-logic.js';
 import { settled } from '../../back.js';
+import { matchesRead, readModes, readCounts, readChipLabels, readRowFor } from './read-logic.js';
+import { loadReads, saveRead, clearRead } from './draft-reads.js';
 
 const columns = 'id,title,category_id,categories(name),topics,revision,created_at,updated_at,trashed_at,is_planned,cover_image_id,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
@@ -29,6 +31,9 @@ const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.lo
 export function mountDraftManager(client, owner, openDraft, head, {rights, categories, catalog, readDraft, showImages, openPublic}) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let view = 'active', trash = false, page = 0, mutation = false;
+  let reads = new Map(), readsOk = true; // 글 번호 → 내 읽음 줄. 못 읽었으면 readsOk=false이고 읽음 표시를 감춘다
+  const readBusy = new Set(); // 저장 중인 글 번호
+  const readOf = id => readsOk ? (reads.get(id) ?? null) : undefined;
   const root = el('section', null, 'ui-card draft-manager');
   root.setAttribute('aria-label','글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
@@ -82,8 +87,10 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
 
   const search = searchBox('글');
   let bodies = new Map(); // 찾은 낱말 → 본문에 그 낱말이 있는 글의 번호들
-  let show = '', category = '', topic = '', writer = '';
-  const clearPicks = () => { show = category = topic = writer = ''; };
+  let show = '', category = '', topic = '', writer = '', readMode = 'all';
+  const readBox = chips(readModes.map(([value, label]) => ({value, label})), {selected:'all', label:'읽음 상태', onChange:value => { readMode = value; reset(); }});
+  readBox.element.classList.add('draft-read-filter');
+  const clearPicks = () => { show = category = topic = writer = ''; readMode = 'all'; readBox.set('all'); };
   const picks = filter({onReset:() => { clearPicks(); reset(); }});
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
   const keptCount = keptSummary(); // 예약글, 묶음, 코멘트에는 검색이 없어 그 자리에 건수를 둔다
@@ -105,8 +112,10 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     revealPageTop(rows, fromButton);
   });
   const empty = emptyText('');
+  const readBar = el('div', null, 'draft-read-bar');
+  readBar.append(readBox.element, summary);
   const list = el('div');
-  list.append(summary, empty, frame, pager.element);
+  list.append(readBar, empty, frame, pager.element);
   const kept = mountKeptList(client, {catalog, onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
     keptTab.textContent = '코멘트 ' + total;
     count();
@@ -142,6 +151,26 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     endUndo();
     notice.undo('휴지통으로 옮겼어요.', () => { endUndo(); void setTrashed(saved, false); });
     undoTimer = setTimeout(endUndo, 5000);
+  }
+  // 읽음/안 읽음을 바로 바꾸고, 못 저장하면 되돌린다.
+  async function toggleRead(row) {
+    if (!readsOk || disposed || readBusy.has(row.id)) return;
+    readBusy.add(row.id);
+    const before = reads.get(row.id) ?? null, next = before ? null : readRowFor(row);
+    const put = value => {
+      reads = new Map(reads);
+      if (value) reads.set(row.id, value); else reads.delete(row.id);
+      render();
+    };
+    put(next);
+    try {
+      const {error} = next ? await saveRead(client, row, next.read_at) : await clearRead(client, row.id);
+      if (disposed) return;
+      if (error) throw error;
+      notice.ok(next ? '읽음으로 표시했어요.' : '안 읽음으로 표시했어요.');
+    } catch {
+      if (!disposed) { put(before); notice.bad('읽음 상태를 저장하지 못했어요. 다시 눌러 주세요.'); }
+    } finally { readBusy.delete(row.id); }
   }
 
   // 예약글 하나를 더한다. 답을 못 받고 다시 눌러도 하나만 생기게 번호를 먼저 정한다.
@@ -228,8 +257,9 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       if (!disposed && token === opening) { loadNotice.clear(); notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.'); }
     } finally { if (control) control.disabled = false; }
   }
-  const {cardElement, lineElement} = draftTiles({rights, isPicking:() => picking.isOpen, toggle, readDraft, openMenu:menu.openMenu, openPublic});
-  const drawCards = tileDrawer(rows, cardElement), drawLines = tileDrawer(rows, lineElement);
+  const {cardElement, lineElement} = draftTiles({rights, isPicking:() => picking.isOpen, toggle, readDraft, openMenu:menu.openMenu, openPublic, readOf, toggleRead});
+  const showsRead = item => ({...item, read:readOf(item.id)});
+  const drawCards = tileDrawer(rows, cardElement, showsRead), drawLines = tileDrawer(rows, lineElement, showsRead);
   function toggle(id) {
     if (!chosen.delete(id)) chosen.add(id);
     showPicked();
@@ -253,6 +283,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       li.querySelector('.draft-more').hidden = on || !rights.edits(items.find(({id}) => id === li.dataset.id)?.writer);
       li.querySelector('.draft-tick').hidden = !on;
       li.querySelector('.draft-state').inert = on;
+      for (const node of li.querySelectorAll('.draft-read-toggle')) node.inert = on;
       if (on) title.setAttribute('aria-pressed', String(picked)); else title.removeAttribute('aria-pressed');
     }
   }
@@ -278,6 +309,14 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     count();
     search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
     const group = items.filter(item => Boolean(item.trashed_at) === trash && (trash || !item.is_planned));
+    const counts = readCounts(group, reads), chipText = readChipLabels(counts);
+    for (const [value, text] of Object.entries(chipText)) {
+      const node = readBox.element.querySelector(`[data-value="${value}"]`);
+      if (node) node.textContent = text;
+    }
+    if (!readsOk) readMode = 'all';
+    readBox.set(readMode);
+    readBox.element.hidden = !loaded || trash || !readsOk;
     const used = new Set(group.map(item => item.category)), names = categories.list.map(({name}) => name).filter(name => used.has(name)), topics = unique(group.flatMap(item=>item.topics ?? [])), writers = unique(group.map(item => item.writers?.name));
     // 고치거나 옮겨서 없어진 카테고리·태그를 고른 채로 두지 않는다
     if (loaded && !used.has(category)) category = '';
@@ -291,7 +330,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       {label:'쓴 사람', active:Boolean(writer), options:options(writers, writer), onPick:value => { writer = value; reset(); }},
     ]);
     const words = searchWords(search.value);
-    const filtered = group.filter(item => isPicked(item, {show, category, topic, writer}) && isFound(item, words, bodies));
+    const filtered = group.filter(item => isPicked(item, {show, category, topic, writer}) && isFound(item, words, bodies) && (trash || matchesRead(item, reads.get(item.id) ?? null, readMode)));
     const byDate = row => sort.select.value === 'created' ? row.created_at :
       (trash && row.trashed_at) || row.updated_at || row.created_at;
     filtered.sort((a,b) => sort.select.value === 'title' ? a.title.localeCompare(b.title,'ko') :
@@ -356,6 +395,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     try {
       const namesRead = catalog.read(); // 요약과 코멘트에 보일 엔티티 이름. kept보다 먼저 시작한다
       const keptRead = kept.refresh(), groupRead = groups.refresh(), categoryRead = categories.read(), changedRead = changedPosts(client);
+      const readsRead = loadReads(client, signal);
       const found = [];
       let after = null;
       while (true) {
@@ -372,6 +412,11 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       }
       await namesRead;
       if (disposed || token !== request) return false;
+      const foundReads = await readsRead;
+      if (disposed || token !== request) return false;
+      readsOk = foundReads.ok;
+      reads = foundReads.reads;
+      if (!readsOk) readMode = 'all';
       const before = new Set(items.filter(item => item.changed).map(item => item.id));
       items = found.map(item => ({...withSummary(item), changed:before.has(item.id)}));
       loaded = true;
@@ -380,6 +425,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       loadNotice.clear();
       groups.render();
       render();
+      if (!readsOk) loadNotice.bad('읽음 상태를 불러오지 못했어요. 글 목록은 그대로 볼 수 있어요.');
       if (!await categoryRead && !disposed && token === request) loadNotice.bad('카테고리를 불러오지 못했어요. 새로고침을 눌러 주세요.');
       if (disposed || token !== request) return false;
       render();

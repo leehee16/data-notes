@@ -5,6 +5,7 @@ import { writerName } from '../../design/badges.js';
 import { cardDay } from '../../design/card-day.js';
 import { cardOf } from '../../shared/post/post-summary.js';
 import { publicStatus } from './public-picker.js';
+import { readToggle } from './draft-read-view.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
@@ -20,7 +21,8 @@ export const shapes = {
 };
 
 // isPicking(): 여러 글을 고르는 중인지. toggle(글 id): 고르거나 뺀다. readDraft(글 id): 읽기로 연다. openMenu(글, 누른 버튼): ⋯. openPublic(글): 공개 팝업
-export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, openPublic}) {
+// readOf(글 id): 내 읽음 줄(없으면 null). 읽음 상태를 못 읽는 화면에서는 undefined라 배지를 그리지 않는다. toggleRead(글): 읽음/안 읽음을 바로 바꾼다
+export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, openPublic, readOf, toggleRead}) {
   // 글 하나: 홈과 같은 유리 카드. 어디를 눌러도 읽기로 열린다. 오른쪽 위에 ⋯, 왼쪽 위에 공개 상태(자물쇠는 나만 보기, 지구는 공개).
   function cardElement(row) {
     const li = el('li',null,'draft-card'), title = el('button',row.title);
@@ -28,8 +30,18 @@ export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, open
     const {more, tick, state} = partsOf(row, title);
     more.classList.add('glass-button');
     state.classList.add('draft-card-state');
-    li.append(postCard(cardOf(row), title), more, tick, state);
+    const card = postCard(cardOf(row), title), read = readButton(row, 'draft-card-read');
+    if (read) card.querySelector('.glass-pane')?.append(read);
+    li.append(card, more, tick, state);
     return li;
+  }
+  // 읽음 배지 겸 버튼. 읽음 상태를 못 읽는 화면이면 없다
+  function readButton(row, className) {
+    const read = readOf?.(row.id);
+    if (read === undefined) return null;
+    const node = readToggle(row, read, () => toggleRead?.(row));
+    node.classList.add(className);
+    return node;
   }
   // 카드와 리스트의 줄이 같이 쓰는 것: 제목 누르기, ⋯, 고르기 체크, 공개 상태
   function partsOf(row, title) {
@@ -51,6 +63,8 @@ export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, open
     const {more, tick, state} = partsOf(row, title), by = el('p', null, 'draft-line-by'), post = cardOf(row);
     if (post.writer) by.append(writerName(post.writer, post.badge));
     by.append(el('span', cardDay(post.at)));
+    const read = readButton(row, 'draft-line-read');
+    if (read) state.append(' · ', read);
     li.append(title, el('p', [row.category, ...(row.topics ?? [])].filter(Boolean).join(' · '), 'draft-line-labels'), state, by, more, tick);
     return li;
   }
