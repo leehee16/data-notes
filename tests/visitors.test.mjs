@@ -115,6 +115,20 @@ test('통계 화면은 account별 접근 표를 visit_accounts 함수로 읽고,
   assert.match(source, /aria-current/);
 });
 
+test('통계 물질화 뷰는 직접 열지 않고 권한 검사를 남긴 뷰로만 읽으며 5분마다 CONCURRENTLY 새로 고친다', async () => {
+  const sql = await readFile('supabase/migrations/20261230064652_page_view_details_mv.sql', 'utf8');
+  assert.match(sql, /create materialized view if not exists blog\.page_view_details_mv as\s/);
+  assert.match(sql, /create unique index if not exists page_view_details_mv_id on blog\.page_view_details_mv \(id\);/);
+  // 물질화 뷰는 RLS가 없으므로 anon·authenticated에 직접 열지 않는다
+  assert.match(sql, /revoke all on blog\.page_view_details_mv from public, anon, authenticated;/);
+  assert.doesNotMatch(sql, /grant [^;]* on blog\.page_view_details_mv to (?:public|anon|authenticated)/);
+  // page_events의 RLS(admin_read, visit_reader)와 같은 조건인 계정에만 보인다
+  assert.match(sql, /create or replace view blog\.page_view_details\s+with \(security_invoker = false, security_barrier = true\) as\s+select [^;]*from blog\.page_view_details_mv\s+where \(select \(auth\.jwt\(\) -> 'app_metadata' -> 'blog_admin'\) = 'true'::jsonb\)\s+or \(select public\.workspace_owner\('visitors'\) = '5b797113-584b-42dd-9347-f527b4a45589'::uuid\);/);
+  // 다시 적용해도 job이 하나만 남기고, 갱신은 읽기를 막지 않는 CONCURRENTLY다
+  assert.match(sql, /cron\.unschedule\(j\.jobid\)/);
+  assert.match(sql, /cron\.schedule\('refresh-page-view-details-mv', '\*\/5 \* \* \* \*', 'refresh materialized view concurrently blog\.page_view_details_mv'\)/);
+});
+
 test('보조 정보 조회는 실패해도 빈 목록으로 진행하고, 제목이 없으면 경로를 보여 준다', async () => {
   assert.deepEqual(await orEmpty(Promise.reject(new Error('drafts down'))), []);
   assert.deepEqual(await orEmpty(Promise.resolve([{id:1, title:'글'}])), [{id:1, title:'글'}]);
