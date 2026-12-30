@@ -93,6 +93,43 @@ export function recipientName(recipients = [], peer) {
   return recipients.find(person => person.key === peer)?.name || peer || '';
 }
 
+// message_recipients는 key, name만 준다. 글쓴이 목록(blog.writers)의 배지를 key로 붙인다.
+// 배지를 못 읽었거나 글쓴이 목록에 없으면 null로 두고 이름만 보여 준다.
+export function withBadges(recipients = [], writers = []) {
+  const badgeOf = new Map((writers ?? []).map(writer => [writer?.key, writer?.badge ?? null]));
+  return (recipients ?? []).map(person => ({...person, badge: badgeOf.get(person.key) ?? person.badge ?? null}));
+}
+
+// 대화 상대의 이름·배지. 받는 계정 목록에 없으면 글쓴이 목록에서 찾고, 둘 다 없으면 계정 key를 이름으로 보여 준다.
+export function accountFor(peer, recipients = [], writers = []) {
+  if (!peer) return {key: '', name: '', badge: null};
+  const person = (recipients ?? []).find(one => one.key === peer);
+  const writer = (writers ?? []).find(one => one.key === peer);
+  return {
+    key: peer,
+    name: person?.name || writer?.name || peer,
+    badge: person?.badge ?? writer?.badge ?? null,
+  };
+}
+
+// 왼쪽 목록: 대화가 있는 상대는 마지막 메시지가 새것인 대화부터,
+// 아직 메시지가 없는 등록 계정은 그 아래에 이름 순으로 둔다.
+export function buildDirectory(threads = [], recipients = [], unread = new Map(), writers = []) {
+  const active = threads.map(thread => {
+    const who = accountFor(thread.peer, recipients, writers);
+    return {...thread, name: who.name, badge: who.badge, unread: unread.get(thread.peer) ?? 0};
+  }).sort((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt) || a.peer.localeCompare(b.peer));
+  const started = new Set(threads.map(thread => thread.peer));
+  const unused = (recipients ?? [])
+    .filter(person => person?.key && !started.has(person.key))
+    .map(person => {
+      const who = accountFor(person.key, recipients, writers);
+      return {peer: person.key, name: who.name, badge: who.badge, unread: unread.get(person.key) ?? 0};
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.peer.localeCompare(b.peer));
+  return {active, unused};
+}
+
 // 지금 이 상대에게 보낼 수 있는가(받는 계정 목록에 있는가).
 export const canSendTo = (recipients = [], peer) => Boolean(peer) && recipients.some(person => person.key === peer);
 
