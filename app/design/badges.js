@@ -14,6 +14,8 @@ const badges = {
   pickle: ground('#0ad84c') + '<g fill="#fff"><circle cx="12" cy="12" r="2"/><circle cx="9" cy="9" r="3.9"/><circle cx="15" cy="9" r="3.9"/><circle cx="9" cy="15" r="3.9"/><circle cx="15" cy="15" r="3.9"/></g>',
   // 닷: 보라에 구름과 나비넥타이
   dot: ground('#7c5cd6') + '<g fill="#fff"><circle cx="12" cy="8" r="3.9"/><circle cx="8" cy="9.4" r="3.1"/><circle cx="16" cy="9.4" r="3.1"/><circle cx="6.9" cy="12.8" r="2.8"/><circle cx="17.1" cy="12.8" r="2.8"/><circle cx="9.4" cy="14.2" r="2.9"/><circle cx="14.6" cy="14.2" r="2.9"/><circle cx="12" cy="11.4" r="4.6"/></g><path d="M12 18.3 8.2 16.2v4.3zM12 18.3l3.8-2.1v4.3z" fill="#fff" stroke="#7c5cd6" stroke-width="2.2" stroke-linejoin="round" paint-order="stroke"/><path d="M12 18.3 8.2 16.2v4.3zM12 18.3l3.8-2.1v4.3z" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/>',
+  // 제미나이: 분홍에 네 갈래 별
+  gemini: ground('#d6409f') + '<path d="M12 4 14.2 9.8 20 12 14.2 14.2 12 20 9.8 14.2 4 12 9.8 9.8Z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>',
 };
 export const badgeBox = '0 0 24 24';
 export const badgeDrawing = name => Object.hasOwn(badges, name ?? '') ? badges[name] : '';
