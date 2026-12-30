@@ -25,7 +25,7 @@ const fields = 'id,quote,before_text,after_text,content,created_at,reply_to,comm
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // rights: 이 계정이 할 수 있는 것(rights.js). onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
-export function mountReader(client, owner, {rights, queries, onShow, onBack, onEdit, onPublic}) {
+export function mountReader(client, owner, {rights, queries, entities, onShow, onBack, onEdit, onPublic}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
@@ -363,6 +363,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
       client.schema('blog').rpc('login_writer'),
       changedPosts(client, draftId),
       readLinks(client, draftId),
+      entities.read(), // 못 읽어도 글은 연다
     ]);
     if (disposed || token !== request) return false;
     if ([draft, rows, kept, made, writers, login].some(one => one.error) || !changed || !links || !draft.data) {

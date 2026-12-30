@@ -26,7 +26,7 @@ const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.lo
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
 // rights: 이 계정이 할 수 있는 것(rights.js). categories: 글 카테고리(categories.js). readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다. showImages: 표지 주소를 넣는 함수(admin/images.js). openPublic(글 또는 글 여러 편): 공개 팝업을 연다
-export function mountDraftManager(client, owner, openDraft, head, {rights, categories, readDraft, showImages, openPublic}) {
+export function mountDraftManager(client, owner, openDraft, head, {rights, categories, entities, readDraft, showImages, openPublic}) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let view = 'active', trash = false, page = 0, mutation = false;
   const root = el('section', null, 'ui-card draft-manager');
@@ -107,7 +107,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   const empty = emptyText('');
   const list = el('div');
   list.append(summary, empty, frame, pager.element);
-  const kept = mountKeptList(client, {onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
+  const kept = mountKeptList(client, {entities, onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
     keptTab.textContent = '코멘트 ' + total;
     count();
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
@@ -354,6 +354,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     rows.setAttribute('aria-busy','true');
     if (!loaded) loadNotice.busy('불러오는 중…');
     try {
+      const namesRead = entities.read(); // 요약과 코멘트에 보일 엔티티 이름. kept보다 먼저 시작한다
       const keptRead = kept.refresh(), groupRead = groups.refresh(), categoryRead = categories.read(), changedRead = changedPosts(client);
       const found = [];
       let after = null;
@@ -369,6 +370,8 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
         if (data.length < 150) break;
         after = data.at(-1).id;
       }
+      await namesRead;
+      if (disposed || token !== request) return false;
       const before = new Set(items.filter(item => item.changed).map(item => item.id));
       items = found.map(item => ({...withSummary(item), changed:before.has(item.id)}));
       loaded = true;

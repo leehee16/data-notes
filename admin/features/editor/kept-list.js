@@ -6,7 +6,7 @@ import { askBlock, brief, stamp } from '../../shared/post/comment-logic.js';
 
 const columns = 'id,quote,content,created_at,reply_to,writers(name,badge),draft_paragraphs!inner(position,content,draft_id,drafts!inner(title,trashed_at))';
 
-export function mountKeptList(client, {onOpen, onChange, onFail}) {
+export function mountKeptList(client, {entities, onOpen, onChange, onFail}) {
   const element = el('div', null, 'kept');
   const rows = el('ul', null, 'draft-rows');
   const empty = emptyText('아직 남긴 코멘트나 답이 없어요.');
@@ -46,6 +46,7 @@ export function mountKeptList(client, {onOpen, onChange, onFail}) {
     const {data, error, count} = await client.schema('blog').from('comments').select(columns, {count:'exact'})
       .is('draft_paragraphs.drafts.trashed_at', null)
       .order('created_at', {ascending:false}).order('id').range(from, from + listPageSize - 1);
+    await entities.ready;
     if (disposed || token !== request) return false;
     if (error) return false;
     total = count ?? data.length;

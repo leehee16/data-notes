@@ -1,6 +1,7 @@
 // 글을 그리는 규칙 하나. 편집 미리보기·글 읽기(브라우저)와 공개 글(서버)이 같이 쓴다.
 import { askName } from './comment-logic.js';
 import { linkPattern, titlePattern } from './post-link.js';
+import { entityName, refPattern } from './entity-ref.js';
 import { codeBox, flow, isData, paintNames, plainTable, renderBlock, tonesOf } from './blocks.js';
 
 // edit: 글 관리에서 그릴 때. 요소를 잘못 적은 곳을 알려 준다.
@@ -73,6 +74,25 @@ export function applyRules(markdown, base, {edit = false} = {}) {
     state.pos += found[0].length;
     return true;
   });
+  // ((ref:번호)) → 엔티티의 지금 이름. 코드 안의 것은 그대로다. \(로 막은 것은 글자 조각이 갈라져 있어 걸리지 않는다.
+  markdown.core.ruler.before('text_join', 'entity_ref', state => {
+    for (const block of state.tokens) {
+      if (block.type !== 'inline') continue;
+      block.children = block.children.flatMap(token => {
+        if (token.type !== 'text' || !token.content.includes('((ref:')) return [token];
+        return token.content.split(refPattern()).flatMap((piece, i) => {
+          if (!piece) return [];
+          const part = new state.Token(i % 2 ? 'entity_ref' : 'text', '', 0);
+          part.level = token.level;
+          part.content = i % 2 ? entityName(piece) : piece;
+          if (i % 2) part.meta = {id:piece};
+          return [part];
+        });
+      });
+    }
+  });
+  markdown.renderer.rules.entity_ref = (tokens, index) =>
+    `<span class="entity-ref" data-ref="${tokens[index].meta.id}">${markdown.utils.escapeHtml(tokens[index].content)}</span>`;
   // 그래프에 나온 이름은 글 어디서나 같은 색. 글을 통째로 한 번 읽을 때(env가 비어 있을 때) 정하고, 문단마다 그릴 때는 그것을 따른다.
   markdown.core.ruler.push('tones', ({tokens, env}) => {
     env.tones ??= tonesOf(tokens.filter(token => token.type === 'fence' && /^chart(\s|$)/.test(token.info.trim())).map(token => token.content));

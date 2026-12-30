@@ -79,3 +79,9 @@ body[data-editor-view="new"] #fresh { display:none; }
 .post-choice { display:grid; gap:.1rem; min-height:52px; padding:.5rem .6rem; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; line-height:1.4; text-align:start; cursor:pointer; }
 .post-choice > small { color:var(--quiet); font-size:var(--type-label); }
 .post-choice:hover { background:var(--field); }
+/* [[ 목록: 엔티티와 문서 묶음, 유형은 오른쪽, 둘째 줄은 별칭·설명 */
+.markdown-compose-editor .cm-tooltip.cm-tooltip-autocomplete > ul > completion-section { display:block; padding:.5rem .6rem .2rem; border-bottom:0; color:var(--quiet); font-size:var(--type-label); font-weight:600; opacity:1; }
+.markdown-compose-editor .cm-entity-option .cm-completionLabel { font-weight:600; }
+.markdown-compose-editor .cm-entity-option .cm-completionDetail { margin-left:auto; }
+.markdown-compose-editor .cm-completion-sub { flex-basis:100%; color:var(--quiet); font-size:var(--type-label); }
+.markdown-compose-editor li[aria-selected] > .cm-completion-sub { color:inherit; }
