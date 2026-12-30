@@ -7,7 +7,7 @@ const withTail = (word, closed, open) => word + ((word.charCodeAt(word.length - 
 const gripIcon = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
 
 // lists: 창에서 고칠 목록들. 둘 이상이면 탭으로 나눈다. 목록 하나는
-// value · label: 탭의 값과 이름. word: 이름의 종류. items(): 지금 목록 [{id, name, count}] — count가 있으면 unit(편, 개)을 붙여 보인다. 아직 못 읽었으면 null.
+// value · label: 탭의 값과 이름. word: 이름의 종류. items(): 지금 목록 [{id, name, count}] — count가 있으면 unit(편, 개)을 붙여 보이고, note가 있으면 그 글을 보인다. 아직 못 읽었으면 null.
 // read(다시 그리기): 창이나 탭을 열 때 목록을 새로 읽는다(없어도 된다). reload(): 저장한 뒤 목록을 다시 읽는다.
 // add(이름) · rename(id, 이름) · order([id]) · remove(id) · merge(id, 받을 id): 저장할 요청을 돌려준다. add, order, remove가 없으면 만들기, 손잡이, 지우기가 보이지 않는다. merge가 있으면 있는 이름으로 고칠 때 합칠지 묻는다. same(이름, 이름): 같은 이름으로 볼지(없으면 글자가 똑같을 때만)
 // askRemove(항목) · askMerge(항목, 받을 항목): 지우거나 합치기 전에 물을 말
@@ -128,7 +128,7 @@ export function nameList({title, notice, lists}) {
       // 고치는 중인 이름은 건드리지 않는다.
       if (name.value === current) name.value = next.name;
       current = next.name;
-      total.textContent = next.count === undefined ? '' : next.count.toLocaleString('ko-KR') + from.unit;
+      total.textContent = next.note ?? (next.count === undefined ? '' : next.count.toLocaleString('ko-KR') + from.unit);
       name.setAttribute('aria-label', next.name + ' 이름');
       grip.setAttribute('aria-label', next.name + ' 순서 바꾸기');
       remove.setAttribute('aria-label', next.name + ' 지우기');
