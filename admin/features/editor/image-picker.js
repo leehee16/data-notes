@@ -19,7 +19,7 @@ export function createImagePicker(images, notice) {
   function choose() {
     return new Promise(resolve => {
       let ids = [], shown = 0;
-      const box = popup({title:'이미지', wide:true, onClose() { box.element.remove(); resolve(ids); }});
+      const box = popup({title:'이미지', wide:true, frameHeight:'34rem', onClose() { box.element.remove(); resolve(ids); }});
       const done = picked => { ids = picked; box.close(); };
       const list = el('div', null, 'image-list'), more = button('더 보기', {onClick:() => void load()});
       const upload = filePick('새 이미지', async files => {

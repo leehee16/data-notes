@@ -6,6 +6,8 @@
   border:1px solid var(--edge); border-radius:var(--radius-card); background:var(--panel); color:var(--ink); text-align:start;
 }
 .ui-popup-wide { width:min(44rem, calc(100vw - 2rem)); }
+.ui-popup-framed { --popup-frame-height:40rem; block-size:var(--popup-frame-height); }
+.ui-popup-framed > .ui-popup-form > .ui-popup-body { flex:1 1 0; align-content:start; }
 .ui-popup:focus { outline:0; }
 .ui-popup::backdrop { background:var(--scrim); }
 .ui-popup[open], .ui-popup-form { display:flex; flex-direction:column; }

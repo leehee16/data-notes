@@ -127,7 +127,7 @@ async function openOverlay(view, params) {
   const feature = byKey.get(view);
   closeOverlay();
   const mine = {instance:null, box:null};
-  mine.box = popup({title:feature.label, wide:true, className:view + '-popup',
+  mine.box = popup({title:feature.label, wide:true, frameHeight:feature.popupHeight ?? '40rem', className:view + '-popup',
     changed:() => mine.instance?.changed?.(), onClose:() => { if (overlay === mine) closeOverlay(); }});
   overlay = mine;
   mine.box.open();
