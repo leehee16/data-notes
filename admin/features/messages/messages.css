@@ -19,31 +19,32 @@
 }
 .messages-list-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .8rem .9rem .55rem; }
 .messages-list-title { margin: 0; font-size: var(--type-section); font-weight: 700; line-height: 1.2; }
-.messages-new { flex: none; }
-.messages-new-form { display: grid; gap: .5rem; padding: 0 .9rem .75rem; border-bottom: 1px solid var(--line); }
-.messages-recipient { width: 100%; }
-.messages-new-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .messages-list-state { display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem .25rem; }
 .messages-list-state .ui-status { margin: 0; }
-.messages-threads {
-  list-style: none; flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 .35rem .4rem;
-  overflow-y: auto; scrollbar-width: thin;
-}
+.messages-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.messages-threads { list-style: none; margin: 0; padding: 0 .35rem .4rem; }
 .messages-threads > li + li { border-top: 1px solid var(--line); }
-.messages-thread-item {
+.messages-directory { border-top: 1px solid var(--line); margin-top: .2rem; }
+.messages-directory-title { margin: 0; padding: .6rem .9rem .3rem; color: var(--quiet); font-size: var(--type-label); font-weight: 700; }
+.messages-accounts { list-style: none; margin: 0; padding: 0 .35rem .45rem; }
+.messages-accounts > li + li { border-top: 1px solid var(--line); }
+.messages-thread-item, .messages-account-item {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .7rem;
   inline-size: 100%; min-height: 3.75rem; padding: .55rem .55rem;
   border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink);
   font: inherit; text-align: start; cursor: pointer;
 }
-.messages-thread-item:hover { background: var(--field); }
-.messages-thread-item[aria-current="true"] { background: var(--active-surface); }
+.messages-thread-item:hover, .messages-account-item:hover { background: var(--field); }
+.messages-thread-item[aria-current="true"], .messages-account-item[aria-current="true"] { background: var(--active-surface); }
 .messages-avatar {
   display: grid; place-items: center; flex: none;
   inline-size: 2.5rem; block-size: 2.5rem; border-radius: 1rem;
   border: 1px solid var(--line); background: var(--field);
   color: var(--quiet); font-size: var(--type-body); font-weight: 700;
 }
+/* 배지 그림이 있는 계정은 그 그림을 아바타로 쓴다(badges.js의 writer-badge 크기를 아바타에 맞춘다). */
+.messages-avatar-badge { border: 0; background: transparent; }
+.messages-avatar .writer-badge { display: block; inline-size: 2.15rem; block-size: 2.15rem; margin: 0; vertical-align: 0; }
 .messages-thread-text { display: grid; gap: .1rem; min-width: 0; }
 .messages-thread-top { display: flex; align-items: baseline; gap: .35rem; min-width: 0; }
 .messages-thread-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-body); font-weight: 650; }
@@ -51,6 +52,7 @@
 .messages-thread-time { flex: none; margin-inline-start: auto; color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .messages-thread-bottom { display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .messages-thread-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); font-size: var(--type-small); }
+.messages-account-hint { color: var(--quiet); font-size: var(--type-small); }
 .messages-unread {
   flex: none; min-width: 1.25rem; padding: 0 .35rem; border-radius: var(--radius-pill);
   background: var(--bad-mark); color: var(--panel);
@@ -116,5 +118,5 @@
   .messages-page[data-view="thread"] .messages-list { display: none; }
   .messages-back { display: inline-flex; }
   .messages-bubble-group { max-width: 88%; }
-  .messages-thread-item { min-height: 4rem; }
+  .messages-thread-item, .messages-account-item { min-height: 4rem; }
 }

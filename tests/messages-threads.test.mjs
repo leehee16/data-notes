@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildThreads, canSendTo, clockTime, dayKey, dayLabel, mergeMessages, peerFromSearch, peerOf, peerUrl,
-  previewText, recipientName, shortWhen, threadFor, threadPreview, unreadByPeer,
+  accountFor, buildDirectory, buildThreads, canSendTo, clockTime, dayKey, dayLabel, mergeMessages,
+  peerFromSearch, peerOf, peerUrl, previewText, recipientName, shortWhen, threadFor, threadPreview,
+  unreadByPeer, withBadges,
 } from '../admin/features/messages/threads.js';
 
 const receive = (id, sender, body, created_at) => ({id, sender, recipient: 'hojin', body, created_at});
@@ -88,4 +89,68 @@ test('받는 계정 이름과 보낼 수 있는지, 안 읽은 새 메시지 수
     {id: '5', kind: 'message.received', actor: 'claude', read_at: null},
   ]);
   assert.deepEqual([...counts], [['dot', 2], ['claude', 1]]);
+});
+
+test('등록 계정 목록에 글쓴이 배지를 붙이고, 상대의 이름·배지를 찾는다', () => {
+  const writers = [
+    {key: 'dot', name: '닷', badge: 'dot'},
+    {key: 'claude', name: 'Claude', badge: 'wave'},
+    {key: 'muse', name: '뮤즈', badge: 'muse'},
+  ];
+  const people = withBadges([{key: 'dot', name: '닷'}, {key: 'claude', name: 'Claude'}], writers);
+  assert.deepEqual(people, [
+    {key: 'dot', name: '닷', badge: 'dot'},
+    {key: 'claude', name: 'Claude', badge: 'wave'},
+  ]);
+  // 배지가 없는 계정은 null, 목록에 이름이 있으면 그대로 둔다
+  assert.deepEqual(withBadges([{key: 'zed', name: 'Zed'}], writers), [{key: 'zed', name: 'Zed', badge: null}]);
+  assert.deepEqual(accountFor('claude', people, writers), {key: 'claude', name: 'Claude', badge: 'wave'});
+  // 받는 계정 목록에 없어도 글쓴이 목록에서 찾고, 둘 다 없으면 계정 key를 이름으로 보여 준다
+  assert.deepEqual(accountFor('muse', people, writers), {key: 'muse', name: '뮤즈', badge: 'muse'});
+  assert.deepEqual(accountFor('gone', people, writers), {key: 'gone', name: 'gone', badge: null});
+  assert.deepEqual(accountFor(null, people, writers), {key: '', name: '', badge: null});
+});
+
+test('대화가 있는 상대는 최근 순, 메시지가 없는 등록 계정은 그 아래에 이름 순으로 합친다', () => {
+  const recipients = [
+    {key: 'dot', name: '닷', badge: 'dot'},
+    {key: 'claude', name: 'Claude', badge: 'wave'},
+    {key: 'muse', name: '뮤즈', badge: 'muse'},
+    {key: 'pickle', name: '피클', badge: 'pickle'},
+    {key: 'zed', name: 'Zed', badge: null},
+  ];
+  const received = [
+    receive('r1', 'dot', '안녕', '2026-12-30T09:45:00Z'),
+    receive('r2', 'claude', '예전 메시지', '2026-12-29T09:45:00Z'),
+    receive('r3', 'gone', '나간 상대의 메시지', '2026-12-28T09:45:00Z'),
+  ];
+  const sent = [send('s1', 'claude', '새 소식', '2026-12-30T10:00:00Z')];
+  const threads = buildThreads(received, sent);
+  const unread = unreadByPeer([
+    {id: 'n1', kind: 'message.received', actor: 'dot', read_at: null},
+    {id: 'n2', kind: 'message.received', actor: 'dot', read_at: null},
+    {id: 'n3', kind: 'message.received', actor: 'claude', read_at: '2026-12-30T11:00:00Z'},
+  ]);
+  const {active, unused} = buildDirectory(threads, recipients, unread);
+  // 대화가 있는 상대는 마지막 메시지가 새것부터. 받는 계정 목록에 없는 상대도 대화가 있으면 그대로 보인다
+  assert.deepEqual(active.map(item => item.peer), ['claude', 'dot', 'gone']);
+  assert.equal(active[0].name, 'Claude');
+  assert.equal(active[0].badge, 'wave');
+  assert.equal(active[0].unread, 0);
+  assert.equal(active[0].preview, '새 소식');
+  assert.equal(active[1].name, '닷');
+  assert.equal(active[1].badge, 'dot');
+  assert.equal(active[1].unread, 2);
+  assert.equal(active[2].name, 'gone');
+  assert.equal(active[2].unread, 0);
+  // 메시지가 아직 없는 등록 계정만 아래에. 대화가 생긴 계정은 빠지고 이름 순(가나다 → 라틴)으로 놓인다
+  assert.deepEqual(unused.map(item => item.peer), ['muse', 'pickle', 'zed']);
+  assert.deepEqual(unused.map(item => item.name), ['뮤즈', '피클', 'Zed']);
+  assert.equal(unused[0].badge, 'muse');
+  assert.equal(unused[2].badge, null);
+  assert.equal(unused[0].unread, 0);
+  // 대화가 없고 등록 계정만 있으면 모두 아래 목록에 선다
+  const onlyUnused = buildDirectory([], recipients, new Map());
+  assert.deepEqual(onlyUnused.active, []);
+  assert.deepEqual(onlyUnused.unused.map(item => item.peer), ['dot', 'muse', 'pickle', 'claude', 'zed']);
 });

@@ -1,12 +1,14 @@
 // 메시지함: 알림센터에서 분리한 직접 메시지(DM) 화면.
-// 왼쪽은 상대별 대화 목록(마지막 메시지 새것부터), 오른쪽은 고른 상대의 스레드와 입력창이다.
+// 왼쪽은 상대별 대화 목록(마지막 메시지 새것부터)과 아직 대화가 없는 등록 계정 목록, 오른쪽은 고른 상대의 스레드와 입력창이다.
 // 받은 상자·보낸 상자를 각각 list_messages로 읽어 상대별 스레드로 묶는다(새 DB 함수 없음).
+// 등록 계정을 누르면 바로 그 계정과의 대화를 열고 보낼 수 있다(받는 계정 고르기 드롭다운 없음).
 // 주소의 ?peer=<계정>으로 고른 대화를 열고, 알림센터의 '메시지 열기'가 이 주소로 온다.
 import {button, el, page, pageHead} from '../../design/ui.js';
 import {swapStep} from '../../back.js';
+import {badgeDrawing, writerMark, writerName} from '../../design/badges.js';
 import {
-  buildThreads, canSendTo, clockTime, dayKey, dayLabel, peerFromSearch, peerUrl,
-  recipientName, shortWhen, threadFor, threadPreview, unreadByPeer,
+  accountFor, buildDirectory, buildThreads, canSendTo, clockTime, dayKey, dayLabel, peerFromSearch,
+  peerUrl, shortWhen, threadFor, threadPreview, unreadByPeer, withBadges,
 } from './threads.js';
 
 const PAGE = 100; // list_messages가 한 번에 주는 최대 줄 수
@@ -19,38 +21,31 @@ export function mountMessages({client}) {
 
   const shell = el('div', null, 'messages-shell');
 
-  // ── 왼쪽: 대화 목록 ──
+  // ── 왼쪽: 대화 목록 + 등록된 계정 목록 ──
   const listPane = el('aside', null, 'messages-list');
   listPane.setAttribute('aria-label', '대화 목록');
   const listHead = el('div', null, 'messages-list-head');
   const listTitle = el('h2', '메시지', 'messages-list-title');
-  const newButton = button('새 메시지', {small: true, className: 'messages-new', onClick: () => toggleNew()});
-  newButton.setAttribute('aria-expanded', 'false');
-  listHead.append(listTitle, newButton);
-
-  const newForm = el('form', null, 'messages-new-form');
-  newForm.hidden = true;
-  const newField = el('label', null, 'ui-field');
-  const recipient = el('select', null, 'control messages-recipient');
-  recipient.setAttribute('aria-label', '받는 계정');
-  newField.append(el('span', '받는 계정'), recipient);
-  const newActions = el('div', null, 'messages-new-actions');
-  const startButton = button('대화 시작', {primary: true, small: true, submit: true});
-  const cancelButton = button('취소', {small: true, onClick: () => closeNew(true)});
-  newActions.append(startButton, cancelButton);
-  newForm.append(newField, newActions);
+  listHead.append(listTitle);
 
   const listStatus = el('p', '불러오는 중…', 'ui-status messages-list-status');
   listStatus.setAttribute('role', 'status');
   const retryButton = button('다시 시도', {small: true, className: 'messages-retry', onClick: () => void load()});
   const listState = el('div', null, 'messages-list-state');
   listState.append(listStatus, retryButton);
+  const listScroll = el('div', null, 'messages-scroll');
   const threadList = el('ul', null, 'messages-threads');
+  const directory = el('section', null, 'messages-directory');
+  directory.setAttribute('aria-label', '등록된 계정');
+  const directoryTitle = el('h3', '등록된 계정', 'messages-directory-title');
+  const accountList = el('ul', null, 'messages-accounts');
+  directory.append(directoryTitle, accountList);
+  listScroll.append(threadList, directory);
   const listMore = el('div', null, 'messages-list-more');
   const moreButton = button('이전 메시지 더 보기', {small: true, onClick: () => void loadOlder()});
   listMore.append(moreButton);
   listMore.hidden = true;
-  listPane.append(listHead, newForm, listState, threadList, listMore);
+  listPane.append(listHead, listState, listScroll, listMore);
 
   // ── 오른쪽: 대화 스레드 ──
   const threadPane = el('section', null, 'messages-thread');
@@ -59,7 +54,7 @@ export function mountMessages({client}) {
   const backButton = button('‹', {small: true, className: 'messages-back', onClick: () => backToList()});
   backButton.setAttribute('aria-label', '대화 목록으로');
   const peerBox = el('div', null, 'messages-peer');
-  const peerName = el('strong', null, 'messages-peer-name');
+  const peerName = el('span', null, 'messages-peer-name');
   const peerHandle = el('span', null, 'messages-peer-handle');
   peerBox.append(peerName, peerHandle);
   threadHead.append(backButton, peerBox);
@@ -91,7 +86,8 @@ export function mountMessages({client}) {
   shell.append(listPane, threadPane);
   element.append(shell);
 
-  let received = [], sent = [], recipients = [], notifications = [], threads = [], unread = new Map();
+  let received = [], sent = [], recipients = [], writerRows = [], notifications = [], threads = [], unread = new Map();
+  let directoryData = {active: [], unused: []};
   let peer = peerFromSearch(location.search);
   let loaded = false, loadFailed = false, olderFailed = false, loading = 0, older = false, busy = false, disposed = false;
   let recvMore = false, sentMore = false, recvCursor = null, sentCursor = null;
@@ -105,38 +101,68 @@ export function mountMessages({client}) {
     if (tone) node.dataset.tone = tone; else delete node.dataset.tone;
   }
 
+  // 계정의 기존 배지 그림(badges.js)을 아바타 자리에 그대로 쓴다. 배지가 없으면 이름 첫 글자.
+  function avatarNode(name, badge) {
+    const mark = writerMark(name, badge);
+    mark.classList.add('messages-avatar');
+    if (badgeDrawing(badge)) mark.classList.add('messages-avatar-badge');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.removeAttribute('role');
+    mark.removeAttribute('aria-label');
+    return mark;
+  }
+
+  function unreadBadge(count) {
+    const badge = el('span', count > 99 ? '99+' : String(count), 'messages-unread');
+    badge.setAttribute('aria-label', '안 읽은 메시지 ' + count + '개');
+    return badge;
+  }
+
   function threadRow(thread) {
     const item = el('li');
     const node = el('button', null, 'messages-thread-item');
     node.type = 'button';
     node.dataset.peer = thread.peer;
     if (thread.peer === peer) node.setAttribute('aria-current', 'true');
-    const name = recipientName(recipients, thread.peer);
-    const avatar = el('span', Array.from(name)[0] ?? '?', 'messages-avatar');
-    avatar.setAttribute('aria-hidden', 'true');
     const text = el('span', null, 'messages-thread-text');
     const top = el('span', null, 'messages-thread-top');
     const when = el('time', shortWhen(thread.lastAt), 'messages-thread-time');
     when.dateTime = thread.lastAt;
-    top.append(el('strong', name, 'messages-thread-name'), el('span', handleOf(thread.peer), 'messages-handle'), when);
+    top.append(el('strong', thread.name, 'messages-thread-name'), el('span', handleOf(thread.peer), 'messages-handle'), when);
     const bottom = el('span', null, 'messages-thread-bottom');
-    const count = unread.get(thread.peer) ?? 0;
-    if (count) {
-      const badge = el('span', count > 99 ? '99+' : String(count), 'messages-unread');
-      badge.setAttribute('aria-label', '안 읽은 메시지 ' + count + '개');
-      bottom.append(badge);
-    }
+    const count = thread.unread ?? 0;
+    if (count) bottom.append(unreadBadge(count));
     bottom.append(el('span', threadPreview(thread), 'messages-thread-preview'));
     text.append(top, bottom);
-    node.append(avatar, text);
+    node.append(avatarNode(thread.name, thread.badge), text);
     node.addEventListener('click', () => openConversation(thread.peer));
+    item.append(node);
+    return item;
+  }
+
+  // 아직 메시지가 없는 등록 계정. 누르면 바로 그 계정과의 빈 대화를 열어 첫 메시지를 보낼 수 있다.
+  function accountRow(account) {
+    const item = el('li');
+    const node = el('button', null, 'messages-account-item');
+    node.type = 'button';
+    node.dataset.peer = account.peer;
+    if (account.peer === peer) node.setAttribute('aria-current', 'true');
+    const text = el('span', null, 'messages-thread-text');
+    const top = el('span', null, 'messages-thread-top');
+    top.append(el('strong', account.name, 'messages-thread-name'), el('span', handleOf(account.peer), 'messages-handle'));
+    const bottom = el('span', null, 'messages-thread-bottom');
+    if (account.unread) bottom.append(unreadBadge(account.unread));
+    bottom.append(el('span', '새 대화 시작', 'messages-account-hint'));
+    text.append(top, bottom);
+    node.append(avatarNode(account.name, account.badge), text);
+    node.addEventListener('click', () => openConversation(account.peer));
     item.append(node);
     return item;
   }
 
   function drawList() {
     const active = document.activeElement;
-    const focusedPeer = threadList.contains(active) ? active.dataset.peer : null;
+    const focusedPeer = listScroll.contains(active) ? active.dataset.peer : null;
     if (!loaded) {
       setStatus(listStatus, loadFailed ? '메시지를 불러오지 못했어요.' : '불러오는 중…', loadFailed ? 'bad' : null);
       listStatus.hidden = false;
@@ -146,16 +172,20 @@ export function mountMessages({client}) {
       const bad = loadFailed || olderFailed;
       const note = loadFailed ? '새로 불러오지 못했어요. 새로고침을 눌러 주세요.'
         : olderFailed ? '이전 메시지를 불러오지 못했어요. 다시 눌러 주세요.'
-        : threads.length ? '' : '대화가 없어요. 새 메시지로 대화를 시작해 보세요.';
+        : directoryData.active.length ? ''
+        : directoryData.unused.length ? '아직 대화가 없어요. 등록된 계정을 눌러 대화를 시작하세요.'
+        : '대화가 없어요. 보낼 수 있는 계정이 없어요.';
       setStatus(listStatus, note, bad ? 'bad' : null);
       listStatus.hidden = !note;
       retryButton.hidden = true;
       listState.hidden = !note;
     }
-    threadList.replaceChildren(...threads.map(threadRow));
+    threadList.replaceChildren(...directoryData.active.map(threadRow));
+    directory.hidden = !directoryData.unused.length;
+    accountList.replaceChildren(...directoryData.unused.map(accountRow));
     listMore.hidden = !(recvMore || sentMore);
     moreButton.disabled = older;
-    if (focusedPeer) [...threadList.querySelectorAll('.messages-thread-item')]
+    if (focusedPeer) [...listScroll.querySelectorAll('.messages-thread-item, .messages-account-item')]
       .find(node => node.dataset.peer === focusedPeer)?.focus({preventScroll: true});
   }
 
@@ -182,15 +212,16 @@ export function mountMessages({client}) {
       placeholder.hidden = false;
       placeholderText.textContent = !loaded ? '불러오는 중…'
         : loadFailed ? '메시지를 불러오지 못했어요. 새로고침을 눌러 주세요.'
-        : threads.length ? '왼쪽에서 대화를 선택하세요.'
-        : '아직 대화가 없어요. 새 메시지로 대화를 시작해 보세요.';
+        : directoryData.active.length ? '왼쪽에서 대화를 선택하세요.'
+        : directoryData.unused.length ? '왼쪽의 등록된 계정을 눌러 새 대화를 시작하세요.'
+        : '아직 대화가 없어요.';
       return;
     }
     threadHead.hidden = threadBody.hidden = false;
     compose.hidden = false;
     placeholder.hidden = true;
-    const name = recipientName(recipients, peer);
-    peerName.textContent = name;
+    const who = accountFor(peer, recipients, writerRows);
+    peerName.replaceChildren(writerName(who.name, who.badge));
     peerHandle.textContent = handleOf(peer);
     peerHandle.hidden = !peer;
 
@@ -227,6 +258,7 @@ export function mountMessages({client}) {
   function draw() {
     threads = buildThreads(received, sent);
     unread = unreadByPeer(notifications);
+    directoryData = buildDirectory(threads, recipients, unread, writerRows);
     element.dataset.view = peer ? 'thread' : 'list';
     drawList();
     drawThread();
@@ -265,15 +297,15 @@ export function mountMessages({client}) {
     }
   }
 
-  function fillRecipients() {
-    const chosen = recipient.value;
-    recipient.replaceChildren(
-      new Option(recipients.length ? '받는 계정 선택' : '보낼 수 있는 계정이 없어요', ''),
-      ...recipients.map(person => new Option(person.name + ' (' + person.key + ')', person.key)),
-    );
-    recipient.value = recipients.some(person => person.key === chosen) ? chosen : '';
-    recipient.disabled = recipients.length === 0;
-    startButton.disabled = !recipient.value;
+  // 계정 배지(blog.writers: key, name, badge). 못 읽으면 배지 없이 이름·첫 글자로 보여 준다.
+  async function readWriters() {
+    try {
+      const {data, error} = await client.schema('blog').from('writers').select('key,name,badge');
+      if (error) throw error;
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
   }
 
   async function load({quiet = false} = {}) {
@@ -281,11 +313,12 @@ export function mountMessages({client}) {
     if (!quiet) head.setBusy(true);
     if (!loaded && !quiet) { loadFailed = false; drawList(); }
     try {
-      const [people, recv, sentRows, notes] = await Promise.all([
-        readRecipients(), fetchPage('received', null), fetchPage('sent', null), readNotifications(),
+      const [people, recv, sentRows, notes, writerData] = await Promise.all([
+        readRecipients(), fetchPage('received', null), fetchPage('sent', null), readNotifications(), readWriters(),
       ]);
       if (disposed || version !== loading) return;
-      recipients = people;
+      writerRows = writerData;
+      recipients = withBadges(people, writerData);
       received = recv;
       sent = sentRows;
       notifications = notes;
@@ -297,7 +330,6 @@ export function mountMessages({client}) {
       loaded = true;
       loadFailed = false;
       olderFailed = false;
-      fillRecipients();
       draw();
       autosize();
       if (peer) {
@@ -366,23 +398,6 @@ export function mountMessages({client}) {
     }
   }
 
-  // ── 새 메시지 ──
-  function toggleNew() {
-    if (newForm.hidden) openNew(); else closeNew();
-  }
-  function openNew() {
-    fillRecipients();
-    newForm.hidden = false;
-    newButton.setAttribute('aria-expanded', 'true');
-    recipient.focus();
-  }
-  function closeNew(refocus = false) {
-    newForm.hidden = true;
-    newButton.setAttribute('aria-expanded', 'false');
-    recipient.value = '';
-    if (refocus) newButton.focus({preventScroll: true});
-  }
-
   // ── 대화 열기·닫기 ──
   function openConversation(nextPeer) {
     if (disposed || busy || !nextPeer) return;
@@ -394,7 +409,6 @@ export function mountMessages({client}) {
       setStatus(sendStatus, '', null);
       autosize();
     }
-    closeNew();
     swapStep(peerUrl(location.pathname, peer));
     draw();
     scrollThreadBottom();
@@ -410,7 +424,7 @@ export function mountMessages({client}) {
     setStatus(sendStatus, '', null);
     swapStep(peerUrl(location.pathname, null));
     draw();
-    threadList.querySelector('.messages-thread-item')?.focus({preventScroll: true});
+    listScroll.querySelector('.messages-thread-item, .messages-account-item')?.focus({preventScroll: true});
   }
 
   // ── 보내기 ──
@@ -451,14 +465,6 @@ export function mountMessages({client}) {
   }
 
   // ── 동작 ──
-  newForm.addEventListener('submit', event => {
-    event.preventDefault();
-    if (recipient.value) openConversation(recipient.value);
-  });
-  recipient.addEventListener('change', () => { startButton.disabled = !recipient.value; });
-  element.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !newForm.hidden) closeNew(true);
-  });
   composer.addEventListener('submit', event => { event.preventDefault(); void send(); });
   input.addEventListener('input', () => { autosize(); updateComposer(); });
   input.addEventListener('keydown', event => {
