@@ -27,7 +27,7 @@ export function createFinder({client, notice, openTable, onChange}) {
   const copy = button('복사', {onClick:() => void copyQuery()});
   const actions = el('div', null, 'schema-find-actions'), write = el('div', null, 'schema-find-write'), seek = el('div', null, 'schema-find-seek');
   actions.append(run, copy);
-  write.append(pane, actions);
+  write.append(actions, pane);
   seek.append(search, tabs.element, list);
   element.append(seek, write, results);
 
