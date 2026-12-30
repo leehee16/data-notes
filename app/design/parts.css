@@ -13,7 +13,9 @@
   /* 작업일지 에픽 상자: 파스텔 바탕(Tailwind)에 검은 글씨. 두 화면에서 같다 */
   --epic-research: #bef264;
   --epic-build: #cbd5e1;
-  --epic-ops: #67e8f9;
+  --epic-setup: #67e8f9;
+  --epic-automation: #c4b5fd;
+  --epic-check: #fdba74;
   --epic-schedule: #fde047;
   --epic-errand: #fda4af;
   --epic-writing: #f9a8d4;
@@ -46,7 +48,9 @@
   --series-slate: #5f7288;
   --epic-research: #bef264;
   --epic-build: #cbd5e1;
-  --epic-ops: #67e8f9;
+  --epic-setup: #67e8f9;
+  --epic-automation: #c4b5fd;
+  --epic-check: #fdba74;
   --epic-schedule: #fde047;
   --epic-errand: #fda4af;
   --epic-writing: #f9a8d4;
