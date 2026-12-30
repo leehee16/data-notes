@@ -13,7 +13,7 @@ import { workEpics } from '../admin/shared/taxonomy/epics.js';
 function fakeNode(tag) {
   const node = {
     tag, children: [], className: '', textContent: '', type: '', hidden: false, disabled: false,
-    value: '', placeholder: '', maxLength: 0, rows: 0, dataset: {}, attrs: {}, handlers: {}, classes: new Set(),
+    value: '', placeholder: '', maxLength: 0, rows: 0, dataset: {}, style: {setProperty(name, value) { node.style[name] = value; }}, attrs: {}, handlers: {}, classes: new Set(),
     get childNodes() { return node.children; },
     classList: {
       add(...names) { for (const name of names) node.classes.add(name); },
