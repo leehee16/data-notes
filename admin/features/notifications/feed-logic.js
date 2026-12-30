@@ -47,8 +47,8 @@ const newest = (a, b) => Date.parse(b.at) - Date.parse(a.at) || String(b.key).lo
 
 // 글은 쓴 이가 배지 자리에, 주문의 산 곳은 내용 옆 곁말에 온다.
 const sender = row => row.kind === 'post'
-  ? {from:row.from ?? '', badge:row.badge ?? null, note:''}
-  : {from:'', badge:null, note:row.from ?? ''};
+  ? {from:row.from ?? '', badge:row.badge ?? null, note:'', draftId:row.id}
+  : {from:'', badge:null, note:row.from ?? '', draftId:null};
 
 // 수신함(아직 열지 않은 글·주문)을 줄로 바꾼다.
 export function inboxRows(posts = [], orders = [], moves = new Map()) {
@@ -87,7 +87,7 @@ export function notificationRows(notifications = [], comments = new Map(), messa
     const row = {
       key:'notification ' + item.id, source:'notification', kind, kindLabel:KIND_LABELS[kind],
       id:item.id, at:item.created_at, title:'', ...writerOf(writers, item.actor),
-      tag:EVENT_TAGS[item.kind] ?? '', note:'', unread:!item.read_at, readAt:item.read_at ?? null,
+      tag:EVENT_TAGS[item.kind] ?? '', note:'', draftId:null, unread:!item.read_at, readAt:item.read_at ?? null,
       action:ACTION_LABELS[kind], href:null, order:null,
     };
     if (kind === 'message') {
@@ -97,6 +97,7 @@ export function notificationRows(notifications = [], comments = new Map(), messa
       const content = excerpt(info?.content, 120);
       row.title = content || info?.title || EVENT_TITLES[item.kind] || '코멘트';
       row.note = content ? info.title ?? '' : '';
+      row.draftId = info?.draft_id ?? null;
       if (info?.draft_id && item.source_id) row.href = commentUrl(info.draft_id, item.source_id);
     } else {
       row.title = EVENT_TITLES[item.kind] ?? item.kind ?? '알림';
@@ -112,7 +113,7 @@ export function pendingRows(comments = [], writers = new Map()) {
     return {
       key:'comment ' + row.id, source:'pending', kind:'comment', kindLabel:KIND_LABELS.comment,
       id:row.id, at:row.created_at, title:content || post, ...writerOf(writers, row.writer),
-      tag:'', note:content ? post : '', unread:false, readAt:null,
+      tag:'', note:content ? post : '', draftId:row.draft_id ?? null, unread:false, readAt:null,
       action:ACTION_LABELS.comment, href:row.draft_id ? commentUrl(row.draft_id, row.id) : null, order:null,
     };
   });
