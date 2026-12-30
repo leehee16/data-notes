@@ -72,13 +72,16 @@ export function mountWorklog({client, label, params, access}) {
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
   const narrowed = () => Boolean(search.value.trim() || filters.writer || filters.epic || filters.tag || filters.period !== 'all' || filters.hasStory);
 
-  // 줄 앞의 알약 하나: 에픽 이름, 작성자 그림, 작성자별 순번. 색은 worklog.css가 에픽 이름으로 정한다
+  // 줄 앞의 알약 하나: '에픽 순번'을 붙여 두고 작성자 그림은 끝에. 색은 worklog.css가 에픽 이름으로 정한다
   function badge(task) {
     const pill = el('span', null, 'ui-tag worklog-badge'), writer = writers.get(task.writer);
     const mark = writerMark(writer?.name ?? task.writer, writer?.badge);
     mark.className = 'worklog-badge-writer';
     if (task.epic) pill.dataset.epic = task.epic.name;
-    pill.append(el('span', task.epic?.name, 'worklog-badge-epic'), mark, el('span', String(seqs.get(task.id)), 'worklog-badge-seq'));
+    const label = el('span', null, 'worklog-badge-label');
+    if (task.epic) label.append(el('span', task.epic.name, 'worklog-badge-epic'));
+    label.append(el('span', String(seqs.get(task.id)), 'worklog-badge-seq'));
+    pill.append(label, mark);
     return pill;
   }
 

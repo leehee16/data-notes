@@ -13,12 +13,13 @@
 .worklog-title { min-width:0; overflow-wrap:anywhere; } /* 자르지 않고 다음 줄로 넘긴다 */
 .worklog-number { flex:none; color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
 .worklog-row > .worklog-number { justify-self:end; font-size:var(--type-label); }
-/* 줄 앞의 알약: 에픽, 작성자 그림, 순번. 안은 비우고 테두리와 글씨를 한 색으로. 칸 폭을 정해 줄끼리 맞춘다 */
-.ui-tag.worklog-badge { display:grid; grid-template-columns:4.8em 1.3em 2.2em; align-items:center; gap:.3em; padding:.1rem .45rem; border-color:currentColor; font-variant-numeric:tabular-nums; }
-.worklog-badge-epic { overflow:hidden; text-align:center; text-overflow:ellipsis; }
+/* 줄 앞의 알약: [에픽 순번] [작성자 그림]. 안은 비우고 테두리와 글씨를 한 색으로. 칸 폭을 정해 줄끼리 맞춘다 */
+.ui-tag.worklog-badge { display:grid; grid-template-columns:6.8em 1.3em; align-items:center; gap:.3em; padding:.1rem .4rem .1rem .6rem; border-color:currentColor; font-variant-numeric:tabular-nums; }
+.worklog-badge-label { display:flex; gap:.3em; min-width:0; }
+.worklog-badge-epic { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .worklog-badge-writer { display:grid; place-items:center; height:1.3em; }
 .worklog-badge-writer .writer-badge { display:block; width:1.3em; height:1.3em; margin:0; }
-.worklog-badge-seq { text-align:end; }
+.worklog-badge-seq { flex:none; }
 .worklog-badge[data-epic="research"] { color:var(--epic-research); }
 .worklog-badge[data-epic="build"] { color:var(--epic-build); }
 .worklog-badge[data-epic="ops"] { color:var(--epic-ops); }
