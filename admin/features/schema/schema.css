@@ -134,7 +134,7 @@
 .schema-query:focus-within .schema-query-caret::before { display:none; }
 .schema-query-input { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; background:transparent; color:var(--ink); outline:0; resize:none; }
 .schema-query-input::placeholder { color:var(--quiet); }
-.schema-find-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.6rem; }
+.schema-find-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.6rem; }
 
 /* 실행 결과: 쿼리 칸과 다른 면(머리줄·테두리·배경)으로 나누고, 표는 이 상자 안에서만 가로·세로로 스크롤한다.
    칼럼이 많거나 값이 길어도 창과 카드는 그대로 두고, 칸마다 최소 너비를 둬 글자가 한 자씩 세로로 접히지 않게 한다. */
