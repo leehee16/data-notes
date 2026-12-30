@@ -1,0 +1,2 @@
+-- 화면에 올라간 구매 후보 가운데 겹친 줄을 지운 데이터 수정. hojin-apps에 이미 적용됐어요.
+-- 산 것이 그대로 담겨 있어 공개 저장소에는 내용을 두지 않아요. 원문은 DB의 supabase_migrations.schema_migrations와 비공개 레포 hojin-dw의 hojin-apps/applied/에 있어요.

@@ -1,4 +1,3 @@
--- hojin-apps: 관제가 DB를 직접 읽는 창구. pg_cron 작업 마지막 실행, http 작업의 마지막 pg_net 응답, 수집 표의 마지막 기록 시각.
 create or replace function public.monitor_status()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare out jsonb;

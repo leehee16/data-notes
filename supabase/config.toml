@@ -1,0 +1,19 @@
+# GitHub 연동이 읽는 파일. main에 머지하면 migrations/의 새 파일이 hojin-apps에 적용되고,
+# 아래에 적은 함수만 배포돼요. auth, api 설정은 여기서 바꾸지 않아요.
+project_id = "wdbkbzholdoenplilwni"
+
+[functions.account-create]
+verify_jwt = false
+
+[functions.account-password]
+verify_jwt = false
+
+[functions.clipboard]
+verify_jwt = false
+
+[functions.images]
+verify_jwt = false
+
+[functions.mcp]
+verify_jwt = false
+import_map = "./functions/mcp/deno.json"

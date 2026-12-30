@@ -1,5 +1,3 @@
--- 물건 v9: 제품별 크기(g/ml)·묶음 수·묶음 안 개수. 호진 님이 물건 화면 "고치기"에서 고친다.
--- 처음 값은 구매 줄 글(이름·옵션)에서 읽고, 새 제품이 생길 때도 같은 규칙으로 채운다.
 alter table public.item_products
   add column if not exists size_value numeric check (size_value > 0),
   add column if not exists size_unit text check (size_unit in ('g','ml')),
@@ -28,7 +26,6 @@ begin
   inner_count := nullif(m[1]::numeric, 0);
 end $f$;
 
--- 제품의 구매 줄들에서 가장 많이 나온 값(같으면 최근 줄).
 create or replace function public.item_size_guess(p_user uuid, p_product_key text,
   out size_value numeric, out size_unit text, out pack_count numeric, out inner_count numeric)
 language sql stable set search_path to '' as $f$
@@ -47,7 +44,7 @@ language plpgsql set search_path to '' as $f$
 declare g record;
 begin
   if new.size_value is null and new.pack_count is null and new.inner_count is null then
-    g := public.item_size_guess(new.user_id, new.product_key);
+    select * into g from public.item_size_guess(new.user_id, new.product_key);
     new.size_value := g.size_value; new.size_unit := g.size_unit;
     new.pack_count := g.pack_count; new.inner_count := g.inner_count;
   end if;

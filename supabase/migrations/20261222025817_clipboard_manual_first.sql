@@ -1,5 +1,3 @@
--- 클립보드 정리 v4: 사람이 먼저 분류, AI는 요청할 때만 (호진 12-22 "이대로 만들기")
--- 규칙이 못 고른 항목은 status 'unsorted'(분류 전). 사람이 고르면 source 'manual'. 'AI로 넘기기'는 status 'ai_requested'.
 alter table public.clipboard_item_insights
   drop constraint clipboard_item_insights_status_check,
   add constraint clipboard_item_insights_status_check check (status = any (array['processing','done','failed','unsorted','ai_requested'])),
@@ -32,7 +30,6 @@ begin
       and i.created_at < now() - interval '2 minutes'
       and (
         s.clipboard_item_id is null
-        -- 사람이 고른 분류는 규칙이 바뀌거나 글이 바뀌어도 다시 돌리지 않음
         or (s.source is distinct from 'manual' and s.status <> 'ai_requested'
             and (s.rules_version is distinct from p_rules_version or s.content_hash is distinct from md5(i.content)))
         or s.status = 'ai_requested'
@@ -104,7 +101,6 @@ begin
       continue;
     end if;
 
-    -- 규칙이 못 고른 항목: AI에 보내지 않고 분류 전으로 둠
     if coalesce((r->>'unsorted')::boolean, false) then
       update public.clipboard_item_insights set
         status = 'unsorted', source = null, category = null, title = null, summary = null, project = null,
@@ -149,7 +145,6 @@ begin
 end;
 $function$;
 
--- 화면에서 직접 종류 고르기
 create or replace function public.set_clipboard_item_category(p_item_id uuid, p_category text)
  returns boolean language plpgsql security definer set search_path to ''
 as $function$
@@ -175,7 +170,6 @@ begin
 end;
 $function$;
 
--- 'AI로 넘기기': 다음 5분 실행에서 LLM이 이름과 할 일을 채움
 create or replace function public.request_clipboard_item_ai(p_item_id uuid)
  returns boolean language plpgsql security definer set search_path to ''
 as $function$
