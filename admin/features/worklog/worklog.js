@@ -3,13 +3,13 @@
 // 적기는 에이전트가 MCP 도구 log_task로, 또는 쓰기 권한이 있는 계정이 이 화면의 쓰기 폼으로 한다(worklog-form.js).
 // 한 번에 모든 일을 읽어 두고 화면 안에서 찾고 거르고 날짜 경계로 쪽을 나눈다(통합 검색과 같은 방식).
 import { canWrite } from '../../auth-session.js';
-import { button, card, controls, el, empty, filter, page, pageHead, searchBox, summary as summaryLine } from '../../design/ui.js';
+import { card, controls, el, empty, filter, icon, page, pageHead, searchBox, summary as summaryLine } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerMark, writerName } from '../../design/badges.js';
 import { createListPager, revealPageTop } from '../../design/list-pager.js';
 import {
-  allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName,
+  allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, kindName,
   pageDays, tagNamesByTask, taskDays, usedTags, writerSeqs,
 } from './worklog-logic.js';
 import { mountWorklogForm, taskEditor } from './worklog-form.js';
@@ -41,16 +41,25 @@ export function mountWorklog({client, label, params, access}) {
   const picks = filter({onReset:() => { clearFilters(); reset(); }});
   const list = el('div', null, 'worklog-list');
   const pager = createListPager(list, '작업일지 쪽', direction => void turnPage(direction));
-  box.append(controls(search, count, picks.element), list, pager.element);
+  const toolbar = controls(search, count, picks.element); // 카드 첫 줄: 검색·건수·필터·쓰기
+  toolbar.classList.add('ui-card-top');
+  box.append(toolbar, list, pager.element);
   box.hidden = true;
-  const head = pageHead(label);
-  head.heading.className = 'worklog-page-title'; // pageHead 기본값은 화면 낭독 전용이라 제목이 보이지 않는다
+  const head = pageHead(label); // 화면 이름은 읽기 프로그램에만
   const form = editable ? mountWorklogForm({client, notice, onSaved: async () => {
     const loaded = await load(true);
     if (loaded) { index = 0; draw(true); } // 새로 적은 일이 가장 위에 보이게 첫 쪽으로
     return loaded;
   }}) : null;
-  if (form) head.actions.append(button('+ 작업일지 쓰기', {className:'worklog-write', onClick:() => form.open()}));
+  if (form) {
+    // 필터 버튼과 같은 모양(.ui-tool). 좁은 화면에서는 controls.css가 그림만 남긴다
+    const write = el('button', null, 'ui-tool');
+    write.type = 'button';
+    write.setAttribute('aria-label', '작업일지 쓰기');
+    write.append(icon('plus'), '작업일지 쓰기');
+    write.addEventListener('click', () => form.open());
+    toolbar.append(write);
+  }
   element.append(head.element, box);
   const sheet = popup({wide:true});
 
@@ -63,26 +72,24 @@ export function mountWorklog({client, label, params, access}) {
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
   const narrowed = () => Boolean(search.value.trim() || filters.writer || filters.epic || filters.tag || filters.period !== 'all' || filters.hasStory);
 
-  // 줄 앞의 알약 하나: 에픽 이름, 작성자 그림, 작성자별 순번. 색은 worklog.css가 에픽 이름으로 정한다
+  // 줄 앞의 배지 하나: '에픽 순번'을 붙여 두고 작성자 그림은 끝에. 색은 worklog.css가 에픽 이름으로 정한다
   function badge(task) {
     const pill = el('span', null, 'ui-tag worklog-badge'), writer = writers.get(task.writer);
     const mark = writerMark(writer?.name ?? task.writer, writer?.badge);
     mark.className = 'worklog-badge-writer';
     if (task.epic) pill.dataset.epic = task.epic.name;
-    pill.append(el('span', task.epic?.name, 'worklog-badge-epic'), mark, el('span', String(seqs.get(task.id)), 'worklog-badge-seq'));
+    const label = el('span', null, 'worklog-badge-label');
+    if (task.epic) label.append(el('span', task.epic.name, 'worklog-badge-epic'));
+    label.append(el('span', String(seqs.get(task.id)), 'worklog-badge-seq'));
+    pill.append(label, mark);
     return pill;
   }
 
-  function row({task, result, log_date}) {
-    const item = el('li'), open = el('button', null, 'worklog-row'), name = el('span', null, 'worklog-name');
-    const badges = el('span', null, 'worklog-badges');
+  // 목록의 한 줄은 배지, 제목, 번호만. 결과·태그·팩트는 눌러서 여는 상세에
+  function row({task}) {
+    const item = el('li'), open = el('button', null, 'worklog-row');
     open.type = 'button';
-    name.append(el('span', task.title, 'worklog-title'));
-    for (const tag of task.tags ?? []) badges.append(el('span', `#${tag}`, 'ui-tag worklog-tag'));
-    if (isFutureDay(log_date)) badges.append(el('span', '예약', 'ui-tag worklog-reserved'));
-    if (hasStory(task)) badges.append(el('span', '글', 'ui-tag'));
-    if (badges.childNodes.length) name.append(badges);
-    open.append(badge(task), name, el('span', result, 'worklog-result'), el('span', `#${task.number}`, 'worklog-number'));
+    open.append(badge(task), el('span', task.title, 'worklog-title'), el('span', `#${task.number}`, 'worklog-number'));
     open.addEventListener('click', () => read(task));
     item.append(open);
     return item;

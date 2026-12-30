@@ -134,7 +134,7 @@ function loadForm(popup) {
 // worklog.js를 브라우저 없이 돌린다. form은 화면이 쓰는 쓰기 폼과 편집 칸
 function loadScreen({form, popup, screenNotice}) {
   return runInNewContext(worklogSource + '\n({mountWorklog})', {
-    canWrite, button, card, controls, el, empty, filter, writerMark, writerSeqs, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
+    canWrite, card, controls, el, empty, filter, icon:() => el('svg'), writerMark, writerSeqs, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
     writerName, createListPager, revealPageTop,
     allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName, pageDays, tagNamesByTask, taskDays, usedTags,
     mountWorklogForm:form.mountWorklogForm, taskEditor:form.taskEditor,
@@ -168,7 +168,7 @@ test('쓰기 버튼과 상세 팝업의 태그·에픽 편집은 write·manage�
     const {client} = makeClient({writers:[{key:'pickle', name:'피클'}], task, epics:[{id:'e1', name:'작업일지', task:[{count:1}]}]});
     const view = mountWorklog({client, label:'작업일지', params:new URLSearchParams('task=7'), access});
     await settle();
-    const writeButtons = findAll(view.element, node => node.tag === 'button' && node.textContent === '+ 작업일지 쓰기');
+    const writeButtons = findAll(view.element, node => node.tag === 'button' && node.attrs['aria-label'] === '작업일지 쓰기');
     assert.equal(writeButtons.length, expected ? 1 : 0, '쓰기 버튼 ' + String(access));
     const sheet = made.list.find(box => box.options.wide && !box.options.title);
     assert.ok(sheet?.opened, '상세 팝업이 열렸어요');
