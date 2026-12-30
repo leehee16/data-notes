@@ -172,3 +172,5 @@
   .schema-canvas { margin-inline:-10px; }
   .schema-step-names { flex-basis:100%; }
 }
+
+.schema-error { display:grid; gap:.75rem; justify-items:start; }
