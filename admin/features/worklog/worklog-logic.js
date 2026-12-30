@@ -2,6 +2,7 @@
 // 찾는 규칙은 화면 검색과 같다(search.js): 대소문자·전각·띄어쓰기 차이는 무시하고, 띄어 쓴 낱말이 모두 있으면 찾는다.
 import { matchesWords, normalizeSearch, searchWords } from '../../search.js';
 import { dayName } from '../../shared/day-name.js';
+import { parseTags } from '../../shared/taxonomy/draft-taxonomy.js';
 
 const kinds = {checked:'확인', answered:'답변', corrected:'정정', decided:'결정', made:'제작'};
 export const kindName = kind => kinds[kind] ?? '';
@@ -125,4 +126,31 @@ export function pageDays(groups, size = 30) {
   }
   if (page.length) pages.push(page);
   return pages;
+}
+
+// ---- 웹에서 직접 쓰기(#221)
+// 웹에서 쓴 일에 붙이는 key의 꼬리. 같은 날 같은 제목이라도 다른 일이 되게 한다
+export const keySuffix = () => Math.random().toString(36).slice(2, 8).padEnd(6, 'x');
+// 제목과 날짜로 테스크 key를 만든다. key는 같은 계정에서 일을 구별하는 이름이라 겹치면 기존 일을 고치게 된다
+// '작업일지 폼' → web-2026-12-30-작업일지-폼-ab12cd
+export function taskKey(title, date, suffix) {
+  const slug = String(title ?? '').normalize('NFC').trim().toLocaleLowerCase('ko-KR')
+    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '');
+  return ['web', date, slug || 'task', suffix].filter(Boolean).join('-').slice(0, 200);
+}
+// 쓰기 폼의 칸에서 work.log_task에 보낼 p_task를 만든다. 제목이나 결과 한 줄이 비면 null
+export function taskPayload(fields, {now = new Date(), suffix = keySuffix()} = {}) {
+  const text = value => String(value ?? '').trim();
+  const title = text(fields.title), result = text(fields.result);
+  if (!title || !result) return null;
+  const date = text(fields.log_date);
+  const log_date = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : kstDay(now);
+  const payload = {key:taskKey(title, log_date, suffix), title, log_date, result};
+  if (text(fields.epic)) payload.epic = text(fields.epic);
+  const tags = parseTags(text(fields.tags));
+  if (tags.length) payload.tags = tags;
+  if (text(fields.lesson)) payload.lesson = text(fields.lesson);
+  if (text(fields.better_ask)) payload.better_ask = text(fields.better_ask);
+  if (text(fields.request)) payload.requests = [{said_on:log_date, quote:text(fields.request)}];
+  return payload;
 }

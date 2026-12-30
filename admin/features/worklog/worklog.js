@@ -1,8 +1,9 @@
 // 작업일지: 에이전트들이 한 일을 날마다 한 줄씩 훑고, 하나를 열면 날마다 어떻게 흘러갔고 무엇을 배웠는지 읽는다.
 // 표는 work.task(일. number는 테스크 번호), work.epic(에픽), work.task_tag(일에 붙은 태그), work.log_entry(날짜별 줄), work.request, work.fact.
-// 적는 것은 에이전트가 MCP 도구 log_task로 하고, 화면은 읽기만 한다.
+// 적기는 에이전트가 MCP 도구 log_task로, 또는 쓰기 권한이 있는 계정이 이 화면의 쓰기 폼으로 한다(worklog-form.js).
 // 한 번에 모든 일을 읽어 두고 화면 안에서 찾고 거르고 날짜 경계로 쪽을 나눈다(통합 검색과 같은 방식).
-import { card, chips, controls, el, empty, page, pageHead, searchBox, summary as summaryLine } from '../../design/ui.js';
+import { canWrite } from '../../auth-session.js';
+import { button, card, chips, controls, el, empty, page, pageHead, searchBox, summary as summaryLine } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerName } from '../../design/badges.js';
@@ -11,6 +12,7 @@ import {
   allEntries, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName,
   pageDays, tagNamesByTask, taskDays, usedTags,
 } from './worklog-logic.js';
+import { mountWorklogForm, taskEditor } from './worklog-form.js';
 
 const pageSize = 30; // 한 쪽의 줄 수. 하루는 쪼개지 않으므로 길이 조금 넘칠 수 있다
 const batch = 1000; // 한 번에 읽는 줄. 더 있으면 이어 읽는다
@@ -27,9 +29,10 @@ async function all(query) {
   }
 }
 
-export function mountWorklog({client, label, params}) {
+export function mountWorklog({client, label, params, access}) {
   const element = page({className:'worklog-page'});
   const notice = createNotice(element);
+  const editable = canWrite(access); // 읽기 계정에는 쓰기 버튼도 편집 칸도 만들지 않는다 (#200)
   const box = card(null, {className:'worklog-card'});
   const search = searchBox('작업일지');
   search.maxLength = 200;
@@ -43,12 +46,18 @@ export function mountWorklog({client, label, params}) {
   box.hidden = true;
   const head = pageHead(label);
   head.heading.className = 'worklog-page-title'; // pageHead 기본값은 화면 낭독 전용이라 제목이 보이지 않는다
+  const form = editable ? mountWorklogForm({client, notice, onSaved: async () => {
+    const loaded = await load(true);
+    if (loaded) { index = 0; draw(true); } // 새로 적은 일이 가장 위에 보이게 첫 쪽으로
+    return loaded;
+  }}) : null;
+  if (form) head.actions.append(button('+ 작업일지 쓰기', {className:'worklog-write', onClick:() => form.open()}));
   element.append(head.element, box);
   const sheet = popup({wide:true});
 
   // 고른 조건. ''와 'all'은 전체
   const filters = {writer:'', epic:'', tag:'', period:'all', hasStory:false};
-  let tasks = [], entries = [], writers = new Map(), pages = [], index = 0, turn = 0, disposed = false;
+  let tasks = [], entries = [], writers = new Map(), pages = [], index = 0, turn = 0, disposed = false, editing = null;
   let tagsOf = new Map();
 
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
@@ -84,9 +93,15 @@ export function mountWorklog({client, label, params}) {
   function read(task) {
     const meta = el('p', null, 'worklog-meta'), days = taskDays(task);
     meta.append(who(task.writer), el('span', `#${task.number}`, 'worklog-number'));
-    if (task.epic) meta.append(el('span', task.epic.name, 'ui-tag'));
-    for (const tag of task.tags ?? []) meta.append(el('span', `#${tag}`, 'ui-tag'));
-    const nodes = [meta, dated(days.map(({log_date, result}) => [log_date, result]))];
+    if (!editable) { // 쓰기 권한이 있으면 아래 편집 칸이 에픽과 태그를 보여 주므로 여기서는 읽기 계정에만 붙인다
+      if (task.epic) meta.append(el('span', task.epic.name, 'ui-tag'));
+      for (const tag of task.tags ?? []) meta.append(el('span', `#${tag}`, 'ui-tag'));
+    }
+    const nodes = [meta];
+    editing?.dispose();
+    editing = null;
+    if (editable) { editing = taskEditor(task, {client, notice, onChange: () => load()}); nodes.push(editing.element); }
+    nodes.push(dated(days.map(({log_date, result}) => [log_date, result])));
     const section = (title, part) => { nodes.push(el('h3', title, 'worklog-heading'), part); };
     if (task.request.length) {
       section('요구사항', dated([...task.request].sort((a, b) => a.said_on.localeCompare(b.said_on) || a.id - b.id).map(({said_on, quote}) => [said_on, quote])));
@@ -189,6 +204,7 @@ export function mountWorklog({client, label, params}) {
     draw(true);
   }
 
+  // 모두 읽었으면 true를 돌려준다(저장 안내가 이 읽기의 notice.clear에 지워지지 않게)
   async function load(moved = false) {
     const mine = ++turn;
     pager.setBusy(true);
@@ -201,7 +217,7 @@ export function mountWorklog({client, label, params}) {
         client.schema('blog').from('writers').select('key,name,badge'),
         all(() => client.schema('work').from('epic').select('name').order('position').order('name')),
       ]);
-      if (disposed || mine !== turn) return;
+      if (disposed || mine !== turn) return false;
       if (names.error) throw Error();
       writers = new Map((names.data ?? []).map(writer => [writer.key, writer]));
       tagsOf = tagNamesByTask(links, tagRows);
@@ -211,8 +227,10 @@ export function mountWorklog({client, label, params}) {
       draw();
       box.hidden = false;
       notice.clear();
+      return true;
     } catch {
       if (!disposed && mine === turn) notice.bad('작업일지를 불러오지 못했어요. 메뉴를 다시 눌러 주세요.');
+      return false;
     } finally { if (mine === turn) pager.setBusy(false); }
   }
 
@@ -229,7 +247,10 @@ export function mountWorklog({client, label, params}) {
   }
 
   element.append(sheet.element);
+  if (form) element.append(form.element);
   const asked = params?.get('task') ?? '';
   void load().then(() => { if (!disposed && /^\d{1,9}$/.test(asked)) void openAsked(Number(asked)); });
-  return {element, show:() => void load(), leave:sheet.close, dispose() { disposed = true; sheet.close(); }};
+  return {element, show:() => void load(),
+    leave:() => { editing?.dispose(); editing = null; sheet.close(); form?.close(); },
+    dispose() { disposed = true; editing?.dispose(); editing = null; sheet.close(); form?.close(); }};
 }
