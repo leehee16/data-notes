@@ -140,6 +140,28 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   const signal = () => AbortSignal.any([stop.signal, AbortSignal.timeout(10000)]);
   const sheet = createOrderSheet({client, signal:stop.signal, notice, onClose() { notice.clear(); draw(); }});
   const archive = popup({title:'보관됨'});
+  const phoneDetail = popup({title:'아이폰 알림'});
+  let phoneRequest = 0;
+  async function openPhone(row) {
+    const request = ++phoneRequest;
+    const status = el('p', '원문을 불러오는 중이에요.');
+    status.setAttribute('role', 'status');
+    phoneDetail.body.replaceChildren(status);
+    phoneDetail.open();
+    try {
+      const latest = await readInboxPhones(client, owner, signal);
+      if (disposed || request !== phoneRequest || !phoneDetail.isOpen) return;
+      const phone = latest.find(item => item.id === row.id);
+      if (!phone) { status.textContent = '원문을 찾을 수 없어요.'; return; }
+      phoneDetail.heading.textContent = phone.app || '아이폰 알림';
+      const nodes = [phone.title, phone.subtitle, phone.body].filter(Boolean).map(value => el('p', value));
+      phoneDetail.body.replaceChildren(...nodes, el('time', shortWhen(phone.at)));
+    } catch {
+      if (disposed || request !== phoneRequest || !phoneDetail.isOpen) return;
+      status.textContent = '원문을 불러오지 못했어요.';
+      phoneDetail.body.append(button('다시 시도', {onClick:() => void openPhone(row)}));
+    }
+  }
   const archiveList = el('div', null, 'notif-list');
   archive.body.append(archiveList);
 
@@ -179,6 +201,15 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   function rowNode(row, {extra = null} = {}) {
     const line = el('div', null, 'notif-line');
     if (row.unread) line.dataset.unread = '';
+    if (row.kind === 'iphone') {
+      const open = button('', {className:'notif-phone-open', onClick:() => {
+        phoneDetail.heading.textContent = row.kindLabel;
+        void openPhone(row);
+      }});
+      open.dataset.mark = 'open ' + row.key;
+      open.setAttribute('aria-label', [row.kindLabel, row.note, row.title, '원문 열기'].filter(Boolean).join(' · '));
+      line.append(open);
+    }
     const who = el('span', null, 'notif-who');
     if (row.from) who.append(writerMark(row.from, row.badge));
     const text = el('span', null, 'notif-text');
@@ -468,6 +499,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     disposed = true;
     version++;
     stop.abort();
+    phoneDetail.element.remove();
     sheet.dispose();
     archive.element.remove();
     window.removeEventListener('account-inbox-changed', onInboxChanged);

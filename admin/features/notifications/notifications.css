@@ -51,6 +51,14 @@
 .notif-more { padding-top: .5rem; text-align: center; }
 .notif-more[hidden] { display: none; }
 
+.notif-line:has(.notif-phone-open) { position: relative; isolation: isolate; }
+.notif-line .notif-phone-open, .notif-line .notif-phone-open:hover {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;
+  background: transparent; border: 0; padding: 0; cursor: pointer;
+}
+.notif-phone-open:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.notif-line:has(.notif-phone-open) .notif-read { position: relative; z-index: 2; }
+
 /* 좁은 화면: 카드 안 여백을 줄인다 */
 @media (max-width: 30rem) {
   .notifications-page .notifications.workspace-section { padding: .75rem .7rem .9rem; }
