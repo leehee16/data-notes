@@ -189,7 +189,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     const actions = el('div', null, 'notif-actions');
     if (extra) actions.append(extra);
     if (row.href) {
-      const open = el('a', row.action, 'button button-small button-quiet notif-open');
+      const open = el('a', null, 'notif-open');
       open.href = row.href;
       open.dataset.mark = 'open ' + row.key;
       if (row.kind === 'post') open.addEventListener('click', event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey) archive.close(); });
@@ -200,11 +200,13 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
       };
       open.addEventListener('click', opened);
       open.addEventListener('auxclick', event => { if (event.button === 1) opened(); });
-      actions.append(open);
+      open.setAttribute('aria-label', [row.action, row.from, row.title].filter(Boolean).join(' · '));
+      line.append(open);
     } else if (row.order) {
-      const open = button(row.action, {small:true, className:'button-quiet notif-open', onClick:() => openOrder(row)});
+      const open = button('', {className:'notif-open', onClick:() => openOrder(row)});
       open.dataset.mark = 'open ' + row.key;
-      actions.append(open);
+      open.setAttribute('aria-label', [row.action, row.from, row.title].filter(Boolean).join(' · '));
+      line.append(open);
     }
     line.append(markNode(row), el('span', row.kindLabel, 'notif-kind'), who, text, when, actions);
     return line;
