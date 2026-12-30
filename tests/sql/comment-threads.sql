@@ -102,4 +102,20 @@ do $$ begin
  assert not exists(select from public.list_notifications());
  assert not exists(select from blog.list_pending_comments());
 end $$;
+-- 답글이 달린 코멘트는 해결이다(#348). 이미 답글이 있던 것도, 새로 답글이 달린 것도.
+reset role;
+insert into blog.comments(paragraph_id,writer,content) select id,'pickle','옛 요청' from blog.draft_paragraphs where content='일반';
+insert into blog.comments(paragraph_id,reply_to,writer,content) select paragraph_id,id,'hojin','옛 답글' from blog.comments where content='옛 요청';
+insert into blog.comments(paragraph_id,writer,content) select id,'pickle','새 요청' from blog.draft_paragraphs where content='일반';
+\ir ../../supabase/migrations/20261230113000_reply_resolves_comment.sql
+do $$ begin
+ assert (select resolved_at is not null and resolved_by='hojin' and thread_revision=1 from blog.comments where content='옛 요청');
+ assert (select resolved_at is null from blog.comments where content='새 요청');
+end $$;
+set local role authenticated;
+insert into blog.comments(paragraph_id,reply_to,content) select paragraph_id,id,'새 답글' from blog.comments where content='새 요청';
+do $$ begin
+ assert (select resolved_at is not null and thread_revision=1 from blog.comments where content='새 요청');
+ assert not exists(select from blog.list_pending_comments());
+end $$;
 rollback;
