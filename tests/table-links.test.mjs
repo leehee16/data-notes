@@ -44,6 +44,13 @@ function readLinks(sql) {
     for (const line of split(changed[2])) {
       const column = /^add column (?:if not exists )?(\w+)/i.exec(line);
       if (column) add(changed[1], column[1], line);
+      // 외래 키를 다른 표로 다시 건 것은 옛 길을 대신한다
+      const again = /^add constraint (\w+) foreign key \((\w+)\)/i.exec(line);
+      if (again) {
+        const old = links.findIndex(link => link.name === again[1]);
+        if (old >= 0) links.splice(old, 1);
+        add(changed[1], again[2], line);
+      }
     }
   // blog 스키마로 옮기며 바뀐 이름. 외래 키 이름은 그대로다
   const now = new Map([...[...plain.matchAll(/alter (?:table|view) blog\.(\w+) rename to (\w+)/gi)].map(([, old, name]) => [old, name]),
@@ -83,7 +90,8 @@ function requests(path) {
   const code = read(path), values = {}, found = [];
   const value = text => new Function(...Object.keys(values), 'return ' + text)(...Object.values(values));
   for (const [, name, text] of code.matchAll(/^const (columns|fields) = ((?:'[^']*'(?:\s*\+\s*)?)+);/gm)) values[name] = value(text);
-  const starts = [...code.matchAll(/\.from\('(\w+)'\)/g)];
+  // 구매 스키마의 요청은 여기서 읽는 표(public, blog)가 아니다
+  const starts = [...code.matchAll(/(?<!schema\('purchase'\))\.from\('(\w+)'\)/g)];
   starts.forEach((start, i) => {
     const part = code.slice(start.index, starts[i + 1]?.index), select = /\.select\((columns|'[^']*'|`[^`]*`)/.exec(part);
     if (select) found.push({table:start[1], select:value(select[1]), where:path});
