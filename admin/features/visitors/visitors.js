@@ -100,14 +100,16 @@ export function mountVisitors({client, label, features}) {
   head.actions.append(who, range);
   element.append(head.element, body);
 
+  // 응답이 멈추면 로딩이 영원히 남지 않게 시간 제한을 건다
+  const timeout = () => AbortSignal.timeout(15000);
   const read = async request => {
-    const {data, error} = await request;
+    const {data, error} = await request.abortSignal(timeout());
     if (error) throw error;
     return data;
   };
   async function readNames() {
     if (accounts) return;
-    const [drafts, files, logins, [oldest]] = await Promise.all([read(blog.from('drafts').select('id,title')), fetch('/home-manage/posts/', {cache:'no-store'}).then(response => response.ok ? response.json() : []),
+    const [drafts, files, logins, [oldest]] = await Promise.all([read(blog.from('drafts').select('id,title')), fetch('/home-manage/posts/', {cache:'no-store', signal:timeout()}).then(response => response.ok ? response.json() : []),
       read(client.from('account').select('login_id,name,kind').not('login_id', 'is', null).order('kind', {ascending:false})), read(blog.from('page_events').select('received_at').order('id').limit(1))]);
     for (const {slug, title} of files) titles.set(`/notes/${encodeURIComponent(slug)}/`, title);
     for (const {id, title} of drafts) titles.set(`/notes/published-${id}/`, title);
