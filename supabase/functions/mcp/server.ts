@@ -143,7 +143,7 @@ export function workspaceServer(db: any) {
     z.object({source: z.string().min(1).max(200000).describe("https://… 또는 data:image/…. data: 안의 #은 %23"), cover_of: post.optional()}), addImage);
 
   tool("list_pending_comments", {title: "내 글의 미해결 코멘트", annotations: reads,
-    description: "글쓴 계정의 미해결 요청을 읽는다. 읽음 처리하지 않는다. 다음 쪽은 next를 cursor로 보낸다. 답글은 add_comment의 reply_to로 남긴다."},
+    description: "글쓴 계정의 미해결 요청을 읽는다. 읽음 처리하지 않는다. 다음 쪽은 next를 cursor로 보낸다. 답글은 add_comment의 reply_to로 남긴다. 답글이 달리면 해결로 바뀌어 이 목록에서 빠진다."},
     z.strictObject({limit: z.int().min(1).max(50).default(30),
       cursor: z.strictObject({created_at: z.iso.datetime({offset: true}), id: z.uuid()}).optional()}), listPendingComments);
   const thread = z.strictObject({id: z.uuid(), thread_revision: z.int().nonnegative().max(2147483647)});

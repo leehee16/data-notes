@@ -1,4 +1,3 @@
-import { isResolved, oldVersionId, resolvedCount, threadAction, threadStateText, visibleComments } from './comment-state.js';
 // 글 읽기: 왼쪽은 글, 오른쪽은 같은 높이의 코멘트, 맨 끝은 길(post-road.js). 글 속 질문 칸에는 그 자리에서 답을 쓴다.
 // 좁은 화면은 코멘트 칸을 접고, 문단 옆 숫자를 누르면 팝업으로 연다.
 import { button, el } from '../../design/ui.js';
@@ -14,7 +13,7 @@ import { roadFor } from '../../shared/post/road-logic.js';
 import { changedPosts, publicStatus } from './public-picker.js';
 import { settled } from '../../back.js';
 import { openVersion } from './old-version.js';
-import { askBlock, findQuote, brief, stackCards, threads } from '../../shared/post/comment-logic.js';
+import { askBlock, findQuote, brief, oldVersionId, stackCards, threads } from '../../shared/post/comment-logic.js';
 import { drawLinks } from '../../shared/post/post-link.js';
 import { askElement } from './reader-ask.js';
 import { mountCompose } from './reader-compose.js';
@@ -28,7 +27,7 @@ import { readBadge } from './draft-read-view.js';
 import { readRowFor, readState } from './read-logic.js';
 import { loadRead, saveRead, clearRead } from './draft-reads.js';
 
-const fields = 'id,writer,resolved_at,resolved_by,reopened_at,reopened_by,thread_revision,quote,before_text,after_text,content,created_at,reply_to,draft_version_id,writers(name,badge)';
+const fields = 'id,writer,quote,before_text,after_text,content,created_at,reply_to,draft_version_id,writers(name,badge)';
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // rights: 이 계정이 할 수 있는 것(rights.js). onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
@@ -61,7 +60,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   element.append(top, card, bottom, picker);
 
   let versions = []; // 이 글의 버전 id를 오래된 것부터
-  let me = null, writerNames = new Map(), showResolved = false, resolvedBar = null, lostBox = null; // 이 계정, 계정 이름, 해결된 코멘트 펼침, 해결됨 토글 자리, 지금 글에 없는 자리
+  let lostBox = null; // 지금 글에 없는 자리
   let post = null, status = null, when = null; // 지금 읽는 글과, 그 글의 공개 상태와 날짜가 놓인 자리
   let readRow = null, readOk = true, readLine = null, readBusy = false; // 내 읽음 줄, 읽음 상태를 쓸 수 있는지, 상태를 적을 자리
   let request = 0, disposed = false, places = [], text = null, side = null;
@@ -76,37 +75,14 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   const road = mountRoad(card, {popup, read() {
     if (!text) return null;
     const live = places.filter(place => place.position !== null);
-    const notes = place => place.ask ? 0 : shown(place).length;
+    const notes = place => place.ask ? 0 : place.comments.length;
     return {...roadFor(live.map(place => place.content), live.reduce((sum, place) => sum + notes(place), 0)), text,
       places:live.map(place => ({node:place.row, notes:notes(place)}))};
   }});
 
-  // ---- 코멘트 상태: 미해결만 평소에 보이고, 해결됨은 접어 둔다.
+  // ---- 코멘트
   // comment_sets는 DB 호환용으로만 남긴다. 화면에서 판을 고르거나 새로 만들지 않고, 저장하면 트리거가 자동 기록한다.
-  const shown = place => visibleComments(place.comments, showResolved);
   const writable = () => rights.create;
-  function redrawAll() {
-    for (const place of places) { if (place.text) paint(place); else if (place.ask && place.position !== null) place.list(); }
-    drawLost();
-    drawSide();
-    if (writing.sheet?.place) writing.sheet.list();
-  }
-  function drawResolvedToggle() {
-    if (!resolvedBar) return;
-    const count = resolvedCount(places);
-    resolvedBar.hidden = !count;
-    if (!count) { resolvedBar.replaceChildren(); return; }
-    const toggle = button(`해결됨 ${count}개`, {small:true, className:'button-quiet', onClick:() => {
-      if (!writing.freeCompose()) return;
-      showResolved = !showResolved;
-      drawResolvedToggle();
-      redrawAll();
-      resolvedBar.querySelector('button')?.focus({preventScroll:true});
-    }});
-    toggle.setAttribute('aria-expanded', String(showResolved));
-    toggle.setAttribute('aria-label', `해결됨 ${count}개 ${showResolved ? '접기' : '펼치기'}`);
-    resolvedBar.replaceChildren(toggle);
-  }
 
   // ---- 코멘트 하나와 그 답글
   const oldVersion = comment => oldVersionId(versions, comment);
@@ -126,7 +102,6 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
       acts.append(node);
     };
     if (rights.create) act('답글', () => writing.startReply(place, comment.id));
-    if (rights.create && !place.ask) threadAction(client, {comment, me:me?.key, writer:post.writer, notice, act, onChange:() => { drawResolvedToggle(); redraw(place); if (!narrow()) resolvedBar?.querySelector('button')?.focus({preventScroll:true}); }});
     const old = oldVersion(comment);
     if (old) act('그때 글 보기', () => void showVersion(place, comment, old));
     return acts.childNodes.length ? [...nodes, acts] : nodes;
@@ -135,7 +110,6 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     const card = noteBox('article', 'note-card', comment.id);
     card.dataset.comment = comment.id;
     card.append(byline(comment));
-    if (!place.ask && !comment.reply_to && comment.writer !== post.writer) card.append(el('p', threadStateText(comment, writerNames), 'note-state'));
     // 글에서 지워진 문구는 줄을 그어 남긴다.
     if (comment.quote && (withQuote || comment.lost)) card.append(el(comment.lost ? 'del' : 'q', comment.quote, 'note-quote'));
     card.append(el('p', comment.content, 'note-text'), ...threadFoot(place, comment));
@@ -192,9 +166,9 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
       });
       return true;
     };
-    for (const comment of shown(place)) comment.lost = Boolean(comment.quote) && !mark(comment, comment.id);
+    for (const comment of place.comments) comment.lost = Boolean(comment.quote) && !mark(comment, comment.id);
     if (writing.now?.place === place && writing.now.anchor) mark(writing.now.anchor);
-    const count = shown(place).length;
+    const count = place.comments.length;
     place.button.hidden = !writable() && !count;
     place.button.toggleAttribute('data-read', !writable());
     place.button.replaceChildren(el('span', '+', 'reader-plus'), el('span', count ? String(count) : '', 'reader-count'));
@@ -224,10 +198,10 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     answer.append(byline(comment), el('p', comment.content, 'ask-text'), ...threadFoot(place, comment));
     return answer;
   }
-  const answersOf = place => threads(shown(place)).map(comment => answerElement(place, comment));
+  const answersOf = place => threads(place.comments).map(comment => answerElement(place, comment));
 
   // ---- 코멘트 쓰기: 넓으면 오른쪽 칸, 좁으면 팝업
-  const writing = mountCompose({notice, shown, writable, narrow, save, commentCard, paint, drawSide, redraw, layout, point, hidePicker});
+  const writing = mountCompose({notice, writable, narrow, save, commentCard, paint, drawSide, redraw, layout, point, hidePicker});
 
   // ---- 오른쪽 칸
   function drawSide() {
@@ -235,7 +209,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     const cards = [];
     for (const place of places) {
       if (place.position === null || place.ask) continue;
-      const group = threads(shown(place)).map(comment => ({comment, at:comment.quote && !comment.lost ? findQuote(place.text.textContent, comment) : -1, node:commentCard(place, comment)}));
+      const group = threads(place.comments).map(comment => ({comment, at:comment.quote && !comment.lost ? findQuote(place.text.textContent, comment) : -1, node:commentCard(place, comment)}));
       const compose = writing.now;
       if (compose?.place === place && !compose.replyTo) group.push({at:compose.anchor ? findQuote(place.text.textContent, compose.anchor) : -1, node:compose.element, fresh:true});
       group.sort((a, b) => a.at - b.at || Number(Boolean(a.fresh)) - Number(Boolean(b.fresh)) || new Date(a.comment?.created_at) - new Date(b.comment?.created_at));
@@ -368,9 +342,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     side.setAttribute('aria-label', '코멘트');
     side.dataset.ready = '';
     const live = places.filter(place => place.position !== null);
-    resolvedBar = el('div', null, 'reader-resolved');
-    drawResolvedToggle();
-    text.append(title, meta, readLine, resolvedBar, ...live.map(paragraph));
+    text.append(title, meta, readLine, ...live.map(paragraph));
     if (backlinks.length) text.append(backlinkList(backlinks));
     lostBox = el('section', null, 'reader-gone');
     text.append(lostBox);
@@ -386,11 +358,11 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   }
   // 문단이 통째로 지워진 코멘트와 답은 글 아래에 그 문단과 함께 남긴다.
   function drawLost() {
-    const gone = places.filter(place => place.position === null && shown(place).length);
+    const gone = places.filter(place => place.position === null && place.comments.length);
     lostBox.hidden = !gone.length;
     lostBox.replaceChildren(el('h3', '지금 글에 없는 자리'), ...gone.map(place => {
       const item = place.row = el('div'), list = el('div');
-      place.list = () => list.replaceChildren(...threads(shown(place)).map(comment => commentCard(place, comment)));
+      place.list = () => list.replaceChildren(...threads(place.comments).map(comment => commentCard(place, comment)));
       place.list();
       item.append(el('del', place.ask?.question ?? brief(place.content), 'note-quote'), list);
       return item;
@@ -441,18 +413,16 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   async function open(draftId, commentId, target) {
     const token = ++request;
     notice.busy('불러오는 중…');
-    const [draft, rows, kept, writers, login, changed, links, savedRead] = await Promise.all([
+    const [draft, rows, kept, changed, links, savedRead] = await Promise.all([
       client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,revision,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
       client.schema('blog').from('draft_versions').select('id').eq('draft_id', draftId).order('revision'),
-      client.schema('blog').from('writers').select('key,name'),
-      client.schema('blog').rpc('login_writer'),
       changedPosts(client, draftId),
       catalog.read().then(() => readLinks(client, draftId)), // 백링크 문장에 엔티티 이름이 들어간다. 이름을 못 읽어도 연다
       loadRead(client, draftId), // 읽음 상태를 못 읽어도 글은 연다
     ]);
     if (disposed || token !== request) return false;
-    if ([draft, rows, kept, writers, login].some(one => one.error) || !changed || !links || !draft.data) {
+    if ([draft, rows, kept].some(one => one.error) || !changed || !links || !draft.data) {
       notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.');
       return false;
     }
@@ -470,9 +440,6 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     entityPanel.close();
     writing.drop();
     versions = kept.data.map(version => version.id);
-    writerNames = new Map(writers.data.map(one => [one.key, one.name]));
-    me = writerNames.has(login.data) ? {key:login.data, name:writerNames.get(login.data)} : null;
-    showResolved = false;
     queries.open(rows.data);
     ({linked, backlinks} = links);
     entities = foundEntities;
@@ -489,8 +456,6 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     if (target) revealEntity(target);
     else if (back && !revealEntity(back, {scroll: false})) title.focus({preventScroll:true});
     else if (!back && commentId) {
-      const targetComment = places.flatMap(item => item.comments).find(one => one.id === commentId);
-      if (isResolved(targetComment)) { showResolved = true; drawResolvedToggle(); redrawAll(); }
       const place = places.find(item => item.comments.some(one => one.id === commentId));
       if (narrow() && place && !place.ask && place.position !== null) writing.openSheet(place, null);
       point(commentId);
@@ -505,10 +470,8 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     clearTimeout(flashTimer);
     writing.drop();
     places = [];
-    text = side = post = status = when = resolvedBar = lostBox = null;
+    text = side = post = status = when = lostBox = null;
     readRow = null; readLine = null; readOk = true;
-    writerNames = new Map();
-    showResolved = false;
     entities = new Map();
     openedEntity = null;
     returnSeats.clear();
