@@ -13,26 +13,44 @@
 .notifications .ui-tabs { margin-bottom: .1rem; }
 .notifications .widget-state { margin: .75rem .25rem .25rem; }
 
-/* 한 줄: 왼쪽 종류 배지 + 제목·작성자/출처·짧은 시각, 오른쪽 동작 · 읽음 버튼 */
-.notif-list { display: flex; flex-direction: column; min-width: 0; }
-.notif-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .1rem 0; }
+/* 한 줄: 읽음 점 · 어디서 상자 · 작성자 배지 · 내용과 곁말 · 시각 · 동작. 목록 폭이 좁으면 두 줄이 된다. */
+.notif-list { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; }
+.notif-line {
+  display: grid; grid-template-columns: 1.6rem 4.6rem 1.15rem minmax(0, 1fr) auto auto;
+  grid-template-areas: "mark kind who text when actions";
+  align-items: center; column-gap: .55rem; min-height: var(--control-height); padding: .2rem 0;
+}
 .notif-line + .notif-line { border-top: 1px solid var(--line); }
-.notif-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .75rem; min-width: 0; padding: .55rem .1rem; }
-.notif-kind { min-width: 3em; padding-top: .1rem; color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; }
-.notif-text { display: grid; gap: .1rem; min-width: 0; }
-.notif-row b { display: block; font-size: var(--type-body); font-weight: 600; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
-.notif-row small { color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.notif-note { color: var(--quiet); font-size: var(--type-small); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
-.notif-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: .2rem; }
+.notif-mark { grid-area: mark; display: grid; place-items: center; width: 1.6rem; height: 2rem; }
+.notifications-page .notif-mark.button, .ui-popup .notif-mark.button { min-width: 0; min-height: 2rem; padding: 0; border: 0; background: none; }
+.notif-mark.button::before, .notif-mark[data-read]::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; }
+.notif-mark.button::before { background: var(--bad-mark); }
+.notif-mark[data-read]::before { box-shadow: inset 0 0 0 1.5px var(--quiet); }
+.notif-kind {
+  grid-area: kind; box-sizing: border-box; overflow: hidden; padding: .15rem .3rem; border-radius: .3rem; background: var(--hover);
+  color: var(--quiet); font-size: var(--type-label); font-weight: 700; text-align: center; text-overflow: ellipsis; white-space: nowrap;
+}
+.notif-who { grid-area: who; display: grid; place-items: center; width: 1.15rem; color: var(--quiet); font-size: var(--type-label); }
+.notif-who .writer-badge { display: block; width: 1.15rem; height: 1.15rem; margin: 0; }
+.notif-text { grid-area: text; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; min-width: 0; }
+.notif-text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; font-size: var(--type-body); font-weight: 500; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.notif-line[data-unread] .notif-text b { font-weight: 700; }
+.notif-text small { min-width: 0; color: var(--quiet); font-size: var(--type-label); overflow-wrap: anywhere; }
+.notif-when { grid-area: when; color: var(--quiet); font-size: var(--type-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.notif-actions { grid-area: actions; display: flex; align-items: center; justify-content: flex-end; gap: .2rem; }
 .notif-actions > .button { flex: none; color: var(--quiet); font-weight: 500; background: none; }
 .notif-actions > .button:hover { color: var(--ink); }
-.notif-readstate { padding-inline: .5rem; color: var(--quiet); font-size: var(--type-label); }
+@container (max-width: 36rem) {
+  .notif-line {
+    grid-template-columns: 1.6rem 4.6rem 1.15rem minmax(0, 1fr) auto;
+    grid-template-areas: "mark kind who . when" "mark text text text actions";
+    row-gap: .15rem; padding: .45rem 0;
+  }
+}
 .notif-more { padding-top: .5rem; text-align: center; }
 .notif-more[hidden] { display: none; }
 
-/* 좁은 화면: 동작 버튼을 글 아래 줄로 내려 누르기 쉽게 한다 */
+/* 좁은 화면: 카드 안 여백을 줄인다 */
 @media (max-width: 30rem) {
   .notifications-page .notifications.workspace-section { padding: .75rem .7rem .9rem; }
-  .notif-line { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .notif-actions { justify-content: flex-start; padding: 0 0 .45rem 3.75rem; }
 }

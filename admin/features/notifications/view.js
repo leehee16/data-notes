@@ -1,8 +1,8 @@
 // 알림센터(/notifications/): 계정 알림과 수신함 항목(안 연 글·주문)을 한 목록으로 보여 주는 화면.
-// 대시보드 '수신함' 카드의 전체 화면이라, 카드와 같은 둥근 카드·구분선·왼쪽 종류 배지·오른쪽 동작/읽음 버튼을 쓴다(#333).
-// DB는 바꾸지 않고 기존 list_notifications·mark_notifications_read·inbox_views·list_pending_comments를 그대로 쓴다.
+// 줄은 읽음 점 → 어디서 상자 → 작성자 배지 → 내용 → 시각 → 동작 순서다(#353). 읽음 점은 글 목록과 같이 안 읽음은 채운 점, 읽음은 빈 고리.
+// DB는 바꾸지 않고 기존 list_notifications·mark_notifications_read·inbox_views·list_pending_comments·list_messages를 그대로 쓴다.
 // 미해결 코멘트는 '미해결 코멘트' 탭에서 따로 보여 준다.
-import {writerName} from '../../design/badges.js';
+import {writerMark} from '../../design/badges.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {createRefreshButton} from '../../design/refresh-button.js';
@@ -11,7 +11,7 @@ import {createWidget} from '../../design/widget.js';
 import {readInboxOrders, readInboxPosts} from '../../shared/inbox/inbox-data.js';
 import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
 import {
-  archivedInboxRows, buildFeed, combinedUnread, filterFeed, pendingRows, rowSubtitle, shortWhen, unreadHint,
+  archivedInboxRows, buildFeed, combinedUnread, filterFeed, pendingRows, rowContext, shortWhen, unreadHint,
 } from './feed-logic.js';
 
 const PAGE = 25;          // list_notifications 한 번에 보여 줄 줄 수(하나 더 읽어 더 있는지 본다)
@@ -67,6 +67,34 @@ async function readCommentInfo(client, ids) {
   } catch { return []; }
 }
 
+const MESSAGE_PAGE = 100, MESSAGE_SINGLE = 25; // 한 번에 읽는 받은 메시지 수, 그 밖의 것을 하나씩 읽는 최대 수
+
+// 메시지 알림의 본문(메시지 id → 본문)을 known에 채운다. 못 읽은 것은 비워 두고 '새 메시지'로 보인다.
+async function readMessageBodies(client, notes, known) {
+  const missing = () => [...new Set(notes
+    .filter(item => item.kind === 'message.received' && item.source_id && !known.has(String(item.source_id)))
+    .map(item => String(item.source_id)))];
+  if (!missing().length) return;
+  const read = async id => {
+    const {data, error} = await client.rpc('list_messages', {p_box:'received', p_limit:id ? 1 : MESSAGE_PAGE, p_before:null, p_id:id});
+    if (error) throw error;
+    for (const row of data ?? []) known.set(String(row.id), row.body ?? '');
+  };
+  try {
+    await read(null);
+    await Promise.all(missing().slice(0, MESSAGE_SINGLE).map(read));
+  } catch { /* 본문 없이 보여 준다 */ }
+}
+
+// 작성자 이름과 배지(blog.writers). 못 읽으면 빈 목록이라 계정 이름 첫 글자로 보인다.
+async function readWriters(client) {
+  try {
+    const {data, error} = await client.schema('blog').from('writers').select('key,name,badge');
+    if (error) throw error;
+    return new Map((data ?? []).map(row => [row.key, row]));
+  } catch { return new Map(); }
+}
+
 async function collectCommentInfo(client, pendingList, notes) {
   const info = new Map();
   for (const row of pendingList) info.set(String(row.id), {id:row.id, draft_id:row.draft_id, title:row.title ?? '', content:row.content ?? ''});
@@ -110,7 +138,8 @@ export function mountNotifications({client, owner, setMenuHint}) {
   archive.body.append(archiveList);
 
   let notifications = [], posts = [], orders = [], pending = [];
-  let commentInfo = new Map();
+  let commentInfo = new Map(), writers = new Map();
+  const messageBodies = new Map();
   let notificationUnread = 0;
   let notesMore = false, notesCursor = null, pendingMore = false, pendingCursor = null;
   let moves = new Map(); // 방금 읽음·되돌리기 한 수신함 항목(rowKey → {at, saved}). DB의 답보다 앞선다
@@ -123,17 +152,34 @@ export function mountNotifications({client, owner, setMenuHint}) {
     (left[Math.min(at, left.length - 1)] ?? tabs.element.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
 
+  // 읽음 점: 안 읽은 줄은 눌러서 읽음으로 적는 채운 점, 읽은 줄은 빈 고리. 읽음이 없는 줄(새 코멘트)은 자리만 둔다.
+  function markNode(row) {
+    if (row.unread) {
+      const read = button('', {className:'notif-mark notif-read', onClick:() => void markRead(row)});
+      read.dataset.mark = 'read ' + row.key;
+      read.title = '읽음으로 표시';
+      read.setAttribute('aria-label', row.title + ' 안 읽음 — 읽음으로 표시');
+      return read;
+    }
+    const mark = el('span', null, 'notif-mark');
+    if (row.source !== 'pending') {
+      mark.dataset.read = '';
+      mark.setAttribute('role', 'img');
+      mark.setAttribute('aria-label', '읽음');
+    }
+    return mark;
+  }
+
   function rowNode(row, {extra = null} = {}) {
     const line = el('div', null, 'notif-line');
     if (row.unread) line.dataset.unread = '';
+    const who = el('span', null, 'notif-who');
+    if (row.from) who.append(writerMark(row.from, row.badge));
     const text = el('span', null, 'notif-text');
-    const small = el('small');
-    if (row.kind === 'post' && row.from) small.append(writerName(row.from, row.badge), ' · ', shortWhen(row.at));
-    else small.textContent = rowSubtitle(row);
-    text.append(el('b', row.title), small);
-    if (row.note) text.append(el('span', row.note, 'notif-note'));
-    const content = el('div', null, 'notif-row');
-    content.append(el('span', row.kindLabel, 'notif-kind'), text);
+    text.append(el('b', row.title));
+    const context = rowContext(row);
+    if (context) text.append(el('small', context));
+    const when = el('time', shortWhen(row.at), 'notif-when');
     const actions = el('div', null, 'notif-actions');
     if (extra) actions.append(extra);
     if (row.href) {
@@ -152,15 +198,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
       open.dataset.mark = 'open ' + row.key;
       actions.append(open);
     }
-    if (row.unread) {
-      const read = button('읽음', {small:true, className:'notif-read', onClick:() => void markRead(row)});
-      read.dataset.mark = 'read ' + row.key;
-      read.setAttribute('aria-label', row.title + ' 읽음');
-      actions.append(read);
-    } else if (row.source === 'notification') {
-      actions.append(el('span', '읽음', 'notif-readstate'));
-    }
-    line.append(content, actions);
+    line.append(markNode(row), el('span', row.kindLabel, 'notif-kind'), who, text, when, actions);
     return line;
   }
 
@@ -181,7 +219,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
   function draw() {
     drawArchive();
     if (!loaded) return;
-    const feed = buildFeed({notifications, posts, orders, moves, comments:commentInfo});
+    const feed = buildFeed({notifications, posts, orders, moves, comments:commentInfo, messages:messageBodies, writers});
     const total = combinedUnread({notifications:notificationUnread, inbox:feed.inbox.length});
     setCount(total);
     allRead.disabled = busyAll || total === 0;
@@ -192,7 +230,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
     else setState('ready');
     const active = document.activeElement;
     const mark = active?.dataset?.mark && list.contains(active) ? active.dataset.mark : null;
-    const rows = tab === 'pending' ? pendingRows(pending) : filterFeed(feed.rows, tab);
+    const rows = tab === 'pending' ? pendingRows(pending, writers) : filterFeed(feed.rows, tab);
     if (rows.length) list.replaceChildren(...rows.map(row => rowNode(row)));
     else list.replaceChildren(empty(EMPTY_TEXT[tab] ?? EMPTY_TEXT.all));
     const canMore = tab === 'pending' ? pendingMore : tab === 'inbox' ? false : notesMore;
@@ -345,8 +383,12 @@ export function mountNotifications({client, owner, setMenuHint}) {
     }
     loaded = true;
     failed = false;
-    commentInfo = await collectCommentInfo(client, pending, notifications);
+    const [info, people] = await Promise.all([
+      collectCommentInfo(client, pending, notifications), readWriters(client), readMessageBodies(client, notifications, messageBodies),
+    ]);
     if (disposed || current !== version) return;
+    commentInfo = info;
+    writers = people;
     if (failures.length) notice.bad(failures.length === 1 ? failures[0] + ' 새로고침을 눌러 주세요.' : '일부를 불러오지 못했어요. 새로고침을 눌러 주세요.');
     else notice.clear('bad');
     draw();
@@ -377,7 +419,8 @@ export function mountNotifications({client, owner, setMenuHint}) {
         const missing = [...new Set(added
           .filter(item => COMMENT_KINDS.has(item.kind) && item.source_id && !commentInfo.has(String(item.source_id)))
           .map(item => String(item.source_id)))];
-        for (const row of await readCommentInfo(client, missing)) commentInfo.set(String(row.id), row);
+        const [rows] = await Promise.all([readCommentInfo(client, missing), readMessageBodies(client, added, messageBodies)]);
+        for (const row of rows) commentInfo.set(String(row.id), row);
       }
     } catch {
       if (!disposed) notice.bad('더 불러오지 못했어요. 다시 눌러 주세요.');
