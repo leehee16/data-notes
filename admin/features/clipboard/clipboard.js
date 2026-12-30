@@ -44,12 +44,10 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   const list = el('div', null, 'clipboard-body');
   const listStatus = empty('');
   listStatus.setAttribute('role', 'status');
-  const copyMessage = el('p', null, 'clipboard-copy-message');
-  copyMessage.setAttribute('role', 'status');
   const saved = el('section', null, 'clipboard-saved');
   saved.setAttribute('aria-label', '저장한 항목');
   const scroll = el('div', null, 'clipboard-scroll');
-  scroll.append(listStatus, copyMessage, list);
+  scroll.append(listStatus, list);
 
   // 보기: 전체(all) · 보관함(archive) · 휴지통(trash) · 휴지통의 보관본(archive-trash)
   // selected: 왼쪽에서 고른 분류. null은 전체, ''은 분류 전
@@ -112,7 +110,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
 
   let disposed = false, running = false, pending = false;
   let shown = null, request, channel, revision = 0, searchTimer;
-  const rowViews = createRows({list, copyMessage, notice, quick, isDisposed:() => disposed,
+  const rowViews = createRows({list, notice, quick, isDisposed:() => disposed,
     onOpen:row => detail.open(row), onMove:moves.queue});
   const loadList = createListLoader(client, owner, {max:quick ? screenLimit : dashboardPageSize, getCategories:() => categories});
   function resetList() {
