@@ -1,7 +1,7 @@
 // 작업공간의 틀: 로그인 확인, 메뉴, 화면 바꾸기만 맡는다.
 // 화면은 admin/features/<기능>/index.js가 각자 등록하고, 빌드가 features/registry.js로 모은다.
 // 새 기능을 붙일 때 이 파일은 고치지 않는다.
-import { accessTo, authOptions, isOneTime, workspaceOf } from './auth-session.js';
+import { accessTo, authOptions, canSeeFeature, isOneTime, isOwner, workspaceOf } from './auth-session.js';
 import { createClient } from './vendor/editor-deps.js';
 import allFeatures from './features/registry.js';
 import {createNotice, clearNotice} from './design/notice.js';
@@ -148,7 +148,7 @@ function context(view, params) {
   const feature = byKey.get(view);
   // 화면을 연 뒤에는 placeholder가 바뀌므로, 알림은 화면이 아니라 메뉴 항목 이름(view)에 붙인다
   const setMenuHint = hint => menuHints.set(view, hint);
-  return {client, owner, setMenuHint, access:accessTo(user, feature.accessArea ?? view), hrefOf, features, label:feature.label, params, passkey:passkeyFor()};
+  return {client, owner, isOwner:isOwner(user), setMenuHint, access:accessTo(user, feature.accessArea ?? view), hrefOf, features, label:feature.label, params, passkey:passkeyFor()};
 }
 
 function clear() {
@@ -241,7 +241,7 @@ async function showWorkspace() {
     return;
   }
   if (!auth?.user) { requireLogin(); return; }
-  features = allFeatures.filter(feature => accessTo(auth.user, feature.accessArea ?? feature.key));
+  features = allFeatures.filter(feature => canSeeFeature(auth.user, feature));
   if (!workspaceOf(auth.user) || !features.length) {
     clear();
     access.replaceChildren('이 계정은 작업공간을 쓸 수 없어요.');
