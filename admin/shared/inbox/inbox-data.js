@@ -1,5 +1,5 @@
 // 수신함이 읽는 자료: 아직 안 연 글(blog.inbox_posts)과 보관한 글(inbox_archived_posts), 최근 30일의 주문과 연 때(inbox_views).
-// 대시보드 수신함 카드와 알림센터(/notifications/), 메뉴의 미읽음 점(notifications/menu-hint.js)이 같이 쓴다.
+// 알림센터(/notifications/와 대시보드 카드)와 메뉴의 미읽음 점(notifications/menu-hint.js)이 같이 쓴다.
 import {readFunction} from '../warehouse.js';
 
 const POST = 'id,title,created_at,writer_name,writer_badge';

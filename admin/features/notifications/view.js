@@ -1,4 +1,5 @@
 // 알림센터(/notifications/): 계정 알림과 수신함 항목(안 연 글·주문)을 한 목록으로 보여 주는 화면.
+// 대시보드의 '알림센터' 카드(card:true)도 같은 것을 탭과 '보관됨' 없이 보인다(#356).
 // 줄은 읽음 점 → 어디서 상자 → 작성자 배지 → 내용 → 시각 → 동작 순서다(#353). 읽음 점은 글 목록과 같이 안 읽음은 채운 점, 읽음은 빈 고리.
 // DB는 바꾸지 않고 기존 list_notifications·mark_notifications_read·inbox_views·list_pending_comments·list_messages를 그대로 쓴다.
 // 답글이 아직 없는 코멘트(list_pending_comments)는 '새 코멘트' 탭에서 따로 보여 준다.
@@ -106,21 +107,30 @@ async function collectCommentInfo(client, pendingList, notes) {
   return info;
 }
 
-export function mountNotifications({client, owner, setMenuHint}) {
-  const element = page({className:'notifications-page'});
-  element.append(pageHead('알림센터').element);
-  const notice = createNotice(element);
+// 수신함 항목을 읽음·되돌리기 한 것을 메뉴의 미읽음 점이 다시 세도록 알린다(계정 알림은 DB가 신호를 보낸다)
+const announceInbox = () => window.dispatchEvent(new Event('inbox-views-changed'));
+
+// 대시보드에 내놓는 카드. 키 'inbox'는 저장해 둔 배치의 자리를 그대로 쓰려고 옛 '수신함' 것을 쓴다.
+export function notificationsWidgets({client, owner}) {
+  const view = mountNotifications({client, owner, card:true});
+  return {widgets:[{key:'inbox', order:2, name:'알림센터', element:view.element, tile:true}], show:view.show, dispose:view.dispose};
+}
+
+export function mountNotifications({client, owner, setMenuHint, card = false}) {
 
   const allRead = button('모두 읽음', {small:true, onClick:() => void markAll()});
   const archiveButton = button('보관됨', {small:true, onClick:() => openArchive()});
   const refreshButton = createRefreshButton('알림센터 새로고침');
   refreshButton.element.addEventListener('click', () => void load());
   const widget = createWidget({
-    id:'notifications', title:'알림센터', className:'notifications',
-    actions:[allRead, archiveButton, refreshButton.element], state:'loading',
+    id:card ? 'inbox' : 'notifications', title:'알림센터', className:card ? 'notifications notifications-card' : 'notifications',
+    actions:card ? [allRead, refreshButton.element] : [allRead, archiveButton, refreshButton.element],
+    moreHref:card ? '/notifications/' : null, state:'loading',
   });
-  const {element:card, body, setCount, setState} = widget;
-  element.append(card);
+  const {body, setCount, setState} = widget;
+  const element = card ? widget.element : page({className:'notifications-page'});
+  if (!card) element.append(pageHead('알림센터').element, widget.element);
+  const notice = createNotice(element);
 
   let tab = 'all';
   const tabs = chips(TABS, {selected:tab, label:'알림 보기', tabs:true, onChange:value => { tab = value; draw(); }});
@@ -129,7 +139,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
   const moreButton = button('더 보기', {small:true, onClick:() => void loadMore()});
   moreWrap.append(moreButton);
   moreWrap.hidden = true;
-  body.append(tabs.element, list, moreWrap);
+  body.append(...(card ? [list] : [tabs.element, list, moreWrap]));
 
   const stop = new AbortController();
   const signal = () => AbortSignal.any([stop.signal, AbortSignal.timeout(10000)]);
@@ -271,6 +281,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
         .upsert([{kind:row.kind, item_id:row.id}], {onConflict:'kind,item_id', ignoreDuplicates:true});
       if (error) throw error;
       move.saved = true;
+      announceInbox();
     } catch {
       if (disposed || moves.get(row.key) !== move) return;
       moves.delete(row.key);
@@ -317,6 +328,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
           .upsert(inbox.map(row => ({kind:row.kind, item_id:row.id})), {onConflict:'kind,item_id', ignoreDuplicates:true});
         if (error) throw error;
         for (const move of sent.values()) move.saved = true;
+        announceInbox();
       } catch {
         ok = false;
         for (const [key, move] of sent) if (moves.get(key) === move) moves.delete(key);
@@ -341,6 +353,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
       const {error} = await client.schema('blog').from('inbox_views').delete().eq('kind', row.kind).eq('item_id', row.id);
       if (error) throw error;
       move.saved = true;
+      announceInbox();
       if (disposed) return;
       notice.ok('수신함으로 옮겼어요.');
     } catch {
@@ -365,7 +378,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
     const [notesResult, inboxResult, pendingResult, phoneResult] = await Promise.allSettled([
       readNotifications(client, null),
       Promise.all([readInboxPosts(client, owner, signal), readInboxOrders(client, signal)]),
-      readPending(client, null),
+      card ? Promise.resolve({rows:[], more:false}) : readPending(client, null),
       readInboxPhones(client, owner, signal),
     ]);
     if (disposed || current !== version) return;
@@ -390,7 +403,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
       pendingMore = pendingResult.value.more;
       pendingCursor = pending.at(-1) ?? null;
     } else failures.push('새 코멘트를 불러오지 못했어요.');
-    if (failures.length === 4) {
+    if (failures.length === (card ? 3 : 4)) {
       if (!loaded) { setState('error', {message:'알림을 불러오지 못했어요.', retry:() => void load()}); return; }
       failed = true;
       draw();
@@ -452,7 +465,7 @@ export function mountNotifications({client, owner, setMenuHint}) {
 
   void load();
 
-  return {element, dispose() {
+  return {element, show:() => { void load({quiet:true}); }, dispose() {
     disposed = true;
     version++;
     stop.abort();
