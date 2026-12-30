@@ -6,13 +6,19 @@ import {writerName} from '../../design/badges.js';
 import {button, el, empty} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {readFunction} from '../../shared/warehouse.js';
-import {arrivedText, rowKey, splitInbox} from './inbox-logic.js';
+import {INBOX_HINT, arrivedText, inboxHint, rowKey, splitInbox} from './inbox-logic.js';
+import {readInbox, readInboxOrders, readInboxPosts} from './inbox-data.js';
 import {createOrderSheet} from './inbox-order.js';
 
 const shown = 3; // 한 번에 보이는 줄 수. 하나가 빠지면 다음 것이 올라온다
 const KIND = {post:'글', order:'구매'};
-const POST = 'id,title,created_at,writer_name,writer_badge';
+
+// 대시보드를 열지 않은 화면에서도 메뉴의 미읽음 점을 보이게 한다(workspace.js가 부른다).
+// 읽지 못하면 던져서, 보이던 점을 그대로 둔다.
+export async function inboxMenuHint({client, owner, signal = () => AbortSignal.timeout(10000)}) {
+  const {posts, orders} = await readInbox(client, owner, signal);
+  return inboxHint(posts, orders);
+}
 
 export function createInbox({client, owner, hrefOf, setMenuHint}) {
   const element = el('section', null, 'inbox');
@@ -40,24 +46,8 @@ export function createInbox({client, owner, hrefOf, setMenuHint}) {
   const moves = new Map(); // 방금 옮긴 것(rowKey → {at, saved}). 적는 중에 다시 읽어도 제자리로 돌아가지 않는다
   let request = 0, posts = [], orders = [], loaded = false, failed = false;
 
-  async function readPosts() {
-    const read = view => blog().from(view).select(view === 'inbox_posts' ? POST : POST + ',viewed_at').eq('author_id', owner);
-    const results = await Promise.all([
-      read('inbox_posts').order('created_at', {ascending:false}).abortSignal(signal()),
-      read('inbox_archived_posts').order('viewed_at', {ascending:false}).order('created_at', {ascending:false}).abortSignal(signal()),
-    ]);
-    for (const {error} of results) if (error) throw error;
-    // 두 번 읽는 사이에 연 글은 한 번만
-    return [...new Map(results.flatMap(({data}) => data).map(post => [post.id, post])).values()];
-  }
-  async function readOrders() {
-    const list = (await readFunction(client, 'recent-orders', {signal})).orders;
-    if (!list.length) return list;
-    const {data, error} = await blog().from('inbox_views').select('item_id,viewed_at').eq('kind', 'order').in('item_id', list.map(order => order.id)).abortSignal(signal());
-    if (error) throw error;
-    const views = new Map(data.map(view => [view.item_id, view.viewed_at]));
-    return list.map(order => ({...order, viewed_at:views.get(order.id) ?? null}));
-  }
+  const readPosts = () => readInboxPosts(client, owner, signal);
+  const readOrders = () => readInboxOrders(client, signal);
 
   // 화면에서 먼저 옮기고 적는다. 못 적으면 있던 곳으로 돌아간다
   async function moveTo(list, at, write) {
@@ -136,7 +126,7 @@ export function createInbox({client, owner, hrefOf, setMenuHint}) {
   }
   function draw() {
     const {inbox, archived} = splitInbox(posts, orders, moves);
-    setMenuHint?.(inbox.length ? '수신함에 읽지 않은 항목이 있어요' : '');
+    setMenuHint?.(inbox.length ? INBOX_HINT : '');
     title.replaceChildren('수신함', ...inbox.length > shown ? [' ', el('span', String(inbox.length), 'inbox-count')] : []);
     if (inbox.length <= shown) expanded = false;
     toggleAll.hidden = inbox.length <= shown;

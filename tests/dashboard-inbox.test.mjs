@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrivedText, askOwned, itemNote, orderLines, parcels, rowKey, splitInbox } from '../admin/features/dashboard/inbox-logic.js';
+import { INBOX_HINT, arrivedText, askOwned, inboxHint, itemNote, orderLines, parcels, rowKey, splitInbox } from '../admin/features/dashboard/inbox-logic.js';
 import { connect } from '../admin/shared/purchase/purchases-model.js';
 
 test('온 때는 한국 날짜로 오늘·어제·그 전을 나눈다', () => {
@@ -31,6 +31,17 @@ test('보관됨은 나중에 연 것부터 보이고, 방금 옮긴 것이 DB의
   const ids = moves => { const {inbox, archived} = splitInbox(posts, orders, moves); return [inbox.map(rowKey), archived.map(rowKey)]; };
   assert.deepEqual(ids(), [['post b'], ['order a', 'post c', 'post a']]);
   assert.deepEqual(ids(new Map([['order a', {at:null}], ['post b', {at:'2026-12-28T03:00:00Z'}]])), [['order a'], ['post b', 'post c', 'post a']]);
+});
+
+test('메뉴의 미읽음 점은 안 연 것이 있을 때만 알리고, 모두 읽거나 비면 꺼진다', () => {
+  const post = viewed_at => ({id:'p1', title:'글', created_at:'2026-12-28T01:00:00Z', viewed_at});
+  const order = viewed_at => ({id:'o1', platform:'coupang', at:'2026-12-28T00:00:00Z', items:[{name:'저울'}], viewed_at});
+  assert.equal(inboxHint([post(null)], []), INBOX_HINT);
+  assert.equal(inboxHint([], [order(null)]), INBOX_HINT);
+  assert.equal(inboxHint([post('2026-12-28T02:00:00Z')], [order('2026-12-28T02:00:00Z')]), '');
+  assert.equal(inboxHint([], []), '');
+  // 방금 읽음으로 옮긴 것은 DB 답보다 앞선다
+  assert.equal(inboxHint([post(null)], [], new Map([['post p1', {at:'2026-12-28T03:00:00Z'}]])), '');
 });
 
 test('주문 팝업은 구매 화면의 줄에 붙고, 물을 것만 묻는다', () => {

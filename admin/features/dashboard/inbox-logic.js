@@ -32,6 +32,10 @@ export function splitInbox(posts, orders, moves = new Map()) {
   };
 }
 
+// 사이드바 '대시보드' 메뉴의 미읽음 점이 읽어 줄 말. 수신함이 비면 빈 글자(점 없음).
+export const INBOX_HINT = '수신함에 읽지 않은 항목이 있어요';
+export const inboxHint = (posts, orders, moves) => splitInbox(posts, orders, moves).inbox.length ? INBOX_HINT : '';
+
 // ── 주문 팝업에서 정하는 것 ──
 // 주문의 물건마다 구매 화면의 줄. 아직 못 읽었거나 취소·반품이면 null
 export const orderLines = (data, order) => order.items.map(item => data?.lineById.get(order.id + '-' + item.line_no) ?? null);

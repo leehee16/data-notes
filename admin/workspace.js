@@ -6,6 +6,7 @@ import { createClient } from './vendor/editor-deps.js';
 import allFeatures from './features/registry.js';
 import {createNotice, clearNotice} from './design/notice.js';
 import {announcePopup} from './design/ui.js';
+import {createMenuHints} from './menu-hints.js';
 import {goTo, settled, stopBack, takeSeat} from './back.js';
 
 const root = document.querySelector('#private-workspace');
@@ -33,7 +34,7 @@ function locationView(target = new URL(location.href)) {
 
 // owner: 보고 있는 작업공간의 주인. account: 지금 로그인한 계정(에이전트면 owner와 다르다). user: 그 계정의 정보와 권한.
 let client, owner, account, user, activeView, activeLocation = null, closed = false;
-let viewRoot, menu, drawer, navHandler, historyHandler, navigation = 0;
+let viewRoot, menu, menuHints, drawer, navHandler, historyHandler, navigation = 0;
 // current: 지금 보이는 화면. persistentViews: 한 번 연 persistent 화면(글 관리).
 // behind: persistent 화면을 보는 동안 세워 둔 keepBehindPersistent 화면 하나(대시보드·클립보드).
 let current = null, behind = null;
@@ -122,6 +123,8 @@ function clear() {
     const pending = feature.teardown && loadedModules.get(feature.key);
     if (pending) void pending.then(mod => feature.teardown(mod)).catch(() => {});
   }
+  menuHints?.clear();
+  menuHints = null;
   owner = null;
   activeView = null;
   root.hidden = true;
@@ -229,6 +232,7 @@ async function showWorkspace() {
   const out = button('로그아웃');
   out.prepend(icon('M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9'));
   const nav = buildNav();
+  menuHints = createMenuHints(view => menu.find(item => item.dataset.workspaceView === view), view => byKey.get(view)?.label ?? view);
   // 계정 화면과 로그아웃은 메뉴 맨 아래
   const actions = el('div', null, 'workspace-account');
   actions.append(...features.filter(feature => feature.group === accountGroup).map(item), out);
@@ -283,8 +287,23 @@ async function showWorkspace() {
   root.addEventListener('click', navHandler);
   window.addEventListener('popstate', historyHandler);
   showView(initial);
+  void readMenuHints();
   // 다른 화면의 코드도 미리 받아 두어 메뉴를 누르면 바로 열린다.
   for (const feature of features) void loadModule(feature).catch(() => {});
+}
+
+// 메뉴의 알림 점(대시보드 수신함 미읽음). 그 화면을 열지 않고 다른 화면에서 들어와도 보이게, 기능이 menuHint를 내놓으면 한 번 읽는다.
+// 지금 여는 화면은 mount가 직접 알리므로 건너뛴다. 읽는 동안 그 메뉴가 바뀌었으면 늦게 온 답은 버린다.
+async function readMenuHints() {
+  const mine = owner;
+  for (const feature of features) {
+    if (!feature.menuHint || feature.key === activeView) continue;
+    const version = menuHints.version(feature.key);
+    try {
+      const hint = await feature.menuHint({client, owner, signal:() => AbortSignal.timeout(10000)});
+      if (owner === mine) menuHints?.apply(feature.key, version, hint);
+    } catch {}
+  }
 }
 
 // 같은 화면 키를 쓰고 쿼리로만 갈리는 화면(reloadOnQuery)은 주소가 바뀌었는지도 본다.
@@ -335,13 +354,8 @@ async function showView(view, force = false) {
     try {
       const mod = await loadModule(feature);
       if (ticket !== navigation) return;
-      const entryLink = menu.find(item => item.dataset.workspaceView === view);
-      function setMenuHint(hint) {
-        if (current !== placeholder) return;
-        entryLink.toggleAttribute('data-unread', Boolean(hint));
-        if (hint) entryLink.setAttribute('aria-label', feature.label + ', ' + hint);
-        else entryLink.removeAttribute('aria-label');
-      }
+      // 화면을 연 뒤에는 placeholder가 바뀌므로, 알림은 화면이 아니라 메뉴 항목 이름(view)에 붙인다
+      const setMenuHint = hint => menuHints.set(view, hint);
       const ctx = {client, owner, setMenuHint, access:accessTo(user, view), hrefOf, features, label:feature.label, params:new URL(location.href).searchParams, passkey:passkeyFor()};
       const instance = await feature.mount(mod, ctx);
       if (ticket !== navigation || current !== placeholder) { try { instance?.dispose?.(); } catch {} return; }
