@@ -1,4 +1,4 @@
-// 통계 화면의 계산. 나누는 기준(방문자, 봇, 계정)과 묶는 규칙(30분 넘게 쉬었다 오면 새 방문)은 DB의 뷰 blog.page_visits와 page_view_details에 있고, 여기는 보여 줄 모양만 만든다.
+// 통계 화면의 계산. 나누는 기준(visitor, bot, account)과 묶는 규칙(30분 넘게 쉬었다 오면 새 방문)은 DB의 뷰 blog.page_visits와 page_view_details에 있고, 여기는 보여 줄 모양만 만든다.
 const DAY = 864e5;
 const names = [[/(^|\.)google\.[a-z.]+$/, '구글'], [/(^|\.)naver\.com$/, '네이버'], [/(^|\.)daum\.net$/, '다음'], [/(^|\.)bing\.com$/, '빙'], [/(^|\.)velog\.io$/, '벨로그'], [/(^|\.)tistory\.com$/, '티스토리']];
 
@@ -24,7 +24,7 @@ export function placeName({city, country}) {
   return [name, countryName(country)].filter(Boolean).join(' · ') || '알 수 없음';
 }
 
-// 봇의 이름. 이름표에서 봇이라고 밝힌 이름은 DB가 찾는다. 브라우저 이름표를 쓴 것은 브라우저와 기기로 부른다.
+// bot의 이름. 이름표에서 bot이라고 밝힌 이름은 DB가 찾는다. 브라우저 이름표를 쓴 것은 브라우저와 기기로 부른다.
 export const botName = name => !name ? '이름표 없음' : /^mozilla\//i.test(name) ? [browserName(name), deviceName(name)].filter(Boolean).join(' · ') || name : name;
 
 export function durationText(seconds) {
@@ -36,7 +36,12 @@ export function durationText(seconds) {
 // 셋의 차례. 색도 이 차례로 쌓는다.
 export const audiences = ['visitor', 'bot', 'account'];
 
-// 이름이 같은 줄을 더해 많은 순서로 [{name, value, parts, row}]. lists: 나눠 볼 것마다의 줄들(전체면 방문자, 봇, 계정), parts: 그 차례대로의 몫
+// 3축의 화면 이름. 수집 기준(audience)과 같은 영어 소문자로 부르고, all만 '전체'다.
+export const audienceNames = {all:'전체', visitor:'visitor', bot:'bot', account:'account'};
+// visitor 한 사람의 줄 이름
+export const visitorName = number => `visitor ${number}`;
+
+// 이름이 같은 줄을 더해 많은 순서로 [{name, value, parts, row}]. lists: 나눠 볼 것마다의 줄들(전체면 visitor, bot, account), parts: 그 차례대로의 몫
 export function stack(lists, nameOf, measure) {
   const sums = new Map();
   lists.forEach((rows, i) => {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barLabel, botName, browserName, clickName, countryName, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import { readFile } from 'node:fs/promises';
+import {audienceNames, audiences, barLabel, botName, browserName, clickName, countryName, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitorName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '직접 유입');
@@ -29,7 +30,7 @@ test('한 사람의 기록은 방문마다 묶고 최근 방문이 먼저. 누�
   assert.equal(pageName('/', new Map()), '홈');
 });
 
-test('함께 볼 때는 같은 이름을 더하고 방문자, 봇, 계정의 몫을 차례대로 남긴다', () => {
+test('함께 볼 때는 같은 이름을 더하고 visitor, bot, account의 몫을 차례대로 남긴다', () => {
   const page = (path, requests) => ({path, requests});
   const rows = stack([[page('/', 3)], [page('/robots.txt', 4), page('/', 5)], [page('/workspace/', 6), page('/things/', 0)]], row => row.path, 'requests');
   assert.deepEqual(rows.map(({name, value, parts}) => [name, value, parts]), [['/', 8, [3, 5, 0]], ['/workspace/', 6, [0, 0, 6]], ['/robots.txt', 4, [0, 4, 0]]]);
@@ -83,6 +84,20 @@ test('브라우저는 크롬과 이름을 같이 적는 것부터 본다', () =>
 
 test('봇은 밝힌 이름으로, 브라우저 이름표를 쓴 것은 브라우저와 기기로', () => {
   assert.deepEqual(['Claude-User', 'Mozilla/5.0 (Windows NT 10.0) Chrome/125 Safari/537', 'Mozilla/5.0', 'Something/1', '', null].map(botName), ['Claude-User', '크롬 · 윈도우', 'Mozilla/5.0', 'Something/1', '이름표 없음', '이름표 없음']);
+});
+
+test('3축의 화면 이름은 수집 기준과 같은 영어 이름이고, visitor의 줄 이름은 번호로 부른다', () => {
+  assert.deepEqual(audiences.map(audience => audienceNames[audience]), ['visitor', 'bot', 'account']);
+  assert.equal(audienceNames.all, '전체');
+  assert.equal(visitorName(12), 'visitor 12');
+});
+
+test('통계 화면 문구는 3축을 방문자·봇·계정 대신 visitor, bot, account로 부른다', async () => {
+  const source = await readFile('admin/features/visitors/visitors.js', 'utf8');
+  const code = source.split('\n').filter(line => !line.trim().startsWith('//')).join('\n');
+  assert.doesNotMatch(code, /방문자|봇|계정/);
+  assert.match(code, /'모든 account'/);
+  assert.match(code, /label:'account'/);
 });
 
 test('보조 정보 조회는 실패해도 빈 목록으로 진행하고, 제목이 없으면 경로를 보여 준다', async () => {

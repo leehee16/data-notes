@@ -7,7 +7,7 @@
 .visit-two { grid-template-columns:repeat(2, minmax(0,1fr)); }
 .visit-three { grid-template-columns:repeat(3, minmax(0,1fr)); }
 .visit-body .ui-card.ui-card { margin:0; padding:0; overflow:hidden; }
-/* 기간·계정 고르기: 테두리만 있는 작은 버튼 */
+/* 기간·account 고르기: 테두리만 있는 작은 버튼 */
 .ui-page .ui-page-head-actions > select.control, .ui-page .ui-page-head-actions > span > select.control { width:auto; min-width:0; min-height:38px; padding:0 .8rem; border:1px solid var(--edge); background:var(--panel); font-size:var(--type-small); }
 
 /* 숫자 칸 */
