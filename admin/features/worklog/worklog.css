@@ -24,7 +24,7 @@
 .worklog-badge[data-epic="research"] { background:var(--epic-research); color:var(--epic-ink); }
 .worklog-badge[data-epic="build"] { background:var(--epic-build); color:var(--epic-ink); }
 .worklog-badge[data-epic="setup"] { background:var(--epic-setup); color:var(--epic-ink); }
-.worklog-badge[data-epic="automation"] { background:var(--epic-automation); color:var(--epic-ink); }
+.worklog-badge[data-epic="auto"] { background:var(--epic-auto); color:var(--epic-ink); }
 .worklog-badge[data-epic="check"] { background:var(--epic-check); color:var(--epic-ink); }
 .worklog-badge[data-epic="schedule"] { background:var(--epic-schedule); color:var(--epic-ink); }
 .worklog-badge[data-epic="errand"] { background:var(--epic-errand); color:var(--epic-ink); }
