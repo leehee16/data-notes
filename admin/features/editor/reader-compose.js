@@ -4,9 +4,9 @@ import { popup } from '../../design/popup.js';
 import { threads } from '../../shared/post/comment-logic.js';
 import { grow, noteBox, saveKey, textarea } from './reader-parts.js';
 
-// 아래는 모두 reader.js의 함수다. shown(자리): 보이는 코멘트들. writable(), narrow(): 쓸 수 있는지, 좁은 화면인지. save(자리, 문구, 글, 답글이면 그 위 코멘트 id): 저장한 코멘트 또는 null
+// 아래는 모두 reader.js의 함수다. writable(), narrow(): 쓸 수 있는지, 좁은 화면인지. save(자리, 문구, 글, 답글이면 그 위 코멘트 id): 저장한 코멘트 또는 null
 // commentCard, paint, drawSide, redraw, layout, point: 그리기와 짚기. hidePicker(): 고른 글자의 '코멘트' 버튼을 감춘다
-export function mountCompose({notice, shown, writable, narrow, save, commentCard, paint, drawSide, redraw, layout, point, hidePicker}) {
+export function mountCompose({notice, writable, narrow, save, commentCard, paint, drawSide, redraw, layout, point, hidePicker}) {
   let compose = null, sheet = null; // 쓰는 중인 칸 {place, anchor 또는 replyTo, area, element}, 열린 팝업
 
   function start(place, anchor) {
@@ -107,7 +107,7 @@ export function mountCompose({notice, shown, writable, narrow, save, commentCard
       box.close();
     }});
     box.place = place;
-    box.list = () => { if (!anchor) list.replaceChildren(...threads(shown(place)).map(comment => commentCard(place, comment, {withQuote:true}))); };
+    box.list = () => { if (!anchor) list.replaceChildren(...threads(place.comments).map(comment => commentCard(place, comment, {withQuote:true}))); };
     box.list();
     box.body.append(anchor ? el('q', anchor.quote, 'note-quote') : list);
     if (writable()) {
@@ -117,5 +117,5 @@ export function mountCompose({notice, shown, writable, narrow, save, commentCard
     sheet = box;
     box.open(area);
   }
-  return {start, startReply, openSheet, freeCompose, get now() { return compose; }, get sheet() { return sheet; }, drop() { compose = null; }, closeSheet() { sheet?.close(); }};
+  return {start, startReply, openSheet, get now() { return compose; }, get sheet() { return sheet; }, drop() { compose = null; }, closeSheet() { sheet?.close(); }};
 }

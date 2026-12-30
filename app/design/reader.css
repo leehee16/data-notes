@@ -29,9 +29,7 @@
 .reader-para-text li + li { margin-top:.4em; }
 .reader-para-text a { color:inherit; text-underline-offset:3px; }
 
-/* 해결된 코멘트 접기 */
-.reader-resolved { margin:-.8rem 0 1.6rem; }
-:is(.reader-resolved, .reader-gone, .reader-add, .ask-line)[hidden] { display:none; }
+:is(.reader-gone, .reader-add, .ask-line)[hidden] { display:none; }
 
 /* 문단 옆 버튼: 넓으면 마우스를 올렸을 때만 +, 좁으면 늘 보이고 코멘트가 있으면 개수 */
 .reader-add {

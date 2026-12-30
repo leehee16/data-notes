@@ -79,3 +79,9 @@ export const plain = content => namedRefs(unlinked(content)
 export const brief = content => namedRefs(blockLabel(content) ?? (/^\s*\|/.test(content)
   ? plain(content.split('\n').filter(line => !/^[\s|:-]+$/.test(line)).join(' ')).replace(/[\s|]+/g, ' ').trim()
   : plain(content.replace(/^```.*$/gm, '')).trim()));
+
+// 남길 때의 버전이 지금 버전보다 앞이면 그때 글 보기 대상이다.
+export function oldVersionId(versions, comment) {
+  const at = versions.indexOf(comment?.draft_version_id);
+  return at >= 0 && at < versions.length - 1 ? versions[at] : null;
+}

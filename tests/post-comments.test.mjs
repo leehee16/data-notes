@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { anchorAt, askBlock, askName, brief, findQuote, newAskName, plain, stackCards, stamp, threads } from '../admin/shared/post/comment-logic.js';
+import { readFile } from 'node:fs/promises';
+import { anchorAt, askBlock, askName, brief, findQuote, newAskName, oldVersionId, plain, stackCards, stamp, threads } from '../admin/shared/post/comment-logic.js';
 
 test('질문 칸은 이름이 있는 ask 상자만', () => {
   assert.deepEqual(askBlock('```ask 표본\n어떻게\n생각하세요?\n```'), {name:'표본', question:'어떻게\n생각하세요?'});
@@ -55,4 +56,19 @@ test('목록에는 마크다운 기호를 빼고 보인다', () => {
 test('답글은 그 위 코멘트 아래에 받은 순서대로 모인다', () => {
   const list = [{id:'a'}, {id:'b', reply_to:null}, {id:'c', reply_to:'a'}, {id:'d', reply_to:'b'}, {id:'e', reply_to:'a'}];
   assert.deepEqual(threads(list).map(root => [root.id, root.replies.map(reply => reply.id)]), [['a', ['c', 'e']], ['b', ['d']]]);
+});
+
+test('그때 글 보기는 지금 버전보다 앞선 코멘트에만 붙는다', () => {
+  const versions = ['v1', 'v2', 'v3'];
+  assert.equal(oldVersionId(versions, {draft_version_id:'v1'}), 'v1');
+  assert.equal(oldVersionId(versions, {draft_version_id:'v3'}), null);
+  assert.equal(oldVersionId(versions, {draft_version_id:null}), null);
+  assert.equal(oldVersionId(versions, {draft_version_id:'unknown'}), null);
+});
+
+test('글 읽기 화면은 판과 해결 상태 없이 코멘트를 보인다', async () => {
+  const reader = await readFile(new URL('../admin/features/editor/reader.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(reader, /새 판|코멘트 판|from\('comment_sets'\)/);
+  assert.doesNotMatch(reader, /resolved|reopened|해결|note-state/);
+  assert.match(reader, /그때 글 보기/);
 });
