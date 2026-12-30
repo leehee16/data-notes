@@ -8,9 +8,9 @@ const words = bar(15, 26, 68, 3, 'dim') + bar(15, 33, 50, 3, 'dim');
 
 export const blockList = [
   {kind:'key', name:'요점', when:'읽고 남길 한 문장', wrap:true, text:'이 글에서 하나만 남긴다면 이 문장.',
-    art:bar(8, 10, 84, 1, 'dim') + bar(8, 20, 78, 5, 'ink') + bar(8, 30, 52, 5, 'ink') + bar(8, 43, 84, 1, 'dim')},
-  {kind:'note', name:'참고', when:'몰라도 되는 곁가지', wrap:true, text:'더 알아 두면 좋은 것.', art:box(8, 9, 84, 36) + bar(15, 16, 22, 4, 'ink') + words},
-  {kind:'warn', name:'주의', when:'모르고 하면 탈 나는 것', wrap:true, text:'조심할 것.', art:box(8.5, 9.5, 83, 35, 'edge warn') + bar(15, 16, 22, 4, 'warn') + words},
+    art:bar(8, 9, 84, 2, 'ink') + bar(9, 17, 3, 7, 'ink') + bar(18, 19, 62, 4, 'ink') + bar(8, 28, 84, 1, 'dim') + bar(9, 33, 3, 7, 'ink') + bar(18, 35, 46, 4, 'ink') + bar(8, 45, 84, 1, 'dim')},
+  {kind:'note', name:'참고', when:'몰라도 되는 곁가지', wrap:true, text:'더 알아 두면 좋은 것.', art:bar(8, 10, 1, 34, 'dim') + bar(15, 14, 22, 3, 'dim') + words},
+  {kind:'warn', name:'주의', when:'모르고 하면 탈 나는 것', wrap:true, text:'조심할 것.', art:box(8.5, 9.5, 83, 35, 'edge warn') + bar(14, 14, 30, 8, 'chip') + words},
   {kind:'schema', name:'구조', when:'표와 칼럼, 이어짐', title:true,
     text:'book: 책 한 권\n- id bigint pk\n- title text: 제목\nloan: 빌린 기록 한 번\n- id bigint pk\n- book_id bigint > book.id: 빌린 책',
     art:box(8, 8, 30, 14) + box(8, 32, 30, 14) + box(62, 20, 30, 14) + '<path class="edge" d="M38 15H50V27H62M38 39H50V27"/>'},

@@ -22,10 +22,11 @@ export { codeBox, paintCode } from './block-code.js';
 export { flow, flowSources, hasFlow, paintRoles, readyFlow } from './block-flow.js';
 
 // ---- 콜아웃
-const icons = {note:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>', warn:'<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/>'};
+// 색과 아이콘은 주의에만. '요점' 이름표는 blocks.css가 그린다.
+const warnIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/></svg>';
 const callout = (kind, word) => (title, text, md, edit, images, tones, result, entities) => ({bad:text.trim() ? [] : ['내용이 비어 있어요.'],
-  html:`<aside class="blk-call" data-call="${kind}">` + (kind === 'key' ? '' : '<p class="blk-call-title"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    `${icons[kind]}</svg><span>${inline(title || word, entities)}</span></p>`) + `<div class="blk-call-text">${md(text)}</div></aside>\n`});
+  html:`<aside class="blk-call" data-call="${kind}">` + (kind === 'key' ? '' : `<p class="blk-call-title">${kind === 'warn' ? warnIcon : ''}<span>${inline(title || word, entities)}</span></p>`) + `<div class="blk-call-text">${md(text)}</div></aside>\n`});
 
 // ---- 숫자: 한 줄에 값 | 이름 | 덧붙일 말
 function number(title, text, md, edit, images, tones, result, entities) {
