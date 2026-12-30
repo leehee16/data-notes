@@ -2,6 +2,7 @@
 // 새 카드는 그 기능 폴더의 index.js에 widgets를 적으면 된다. 화면이 따로 없는 카드는 아래 dashboardWidgets에 둔다.
 import { mountDashboardLayout } from './dashboard-layout.js';
 import { createLocationCard } from './location-card.js';
+import { createPhoneCard } from './phone-card.js';
 import { createInbox } from './inbox-card.js';
 import { createSearch } from './search-card.js';
 import { createQuota } from './quota.js';
@@ -35,6 +36,9 @@ export async function mountDashboard(ctx) {
   // 트래커 권한은 대시보드 권한(ctx.access)과 따로다. '오늘 체크' 카드는 트래커 권한을 본다.
   const { data: authData } = await ctx.client.auth.getSession();
   const trackerAccess = accessTo(authData?.session?.user, 'tracker');
+  // 아이폰 알림은 주인의 로그인에만 올린다
+  const phone = authData?.session?.user?.id === ctx.owner ? createPhoneCard(ctx) : null;
+  if (phone) providers.push({widgets:[{key:'iphone', order:50, name:'아이폰 알림', element:phone.element, tile:true}], dispose:phone.dispose});
   const dispose = () => {
     request.abort();
     search.dispose();
@@ -58,5 +62,5 @@ export async function mountDashboard(ctx) {
   await Promise.race([inbox.load(), new Promise(resolve => setTimeout(resolve, 1000))]);
   element.append(search.element, inbox.element, mountDashboardLayout({client:ctx.client, owner:ctx.owner, trackerUrl:ctx.hrefOf('tracker'), signal:request.signal, widgets, access:ctx.access, trackerAccess}));
   // 글을 읽고 돌아오면 그 글이 빠진다
-  return {element, show:() => { void inbox.load(); search.reset(); }, dispose};
+  return {element, show:() => { void inbox.load(); void phone?.load(); search.reset(); }, dispose};
 }
