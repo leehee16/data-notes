@@ -181,7 +181,7 @@ test('엔티티 문맥 조회: 참조한 글만 읽고, 권한 밖·휴지통 �
   assert.equal(context.sources[0].title, '배포 이야기');
   // 참조가 없는 엔티티는 빈 결과
   const none = await loadEntityContext(fakeClient({refs:[], drafts:[], entities:[]}), notion, {name:'Notion'});
-  assert.deepEqual(none, {sources:[], total:0, postCount:0});
+  assert.deepEqual(none, {sources:[], total:0, postCount:0, tag:null, topics:[]});
   // 못 읽으면 null
   assert.equal(await loadEntityContext(fakeClient({fail:true}), github), null);
 });

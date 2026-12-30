@@ -5,8 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { canWrite } from '../admin/auth-session.js';
 import { allEntries, byDay, dayHeading, dayName, factRows, filterEntries, groupDays, hasStory, isFutureDay, keySuffix, kindName, kstDay, pageDays, tagNamesByTask, taskDays, taskKey, taskPayload, usedTags, writerSeqs } from '../admin/features/worklog/worklog-logic.js';
-import { parseTags, tagLimitMessage, validTags } from '../admin/shared/taxonomy/draft-taxonomy.js';
-import { replaceTag, sameTag } from '../admin/shared/taxonomy/tags.js';
+import { parseTags, replaceTag, sameTag, tagLimitMessage, validTags } from '../admin/shared/taxonomy/draft-taxonomy.js';
 import { workEpics } from '../admin/shared/taxonomy/epics.js';
 
 // ---- 브라우저 대신 쓰는 작은 DOM

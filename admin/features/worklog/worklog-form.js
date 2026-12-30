@@ -2,8 +2,7 @@
 // 쓰기는 MCP와 같은 work.log_task를 부르고, 태그 떼기·에픽 바꾸기는 work.set_task_tags, work.set_task_epic을 부른다.
 import { button, el, field } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
-import { parseTags, tagLimitMessage, validTags } from '../../shared/taxonomy/draft-taxonomy.js';
-import { replaceTag, sameTag } from '../../shared/taxonomy/tags.js';
+import { parseTags, replaceTag, sameTag, tagLimitMessage, validTags } from '../../shared/taxonomy/draft-taxonomy.js';
 import { workEpics } from '../../shared/taxonomy/epics.js';
 import { kstDay, keySuffix, taskPayload } from './worklog-logic.js';
 
