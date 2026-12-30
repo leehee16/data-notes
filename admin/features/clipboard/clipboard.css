@@ -1,3 +1,8 @@
+/* 팝업(대시보드 카드 '전체 보기'·사이드바): 공통 팝업 틀 안에 화면 틀과 카드를 그대로 앉힌다. */
+.ui-popup.clipboard-popup .ui-popup-body { padding: .4rem .75rem .85rem; }
+.ui-popup.clipboard-popup .ui-page { margin: 0; max-width: none; }
+.ui-popup.clipboard-popup .clipboard-card { padding: 0; border: 0; background: transparent; }
+
 /* 목록과 줄. 밀어서 옮기는 줄은 공통 부품(design/swipe-row.js, .ui-swipe-*) */
 .clipboard-list { list-style:none; margin:0; padding:.15rem .2rem .3rem; }
 .clipboard-row { display:flex; align-items:center; gap:.15rem; }
