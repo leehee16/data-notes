@@ -1,8 +1,9 @@
 import {
-  SOURCES, SOURCE_LABEL, WAREHOUSE_SOURCES, addDays, countBySource, dayHeading, fromClipboard,
-  fromDrafts, fromTracker, fromWarehouse, groupByDay, kindLabel, kstDay, mergeEvents, originLabel,
+  SOURCES, SOURCE_LABEL, WAREHOUSE_SOURCES, addDays, countBySource, dayHeading, fromWarehouse, groupByDay, kindLabel, kstDay, mergeEvents, originLabel,
   sortEvents, timeLabel,
 } from './timeline-events.js';
+import {accessTo, canWrite} from '../../auth-session.js';
+import {actors, modes, matchesInput, inputReader} from './timeline-inputs.js';
 import { card, controls, filter, page, pageHead, sorter, status as statusLine, summary as summaryLine } from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {amountLabel} from '../../shared/amount.js';
@@ -32,9 +33,10 @@ function stored(key, fallback) {
 function store(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
-const startOf = day => day + 'T00:00:00+09:00';
-
-export function mountTimeline(client) {
+export function mountTimeline(client, {owner, features}) {
+  const areas = new Set(features.map(f => f.key));
+  const area = {thing:'things', manual_order:'purchases', note:'editor', tracker:'tracker', clipboard:'clipboard'};
+  const sources = SOURCES.filter(([key]) => !area[key] || areas.has(area[key]));
   const controller = new AbortController();
   const signal = controller.signal;
   const today = kstDay(new Date().toISOString());
@@ -42,13 +44,18 @@ export function mountTimeline(client) {
   let to = addDays(today, 1);
   let events = [];
   let newestFirst = stored(orderKey, true) !== false;
-  const hidden = new Set(stored(hiddenKey, []).filter(s => SOURCE_LABEL.has(s)));
+  const hidden = new Set(stored(hiddenKey, []).filter(s => sources.some(([key]) => key === s)));
   let warehouse = 'unknown'; // unknown | ok | missing | gone | failed
   let busy = false;
-  let trackers = null, trackerItems = null;
+  const readApps = inputReader(client, owner, areas, signal);
+  let actor = '', mode = '';
 
   const root = page({className:'timeline-view'});
   const head = pageHead('타임라인');
+  // 원본 화면에서 저장한다. 접근 가능한 입력만 보여 준다.
+  const input = el('details');
+  const links = el('div', null, 'ui-form-row');
+  input.append(el('summary', '직접 입력', 'ui-text'), links);
   const frame = card(null, {className:'timeline-card'});
   let month = ''; // 달로 이동한 값(YYYY-MM)
   const summary = summaryLine();
@@ -67,12 +74,35 @@ export function mountTimeline(client) {
   frame.append(controls(summary, picks.element, order.element), status.element, later, list, earlier);
   root.append(head.element, frame);
 
+  async function showInputs() {
+    const {data} = await client.auth.getSession();
+    if (signal.aborted) return;
+    for (const [key, label, path] of [
+      ['tracker', '주제 기록·연결', '/trackers/'], ['clipboard', '텍스트·파일', '/clipboard/'],
+      ['editor', '새 글', '/editor/new/'], ['purchases', '프로덕트 관리', '/purchases/'], ['things', '물건 기록', '/things/'],
+    ]) {
+      if (!areas.has(key) || !canWrite(accessTo(data?.session?.user, key))) continue;
+      const link = el('a', label, 'ui-text');
+      link.href = path;
+      links.append(link);
+    }
+    if (links.childElementCount) frame.prepend(input);
+  }
+  void showInputs().catch(() => {});
+
   function renderFilters(shownCount) {
     const counts = countBySource(events);
     const waiting = key => WAREHOUSE_SOURCES.includes(key) && warehouse !== 'ok' && warehouse !== 'unknown';
+    const choice = (label, labels, value, pick) => ({
+      label, active:Boolean(value),
+      options:Object.entries({'':'전체', ...labels}).map(([key, text]) => ({value:key, label:text, pressed:value === key})),
+      onPick:key => { pick(key); render(); },
+    });
     picks.set([
+      choice('누구의 활동', actors, actor, key => { actor = key; }),
+      choice('기록 방식', modes, mode, key => { mode = key; }),
       {label:'종류', multi:true, active:hidden.size > 0,
-        options:SOURCES.map(([key, label]) => ({value:key, label:label + (waiting(key) ? (warehouse === 'gone' ? ' · 연결 종료' : ' · 연결 전') : ' ' + (counts.get(key) ?? 0)), pressed:!hidden.has(key) && !waiting(key), disabled:waiting(key)})),
+        options:sources.map(([key, label]) => ({value:key, label:label + (waiting(key) ? (warehouse === 'gone' ? ' · 연결 종료' : ' · 연결 전') : ' ' + (counts.get(key) ?? 0)), pressed:!hidden.has(key) && !waiting(key), disabled:waiting(key)})),
         onPick:key => {
           if (hidden.has(key)) hidden.delete(key); else hidden.add(key);
           store(hiddenKey, [...hidden]);
@@ -80,8 +110,8 @@ export function mountTimeline(client) {
         }},
       {label:'달', node:jump, active:Boolean(month)},
     ]);
-    const usable = SOURCES.filter(([key]) => !waiting(key));
-    const narrowed = [month && `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월`,
+    const usable = sources.filter(([key]) => !waiting(key));
+    const narrowed = [actors[actor], modes[mode], month && `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월`,
       hidden.size && `종류 ${usable.filter(([key]) => !hidden.has(key)).length}/${usable.length}`].filter(Boolean);
     summary.textContent = `${shownCount}건 · ${narrowed.join(' · ') || '전체'}`;
   }
@@ -96,13 +126,15 @@ export function mountTimeline(client) {
       time.replaceChildren(t);
     }
     const body = el('div', null, 'timeline-body');
-    const meta = [SOURCE_LABEL.get(e.source), originLabel(e.origin), kindLabel(e.kind)].filter(Boolean);
+    const meta = [actors[e.actor], SOURCE_LABEL.get(e.source), originLabel(e.origin), kindLabel(e.kind),
+      e.mode !== 'unknown' && modes[e.mode], e.estimated && '시각 추정'].filter(Boolean);
     body.append(el('p', [...new Set(meta)].join(' · '), 'timeline-meta'));
     const heading = el('p', null, 'timeline-title');
     if (e.href) {
       const a = el('a', e.title);
       a.href = e.href;
       heading.append(a);
+      if (e.topicId) a.setAttribute('aria-label', e.title + ' 주제 기록과 트래커 열기');
     } else heading.textContent = e.title;
     body.append(heading);
     const extra = [e.detail, amountLabel(e.amount, e.currency)].filter(Boolean);
@@ -113,7 +145,7 @@ export function mountTimeline(client) {
   }
 
   function render({keepScroll = null} = {}) {
-    const visible = sortEvents(events.filter(e => !hidden.has(e.source)), newestFirst);
+    const visible = sortEvents(events.filter(e => !hidden.has(e.source) && matchesInput(e, actor, mode)), newestFirst);
     const groups = groupByDay(visible);
     renderFilters(visible.length);
     const before = keepScroll ? document.documentElement.scrollHeight : 0;
@@ -125,7 +157,7 @@ export function mountTimeline(client) {
       day.append(inner);
       return day;
     });
-    if (!rows.length && !busy) rows.push(el('li', hidden.size ? '고른 기록 종류에 이 기간 기록이 없습니다.' : '이 기간에 기록이 없습니다.', 'workspace-empty timeline-empty'));
+    if (!rows.length && !busy) rows.push(el('li', hidden.size || actor || mode ? '선택한 조건에 맞는 기록이 없습니다.' : '이 기간에 기록이 없습니다.', 'workspace-empty timeline-empty'));
     later.hidden = to > today;
     const top = newestFirst ? later : earlier;
     const bottom = newestFirst ? earlier : later;
@@ -134,34 +166,6 @@ export function mountTimeline(client) {
     if (list.previousElementSibling !== top) list.before(top);
     if (list.nextElementSibling !== bottom) list.after(bottom);
     if (keepScroll === 'top') window.scrollBy(0, document.documentElement.scrollHeight - before);
-  }
-
-  async function readApps(f, t) {
-    const lo = startOf(f), hi = startOf(t);
-    const check = r => { if (r.error) throw r.error; return r.data ?? []; };
-    const [items, archived, drafts, entries] = await Promise.all([
-      client.schema('clipboard').from('items').select('id,content,created_at,deleted_at').is('deleted_at', null)
-        .gte('created_at', lo).lt('created_at', hi).order('created_at').limit(1000).abortSignal(signal).then(check),
-      client.schema('clipboard').from('archive').select('id,clipboard_item_id,content,created_at')
-        .gte('created_at', lo).lt('created_at', hi).order('created_at').limit(1000).abortSignal(signal).then(check),
-      client.schema('blog').from('drafts').select('id,title,category,created_at,trashed_at').is('trashed_at', null).eq('is_planned', false)
-        .gte('created_at', lo).lt('created_at', hi).limit(500).abortSignal(signal).then(check),
-      client.schema('tracker').from('entries').select('id,tracker_id,category_id,record_date,occurred_at')
-        .gte('record_date', f).lt('record_date', t).limit(2000).abortSignal(signal).then(check),
-    ]);
-    trackers ??= await client.schema('tracker').from('trackers').select('id,name').abortSignal(signal).then(check);
-    trackerItems ??= await client.schema('tracker').from('categories').select('id,name').abortSignal(signal).then(check);
-    const ids = items.map(i => i.id);
-    const insights = new Map();
-    if (ids.length) {
-      const rows = await client.schema('clipboard').from('item_insights').select('clipboard_item_id,title,summary,sensitivity')
-        .in('clipboard_item_id', ids).abortSignal(signal).then(check);
-      for (const r of rows) insights.set(r.clipboard_item_id, r);
-    }
-    return [
-      ...fromClipboard(items, archived, insights), ...fromDrafts(drafts),
-      ...fromTracker(entries, trackers, trackerItems),
-    ];
   }
 
   async function readWarehouse(f, t) {
@@ -195,17 +199,17 @@ export function mountTimeline(client) {
     if (replace) render();
     try {
       const [apps, dw] = await Promise.all([
-        readApps(f, t).then(rows => ({rows}), () => ({rows:[], failed:true})),
+        readApps(f, t),
         readWarehouse(f, t).then(rows => ({rows}), () => ({rows:[], failed:true})),
       ]);
       if (signal.aborted) return;
       events = replace ? mergeEvents(apps.rows, dw.rows) : mergeEvents(events, apps.rows, dw.rows);
       const notes = [];
-      if (apps.failed) notes.push('작업공간 기록(클립보드·기록 잔디·글)을 읽지 못했습니다.');
+      if (apps.errors.length) notes.push(apps.errors.join('·') + ' 기록을 읽지 못했습니다.');
       if (dw.failed || warehouse === 'failed') notes.push('주문·쇼핑몰 배송·생활 기록·메일을 읽지 못했습니다.');
       if (warehouse === 'missing') notes.push('주문·쇼핑몰 배송·생활 기록·메일은 아직 연결 전이라 보이지 않습니다.');
       if (warehouse === 'gone') notes.push('연결이 종료되어 주문·쇼핑몰 배송·생활 기록·메일은 표시되지 않습니다.');
-      const failed = apps.failed || dw.failed || warehouse === 'failed';
+      const failed = apps.errors.length || dw.failed || warehouse === 'failed';
       status.set(failed ? '' : notes.join(' '));
       if (failed) notice.bad(notes.join(' ')); else notice.clear();
     } finally {
@@ -252,6 +256,7 @@ export function mountTimeline(client) {
     showMonth(jump.value);
   };
   function resetFilters() {
+    actor = mode = '';
     hidden.clear();
     store(hiddenKey, []);
     if (month && !busy) showMonth(''); else render();
