@@ -29,10 +29,16 @@ test('보낼 때 읽음 처리가 됐으면 취소하고, 아니면 기록을 �
   assert.match(sql, /cron\.schedule\('mail-wake-dispatch', '\* \* \* \* \*'/);
 });
 
-test('엣지 함수는 본문 없이 안 읽은 수만 Resend로 보낸다', () => {
+test('엣지 함수는 답변 규칙 프롬프트를 본문으로 Resend로 보낸다', () => {
   assert.match(fn, /Deno\.env\.get\("RESEND_API_KEY"\)/);
   assert.match(fn, /https:\/\/api\.resend\.com\/emails/);
   assert.match(fn, /안 읽은 알림 \$\{unread\}개/);
+  assert.match(fn, /text: prompt\(unread\)/);
+  assert.match(fn, /hojinlee\.com 알림 큐를 확인하고, 안 읽은 알림의 메시지·코멘트 내용에 답하세요/);
+  assert.match(fn, /인사하지 마세요\. 메일로 깨워졌다는 말, 알림 큐를 확인했다는 말, 읽음 처리했다는 말을 답에 넣지 마세요/);
+  assert.match(fn, /답은 메시지에 대한 답변만으로 구성하세요\. 한 일이 있으면 그 결과만 말하세요/);
+  assert.match(fn, /처리한 알림은 읽음 처리하세요\. 행동은 하되 말하지 마세요/);
+  assert.match(fn, /답이 필요 없는 알림은 읽음 처리만 하고 답하지 마세요/);
   assert.doesNotMatch(fn, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(config, /\[functions\.notify-mail\]\s+verify_jwt = false/);
 });

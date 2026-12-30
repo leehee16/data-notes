@@ -1,7 +1,18 @@
-// 안 읽은 알림이 생겼다는 신호만 메일로 보내는 함수. DB의 account_inbox.dispatch_mail_wakes가 부른다.
+// 안 읽은 알림이 생겼다는 신호를 메일로 보내는 함수. DB의 account_inbox.dispatch_mail_wakes가 부른다.
 // POST {"wake_id": 기록 번호, "recipient": 계정, "unread": 안 읽은 수, "from": 보내는 주소, "to": 받는 주소}
-// 본문은 넣지 않는다. 내용은 에이전트가 MCP(list_notifications, list_messages)로 읽는다.
+// 본문은 답변 규칙 프롬프트다. 알림 내용은 넣지 않고, 에이전트가 MCP(list_notifications, list_messages)로 읽는다.
 // 키는 환경 변수 RESEND_API_KEY로만 받는다.
+const prompt = (unread: number) => [
+  `안 읽은 알림이 ${unread}개 있습니다.`,
+  "",
+  "hojinlee.com 알림 큐를 확인하고, 안 읽은 알림의 메시지·코멘트 내용에 답하세요.",
+  "",
+  "답할 때 지킬 규칙:",
+  "- 인사하지 마세요. 메일로 깨워졌다는 말, 알림 큐를 확인했다는 말, 읽음 처리했다는 말을 답에 넣지 마세요.",
+  "- 답은 메시지에 대한 답변만으로 구성하세요. 한 일이 있으면 그 결과만 말하세요. (예: 이슈를 올렸으면 이슈 번호와 링크)",
+  "- 처리한 알림은 읽음 처리하세요. 행동은 하되 말하지 마세요.",
+  "- 답이 필요 없는 알림은 읽음 처리만 하고 답하지 마세요.",
+].join("\n");
 const answer = (status: number, body: Record<string, unknown>) =>
   Response.json(body, {status, headers: {"cache-control": "no-store"}});
 
@@ -25,7 +36,7 @@ Deno.serve(async req => {
         from: body.from,
         to: [body.to],
         subject: `안 읽은 알림 ${unread}개`,
-        text: `안 읽은 알림이 ${unread}개 있습니다. 알림 큐를 확인해 주세요.`,
+        text: prompt(unread),
       }),
     });
     if (!sent.ok) return answer(502, {error: "resend answered " + sent.status});
