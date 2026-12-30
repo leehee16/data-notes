@@ -19,9 +19,9 @@ function copyFeedback(showIcon) {
   return feedback;
 }
 
-// list: 줄이 들어갈 요소, copyMessage: '복사했어요.'를 적을 요소, quick: 클립보드 화면(연필과 밀기가 있다)인지
+// list: 줄이 들어갈 요소, quick: 클립보드 화면(연필과 밀기가 있다)인지
 // onOpen(row): 상세 창 열기, onMove(row, 'archive' | 'trash'): 밀어서 옮기기, isDisposed(): 화면을 떠났는지
-export function createRows({list, copyMessage, notice, quick, onOpen, onMove, isDisposed}) {
+export function createRows({list, notice, quick, onOpen, onMove, isDisposed}) {
   const copyTimers = new Map(); // 복사 버튼마다 '복사 완료'를 지우는 타이머
   const swipes = new Map(); // 줄마다 밀기를 멈추는 함수
   const preview = createRowPreview();
@@ -65,12 +65,11 @@ export function createRows({list, copyMessage, notice, quick, onOpen, onMove, is
         clearTimeout(copyTimers.get(copy));
         copy.setAttribute('data-copied', '');
         copy.setAttribute('aria-label', '복사 완료');
-        copyMessage.textContent = done;
+        notice.ok(done);
         copyTimers.set(copy, setTimeout(() => {
           copy.removeAttribute('data-copied');
           copy.setAttribute('aria-label', copyLabel);
           copyTimers.delete(copy);
-          if (!copyTimers.size) copyMessage.textContent = '';
         }, 1500));
       } catch {
         if (!isDisposed() && copy.isConnected) {
@@ -127,7 +126,6 @@ export function createRows({list, copyMessage, notice, quick, onOpen, onMove, is
     reset() {
       preview.reset();
       clearCopyTimers();
-      copyMessage.textContent = '';
     },
     stopSwipes() {
       for (const stop of swipes.values()) stop();
