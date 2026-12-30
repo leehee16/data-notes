@@ -1,5 +1,5 @@
 // 클립보드의 타이틀·분류 읽기와 분류별 묶기. 화면 없이 돌아서 Node 테스트가 그대로 읽는다.
-import { normalizeSearch } from '../../search.js';
+import { matchesWords, normalizeSearch } from '../../search.js';
 
 export const uncategorized = '분류 전';
 
@@ -47,7 +47,7 @@ export const rowsIn = (rows, categories, selected) => selected === null ? rows
 
 // 검색: 단어가 이름에 들어간 분류의 key.
 export const categoryKeys = (word, categories) => categories
-  .filter(c => normalizeSearch(c.name).includes(normalizeSearch(word))).map(c => c.key);
+  .filter(c => matchesWords([c.name], [normalizeSearch(word)])).map(c => c.key);
 
 // 검색: 단어마다 찾은 줄(lists)에 모두 있는 줄만 남기고, orderColumn이 최신인 것부터.
 export function rowsInAll(lists, orderColumn) {

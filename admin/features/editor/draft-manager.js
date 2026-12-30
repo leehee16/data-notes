@@ -332,7 +332,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   async function findInBodies() {
     const into = bodies, words = searchWords(search.value).filter(word => !into.has(word));
     if (!words.length) return;
-    const found = await Promise.all(words.map(word => client.schema('blog').from('drafts').select('id').eq('author_id', owner).ilike('body', bodyPattern(word))));
+    const found = await Promise.all(words.map(word => client.schema('blog').from('drafts').select('id').eq('author_id', owner).filter('body', 'imatch', bodyPattern(word))));
     if (disposed || into !== bodies) return;
     if (found.some(({error}) => error)) { loadNotice.bad('본문까지 찾지 못했어요. 새로고침을 눌러 주세요.'); return; }
     words.forEach((word, i) => into.set(word, new Set(found[i].data.map(({id}) => id))));
