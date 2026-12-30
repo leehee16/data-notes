@@ -14,8 +14,8 @@ test('글에 적힌 태그 바꾸기: 자리는 그대로, 이미 있으면 한 
   assert.deepEqual(replaceTag(['a', 'b'], 'a', null), ['b']);
 });
 
-// 뷰 blog.tags와 purchase.tags를 읽는 것처럼 답하는 창구
-const reader = (posts, products) => ({schema:name => ({from:() => ({select:async () => ({data:name === 'blog' ? posts : products, error:null})})})});
+// 뷰 blog.tags, purchase.tags, work.tags를 읽는 것처럼 답하는 창구
+const reader = (blog, purchase, work = []) => ({schema:name => ({from:() => ({select:async () => ({data:{blog, purchase, work}[name], error:null})})})});
 const on = {drafts:{trashed_at:null}}, off = {drafts:{trashed_at:'2026-12-28'}};
 
 test('태그는 붙은 곳이 많은 순서이고 휴지통의 글은 세지 않으며, 적은 이름은 있는 표기로 맞춘다', async () => {
@@ -35,4 +35,11 @@ test('프로덕트에 붙은 수도 같이 세고, 지우고 합칠 때 말한�
   assert.equal(film.note, '프로덕트 1개');
   assert.equal(tags.names.askRemove(coffee), "'커피' 태그를 지울까요? 글 1편, 프로덕트 1개는 그대로 남아요.");
   assert.equal(tags.names.askMerge(film, coffee), "'커피'에 합칠까요? 프로덕트 1개가 옮겨 가요.");
+});
+
+test('작업일지에 붙은 수도 센다', async () => {
+  const tags = postTags(reader([{id:'1', name:'택배', draft_tags:[]}], [], [{id:'1', task_tag:[{count:3}]}]));
+  await tags.read();
+  assert.equal(tags.names.items()[0].note, '테스크 3건');
+  assert.equal(tags.names.askRemove(tags.names.items()[0]), "'택배' 태그를 지울까요? 테스크 3건은 그대로 남아요.");
 });

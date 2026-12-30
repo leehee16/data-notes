@@ -4,6 +4,7 @@ import { pick } from '../../design/ui.js';
 import { parseTags } from './draft-taxonomy.js';
 import { postTags, replaceTag, sameTag } from './tags.js';
 import { productCategories, usedCategories } from '../purchase/product-categories.js';
+import { workEpics } from './epics.js';
 
 const makeNew = 'new'; // 고르는 칸의 마지막 줄
 
@@ -57,7 +58,8 @@ export function mountCategories(client, {notice, canManage, onChange, onMoved, o
     for (const move of tagFields) move(from, to);
     onTagMoved?.(from, to);
   }});
-  const box = nameList({title:'카테고리·태그', notice, lists:[posts.names, products.names, tags.names]});
+  const epics = workEpics(client);
+  const box = nameList({title:'카테고리·태그', notice, lists:[posts.names, products.names, epics.names, tags.names]});
 
   // 카테고리 하나를 고르는 칸. control에 이미 있는 select를 주면 그것을 쓴다. onPick(): 고르거나 새로 만들었을 때
   function categoryPick({control = pick([]), onPick} = {}) {
