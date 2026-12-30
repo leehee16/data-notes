@@ -5,6 +5,7 @@ import { createLocationCard } from './location-card.js';
 import { createInbox } from './inbox-card.js';
 import { createQuota } from './quota.js';
 import { page } from '../../design/ui.js';
+import { accessTo } from '../../auth-session.js';
 
 function tile(section) {
   const wrap = document.createElement('div');
@@ -30,6 +31,9 @@ export async function mountDashboard(ctx) {
   const providers = [];
   const request = new AbortController();
   const inbox = createInbox(ctx);
+  // 트래커 권한은 대시보드 권한(ctx.access)과 따로다. '오늘 체크' 카드는 트래커 권한을 본다.
+  const { data: authData } = await ctx.client.auth.getSession();
+  const trackerAccess = accessTo(authData?.session?.user, 'tracker');
   const dispose = () => {
     request.abort();
     inbox.dispose();
@@ -50,7 +54,7 @@ export async function mountDashboard(ctx) {
   const element = page({className:'dashboard-view'});
   // 맨 위 카드가 나중에 끼어들며 다른 카드를 밀지 않게 먼저 읽는다. 늦으면 기다리지 않는다.
   await Promise.race([inbox.load(), new Promise(resolve => setTimeout(resolve, 1000))]);
-  element.append(inbox.element, mountDashboardLayout({client:ctx.client, owner:ctx.owner, trackerUrl:ctx.hrefOf('tracker'), signal:request.signal, widgets}));
+  element.append(inbox.element, mountDashboardLayout({client:ctx.client, owner:ctx.owner, trackerUrl:ctx.hrefOf('tracker'), signal:request.signal, widgets, access:ctx.access, trackerAccess}));
   // 글을 읽고 돌아오면 그 글이 빠진다
   return {element, show:() => void inbox.load(), dispose};
 }
