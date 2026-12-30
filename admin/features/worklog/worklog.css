@@ -13,20 +13,20 @@
 .worklog-title { min-width:0; overflow-wrap:anywhere; } /* 자르지 않고 다음 줄로 넘긴다 */
 .worklog-number { flex:none; color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
 .worklog-row > .worklog-number { justify-self:end; font-size:var(--type-label); }
-/* 줄 앞의 배지(모서리만 살짝 둥근 네모): [에픽 순번] [작성자 그림]. 안은 비우고 테두리와 글씨를 한 색으로. 칸 폭을 정해 줄끼리 맞춘다 */
-.ui-tag.worklog-badge { display:grid; grid-template-columns:6.8em 1.3em; align-items:center; gap:.3em; padding:.1rem .4rem .1rem .6rem; border-color:currentColor; border-radius:.3rem; font-weight:700; font-variant-numeric:tabular-nums; }
+/* 줄 앞의 배지(모서리만 살짝 둥근 네모): [에픽 순번] [작성자 그림]. 테두리 없이 채운 바탕에 글씨. 에픽이 없거나 색을 정하지 않은 에픽은 회색. 칸 폭을 정해 줄끼리 맞춘다 */
+.ui-tag.worklog-badge { display:grid; grid-template-columns:6.8em 1.3em; align-items:center; gap:.3em; padding:.15rem .45rem .15rem .65rem; border:0; border-radius:.3rem; background:var(--hover); color:var(--quiet); font-weight:700; font-variant-numeric:tabular-nums; }
 .worklog-badge-label { display:flex; gap:.3em; min-width:0; }
 .worklog-badge-epic { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .worklog-badge-writer { display:grid; place-items:center; height:1.3em; }
 .worklog-badge-writer .writer-badge { display:block; width:1.3em; height:1.3em; margin:0; }
 .worklog-badge-seq { flex:none; }
-.worklog-badge[data-epic="research"] { color:var(--epic-research); }
-.worklog-badge[data-epic="build"] { color:var(--epic-build); }
-.worklog-badge[data-epic="ops"] { color:var(--epic-ops); }
-.worklog-badge[data-epic="schedule"] { color:var(--epic-schedule); }
-.worklog-badge[data-epic="errand"] { color:var(--epic-errand); }
-.worklog-badge[data-epic="writing"] { color:var(--epic-writing); }
-.worklog-badge[data-epic="study"] { color:var(--epic-study); }
+.worklog-badge[data-epic="research"] { background:var(--epic-research-bg); color:var(--epic-research); }
+.worklog-badge[data-epic="build"] { background:var(--epic-build-bg); color:var(--epic-build); }
+.worklog-badge[data-epic="ops"] { background:var(--epic-ops-bg); color:var(--epic-ops); }
+.worklog-badge[data-epic="schedule"] { background:var(--epic-schedule-bg); color:var(--epic-schedule); }
+.worklog-badge[data-epic="errand"] { background:var(--epic-errand-bg); color:var(--epic-errand); }
+.worklog-badge[data-epic="writing"] { background:var(--epic-writing-bg); color:var(--epic-writing); }
+.worklog-badge[data-epic="study"] { background:var(--epic-study-bg); color:var(--epic-study); }
 /* 좁은 화면: 배지와 번호가 첫 줄, 제목은 그 아래 폭 전체 */
 @media (max-width:40rem) {
   .worklog-row { grid-template-columns:auto minmax(0,1fr); gap:.2rem .5rem; padding-inline:0; }
