@@ -1,0 +1,26 @@
+name: account inbox database
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/*account_notifications.sql'
+      - 'tests/sql/account-inbox.sql'
+      - '.github/workflows/inbox-db.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: psql -X -v ON_ERROR_STOP=1 -h localhost -U postgres -f tests/sql/account-inbox.sql
+        env:
+          PGPASSWORD: local-test

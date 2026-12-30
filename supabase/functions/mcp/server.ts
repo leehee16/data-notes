@@ -49,6 +49,20 @@ export function workspaceServer(db: any) {
     });
   const reads = {readOnlyHint: true, openWorldHint: false};
 
+  tool("list_notifications", {title:"내 알림", annotations:reads},
+    z.object({before:z.string().regex(/^\d+$/).optional(),limit:z.int().min(1).max(100).default(50)}),
+    async (client,{before,limit}) => {
+      const {data,error} = await client.rpc("list_notifications",{p_before:before ?? null,p_limit:limit});
+      if (error) throw error;
+      return data;
+    });
+  tool("mark_notification_read", {title:"내 알림 읽음 표시", annotations:{idempotentHint:true}},
+    z.object({id:z.string().regex(/^\d+$/)}), async (client,{id}) => {
+      const {data,error} = await client.rpc("mark_notifications_read",{p_id:id,p_all:false});
+      if (error) throw error;
+      return {changed:data};
+    });
+
   tool("get_writing_guide", {title: "글 쓰는 법 보기", annotations: reads,
     description: "글에 넣는 요소의 문법, 지금 있는 카테고리와 태그, 로그인한 계정을 알려 준다. 글을 쓰거나 고치기 전에 읽는다."},
     z.object({}), writingGuide);
