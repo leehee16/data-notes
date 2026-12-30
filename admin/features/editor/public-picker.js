@@ -137,7 +137,7 @@ export function mountPublicPicker(client, owner, {notice, showImages, queries, o
     const stuck = show !== 'private' && targets.find(draft => draft.problem);
     if (stuck) { notice.bad((many ? stuck.title + ': ' : '') + stuck.problem); return; }
     saving = true;
-    let failed = false;
+    let failed = false, blocked = null;
     for (const draft of targets) {
       box.setBusy(true); // 한 편마다 다시: 오래 걸려도 저장하는 동안에는 닫히지 않는다
       notice.busy(many ? `저장 중… ${saved.length + gone.length + 1}/${targets.length}` : '저장 중…');
@@ -147,6 +147,7 @@ export function mountPublicPicker(client, owner, {notice, showImages, queries, o
         : client.schema('blog').rpc('set_public', row));
       if (disposed) return;
       if (error?.code === 'PT409' || error?.code === 'PT404') { gone.push(draft.id); continue; }
+      if (error?.code === 'PT422') { blocked = draft; break; } // 엔티티가 든 글(DB의 blog.set_public)
       if (error) { failed = true; break; }
       saved.push(draft);
     }
@@ -155,11 +156,12 @@ export function mountPublicPicker(client, owner, {notice, showImages, queries, o
     const kept = drafts.filter(draft => !targets.includes(draft));
     const results = [...kept.map(({id, publications}) => ({id, publication:publications})),
       ...saved.map(({id, publications}) => ({id, publication:show === 'private' ? null : {comments_public:show === 'post_and_comments', published_at:publications?.published_at ?? new Date().toISOString()}}))];
-    if (failed) {
+    if (failed || blocked) {
       if (many && results.length) onSaved(results);
       drafts = targets.filter(draft => !saved.includes(draft)); // 바뀐 글도 두어 다음에 알린다
       if (many) draw();
-      notice.bad(saved.length ? `${saved.length}편을 저장했고 ${drafts.length}편이 남았어요. 다시 눌러 주세요.` : '저장하지 못했어요. 다시 눌러 주세요.');
+      notice.bad(blocked ? (many ? blocked.title + ': ' : '') + '엔티티가 든 글은 아직 공개할 수 없어요.'
+        : saved.length ? `${saved.length}편을 저장했고 ${drafts.length}편이 남았어요. 다시 눌러 주세요.` : '저장하지 못했어요. 다시 눌러 주세요.');
       return;
     }
     box.close();

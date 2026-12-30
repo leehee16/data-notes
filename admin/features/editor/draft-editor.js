@@ -10,6 +10,7 @@ import { createQueries, queryProblem } from '../../shared/post/query-run.js';
 import { createImagePicker } from './image-picker.js';
 import { createImages } from '../../images.js';
 import { createPostTitles } from './post-titles.js';
+import { createEntities } from './post-entities.js';
 import { drawLinks } from '../../shared/post/post-link.js';
 import {createNotice} from '../../design/notice.js';
 import {ask, popup} from '../../design/popup.js';
@@ -114,6 +115,11 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     preview(editor.elements.body.value);
     markdownControl?.titlesRead();
   });
+  const catalog = createEntities(client, () => { // [[ 목록과 칩, 요약에 쓰는 전체 목록
+    if (!current) return;
+    preview(editor.elements.body.value);
+    markdownControl?.entitiesRead();
+  });
   async function enhanceMarkdown() {
     if (!owner || !current) return;
     if (markdownControl) {
@@ -127,7 +133,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     try {
       const { mountMarkdownEditor } = await pending;
       if (owner === account && current && markdownLoading === pending) {
-        markdownControl = mountMarkdownEditor(editor, createImagePicker(images, notice), titles);
+        markdownControl = mountMarkdownEditor(editor, createImagePicker(images, notice), titles, catalog);
       }
     } catch { /* The existing textarea and preview remain usable. */ }
     finally { if (markdownLoading === pending) markdownLoading = null; }
@@ -156,6 +162,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     tagField.value = row.topics;
     queries.write();
     titles.writing(row.id);
+    void catalog.read();
     preview(row.body);
     setDirty(false);
     editor.hidden = false;
@@ -218,8 +225,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
       if (head) head.actions.hidden = true;
       showDraft(row);
       return true;
-    }, head, {rights, categories, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
-    reader = mountReader(client, owner, {rights, queries, onShow:id => {
+    }, head, {rights, categories, catalog, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
+    reader = mountReader(client, owner, {rights, queries, catalog, onShow:id => {
       if (!enter('read', id)) return false;
       manager.element.hidden = true;
       return true;

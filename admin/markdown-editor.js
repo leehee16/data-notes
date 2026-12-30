@@ -1,4 +1,6 @@
+import { autocompletion } from '@codemirror/autocomplete';
 import { basicSetup } from 'codemirror';
+import { syntaxTree } from '@codemirror/language';
 import { Compartment, EditorState, Prec, StateEffect } from '@codemirror/state';
 import { Decoration, EditorView, keymap, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view';
 import { imagesIn } from './images.js';
@@ -11,6 +13,7 @@ import { popup } from '../app/design/popup.js';
 import { blockList, insertion, placeFor } from './features/editor/block-list.js';
 import { lineBreak } from './features/editor/line-breaks.js';
 import { linkPattern, linkText, titlePattern } from './shared/post/post-link.js';
+import { entityKindName, entityRef, entityRefPattern } from './shared/post/entity-ref.js';
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -19,33 +22,50 @@ function make(tag, className, text) {
   return node;
 }
 
-// 쓰는 칸 속의 글 링크: [[글 번호 제목]]을 지금 제목이 적힌 칩 하나로 보인다. 통째로 지워지고, 커서가 안으로 들어가지 않는다.
+// 쓰는 칸 속의 글 링크와 엔티티 참조: [[글 번호 제목]]과 ((ref:번호))를 지금 이름이 적힌 칩 하나로 보인다. 통째로 지워지고, 커서가 안으로 들어가지 않는다.
 const titlesRead = StateEffect.define();
-class LinkChip extends WidgetType {
-  constructor(title) { super(); this.title = title; }
-  eq(other) { return other.title === this.title; }
-  toDOM() { return make('span', 'cm-post-link', this.title); }
+const entitiesRead = StateEffect.define();
+class Chip extends WidgetType {
+  constructor(text) { super(); this.text = text; }
+  eq(other) { return other.text === this.text; }
+  toDOM() { return make('span', 'cm-post-link', this.text); }
 }
-function linkChips(titles) {
-  const match = new MatchDecorator({regexp:linkPattern('g'), decoration:([, id, title]) => Decoration.replace({widget:new LinkChip(titles.get(id)?.title ?? title)})});
+// 코드 안의 글자는 링크도 참조도 아니다(```math 같은 상자도 코드 상자다).
+const inCode = (state, pos) => {
+  for (let node = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) if (/^(FencedCode|CodeBlock|InlineCode)$/.test(node.name)) return true;
+  return false;
+};
+// reread: 이름을 새로 읽었다는 알림
+function chips(match, reread) {
   return ViewPlugin.fromClass(class {
     constructor(view) { this.chips = match.createDeco(view); }
     update(update) {
-      const again = update.transactions.some(({effects}) => effects.some(effect => effect.is(titlesRead)));
+      const again = update.transactions.some(({effects}) => effects.some(effect => effect.is(reread))) || syntaxTree(update.startState) !== syntaxTree(update.state);
       this.chips = again ? match.createDeco(update.view) : match.updateDeco(update, this.chips);
     }
   }, {decorations:plugin => plugin.chips, provide:plugin => EditorView.atomicRanges.of(view => view.plugin(plugin)?.chips ?? Decoration.none)});
 }
-// [[ 뒤에 제목을 치면 글 목록이 뜬다. 고르면 저절로 닫힌 ]]까지 링크로 바뀐다.
-const linkList = titles => context => {
+const linkChips = titles => chips(new MatchDecorator({regexp:linkPattern('g'),
+  decoration:([, id, title]) => Decoration.replace({widget:new Chip(titles.get(id)?.title ?? title)})}), titlesRead);
+const refChips = entities => chips(new MatchDecorator({regexp:entityRefPattern('g'),
+  decorate:(add, from, to, [, id], view) => { if (!inCode(view.state, from)) add(from, to, Decoration.replace({widget:new Chip(entities.nameOf(id))})); }}), entitiesRead);
+// [[ 뒤에 치면 엔티티와 문서가 차례로 뜬다. 고르면 [[부터 저절로 닫힌 ]]까지 그것으로 바뀐다. 코드 안에서는 뜨지 않는다.
+const ENTITY = {name:'엔티티', rank:0}, POST = {name:'문서', rank:1};
+const linkList = (titles, entities) => context => {
   const typed = context.matchBefore(/\[\[[^\][\n]*$/);
-  if (!typed) return null;
-  return {from:typed.from + 2, filter:false, options:titles.find(typed.text.slice(2)).slice(0, 50).map(post => ({label:post.title, detail:titles.about(post),
-    apply(view, _, from, to) {
-      const end = to + /^\]{0,2}/.exec(view.state.sliceDoc(to, to + 2))[0].length, insert = linkText(post);
-      view.dispatch({changes:{from:from - 2, to:end, insert}, selection:{anchor:from - 2 + insert.length}, userEvent:'input.complete'});
-    }}))};
+  if (!typed || inCode(context.state, typed.from)) return null;
+  const query = typed.text.slice(2);
+  const put = insert => (view, _, from, to) => {
+    const end = to + /^\]{0,2}/.exec(view.state.sliceDoc(to, to + 2))[0].length;
+    view.dispatch({changes:{from:from - 2, to:end, insert}, selection:{anchor:from - 2 + insert.length}, userEvent:'input.complete'});
+  };
+  return {from:typed.from + 2, filter:false, options:[
+    ...entities.find(query).slice(0, 20).map(entity => ({section:ENTITY, label:entity.name, detail:entityKindName(entity.kind), sub:entities.about(entity, query), apply:put(entityRef(entity.id))})),
+    ...titles.find(query).slice(0, 50).map(post => ({section:POST, label:post.title, sub:titles.about(post), apply:put(linkText(post))})),
+  ]};
 };
+const listLook = autocompletion({icons:false, optionClass:option => option.section === ENTITY ? 'cm-entity-option' : '',
+  addToOptions:[{position:100, render:option => option.sub ? make('span', 'cm-completion-sub', option.sub) : null}]});
 // 제목을 끝까지 적거나 붙여 넣은 [[제목]]은, 커서가 떠나면 그 글의 링크로 바꾼다.
 function titlesToLinks(view, titles) {
   const {main} = view.state.selection, changes = [];
@@ -67,8 +87,8 @@ const breakLine = soft => view => {
 };
 
 // images: 글에 넣을 이미지를 고르거나(choose) 올리는(add) 함수. 둘 다 이미지 번호들을 돌려준다.
-// titles: 이을 수 있는 글들(features/editor/post-titles.js)
-export function mountMarkdownEditor(form, images, titles) {
+// titles: 이을 수 있는 글들(features/editor/post-titles.js). entities: 엔티티(features/editor/post-entities.js)
+export function mountMarkdownEditor(form, images, titles, entities) {
   const textarea = form.elements.body;
   const label = textarea.closest('label');
   const article = form.querySelector('#preview');
@@ -129,7 +149,7 @@ export function mountMarkdownEditor(form, images, titles) {
     void putImages(at, images.add(files));
     return true;
   }
-  const lists = [{autocomplete:linkList(titles)}]; // 편집기는 목록을 주는 함수가 같은 것인지로 찾으므로 한 번만 만든다
+  const lists = [{autocomplete:linkList(titles, entities)}]; // 편집기는 목록을 주는 함수가 같은 것인지로 찾으므로 한 번만 만든다
   const extensions = [
     basicSetup, markdown({extensions: GFM}), theme.of(themeNow()), EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'마크다운 본문',autocapitalize:'sentences',spellcheck:'true'}),
@@ -140,7 +160,7 @@ export function mountMarkdownEditor(form, images, titles) {
       paste:event => takeImages(event, event.clipboardData, view.state.selection.main.to),
       drop:event => takeImages(event, event.dataTransfer, view.posAtCoords({x:event.clientX, y:event.clientY}) ?? view.state.selection.main.to),
     }),
-    linkChips(titles), EditorState.languageData.of(() => lists),
+    linkChips(titles), refChips(entities), listLook, EditorState.languageData.of(() => lists),
     EditorView.updateListener.of(update => {
       if (update.docChanged || update.selectionSet) queueMicrotask(() => { if (view.dom.isConnected && !view.composing) titlesToLinks(view, titles); });
       if (!update.docChanged) return;
@@ -217,6 +237,7 @@ export function mountMarkdownEditor(form, images, titles) {
   open('write');
   return {
     titlesRead() { view.dispatch({effects:titlesRead.of(null)}); titlesToLinks(view, titles); },
+    entitiesRead() { view.dispatch({effects:entitiesRead.of(null)}); },
     setBody(body) {
       view.setState(EditorState.create({doc:body,extensions}));
       onTheme();

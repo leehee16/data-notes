@@ -2,6 +2,7 @@
 // 문단을 나누고 자리를 이어받는 규칙은 DB 트리거(blog.sync_paragraphs)에 있고, 여기는 화면에 그릴 자리만 찾는다.
 import { blockLabel } from './blocks.js';
 import { unlinked } from './post-link.js';
+import { namedRefs } from './entity-ref.js';
 
 const CONTEXT = 32;
 
@@ -71,10 +72,10 @@ export function stamp(value, now = new Date()) {
 }
 
 // 목록에 한 줄로 보일 글자: 마크다운 기호를 뺀다(DB의 blog.plain과 같은 규칙).
-export const plain = content => unlinked(content)
+export const plain = content => namedRefs(unlinked(content)
   .replace(/\[([^\][]*)\]\([^()\s]*\)/g, '$1').replace(/==([^=`\s]|[^=`\s][^=`\n]*[^=`\s])==/g, '$1').replace(/\*\*|~~|`/g, '').replace(/\*(\S|\S[^*\n]*\S)\*/g, '$1')
-  .replace(/^(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '');
+  .replace(/^(#{1,6}|>|[-*+]|\d+\.)\s+/gm, ''));
 // 표는 칸 글자만 이어서, 글 속 요소는 '표 · 제목'으로 보인다.
-export const brief = content => blockLabel(content) ?? (/^\s*\|/.test(content)
+export const brief = content => namedRefs(blockLabel(content) ?? (/^\s*\|/.test(content)
   ? plain(content.split('\n').filter(line => !/^[\s|:-]+$/.test(line)).join(' ')).replace(/[\s|]+/g, ' ').trim()
-  : plain(content.replace(/^```.*$/gm, '')).trim());
+  : plain(content.replace(/^```.*$/gm, '')).trim()));

@@ -148,3 +148,10 @@ export function cleanEntitySentence(source, {nameOf = () => ''} = {}) {
   text = text.replace(/\\([\\`*_{}\[\]()#+\-.!|>~=])/g, '$1');
   return text.replace(/\s+/g, ' ').trim();
 }
+
+// 화면에 보이는 글자(comment-logic.js의 plain)에 쓸 이름. 화면이 읽은 뒤 넣는다(features/editor/post-entities.js). 읽기 전에는 '…'
+export const missingName = '볼 수 없는 참조';
+let loaded = null;
+export function useEntities(map) { loaded = map; }
+export const entityName = id => loaded ? loaded.get(id)?.name ?? missingName : '…';
+export const namedRefs = text => text.replace(entityRefPattern('g'), (_, id) => entityName(id));

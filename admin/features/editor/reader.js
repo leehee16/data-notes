@@ -28,7 +28,7 @@ const fields = 'id,quote,before_text,after_text,content,created_at,reply_to,comm
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // rights: 이 계정이 할 수 있는 것(rights.js). onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
-export function mountReader(client, owner, {rights, queries, onShow, onBack, onEdit, onPublic}) {
+export function mountReader(client, owner, {rights, queries, catalog, onShow, onBack, onEdit, onPublic}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
@@ -132,7 +132,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
   }
   async function showVersion(place, comment, id) {
     notice.busy('불러오는 중…');
-    const box = await openVersion(client, {id, comment, content:place.content, markdown, queries});
+    const box = await openVersion(client, {id, comment, content:place.content, markdown, queries, entities:catalog.map});
     if (disposed) box?.close();
     else if (box) notice.clear();
     else notice.bad('그때 글을 열지 못했어요. 다시 눌러 주세요.');
@@ -414,7 +414,7 @@ export function mountReader(client, owner, {rights, queries, onShow, onBack, onE
       client.schema('blog').from('writers').select('key,name'),
       client.schema('blog').rpc('login_writer'),
       changedPosts(client, draftId),
-      readLinks(client, draftId),
+      catalog.read().then(() => readLinks(client, draftId)), // 백링크 문장에 엔티티 이름이 들어간다. 이름을 못 읽어도 연다
     ]);
     if (disposed || token !== request) return false;
     if ([draft, rows, kept, made, writers, login].some(one => one.error) || !changed || !links || !draft.data) {
