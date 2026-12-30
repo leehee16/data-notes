@@ -17,3 +17,6 @@ verify_jwt = false
 [functions.mcp]
 verify_jwt = false
 import_map = "./functions/mcp/deno.json"
+
+[functions.notify-mail]
+verify_jwt = false
