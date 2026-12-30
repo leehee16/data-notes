@@ -29,7 +29,7 @@ insert into blog.drafts values ('10000000-0000-0000-0000-000000000001','hojin','
 insert into blog.draft_paragraphs select gen_random_uuid(),id,'일반' from blog.drafts;
 insert into blog.draft_paragraphs select gen_random_uuid(),id,'```ask 질문' from blog.drafts;
 insert into blog.comments(paragraph_id,writer,content) select id,'pickle','기존' from blog.draft_paragraphs where content='일반';
-\ir ../../supabase/migrations/20261230100000_comment_threads.sql
+\ir ../../supabase/migrations/20261230090100_comment_threads.sql
 do $$ begin
  assert not has_function_privilege('anon','blog.set_comment_resolved(uuid,boolean,integer)','execute');
  assert not exists(select from account_inbox.notifications);
