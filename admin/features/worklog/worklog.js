@@ -72,16 +72,13 @@ export function mountWorklog({client, label, params, access}) {
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
   const narrowed = () => Boolean(search.value.trim() || filters.writer || filters.epic || filters.tag || filters.period !== 'all' || filters.hasStory);
 
-  // 줄 앞: '순번 에픽' 상자와 그 뒤의 작성자 배지. 색은 worklog.css가 에픽 이름으로 정한다
+  // 줄 앞: '에픽 … 순번' 상자와 그 뒤의 작성자 배지. 색은 worklog.css가 에픽 이름으로 정한다
   function lead(task) {
     const line = el('span', null, 'worklog-lead'), box = el('span', null, 'ui-tag worklog-badge'), writer = writers.get(task.writer);
     const mark = writerMark(writer?.name ?? task.writer, writer?.badge);
     mark.className = 'worklog-writer-mark';
-    box.append(el('span', String(seqs.get(task.id)), 'worklog-badge-seq'));
-    if (task.epic) {
-      box.dataset.epic = task.epic.name;
-      box.append(el('span', task.epic.name, 'worklog-badge-epic'));
-    }
+    if (task.epic) box.dataset.epic = task.epic.name;
+    box.append(el('span', task.epic?.name ?? '', 'worklog-badge-epic'), el('span', String(seqs.get(task.id)), 'worklog-badge-seq'));
     line.append(box, mark);
     return line;
   }
@@ -231,6 +228,8 @@ export function mountWorklog({client, label, params, access}) {
       entries = allEntries(tasks);
       seqs = writerSeqs(tasks);
       epicOrder = epics.map(epic => epic.name);
+      // 배지 상자의 폭은 가장 긴 에픽 이름에 맞춘다(worklog.css가 안 보이는 줄로 자리를 잡는다)
+      list.style.setProperty('--epic-names', `"${epicOrder.map(name => name.replace(/["\\]/g, '\\$&')).join('\\a ')}"`);
       drawFilters();
       draw();
       box.hidden = false;
