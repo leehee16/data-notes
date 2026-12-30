@@ -20,7 +20,8 @@ export function createFinder({client, notice, openTable, onChange}) {
   const element = card(null, {className:'schema-find'});
   const search = searchBox('칼럼, 테이블, 설명');
   const list = el('ul', null, 'schema-find-list'), results = el('div', null, 'schema-result');
-  const tabs = chips([{value:'columns', label:'칼럼'}, {value:'tables', label:'테이블'}], {tabs:true, selected:kept.tab, label:'찾은 것', onChange(value) { kept.tab = value; most = STEP; draw(); }});
+  const tabItems = [{value:'tables', label:'테이블'}, {value:'columns', label:'칼럼'}];
+  const tabs = chips(tabItems, {tabs:true, selected:kept.tab, label:'찾은 것', onChange(value) { kept.tab = value; most = STEP; draw(); }});
   const {box:pane, input, paint} = editor();
   const run = button('실행', {primary:true, onClick:() => void execute()});
   const copy = button('복사', {onClick:() => void copyQuery()});
@@ -85,7 +86,7 @@ export function createFinder({client, notice, openTable, onChange}) {
     const all = text ? find(index, text, {project, ids}) : everything(index);
     // 찾는 말이 없으면 쿼리에 든 테이블의 칼럼을 보인다.
     const found = text || !ids.length ? all : {...all, columns:[...new Set(ids)].flatMap(id => tableOf(index, project, id).columns)};
-    for (const [i, name] of ['columns', 'tables'].entries()) tabs.element.children[i].replaceChildren(['칼럼 ', '테이블 '][i], el('span', count(found[name].length), 'schema-find-count'));
+    for (const [i, {value, label}] of tabItems.entries()) tabs.element.children[i].replaceChildren(label + ' ', el('span', count(found[value].length), 'schema-find-count'));
     const rows = [], heading = words => el('li', words, 'schema-find-heading');
     if (kept.tab === 'columns') rows.push(...found.columns.slice(0, most).map(column => columnRow(column)));
     else {
