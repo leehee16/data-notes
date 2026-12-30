@@ -1,7 +1,7 @@
-// 대시보드 맨 위 '수신함': 저절로 들어왔고 아직 열지 않은 것(다른 이가 쓴 글, 새로 산 물건의 주문)을 새것부터 보여 준다.
+// 대시보드 카드 '수신함': 저절로 들어왔고 아직 열지 않은 것(다른 이가 쓴 글, 새로 산 물건의 주문)을 새것부터 보여 준다.
 // 열거나 '읽음'·'모두 읽음'을 누르면 blog.inbox_views에 한 줄이 적히고 '보관됨'으로 옮겨 간다. 글은 글 관리가 열릴 때, 주문은 여기서 팝업(inbox-order.js)을 열 때 적는다.
 // '보관됨' 팝업에서 다시 열거나, 그 줄을 지워 수신함으로 되돌린다.
-// 둘 다 비어 있으면 자리도 없다. 카드 배치(dashboard-layout.js)와는 따로라서 숨기거나 옮기지 않는다.
+// 다른 카드처럼 배치(dashboard-layout.js)에서 옮기고 숨긴다. 전부 그리고 네모 칸 안에서 밀어 본다.
 import {writerName} from '../../design/badges.js';
 import {button, el, empty} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
@@ -10,7 +10,6 @@ import {INBOX_HINT, arrivedText, inboxHint, rowKey, splitInbox} from './inbox-lo
 import {readInbox, readInboxOrders, readInboxPosts} from './inbox-data.js';
 import {createOrderSheet} from './inbox-order.js';
 
-const shown = 3; // 한 번에 보이는 줄 수. 하나가 빠지면 다음 것이 올라온다
 const KIND = {post:'글', order:'구매'};
 
 // 대시보드를 열지 않은 화면에서도 메뉴의 미읽음 점을 보이게 한다(workspace.js가 부른다).
@@ -20,23 +19,20 @@ export async function inboxMenuHint({client, owner, signal = () => AbortSignal.t
   return inboxHint(posts, orders);
 }
 
-export function createInbox({client, owner, hrefOf, setMenuHint}) {
-  const element = el('section', null, 'inbox');
+// visible: 대시보드가 떠 있는지. 카드를 숨겨도 메뉴의 점은 맞춰야 해서 카드 자리와는 따로 본다
+export function createInbox({client, owner, hrefOf, setMenuHint}, {visible} = {}) {
+  const element = el('section', null, 'workspace-section inbox');
   const head = el('div', null, 'inbox-head'), title = el('h2', '수신함', 'workspace-tile-label'), box = el('div', null, 'inbox-box');
   const actions = el('div', null, 'inbox-head-actions');
   const readAll = button('모두 읽음', {small:true, onClick:() => void markAll()});
   title.id = 'inbox-title';
   element.setAttribute('aria-labelledby', title.id);
-  element.hidden = true;
   readAll.hidden = true;
   const openArchive = button('보관됨', {small:true, onClick() { draw(); archive.open(); void load(); }});
-  // 미리보기는 세 줄만. 나머지는 '전체 보기'로 그 자리에서 펼친다
-  let expanded = false;
-  const toggleAll = button('전체 보기', {small:true, onClick() { expanded = !expanded; draw(); }});
-  toggleAll.hidden = true;
-  actions.append(toggleAll, readAll, openArchive);
+  actions.append(readAll, openArchive);
   head.append(title, actions);
-  element.append(head, box);
+  const none = empty('불러오는 중…');
+  element.append(head, box, none);
   const notice = createNotice(element);
   const stop = new AbortController();
   const signal = () => AbortSignal.any([stop.signal, AbortSignal.timeout(10000)]);
@@ -74,7 +70,7 @@ export function createInbox({client, owner, hrefOf, setMenuHint}) {
     draw();
     notice.bad('읽음으로 적지 못했어요. 다시 눌러 주세요.');
   }
-  // 보이는 세 줄만이 아니라 수신함에 있는 것 전부
+  // 수신함에 있는 것 전부
   const markAll = () => markRead(splitInbox(posts, orders, moves).inbox);
   function openOrder(one) {
     if (!one.viewed) void record([one]);
@@ -127,17 +123,15 @@ export function createInbox({client, owner, hrefOf, setMenuHint}) {
   function draw() {
     const {inbox, archived} = splitInbox(posts, orders, moves);
     setMenuHint?.(inbox.length ? INBOX_HINT : '');
-    title.replaceChildren('수신함', ...inbox.length > shown ? [' ', el('span', String(inbox.length), 'inbox-count')] : []);
-    if (inbox.length <= shown) expanded = false;
-    toggleAll.hidden = inbox.length <= shown;
-    toggleAll.textContent = expanded ? '접기' : `전체 보기 (${inbox.length})`;
-    toggleAll.setAttribute('aria-expanded', String(expanded));
-    box.replaceChildren(...inbox.slice(0, expanded ? inbox.length : shown).map(inboxRow));
+    title.replaceChildren('수신함', ...inbox.length ? [' ', el('span', String(inbox.length), 'inbox-count')] : []);
+    box.replaceChildren(...inbox.map(inboxRow));
     box.hidden = readAll.hidden = !inbox.length;
+    // '없다'는 글과 주문을 다 읽은 뒤에만 말한다
+    none.textContent = loaded ? '새로 온 것이 없어요.' : '불러오는 중…';
+    none.hidden = inbox.length > 0 || (failed && !loaded);
     const mark = archive.element.contains(document.activeElement) && document.activeElement.dataset.mark;
     archive.body.replaceChildren(...archived.length ? archived.map(archivedRow) : loaded ? [empty('보관한 것이 없어요.')] : []);
     if (mark) [...archive.body.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
-    element.hidden = !inbox.length && !archived.length;
   }
   // 글과 주문은 다른 DB라 따로 읽고, 먼저 온 것부터 보인다. 하나가 실패하면 보이던 줄을 그대로 두고 알린다
   async function load() {
@@ -167,9 +161,10 @@ export function createInbox({client, owner, hrefOf, setMenuHint}) {
     notice.bad('수신함을 불러오지 못했어요. 다시 읽기를 눌러 주세요.');
     box.append(button('다시 읽기', {small:true, onClick:load}));
     archive.foot.replaceChildren(button('다시 읽기', {onClick:load}));
-    box.hidden = element.hidden = false;
+    box.hidden = false;
+    none.hidden = true;
   }
   // 밤새 열어 둔 화면도 다시 보면 새로 읽는다
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && element.isConnected && !sheet.isOpen) void load(); }, {signal:stop.signal});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (visible?.() ?? element.isConnected) && !sheet.isOpen) void load(); }, {signal:stop.signal});
   return {element, load, dispose() { stop.abort(); sheet.dispose(); archive.element.remove(); }};
 }
