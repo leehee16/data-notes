@@ -1,11 +1,10 @@
-// DB 구조: 맨 위에서 칼럼을 찾아 쿼리를 쓰고(finder.js), 그 아래에서 프로젝트와 스키마를 하나씩 골라
+// 쿼리 편집기(작업공간 위에 뜨는 팝업): 맨 위에서 칼럼을 찾아 쿼리를 쓰고(finder.js), 그 아래에서 프로젝트와 스키마를 하나씩 골라
 // 그 스키마의 이어짐(ERD), 무엇이 무엇으로 만들어지는지(흐름), 표 목록을 본다.
 // 누르면 칼럼과 앞뒤 표가 팝업으로 열린다. 다른 스키마의 표는 이름만 보이고, 누르면 그 스키마로 넘어간다.
 // 구조는 열 때마다 DB 목록에서 읽는다. 여기에는 표 이름도 스키마 이름도 적지 않는다.
 import {button, card, chips, el, empty, page} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {goTo, takeSeat} from '../../back.js';
 import {readFunction} from '../../shared/warehouse.js';
 import {layoutFlow} from '../../shared/diagram/flow-layout.js';
 import {createFinder} from './finder.js';
@@ -205,7 +204,7 @@ export function mountSchema({client, label, params}) {
   const body = el('div');
   const notice = createNotice(element);
   const request = new AbortController();
-  const box = popup({wide:true, className:'schema-popup'});
+  const box = popup({wide:true, className:'schema-detail'});
   const finder = createFinder({client, notice, openTable, onChange:() => finder.refresh(box.body)});
   const loaded = new Map(), ready = new Map(); // 프로젝트마다: 읽는 중인 약속, 다 읽은 구조
   let now = {project:projects[0].key, schema:null}, picture = null, view, failure = null;
@@ -240,10 +239,9 @@ export function mountSchema({client, label, params}) {
       : `${now.project} 구조를 불러오는 중이에요.`);
   }
 
-  // 다른 곳으로 넘어간다. 뒤로 가기로 돌아올 수 있게 주소에도 적는다. pick: 넘어가서 또렷하게 할 표
+  // 다른 곳으로 넘어간다. 팝업이라 주소는 아래 화면의 것 그대로 둔다. pick: 넘어가서 또렷하게 할 표
   function go({project = now.project, schema = null, pick}) {
     show({project, schema}, pick);
-    goTo(location.pathname + '?' + new URLSearchParams({db:now.project, ...(now.schema && {schema:now.schema})}));
   }
 
   function show(next, pick) {
@@ -326,9 +324,7 @@ export function mountSchema({client, label, params}) {
   }
 
   const fromAddress = params => ({project:params?.get('db'), schema:params?.get('schema')});
-  const back = () => { box.close(); show(fromAddress(new URL(location.href).searchParams)); takeSeat(); };
-  window.addEventListener('popstate', back);
   show(fromAddress(params));
   for (const {key} of projects) read(key).catch(() => {}); // 프로젝트를 바꿀 때 바로 보이게 미리 읽는다.
-  return {element, dispose() { window.removeEventListener('popstate', back); request.abort(); picture?.dispose(); finder.dispose(); box.close(); box.element.remove(); }};
+  return {element, dispose() { request.abort(); picture?.dispose(); finder.dispose(); box.close(); box.element.remove(); }};
 }

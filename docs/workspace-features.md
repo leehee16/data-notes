@@ -27,7 +27,7 @@
 - `keepBehindPersistent: true`: persistent 화면을 다녀오는 동안 화면을 남긴다(대시보드, 클립보드).
 - `reloadOnQuery: true`: 같은 주소에서 쿼리만 바뀌어도 다시 연다
 - `match(url)`: 기본 경로 비교 외에 다른 주소 판별이 필요할 때.
-- `popup: true`: 화면을 바꾸지 않고 보던 화면 위의 공통 팝업으로 연다(메시지). `mount`는 주소의 쿼리를 `ctx.params`로 받고, 쓰던 것이 있으면 `changed()`로 알려 닫기 전에 묻게 한다.
+- `popup: true`: 화면을 바꾸지 않고 보던 화면 위의 공통 팝업으로 연다(메시지, 쿼리 편집기). `mount`는 주소의 쿼리를 `ctx.params`로 받고, 쓰던 것이 있으면 `changed()`로 알려 닫기 전에 묻게 한다.
 - `teardown(mod)`: 로그아웃할 때 정리(클립보드 실시간 채널).
 
 ## 뒤로 가기
@@ -40,7 +40,7 @@
 | 글 관리의 고르기 | 고르기가 끝난다 | `announcePopup`을 팝업처럼 부른다(`editor/draft-manager.js`) |
 | 글 읽기·편집(`?read=`, `?edit=`) | 목록의 보던 탭·쪽·자리 | `editor/post-steps.js` |
 | 읽던 글의 글 링크와 백링크 | 앞의 글. '목록으로'는 한 번에 목록까지 간다 | `openNext(주소)`(`editor/post-steps.js`) |
-| 화면 안에서 주소가 바뀌는 보기(DB 구조) | 앞의 보기 | `goTo(주소)`와 `popstate` |
+| 화면 안에서 주소가 바뀌는 보기 | 앞의 보기 | `goTo(주소)`와 `popstate` |
 | 다른 화면 | 앞의 화면 | 메뉴와 링크는 저절로 |
 
 `history.pushState`는 `admin/back.js` 밖에서 부르지 않는다(`npm test`가 확인한다). 사파리는 손가락으로 누르지 않고 만든 기록을 뒤로 가기에서 건너뛰므로, 기록은 누른 뒤에 만든다.
