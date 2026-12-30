@@ -85,6 +85,16 @@ export function whenText(at, now = Date.now()) {
 // 연 페이지의 이름. titles: 주소 → 글 제목이나 작업공간 메뉴 이름
 export const pageName = (path, titles) => path === '/' ? '홈' : path === '/notes/' ? '전체 글' : titles.get(path) ?? path;
 
+// account별 접근 표: 칸 이름과, 함수 blog.visit_accounts가 준 한 줄을 화면 글자로 바꾼 숫자 칸. 이름 칸(account)은 따로 그린다.
+export const accountColumns = ['account', '방문', '조회', '본 화면', '평균 머문 시간', '평균 스크롤', '클릭 / 검색', '최근 접근'];
+const countText = value => Number(value ?? 0).toLocaleString('ko-KR');
+const avgText = (value, unit) => value === null || value === undefined ? '-' : `${Math.round(Number(value))}${unit}`;
+export const accountCells = (row, now = Date.now()) => [
+  countText(row.visits), countText(row.views), countText(row.screens),
+  row.seconds === null || row.seconds === undefined ? '-' : durationText(Number(row.seconds)),
+  avgText(row.scroll, '%'), `${countText(row.clicks)} / ${countText(row.searches)}`, whenText(row.last_visit_at, now),
+];
+
 // 보조 정보 조회는 실패해도 빈 목록으로 진행한다. 제목을 못 읽으면 pageName이 경로를 그대로 보여 준다.
 export const orEmpty = promise => promise.catch(() => []);
 

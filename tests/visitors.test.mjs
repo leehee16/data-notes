@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import {audienceNames, audiences, barLabel, botName, browserName, clickName, countryName, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitorName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {accountCells, accountColumns, audienceNames, audiences, barLabel, botName, browserName, clickName, countryName, daysAgoStart, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitorName, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '직접 유입');
@@ -98,6 +98,21 @@ test('통계 화면 문구는 3축을 방문자·봇·계정 대신 visitor, bot
   assert.doesNotMatch(code, /방문자|봇|계정/);
   assert.match(code, /'모든 account'/);
   assert.match(code, /label:'account'/);
+});
+
+test('account별 접근 표의 한 줄은 방문·조회·본 화면·평균 시간·스크롤·클릭/검색·최근 접근을 글자로 만든다', () => {
+  const now = Date.parse('2026-12-28T01:00:00Z');
+  assert.deepEqual(accountColumns, ['account', '방문', '조회', '본 화면', '평균 머문 시간', '평균 스크롤', '클릭 / 검색', '최근 접근']);
+  assert.deepEqual(accountCells({visits:9, views:374, screens:17, seconds:90, scroll:46, clicks:1929, searches:2, last_visit_at:'2026-12-27T15:05:00Z'}, now), ['9', '374', '17', '1분 30초', '46%', '1,929 / 2', '오늘 00:05']);
+  // 머문 시간과 스크롤을 잰 적이 없으면
+  assert.deepEqual(accountCells({visits:0, views:0, screens:0, seconds:null, scroll:null, clicks:0, searches:0, last_visit_at:'2026-12-24T00:31:00Z'}, now), ['0', '0', '0', '-', '-', '0 / 0', '12.24 09:31']);
+});
+
+test('통계 화면은 account별 접근 표를 visit_accounts 함수로 읽고, 줄을 누르면 account 상세를 연다', async () => {
+  const source = await readFile('admin/features/visitors/visitors.js', 'utf8');
+  assert.match(source, /rpc\('visit_accounts', \{p_days:length\}\)/);
+  assert.match(source, /openers\.account\(person\)/);
+  assert.match(source, /aria-current/);
 });
 
 test('보조 정보 조회는 실패해도 빈 목록으로 진행하고, 제목이 없으면 경로를 보여 준다', async () => {

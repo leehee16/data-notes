@@ -63,6 +63,21 @@ button.visit-row:hover { box-shadow:inset 0 0 0 1px var(--edge); }
 .button.visit-all { align-self:center; margin:0 0 .9rem; border:1px solid var(--edge); border-radius:var(--radius-pill); background:var(--panel); font-weight:500; }
 .visit-all[hidden] { display:none; }
 
+/* account별 접근 표: account 탭에서만 보인다 */
+.visit-accounts > .ui-empty { padding:.35rem 1.25rem 1rem; }
+.visit-table-wrap { overflow-x:auto; padding:0 .75rem .5rem; }
+.visit-table { width:100%; border-collapse:collapse; font-size:var(--type-meta); }
+.visit-table :is(th, td) { padding:.55rem .6rem; border-bottom:1px solid var(--line); text-align:start; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.visit-table thead th { border-bottom-color:var(--edge); color:var(--quiet); font-size:var(--type-label); font-weight:500; }
+.visit-table .visit-num { text-align:end; }
+.visit-table tbody th { font-weight:600; }
+.visit-table tbody tr { cursor:pointer; }
+.visit-table tbody tr:hover > *, .visit-table tbody tr[aria-current="true"] > * { background:var(--field); }
+.visit-table tbody tr:last-child > * { border-bottom:0; }
+.visit-account { padding:0; border:0; background:transparent; color:var(--ink); font:inherit; font-weight:600; text-align:start; cursor:pointer; }
+.visit-account:hover { text-decoration:underline; }
+.visit-account:focus-visible { outline-offset:2px; }
+
 /* 팝업 안 */
 .ui-popup .visit-row { height:auto; min-height:42px; padding-block:.35rem; }
 .ui-popup .visit-name { white-space:normal; overflow-wrap:anywhere; }
