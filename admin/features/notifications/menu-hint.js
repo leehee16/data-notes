@@ -11,7 +11,7 @@ export async function notificationsMenuHint({client, owner, signal = () => Abort
     readInbox(client, owner, signal),
   ]);
   const notes = notesResult.status === 'fulfilled' && !notesResult.value.error ? Number(notesResult.value.data) || 0 : null;
-  const inbox = inboxResult.status === 'fulfilled' ? inboxUnreadCount(inboxResult.value.posts, inboxResult.value.orders) : null;
+  const inbox = inboxResult.status === 'fulfilled' ? inboxUnreadCount(inboxResult.value.posts, inboxResult.value.orders, undefined, inboxResult.value.phones) : null;
   const hint = hintFor({notifications:notes, inbox});
   if (hint === null) throw notesResult.reason ?? inboxResult.reason ?? new Error('unread unavailable');
   return hint;
