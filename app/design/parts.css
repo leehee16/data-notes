@@ -221,3 +221,5 @@
 .notice-check { flex:none; width:1.05rem; height:1.05rem; }
 .notice-text { text-wrap:balance; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; overflow-wrap:anywhere; word-break:keep-all; }
 .notice-undo { flex:none; min-height:var(--control-height); margin:-.6rem 0; padding:0 .15rem; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.notice-close { display:grid; place-items:center; flex:none; width:var(--control-height); height:var(--control-height); margin:-.55rem -.7rem -.55rem -.3rem; padding:0; border:0; border-radius:50%; background:none; color:inherit; font:inherit; font-size:1.2rem; line-height:1; cursor:pointer; touch-action:manipulation; }
+.notice-close:is(:hover, :focus-visible) { background:color-mix(in srgb, var(--ink) 10%, transparent); }
