@@ -119,7 +119,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     if (!current) return;
     preview(editor.elements.body.value);
     markdownControl?.entitiesRead();
-  });
+  }, notice);
   async function enhanceMarkdown() {
     if (!owner || !current) return;
     if (markdownControl) {

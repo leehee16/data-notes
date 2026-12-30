@@ -1,9 +1,11 @@
-// 엔티티: 본문의 참조에 보일 이름과, [[ 목록에서 고를 것. 보관하지 않은 것을 한 번 읽고 화면에서 거른다.
+// 엔티티: 본문의 참조에 보일 이름과, [[ 목록에서 고르거나 새로 만드는 것. 보관하지 않은 것을 한 번 읽고 화면에서 거른다.
 import { matchesWords, searchWords } from '../../search.js';
 import { entityName, useEntities } from '../../shared/post/entity-ref.js';
+import { entityForm } from './entity-form.js';
 
-export function createEntities(client, onRead) {
-  let all = new Map(), reading;
+// onRead(): 읽거나 만든 뒤. notice: 저장 상태를 알리는 말풍선(design/notice.js)
+export function createEntities(client, onRead, notice) {
+  let all = new Map(), reading, form = null;
   async function load() {
     const {data, error} = await client.schema('blog').from('entities').select('id,name,kind,description,aliases').is('archived_at', null).order('name').order('kind').order('id');
     if (error) return false;
@@ -24,6 +26,24 @@ export function createEntities(client, onRead) {
     const alias = matchesWords([name], words) ? null : aliases.find(one => words.some(word => matchesWords([one], [word])));
     return [alias, description].filter(Boolean).join(' · ');
   }
+  async function save(row) {
+    notice.busy('저장 중…');
+    const {data, error} = await client.schema('blog').from('entities').insert(row).select('id,name,kind,description,aliases').single();
+    if (error || !data) {
+      await read();
+      notice.bad('등록하지 못했어요. 다시 눌러 주세요.');
+      return null;
+    }
+    notice.clear();
+    all.set(data.id, data);
+    onRead?.();
+    return data;
+  }
+  // 새 엔티티 창을 연다. 고르거나 만든 것, 그만두면 null
+  const register = name => new Promise(done => {
+    form = entityForm({name, find, save, done:entity => { form = null; done(entity); }});
+  });
+  const cancel = () => form?.close();
   // ready: 가장 나중에 시작한 읽기
-  return {read, find, about, nameOf:entityName, get map() { return all; }, get ready() { return reading ?? read(); }};
+  return {read, find, about, register, cancel, nameOf:entityName, get map() { return all; }, get ready() { return reading ?? read(); }};
 }
