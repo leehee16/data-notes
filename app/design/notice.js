@@ -4,7 +4,7 @@
 // 마우스를 올리거나 말풍선 안에 포커스가 있는 동안에는 자동 사라짐을 멈춘다. 닫기 버튼으로 바로 닫을 수 있다.
 // 되돌리기가 떠 있는 동안 온 다른 안내는 되돌리기가 끝난 뒤에 보인다.
 // 공통 팝업(popup.js)이 열려 있으면 헤더가 가려지므로 안내를 모두 그 창에 띄우고, 창이 닫히면 로고 옆으로 돌아온다.
-// 아직 공통 팝업으로 옮기지 않은 창(물건·구매 연결)에서는 실패만 창에 띄운다.
+// 모달 안에서도 로고 옆과 같은 좌표에 놓아 닫기·되돌리기를 누를 수 있게 한다.
 // 한 화면에 하나만 띄우는 단일 슬롯이다(큐 FIFO가 아니다). 나중에 AI 말풍선(#210)과 공존할 때는 소스를 분리해 각자 슬롯을 둔다.
 export const showMs = text => Math.min(8000, Math.max(4500, 2500 + String(text ?? '').length * 80));
 
@@ -92,23 +92,30 @@ function build() {
   });
   region.append(bubble);
   if (typeof ResizeObserver === 'function') new ResizeObserver(draw).observe(bubble);
+  const relocate = () => { if (!bubble.hidden) place(); };
+  document.addEventListener?.('ui-popup', relocate);
+  document.addEventListener?.('toggle', event => {
+    if (event.target.tagName === 'DIALOG') relocate();
+  }, true);
+  globalThis.window?.addEventListener?.('resize', relocate);
+  document.addEventListener?.('scroll', () => {
+    if (!bubble.hidden && region.classList.contains('notice-dialog')) place();
+  }, true);
   return true;
 }
 
-const watched = new WeakSet();
-const openDialog = () => [...document.querySelectorAll('dialog[open]')].filter(dialog => dialog.matches(':modal')).at(-1) ?? null;
-
-// 헤더가 있으면 로고 옆, 없으면(작성기 창) 화면 아래.
-function place(tone) {
-  const open = openDialog();
-  const dialog = open && (tone === 'bad' || open.classList.contains('ui-popup')) ? open : null;
+// 네이티브 모달 안에 두어 배경의 inert 처리와 상관없이 버튼을 쓸 수 있다.
+function place() {
+  const dialog = document.activeElement?.closest?.('dialog:modal')
+    ?? [...document.querySelectorAll('dialog[open]')].filter(node => node.matches(':modal')).at(-1);
   const header = document.querySelector('.masthead .brand-hello');
   const host = dialog ?? header ?? document.body;
-  region.className = dialog ? 'notice notice-dialog' : header ? 'notice' : 'notice notice-loose';
   if (region.parentElement !== host) host.append(region);
-  if (dialog && !watched.has(dialog)) {
-    watched.add(dialog);
-    dialog.addEventListener('close', () => { watched.delete(dialog); paint(); }, {once:true});
+  region.className = header ? (dialog ? 'notice notice-dialog' : 'notice') : 'notice notice-loose';
+  if (dialog && header) {
+    const rect = header.getBoundingClientRect();
+    region.style.setProperty('--notice-header-left', rect.left + 'px');
+    region.style.setProperty('--notice-header-middle', (rect.top + rect.height / 2) + 'px');
   }
 }
 
@@ -130,7 +137,7 @@ function paint() {
   const now = undo ? {text:undo.text, tone:'undo'} : message;
   bubble.hidden = !now;
   if (!now) { label.textContent = ''; remaining = 0; hovered = focused = false; return; }
-  place(now.tone);
+  place();
   bubble.dataset.tone = now.tone;
   check.toggleAttribute('hidden', now.tone !== 'ok');
   button.hidden = now.tone !== 'undo';
