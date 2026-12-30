@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barLabel, botName, browserName, clickName, countryName, daysSince, deviceName, durationText, isWorkspace, labelled, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
+import {barLabel, botName, browserName, clickName, countryName, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from '../admin/features/visitors/visitors-logic.js';
 
 test('같은 이름의 들어온 곳은 더해서 많은 순서로', () => {
   assert.equal(sourceName(''), '직접 유입');
@@ -74,4 +74,10 @@ test('브라우저는 크롬과 이름을 같이 적는 것부터 본다', () =>
 
 test('봇은 밝힌 이름으로, 브라우저 이름표를 쓴 것은 브라우저와 기기로', () => {
   assert.deepEqual(['Claude-User', 'Mozilla/5.0 (Windows NT 10.0) Chrome/125 Safari/537', 'Mozilla/5.0', 'Something/1', '', null].map(botName), ['Claude-User', '크롬 · 윈도우', 'Mozilla/5.0', 'Something/1', '이름표 없음', '이름표 없음']);
+});
+
+test('보조 정보 조회는 실패해도 빈 목록으로 진행하고, 제목이 없으면 경로를 보여 준다', async () => {
+  assert.deepEqual(await orEmpty(Promise.reject(new Error('drafts down'))), []);
+  assert.deepEqual(await orEmpty(Promise.resolve([{id:1, title:'글'}])), [{id:1, title:'글'}]);
+  assert.equal(pageName('/notes/published-1/', new Map()), '/notes/published-1/');
 });

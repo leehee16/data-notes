@@ -6,7 +6,7 @@ import {button, card, chips, el, empty, page, pageHead, pick} from '../../design
 import {createListPager, listPageSize} from '../../design/list-pager.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
-import {audiences, barLabel, botName, browserName, clickName, clock, daysSince, deviceName, durationText, isWorkspace, labelled, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from './visitors-logic.js';
+import {audiences, barLabel, botName, browserName, clickName, clock, daysSince, deviceName, durationText, isWorkspace, labelled, orEmpty, pageName, placeName, sourceName, stack, ticks, visitsOf, whenText} from './visitors-logic.js';
 
 const count = value => value.toLocaleString('ko-KR');
 const names = {all:'전체', visitor:'방문자', bot:'봇', account:'계정'};
@@ -107,12 +107,24 @@ export function mountVisitors({client, label, features}) {
     if (error) throw error;
     return data;
   };
+  // 글 제목은 보조 정보다. 두 조회 모두 따로 실패를 삼키고, 통계 조회와 병렬로 돈다. 늦게 도착하면 다시 그린다.
+  let titlesReady = null;
+  function readTitles() {
+    titlesReady ??= (async () => {
+      const [drafts, files] = await Promise.all([
+        orEmpty(read(blog.from('drafts').select('id,title'))),
+        orEmpty(fetch('/home-manage/posts/', {cache:'no-store', signal:timeout()}).then(async response => response.ok ? (await response.json()).posts : []))
+      ]);
+      for (const {slug, title} of files) titles.set(`/notes/${encodeURIComponent(slug)}/`, title);
+      for (const {id, title} of drafts) titles.set(`/notes/published-${id}/`, title);
+      return drafts.length + files.length;
+    })();
+    return titlesReady;
+  }
   async function readNames() {
     if (accounts) return;
-    const [drafts, files, logins, [oldest]] = await Promise.all([read(blog.from('drafts').select('id,title')), fetch('/home-manage/posts/', {cache:'no-store', signal:timeout()}).then(response => response.ok ? response.json() : []),
+    const [logins, [oldest]] = await Promise.all([
       read(client.from('account').select('login_id,name,kind').not('login_id', 'is', null).order('kind', {ascending:false})), read(blog.from('page_events').select('received_at').order('id').limit(1))]);
-    for (const {slug, title} of files) titles.set(`/notes/${encodeURIComponent(slug)}/`, title);
-    for (const {id, title} of drafts) titles.set(`/notes/published-${id}/`, title);
     first = oldest?.received_at ?? new Date().toISOString();
     accounts = logins;
   }
@@ -123,6 +135,7 @@ export function mountVisitors({client, label, features}) {
   async function load() {
     const mine = ++turn;
     notice.busy('불러오는 중…');
+    const titlesPromise = readTitles();
     try {
       await readNames();
       const length = days ?? daysSince(first);
@@ -132,6 +145,8 @@ export function mountVisitors({client, label, features}) {
       [persons, span, since] = [found, length, `${list[0].bars[0].from_day}T00:00:00+09:00`];
       draw();
       notice.clear();
+      // 제목이 통계보다 늦게 도착하면 경로 표시를 제목으로 바꿔 다시 그린다
+      void titlesPromise.then(count => { if (count && !disposed && mine === turn) draw(); });
     } catch {
       if (!disposed && mine === turn) notice.bad('방문 기록을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.');
     }

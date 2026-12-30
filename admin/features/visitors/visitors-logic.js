@@ -80,6 +80,9 @@ export function whenText(at, now = Date.now()) {
 // 연 페이지의 이름. titles: 주소 → 글 제목이나 작업공간 메뉴 이름
 export const pageName = (path, titles) => path === '/' ? '홈' : path === '/notes/' ? '전체 글' : titles.get(path) ?? path;
 
+// 보조 정보 조회는 실패해도 빈 목록으로 진행한다. 제목을 못 읽으면 pageName이 경로를 그대로 보여 준다.
+export const orEmpty = promise => promise.catch(() => []);
+
 // 첫 기록부터 오늘까지의 날 수. 셋의 막대가 같은 날에서 시작하게 '전체' 기간도 날 수로 부른다.
 export const daysSince = (at, now = Date.now()) => (Date.parse(parts.format(new Date(now)).slice(0, 10)) - Date.parse(parts.format(new Date(at)).slice(0, 10))) / DAY + 1;
 

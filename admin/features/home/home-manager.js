@@ -64,9 +64,12 @@ export function mountHomeManager(client) {
       if (disposed) return;
       if (error) throw error;
       for (const row of data) pinned.add(row[column]);
-      items = next;
+      // source가 {items, complete}면 부분 실패를 알 수 있다. 불완전한 목록을 정상 목록처럼 보이지 않게 한다.
+      const complete = Array.isArray(next) || next.complete !== false;
+      items = Array.isArray(next) ? next : next.items;
       draw();
-      if (!items.length) list.replaceWith(empty('아직 공개한 글이 없어요.'));
+      if (!items.length) list.replaceWith(empty(complete ? '아직 공개한 글이 없어요.' : '글 목록을 불러오지 못했어요.'));
+      else if (!complete) notice.bad('글 목록 일부만 불러왔어요. 메뉴를 다시 눌러 주세요.');
     }};
   }
 
@@ -77,7 +80,8 @@ export function mountHomeManager(client) {
   async function publicPosts() {
     const response = await fetch('/home-manage/posts/', {cache:'no-store', signal:AbortSignal.timeout(15000)});
     if (!response.ok) throw new Error('home posts ' + response.status);
-    return (await response.json()).map(({slug, title}) => ({key:slug, name:title}));
+    const {posts, complete} = await response.json();
+    return {items:posts.map(({slug, title}) => ({key:slug, name:title})), complete};
   }
   Promise.allSettled([posts.load(publicPosts()), tiles.load(homeTiles)]).then(results => {
     if (disposed) return;
