@@ -45,7 +45,57 @@
 .workspace-account { margin-top:.9rem; padding-top:.6rem; border-top:1px solid var(--line); }
 .workspace-account .button { color:var(--quiet); }
 .workspace-menu-button,.workspace-scrim { display:none; }
+.side-top,.side-me,.side-who { display:none; }
 @media (pointer:coarse) { .workspace-side .button { min-height:44px; } }
+
+/* 넓은 화면: 헤더 없이 사이드바가 화면 왼쪽 위아래에 붙고 본문과 따로 움직인다.
+   로고·메뉴는 사이드바 맨 위, 계정·밝기는 맨 아래. 말풍선과 펼친 메뉴는 사이드바 밖으로 넘쳐 보인다. */
+@media (min-width: 53.76rem) {
+  .workspace-page { --header-offset:0rem; --side-width:14.5rem; }
+  .workspace-page:has(.workspace-side) { padding-left:var(--side-width); }
+  .workspace-page .masthead { display:none; }
+  .workspace-page .personal-workspace { width:min(calc(100% - 2.5rem), 59.25rem); }
+  .workspace-shell { display:block; }
+  .workspace-side {
+    position:fixed; top:0; bottom:0; left:0; z-index:12; display:flex; flex-direction:column; width:var(--side-width);
+    max-height:none; overflow:visible; padding:.6rem .6rem .75rem; background:var(--side); border-right:1px solid var(--line);
+  }
+  .workspace-nav { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+  .workspace-nav > * { flex:none; }
+  .workspace-side .button:hover { background:var(--side-hover); }
+  .workspace-side .button[aria-current="page"] { background:var(--ink); }
+
+  .side-top { display:flex; flex:none; align-items:center; gap:.4rem; min-height:3.5rem; margin-bottom:.5rem; }
+  .side-brand { position:relative; display:flex; padding-left:.5rem; }
+  .side-top .menu-open { transform:none; border-radius:var(--radius-control); color:var(--quiet); }
+  .side-top .menu-open:hover, .side-top .menu-open[aria-expanded="true"] { background:var(--side-hover); color:var(--ink); }
+  .side-top .menu-slot { margin-left:auto; }
+  /* 말풍선은 로고 옆에서 시작해 사이드바 밖으로 넘친다 */
+  .side-brand > .notice { left:calc(42px + 1.2rem); }
+
+  .side-me { display:flex; flex:none; align-items:center; gap:.25rem; margin-top:.6rem; padding-top:.6rem; border-top:1px solid var(--line); }
+  .side-me-open {
+    display:flex; flex:1; align-items:center; gap:.6rem; min-width:0; min-height:44px; padding:0 .5rem;
+    border:0; border-radius:var(--radius-control); background:none; color:var(--ink); font:inherit; font-size:var(--type-small); font-weight:600; cursor:pointer;
+  }
+  .side-me-open:hover, .side-me-open[aria-expanded="true"] { background:var(--side-hover); }
+  .side-me [data-theme-switch] { flex:none; border-radius:var(--radius-control); color:var(--quiet); }
+  .side-me [data-theme-switch]:hover { background:var(--side-hover); }
+  .side-me [data-theme-switch] svg { width:20px; height:20px; }
+  .side-me-open [role="img"], .side-who [role="img"] {
+    display:grid; flex:none; place-items:center; width:1.75rem; height:1.75rem; border-radius:50%; overflow:hidden; background:var(--field); font-weight:700;
+  }
+  .side-me-open .writer-badge, .side-who .writer-badge { width:1.75rem; height:1.75rem; margin:0; }
+  .side-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+  .workspace-account {
+    display:none; position:absolute; right:.6rem; bottom:4.5rem; left:.6rem; z-index:2; margin:0; padding:.4rem;
+    border:1px solid var(--edge); border-radius:var(--radius); background:var(--side-pop); box-shadow:var(--shadow-pop);
+  }
+  .workspace-account[data-open] { display:flex; }
+  .side-who { display:flex; align-items:center; gap:.6rem; margin-bottom:.25rem; padding:.35rem .75rem .6rem; border-bottom:1px solid var(--line); font-size:var(--type-small); font-weight:700; }
+  .workspace-account .button { color:var(--ink); }
+}
 
 /* 좁은 화면: 메뉴는 아래에 떠 있는 버튼으로 열고 아래에서 올라온다. 버튼은 열린 메뉴 위에도 남아 같은 자리를 누르면 닫힌다. */
 @media (max-width: 53.75rem) {
