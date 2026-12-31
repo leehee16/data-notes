@@ -9,7 +9,7 @@ import {popup} from '../../design/popup.js';
 import {createRefreshButton} from '../../design/refresh-button.js';
 import {button, chips, el, empty, icon, iconButton, page, pageHead} from '../../design/ui.js';
 import {createWidget} from '../../design/widget.js';
-import {readInboxOrders, readInboxPhones, readInboxPosts} from '../../shared/inbox/inbox-data.js';
+import {readArchivedPosts, readInboxOrders, readInboxPhones} from '../../shared/inbox/inbox-data.js';
 import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
 import {markPostRead} from '../../shared/inbox/post-read.js';
 import {
@@ -75,6 +75,19 @@ async function readCommentInfo(client, ids) {
   } catch { return []; }
 }
 
+// 글 알림의 제목(글 번호 → 제목)을 known에 채운다. 못 읽은 것은 '새 글'로 보인다.
+async function readPostTitles(client, notes, known) {
+  const ids = [...new Set(notes
+    .filter(item => item.kind === 'post.created' && item.source_id && !known.has(String(item.source_id)))
+    .map(item => String(item.source_id)))];
+  if (!ids.length) return;
+  try {
+    const {data, error} = await client.schema('blog').from('drafts').select('id,title').in('id', ids);
+    if (error) throw error;
+    for (const row of data ?? []) known.set(String(row.id), row.title ?? '');
+  } catch { /* 제목 없이 보여 준다 */ }
+}
+
 const MESSAGE_PAGE = 100, MESSAGE_SINGLE = 25; // 한 번에 읽는 받은 메시지 수, 그 밖의 것을 하나씩 읽는 최대 수
 
 // 메시지 알림의 본문(메시지 id → 본문)을 known에 채운다. 못 읽은 것은 비워 두고 '새 메시지'로 보인다.
@@ -128,7 +141,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   const allRead = card
     ? iconButton('모두 읽음', 'M18 6 7 17l-5-5M22 10l-7 7-2-2', {onClick:() => void markAll()})
     : button('모두 읽음', {small:true, onClick:() => void markAll()});
-  const archiveButton = button('보관됨', {small:true, onClick:() => openArchive()});
+  const archiveButton = button('보관됨', {small:true, onClick:() => void openArchive()});
   const refreshButton = createRefreshButton('알림센터 새로고침');
   refreshButton.element.addEventListener('click', () => void load());
   const widget = createWidget({
@@ -190,7 +203,8 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   archive.body.append(archiveList);
 
   let notifications = [], posts = [], orders = [], phones = [], pending = [];
-  let commentInfo = new Map(), writers = new Map();
+  let commentInfo = new Map(), writers = new Map(), postTitles = new Map();
+  let archiveRead = false; // 보관한 글을 읽었는지(보관됨을 열 때 읽는다)
   const messageBodies = new Map();
   let notificationUnread = 0;
   let notesMore = false, notesCursor = null, pendingMore = false, pendingCursor = null;
@@ -277,14 +291,14 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   function drawArchive() {
     const rows = archivedInboxRows(posts, orders, moves);
     const mark = archive.element.contains(document.activeElement) && document.activeElement.dataset.mark;
-    archiveList.replaceChildren(...(rows.length ? rows.map(archivedNode) : loaded ? [empty('보관한 것이 없어요.')] : []));
+    archiveList.replaceChildren(...(rows.length ? rows.map(archivedNode) : loaded && archiveRead ? [empty('보관한 것이 없어요.')] : []));
     if (mark) [...archive.element.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
   }
 
   function draw() {
     drawArchive();
     if (!loaded) return;
-    const feed = buildFeed({notifications, posts, orders, phones, moves, comments:commentInfo, messages:messageBodies, writers});
+    const feed = buildFeed({notifications, orders, phones, moves, comments:commentInfo, messages:messageBodies, writers, titles:postTitles});
     const phoneUnread = feed.rows.filter(row => row.source === 'iphone' && row.unread).length;
     const total = combinedUnread({notifications:notificationUnread, inbox:feed.inbox.length + phoneUnread});
     setCount(total);
@@ -353,8 +367,8 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   async function markAll() {
     if (busyAll || disposed) return;
     notice.clear('bad');
-    const feed = buildFeed({notifications, posts, orders, phones, moves, comments:commentInfo});
-    // inbox_views에 적는 것: 안 연 글·주문과 안 읽은 아이폰 알림
+    const feed = buildFeed({notifications, orders, phones, moves, comments:commentInfo});
+    // inbox_views에 적는 것: 안 연 주문과 안 읽은 아이폰 알림(글은 알림을 읽음으로 적으면 DB가 남긴다)
     const inbox = feed.rows.filter(row => row.source !== 'notification' && row.unread), unread = notifications.filter(item => !item.read_at);
     if (!inbox.length && !unread.length && notificationUnread === 0) return;
     feed.rows.filter(row => row.unread).forEach(readPost);
@@ -407,6 +421,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
       const {error} = await client.schema('blog').from('inbox_views').delete().eq('kind', row.kind).eq('item_id', row.id);
       if (error) throw error;
       move.saved = true;
+      if (row.kind === 'post') posts = posts.filter(one => one.id !== row.id);
       announceInbox([[row.key, move]]);
       if (disposed) return;
       notice.ok('수신함으로 옮겼어요.');
@@ -420,9 +435,18 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     drawArchive(); draw();
   }
 
-  function openArchive() {
+  async function openArchive() {
     drawArchive();
     archive.open();
+    try {
+      const archived = await readArchivedPosts(client, owner, signal);
+      if (disposed) return;
+      posts = archived;
+      archiveRead = true;
+      drawArchive();
+    } catch {
+      if (!disposed) notice.bad('보관한 글을 불러오지 못했어요. 다시 눌러 주세요.');
+    }
   }
 
   let loading = 0; // 전부 읽는 중인 수
@@ -440,7 +464,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     const settledAtStart = new Set([...moves].filter(([, move]) => move.saved).map(([key]) => key));
     const [notesResult, inboxResult, pendingResult, phoneResult] = await Promise.allSettled([
       readNotifications(client, null, Math.min(NOTES_MAX, Math.max(PAGE, notifications.length))),
-      Promise.all([readInboxPosts(client, owner, signal), readInboxOrders(client, signal)]),
+      readInboxOrders(client, signal),
       card ? Promise.resolve({rows:[], more:false}) : readPending(client, null),
       readInboxPhones(client, owner, signal),
     ]);
@@ -455,7 +479,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
       notesCursor = notifications.at(-1)?.id ?? null;
     } else failures.push('알림을 불러오지 못했어요.');
     if (inboxResult.status === 'fulfilled') {
-      [posts, orders] = inboxResult.value;
+      orders = inboxResult.value;
       for (const key of settledAtStart) if (!key.startsWith('iphone ')) moves.delete(key);
     } else failures.push('수신함을 불러오지 못했어요.');
     if (phoneResult.status === 'fulfilled') {
@@ -475,10 +499,13 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     }
     loaded = true;
     failed = false;
+    const titles = new Map();
     const [info, people] = await Promise.all([
       collectCommentInfo(client, pending, notifications), readWriters(client), readMessageBodies(client, notifications, messageBodies),
+      readPostTitles(client, notifications, titles),
     ]);
     if (disposed || current !== version) return;
+    postTitles = titles;
     commentInfo = info;
     writers = people;
     if (failures.length) notice.bad(failures.length === 1 ? failures[0] + ' 새로고침을 눌러 주세요.' : '일부를 불러오지 못했어요. 새로고침을 눌러 주세요.');
@@ -524,7 +551,8 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
         pendingCursor = pending.at(-1) ?? null;
       }
       // 새 줄의 내용만 읽는다
-      const [info] = await Promise.all([collectCommentInfo(client, pending, added), readMessageBodies(client, added, messageBodies)]);
+      const [info] = await Promise.all([collectCommentInfo(client, pending, added), readMessageBodies(client, added, messageBodies),
+        readPostTitles(client, added, postTitles)]);
       const people = added.some(item => item.actor && !writers.has(item.actor)) ? await readWriters(client) : null;
       if (stale()) return;
       for (const [key, value] of info) commentInfo.set(key, value);
@@ -562,7 +590,8 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
         const missing = [...new Set(added
           .filter(item => COMMENT_KINDS.has(item.kind) && item.source_id && !commentInfo.has(String(item.source_id)))
           .map(item => String(item.source_id)))];
-        const [rows] = await Promise.all([readCommentInfo(client, missing), readMessageBodies(client, added, messageBodies)]);
+        const [rows] = await Promise.all([readCommentInfo(client, missing), readMessageBodies(client, added, messageBodies),
+          readPostTitles(client, added, postTitles)]);
         for (const row of rows) commentInfo.set(String(row.id), row);
       }
     } catch {

@@ -46,11 +46,11 @@ test('알림만 바뀐 신호에는 수신함을 다시 읽지 않고 안 읽음
     abortSignal:() => query(data), then:resolve => resolve({data, error:null})});
   const client = {
     rpc:name => ({abortSignal:async () => { reads.push(name); return {data:unread, error:null}; }}),
-    schema:() => ({from:table => { reads.push(table); return query(table === 'inbox_posts' ? [{id:'p1', title:'글', created_at:new Date().toISOString()}] : []); }}),
+    schema:() => ({from:table => { reads.push(table); return query([]); }}),
     auth:{getSession:async () => ({data:{session:null}})},
   };
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({ok:true, json:async () => ({orders:[]})});
+  globalThis.fetch = async () => ({ok:true, json:async () => ({orders:[{id:'o1', platform:'coupang', at:new Date().toISOString(), currency:'KRW', items:[{name:'저울'}]}]})});
   // 주문 창구는 로그인 토큰이 있어야 부른다. 아이폰 알림은 주인 번호가 다르면 읽지 않는다
   client.auth.getSession = async () => ({data:{session:{access_token:'t', user:{id:'other'}}}});
   try {
@@ -61,11 +61,11 @@ test('알림만 바뀐 신호에는 수신함을 다시 읽지 않고 안 읽음
     assert.equal(await ask(fromSignal({kind:'notification', ids:['5']})), '안 읽은 알림 3건');
     assert.deepEqual(reads, ['notification_unread_count']);
     reads.length = 0;
-    assert.equal(await ask({...emptyChange(), moves:new Map([['post p1', {at:'2026-12-31T00:00:00Z'}]])}), '안 읽은 알림 2건');
+    assert.equal(await ask({...emptyChange(), moves:new Map([['order o1', {at:'2026-12-31T00:00:00Z'}]])}), '안 읽은 알림 2건');
     assert.deepEqual(reads, ['notification_unread_count']);
     reads.length = 0;
     assert.equal(await ask(null), '안 읽은 알림 3건');
-    assert.ok(reads.includes('inbox_posts'));
+    assert.ok(reads.includes('inbox_views'));
   } finally { globalThis.fetch = realFetch; }
 });
 
