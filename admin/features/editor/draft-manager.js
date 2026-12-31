@@ -26,7 +26,8 @@ const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.lo
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
 // rights: 이 계정이 할 수 있는 것(rights.js). categories: 글 카테고리(categories.js). readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다. showImages: 표지 주소를 넣는 함수(admin/images.js). openPublic(글 또는 글 여러 편): 공개 팝업을 연다
-export function mountDraftManager(client, owner, openDraft, head, {rights, categories, catalog, readDraft, showImages, openPublic}) {
+// openGroup(묶음 id): 묶음 페이지로 간다. leaveGroup(): 묶음 페이지에서 목록으로
+export function mountDraftManager(client, owner, openDraft, head, {rights, categories, catalog, readDraft, showImages, openPublic, openGroup, leaveGroup}) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
   let view = 'active', trash = false, page = 0, mutation = false;
   let reads = new Map(), readsOk = true; // 글 번호 → 내 읽음 줄. 못 읽었으면 readsOk=false이고 읽음 표시를 감춘다
@@ -110,7 +111,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     count();
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
 
-  const groups = mountPostGroups(client, {notice, canManage:rights.manage, drafts:() => items.filter(item => !item.is_planned), categories, showImages, onOpen:id => readDraft(id), shapes, onChange:() => render()});
+  const groups = mountPostGroups(client, {notice, canManage:rights.manage, drafts:() => items.filter(item => !item.is_planned), categories, showImages, onOpen:id => readDraft(id), onShow:openGroup, onLeave:leaveGroup, shapes, onChange:() => render()});
   const plans = () => items.filter(item => item.is_planned && !item.trashed_at);
   const planned = mountPlannedPosts({rights, notice, add:addPlan, read:readPlan, trash:row => void setTrashed(row, true),
     save:async (row, fields) => Boolean(await update(row, fields, '저장했어요.')),
@@ -380,6 +381,8 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     }
   }
 
+  // 첫 목록과 묶음을 다 읽을 때까지 기다리는 것(주소로 바로 묶음 페이지를 열 때)
+  let waiting = [];
   async function refresh() {
     if (disposed) return false;
     const token = ++request;
@@ -443,6 +446,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       if (!disposed && token === request) {
         setLoading(false);
         rows.removeAttribute('aria-busy');
+        for (const done of waiting.splice(0)) done();
       }
     }
   }
@@ -459,7 +463,15 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     render();
     moreOf(posts[0].id)?.focus();
   }
+  // 묶음 페이지를 채운다. 돌아올 때 묶음 탭이 보이게 한다. 없는 묶음이면 false
+  async function showGroup(id) {
+    if (!loaded) await new Promise(resolve => waiting.push(resolve));
+    if (disposed || !loaded) return false;
+    switchTo('groups');
+    return groups.openPage(id);
+  }
   return {element:root, refresh, setPublic, edit:(id, control) => open({id}, control),
+    showGroup, groupPage:groups.page, closeGroup:groups.closePage, focusGroup:groups.focusPage,
     stopOpening() { opening++; loadNotice.clear(); },
     leave() { opening++; endUndo(); picking.requestClose(); menu.close(); meta.close(); planned.leave(); groups.leave(); }, dispose() {disposed = true; clearTimeout(findTimer); opening++; endUndo(); controller?.abort(); menu.close(); meta.close(); planned.leave(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
 }

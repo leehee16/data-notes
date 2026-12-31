@@ -95,6 +95,21 @@ button.draft-dot:focus-visible { outline:2px solid var(--focus); outline-offset:
 .draft-chip::after,a.draft-row-public::after { content:""; position:absolute; inset:-.3rem 0; }
 .draft-unclassified,.draft-row-meta { color:var(--quiet); font-size:var(--type-label); }
 .draft-row-meta { margin:.25rem 0 0; font-variant-numeric:tabular-nums; }
+/* 묶음 페이지: [← 묶음 · ⋯] / 이름 / 편수 / #번호 제목 날짜 */
+.group-page[hidden] { display:none; }
+.group-page .reader-top > [hidden] { display:none; }
+.group-title { margin:0; font-size:1.35rem; line-height:1.35; overflow-wrap:anywhere; }
+.group-title:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
+.group-lines { list-style:none; margin:.8rem 0 0; padding:0; }
+.group-line { position:relative; display:flex; align-items:center; gap:.6rem; min-height:44px; border-top:1px solid var(--line); }
+.group-line:first-child { border-top:0; }
+.group-line-number { flex:none; min-width:2.4rem; color:var(--quiet); font-size:var(--type-small); font-weight:700; font-variant-numeric:tabular-nums; }
+.group-line-title { flex:1 1 0; min-width:0; padding:.5rem 0; border:0; background:none; color:var(--ink); font:inherit; font-weight:650; line-height:1.4; text-align:start; word-break:keep-all; overflow-wrap:anywhere; cursor:pointer; }
+.group-line-title::after { content:""; position:absolute; inset:0; }
+.group-line-title:focus-visible { outline:0; }
+.group-line:has(.group-line-title:focus-visible) { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--radius-control); }
+.group-line-day { flex:none; color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+@media (hover:hover) { .group-line:hover .group-line-title { text-decoration:underline; text-underline-offset:3px; } }
 /* ⋯ 팝업: 아이콘과 이름 한 줄씩 */
 .draft-menu.ui-popup-body { gap:0; }
 .draft-menu > .button { justify-content:flex-start; gap:.7rem; min-height:48px; padding-inline:.6rem; margin-inline:-.6rem; background:transparent; font-weight:500; }

@@ -161,6 +161,51 @@ test('다른 화면에서 글 하나를 골라 오면(대시보드 수신함) �
   assert.equal(location.href, LIST + '?read=9');
 });
 
+test('묶음 페이지에서 연 글은 목록으로를 누르면 묶음 페이지로 돌아간다', async () => {
+  const {steps, calls} = setup();
+  steps.enter('group', 'g1');
+  assert.equal(location.href, LIST + '?group=g1');
+  steps.enter('read', '7');
+  steps.enter('edit', '7'); // 읽기와 편집 사이를 오가도 묶음 위다
+  steps.enter('read', '7');
+  assert.equal(entries.length, 3, '묶음 페이지 위에 글 하나가 쌓인다');
+
+  await steps.exit();
+  await later();
+  assert.equal(location.href, LIST + '?group=g1');
+  assert.deepEqual(calls.opened, [{mode:'group', id:'g1'}]);
+  assert.equal(calls.shown, 0, '글 목록을 거치지 않는다');
+
+  steps.enter('group', 'g1');
+  await steps.exit();
+  await later();
+  assert.equal(location.href, LIST);
+  assert.equal(calls.shown, 1);
+});
+
+test('묶음 페이지에서 연 글에서도 사이드바 글은 글 목록으로 간다', async () => {
+  const {steps, calls} = setup();
+  steps.enter('group', 'g1');
+  steps.enter('read', '7');
+  click(LIST);
+  await later();
+  assert.equal(location.href, LIST);
+  assert.equal(now, 0);
+  assert.equal(calls.shown, 1);
+  assert.deepEqual(calls.opened, []);
+});
+
+test('묶음에서 연 글에서 뒤로 가면 묶음 페이지다', async () => {
+  const {steps, calls} = setup();
+  steps.enter('group', 'g1');
+  steps.enter('read', '7');
+  history.go(-1);
+  await later();
+  assert.equal(location.href, LIST + '?group=g1');
+  assert.deepEqual(calls.opened, [{mode:'group', id:'g1'}]);
+  assert.equal(calls.shown, 0);
+});
+
 test('화면을 치우면 사이드바 클릭을 더 받지 않는다', async () => {
   const {steps, calls} = setup();
   steps.enter('read', '7');

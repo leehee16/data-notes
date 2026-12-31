@@ -8,10 +8,10 @@ import {GlassArt} from './GlassCard';
 function open(group, posts) {
   const box = popup({title:group.name, onClose:() => box.element.remove()});
   const list = el('ul', null, 'glass-inside');
-  list.append(...posts.map(post => {
+  list.append(...posts.map((post, index) => {
     const link = el('a', post.title);
     link.href = '/notes/' + post.slug + '/';
-    return groupRow(post, link);
+    return groupRow(post, link, index + 1);
   }));
   box.body.append(el('p', posts.length + '편', 'glass-count-line'), list);
   box.open();
