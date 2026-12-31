@@ -1,18 +1,21 @@
 // 보관함(팝업): 개인 비밀번호·토큰·API 키·계정 정보를 브라우저에서 암호화해 secret 스키마에 보관한다.
 // 화면 상태는 셋: 최초 설정(setup) · 잠김(locked) · 열림(open). 15분이 지나면 세션이 잠근다.
 // 팝업을 닫아도 열어 둔 세션은 남고, 대시보드 카드와는 admin/shared/vault/session.js 구독으로 맞춘다.
-import { button, el, searchBox } from '../../design/ui.js';
+import { button, chips, el, searchBox } from '../../design/ui.js';
 import { createNotice } from '../../design/notice.js';
 import {
-  decryptJson, deriveKekFromPassword, encryptJson, fromBytea, generateDek, generateSalt,
-  KDF_DEFAULTS, unwrapDek, wrapDek,
+  decryptJson, deriveKekFromPassword, encryptJson, generateDek, generateSalt,
+  KDF_DEFAULTS, wrapDek,
 } from '../../shared/vault/crypto.js';
 import { copySecret, getDek, isUnlocked, lock, subscribe, unlock } from '../../shared/vault/session.js';
 import {
   createVaultEntry, createVaultMeta, deleteVaultEntry, listVaultEntries, readVaultMeta, updateVaultEntry,
 } from '../../shared/vault/vault-api.js';
-import { categoryLabelOf, overviewOf } from './categories.js';
+import { ALL_TAB, categoryLabelOf, categoryOf, inTab, overviewOf, VAULT_TABS } from './categories.js';
 import { copyFeedback, createQuickAdd, vaultKeyInput, vaultValueInput } from './entry.js';
+import { createLockPanel } from './lock.js';
+import { createPasskeySetup } from './passkey-setup.js';
+import { onPasskeyConnected } from '../../shared/vault/passkey.js';
 
 export { vaultWidgets } from './card.js';
 
@@ -23,7 +26,7 @@ function sortEntries(rows) {
 }
 
 function searchable(entry) {
-  return [entry.overview?.title, entry.overview?.category, entry.overview?.site, entry.overview?.username]
+  return [entry.overview?.title, categoryOf(entry).label, entry.overview?.site, entry.overview?.username]
     .filter(Boolean).join(' ').toLowerCase();
 }
 
@@ -45,6 +48,9 @@ export function mountVault({ client, owner, isOwner = false }) {
   let disposed = false;
   let version = 0;
   let query = '';
+  let tab = ALL_TAB;
+  let lockPanel = null; // 잠김 화면에서만 있다
+  let passkeySetup = null; // 열린 화면에서만 있다
   let form = null; // {id: string|null, dirty: boolean}
   let armed = null; // 삭제 두 번째 누름을 기다리는 항목 id
   let quickAdd = null; // 빠른 추가(키·값·분류 선택). 연 뒤에만 있다
@@ -181,67 +187,33 @@ export function mountVault({ client, owner, isOwner = false }) {
     clearCopyTimers();
     quickAdd?.dispose();
     quickAdd = null;
-    const box = el('form', null, 'vault-panel vault-locked');
-    box.setAttribute('aria-label', '보관함 잠금 해제');
-    const pw = el('input', null, 'control vault-field');
-    pw.type = 'password';
-    pw.autocomplete = 'current-password';
-    pw.placeholder = '마스터 비밀번호';
-    pw.setAttribute('aria-label', '마스터 비밀번호');
-    const submit = button('잠금 해제', { primary: true, submit: true });
-    box.append(
-      el('h2', '보관함 잠금 해제', 'vault-heading'),
-      el('p', '마스터 비밀번호를 넣으면 15분 동안 열어 둬요.', 'vault-guide'),
-      pw, submit,
-    );
-    box.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (busy) return;
-      const password = pw.value;
-      if (!password) {
-        notice.bad('마스터 비밀번호를 입력해 주세요.');
-        pw.focus();
-        return;
-      }
-      if (!meta) {
-        notice.bad('보관함 정보를 불러오지 못했어요.');
-        return;
-      }
-      busy = true;
-      submit.disabled = true;
-      notice.busy('잠금을 푸는 중…');
-      try {
-        const kdf = meta.kdf_params ?? KDF_DEFAULTS;
-        const kek = await deriveKekFromPassword(password, fromBytea(meta.salt), kdf);
-        const dek = await unwrapDek(fromBytea(meta.wrapped_dek_pw), fromBytea(meta.wrapped_dek_pw_iv), kek);
+    passkeySetup = null;
+    lockPanel = createLockPanel({
+      getMeta: () => meta,
+      notice,
+      onUnlock: async dek => {
         starting = true;
         unlock(dek);
         const token = ++version;
         const ok = await loadEntries(dek, token);
         starting = false;
-        busy = false;
         if (disposed) return;
         state = 'open';
+        if (!ok) { showLoadError(); return; }
         notice.ok('보관함을 열었어요.');
-        if (ok) drawOpen();
-        else { showLoadError(); }
-      } catch {
-        starting = false;
-        busy = false;
-        submit.disabled = false;
-        if (disposed) return;
-        pw.select?.();
-        notice.bad('마스터 비밀번호가 맞지 않아요.');
-      }
+        drawOpen();
+      },
     });
+    const box = el('div', null, 'vault-panel vault-locked');
+    box.append(lockPanel.element);
     screen.replaceChildren(box);
-    pw.focus?.();
   }
 
   function drawOpen() {
     state = 'open';
     const dek = getDek();
     if (!dek) { showLocked(); return; }
+    lockPanel = null;
     const wrap = el('div', null, 'vault-open');
     const toolbar = el('div', null, 'vault-toolbar');
     const search = searchBox('보관함');
@@ -256,7 +228,7 @@ export function mountVault({ client, owner, isOwner = false }) {
     const empty = el('p', null, 'ui-empty vault-empty');
     empty.hidden = true;
     // 클립보드 카드처럼 둥근 틀 안에 [키][값][저장]. 값 칸에 붙여넣거나 Enter를 누르면
-    // 바로 아래에 분류 선택이 펼쳐지고, 고른 분류로 Enter를 누르면 암호화해 저장한다.
+    // 분류 선택 창이 뜨고, 고르면 암호화해 저장한다.
     quickAdd = createQuickAdd({
       notice, label: '항목 빠른 추가', isDisposed: () => disposed,
       onSave: async ({ key, secret, category }) => {
@@ -276,10 +248,14 @@ export function mountVault({ client, owner, isOwner = false }) {
         ]);
         if (disposed) return;
         armed = null;
+        // 보던 탭에 없는 분류로 저장하면 그 분류 탭으로 옮겨 방금 넣은 것이 보이게 한다.
+        if (tab !== ALL_TAB && tab !== category.value) { tab = category.value; tabs.set(tab); }
         drawList();
       },
     });
-    wrap.append(quickAdd.form, quickAdd.picker, toolbar, formHost, list, empty);
+    const tabs = chips(VAULT_TABS, { tabs: true, label: '분류', selected: tab, onChange: value => { tab = value; armed = null; drawList(); } });
+    passkeySetup = createPasskeySetup({ client, owner, getMeta: () => meta, notice });
+    wrap.append(quickAdd.form, toolbar, tabs.element, formHost, list, empty, passkeySetup.element);
     screen.replaceChildren(wrap);
 
     search.addEventListener('input', () => { query = search.value; drawList(); });
@@ -450,12 +426,12 @@ export function mountVault({ client, owner, isOwner = false }) {
       if (disposed) return;
       clearCopyTimers();
       const words = query.trim().toLowerCase();
-      const shown = entries.filter(entry => !words || searchable(entry).includes(words));
+      const shown = entries.filter(entry => inTab(entry, tab) && (!words || searchable(entry).includes(words)));
       list.replaceChildren(...shown.map(row));
       empty.hidden = shown.length > 0;
-      empty.textContent = entries.length
-        ? '찾는 항목이 없어요.'
-        : '보관함이 비어 있어요. 위 칸에 키와 값을 넣어 첫 항목을 추가해 보세요.';
+      empty.textContent = !entries.length
+        ? '보관함이 비어 있어요. 위 칸에 키와 값을 넣어 첫 항목을 추가해 보세요.'
+        : words ? '찾는 항목이 없어요.' : '이 분류에 항목이 없어요.';
     }
 
     drawList();
@@ -488,6 +464,13 @@ export function mountVault({ client, owner, isOwner = false }) {
     if (!starting && state !== 'open' && meta) void openWithSession();
   });
 
+  const unsubscribePasskey = onPasskeyConnected(updated => {
+    if (disposed) return;
+    meta = updated;
+    passkeySetup?.sync();
+    lockPanel?.reset();
+  });
+
   void init();
 
   return {
@@ -497,6 +480,7 @@ export function mountVault({ client, owner, isOwner = false }) {
       disposed = true;
       version++;
       unsubscribe();
+      unsubscribePasskey();
       clearCopyTimers();
       quickAdd?.dispose();
       quickAdd = null;

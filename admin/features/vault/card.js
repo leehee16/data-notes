@@ -1,16 +1,17 @@
-// 대시보드 카드 '보관함': 잠겨 있으면 마스터 비밀번호로 풀고, 열려 있으면 키·값 빠른 추가 + 최근 항목은 칸을 누르면 복사.
+// 대시보드 카드 '보관함': 잠겨 있으면 자물쇠(패스키)로 풀고, 열려 있으면 키·값 빠른 추가 + 분류 탭 + 항목은 칸을 누르면 복사.
 // 팝업과 같은 메모리 세션(admin/shared/vault/session.js)을 구독해 상태를 맞춘다. 주인 계정에만 나온다.
 // 입력·분류 선택은 entry.js를 팝업과 같이 쓰고, 모양은 클립보드 카드와 한 세트다(clipboard.css·vault.css).
-import { button, el } from '../../design/ui.js';
+import { chips, el } from '../../design/ui.js';
 import { createNotice } from '../../design/notice.js';
 import { createWidget } from '../../design/widget.js';
-import { decryptJson, deriveKekFromPassword, encryptJson, fromBytea, KDF_DEFAULTS, unwrapDek } from '../../shared/vault/crypto.js';
+import { decryptJson, encryptJson } from '../../shared/vault/crypto.js';
+import { onPasskeyConnected } from '../../shared/vault/passkey.js';
 import { copySecret, getDek, isUnlocked, subscribe, unlock } from '../../shared/vault/session.js';
 import { createVaultEntry, listVaultEntries, readVaultMeta } from '../../shared/vault/vault-api.js';
-import { categoryLabelOf, overviewOf } from './categories.js';
+import { ALL_TAB, categoryLabelOf, inTab, overviewOf, VAULT_TABS } from './categories.js';
 import { copyFeedback, createQuickAdd } from './entry.js';
-
-const RECENT = 5;
+import { createLockPanel } from './lock.js';
+import { createPasskeySetup } from './passkey-setup.js';
 
 function sortEntries(rows) {
   return [...rows].sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')));
@@ -25,34 +26,24 @@ export function vaultWidgets(ctx) {
   });
   const notice = createNotice(widget.element);
 
-  const lockedBox = el('form', null, 'vault-widget-lock');
-  lockedBox.setAttribute('aria-label', '보관함 잠금 해제');
-  const pwInput = el('input', null, 'control vault-widget-input');
-  pwInput.type = 'password';
-  pwInput.autocomplete = 'current-password';
-  pwInput.placeholder = '마스터 비밀번호';
-  pwInput.setAttribute('aria-label', '마스터 비밀번호');
-  const unlockButton = button('잠금 해제', { primary: true, small: true, submit: true });
-  const errorBox = el('p', null, 'vault-widget-error');
-  errorBox.setAttribute('role', 'alert');
-  errorBox.hidden = true;
-  lockedBox.append(pwInput, unlockButton, errorBox);
-
   const openBox = el('div', null, 'vault-widget-open');
   const recentList = el('ul', null, 'vault-widget-list');
-  recentList.setAttribute('aria-label', '최근 항목');
+  recentList.setAttribute('aria-label', '보관함 항목');
   const recentEmpty = el('p', null, 'ui-empty vault-widget-empty');
   recentEmpty.hidden = true;
   let meta = null;
   let entries = [];
   let state = 'loading';
-  let busy = false;
   let disposed = false;
   let version = 0;
   const copyTimers = new Map(); // 줄마다 복사 표시를 지우는 타이머
 
+  const lockPanel = createLockPanel({ getMeta: () => meta, onUnlock: dek => { unlock(dek); }, notice });
+  const tabs = chips(VAULT_TABS, { tabs: true, label: '분류', onChange: () => drawList() });
+  const passkeySetup = createPasskeySetup({ client: ctx.client, owner: ctx.owner, getMeta: () => meta, notice });
+
   // 클립보드 카드처럼 한 줄 둥근 틀 안에 [키][값][저장]. 값 칸에 붙여넣거나 Enter를 누르면
-  // 바로 아래에 분류 선택이 펼쳐지고, 고른 분류로 Enter를 누르면 암호화해 저장한다.
+  // 분류 선택 창이 뜨고, 고르면 암호화해 저장한다.
   const quickAdd = createQuickAdd({
     notice, label: '보관함 빠른 추가', isDisposed: () => disposed,
     onSave: async ({ key, secret, category }) => {
@@ -70,37 +61,28 @@ export function vaultWidgets(ctx) {
       entries = sortEntries([entry, ...entries]);
       if (disposed) return;
       widget.setCount(entries.length);
-      drawRecent();
+      // 보던 탭에 없는 분류로 저장하면 그 분류 탭으로 옮겨 방금 넣은 것이 보이게 한다.
+      if (!inTab(entry, tabs.value)) tabs.set(category.value);
+      drawList();
     },
   });
-  openBox.append(quickAdd.form, quickAdd.picker, recentList, recentEmpty);
-  lockedBox.hidden = true;
+  openBox.append(quickAdd.form, tabs.element, recentList, recentEmpty, passkeySetup.element);
+  lockPanel.element.hidden = true;
   openBox.hidden = true;
-  widget.body.append(lockedBox, openBox);
+  widget.body.append(lockPanel.element, openBox);
 
   // 대시보드 카드의 '전체 보기': 클립보드 카드처럼 카드 왼쪽 아래에 둔다.
   const all = el('a', '전체 보기', 'vault-all');
   all.href = popupHref;
   widget.element.append(all);
 
-  function showError(text) {
-    errorBox.textContent = text;
-    errorBox.hidden = !text;
-  }
-
   function showLocked() {
     state = 'locked';
     widget.setState('ready');
-    lockedBox.hidden = false;
+    lockPanel.reset();
+    lockPanel.element.hidden = false;
     openBox.hidden = true;
     widget.setCount(null);
-    showError('');
-  }
-
-  function setBusy(on) {
-    busy = on;
-    unlockButton.disabled = on;
-    pwInput.disabled = on;
   }
 
   async function openWithSession() {
@@ -123,10 +105,11 @@ export function vaultWidgets(ctx) {
       entries = sortEntries(rows);
       state = 'open';
       widget.setState('ready');
-      lockedBox.hidden = true;
+      lockPanel.element.hidden = true;
       openBox.hidden = false;
       widget.setCount(entries.length);
-      drawRecent();
+      passkeySetup.sync();
+      drawList();
     } catch {
       if (!disposed && token === version) {
         widget.setState('error', { message: '보관함 항목을 불러오지 못했어요.', retry: () => void openWithSession() });
@@ -136,7 +119,7 @@ export function vaultWidgets(ctx) {
 
   async function load() {
     widget.setState('loading');
-    lockedBox.hidden = true;
+    lockPanel.element.hidden = true;
     openBox.hidden = true;
     widget.setCount(null);
     try {
@@ -182,8 +165,8 @@ export function vaultWidgets(ctx) {
     }
   }
 
-  function drawRecent() {
-    const shown = entries.slice(0, RECENT);
+  function drawList() {
+    const shown = entries.filter(entry => inTab(entry, tabs.value));
     recentList.replaceChildren(...shown.map(entry => {
       const item = el('li', null, 'vault-widget-row');
       const title = entry.overview?.title || '(제목 없음)';
@@ -201,30 +184,16 @@ export function vaultWidgets(ctx) {
       return item;
     }));
     recentEmpty.hidden = shown.length > 0;
-    recentEmpty.textContent = '보관함이 비어 있어요. 위에 키와 값을 넣어 추가해 보세요.';
+    recentEmpty.textContent = entries.length && tabs.value !== ALL_TAB
+      ? '이 분류에 항목이 없어요.'
+      : '보관함이 비어 있어요. 위에 키와 값을 넣어 추가해 보세요.';
   }
 
-  lockedBox.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (busy) return;
-    const password = pwInput.value;
-    if (!password) { showError('마스터 비밀번호를 입력해 주세요.'); pwInput.focus(); return; }
-    if (!meta) { showError('보관함 정보를 불러오지 못했어요.'); return; }
-    showError('');
-    setBusy(true);
-    notice.busy('잠금을 푸는 중…');
-    try {
-      const kek = await deriveKekFromPassword(password, fromBytea(meta.salt), meta.kdf_params ?? KDF_DEFAULTS);
-      const dek = await unwrapDek(fromBytea(meta.wrapped_dek_pw), fromBytea(meta.wrapped_dek_pw_iv), kek);
-      setBusy(false);
-      unlock(dek);
-      if (disposed) return;
-      notice.clear();
-    } catch {
-      setBusy(false);
-      notice.clear();
-      if (!disposed) showError('마스터 비밀번호가 맞지 않아요.');
-    }
+  const stopPasskey = onPasskeyConnected(updated => {
+    if (disposed) return;
+    meta = updated;
+    passkeySetup.sync();
+    if (state === 'locked') lockPanel.reset();
   });
 
   const stop = subscribe(status => {
@@ -255,6 +224,7 @@ export function vaultWidgets(ctx) {
       copyTimers.clear();
       quickAdd.dispose();
       stop();
+      stopPasskey();
     },
   };
 }
