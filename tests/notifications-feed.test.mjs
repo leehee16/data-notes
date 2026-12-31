@@ -38,13 +38,17 @@ test('수신함 항목과 계정 알림을 한 목록으로 합치고 새것부�
     {id:'9', kind:'comment.created', actor:'hojin', source_id:'c-1', created_at:'2026-12-29T01:00:00Z', read_at:'2026-12-29T02:00:00Z'},
     {id:'8', kind:'comment.reopened', actor:'claude', source_id:'c-2', created_at:'2026-12-28T01:00:00Z', read_at:null},
     {id:'7', kind:'order.shipped', actor:null, source_id:'o-9', created_at:'2026-12-27T01:00:00Z', read_at:null},
+    {id:'11', kind:'post.created', actor:'claude', source_id:'p1', created_at:'2026-12-30T08:00:00Z', read_at:null},
+    {id:'6', kind:'post.created', actor:'claude', source_id:'p0', created_at:'2026-12-26T01:00:00Z', read_at:'2026-12-26T02:00:00Z'},
   ];
-  const {rows, inbox, unread} = buildFeed({notifications, posts:[postInbox], orders:[orderInbox], comments:commentInfo});
+  const {rows, inbox, unread} = buildFeed({notifications, orders:[orderInbox], comments:commentInfo,
+    writers:new Map([['claude', {name:'Claude', badge:'wave'}]]), titles:new Map([['p1', '글 하나']])});
+  // 읽은 글 알림(6)은 '보관됨'에서 보므로 목록에 없다
   assert.deepEqual(rows.map(row => row.key), [
-    'order o1', 'notification 10', 'post p1', 'notification 9', 'notification 8', 'notification 7',
+    'order o1', 'notification 10', 'notification 11', 'notification 9', 'notification 8', 'notification 7',
   ]);
-  assert.deepEqual(inbox.map(row => row.key), ['order o1', 'post p1']);
-  assert.equal(unread, 5); // 안 읽은 수신함 2 + 안 읽은 알림(10, 8, 7) 3
+  assert.deepEqual(inbox.map(row => row.key), ['order o1']);
+  assert.equal(unread, 5); // 안 연 주문 1 + 안 읽은 알림(11, 10, 8, 7) 4
 
   const order = rows[0];
   assert.equal(order.kindLabel, '구매');
@@ -102,18 +106,19 @@ test('안 읽은 수는 행마다 세고, 탭은 전체·안 읽음·수신함�
     {id:'2', kind:'message.received', actor:'dot', source_id:'m-1', created_at:'2026-12-30T09:00:00Z', read_at:null},
     {id:'1', kind:'message.received', actor:'claude', source_id:'m-2', created_at:'2026-12-29T09:00:00Z', read_at:'2026-12-29T10:00:00Z'},
   ];
-  const {rows, unread} = buildFeed({notifications, posts:[postInbox], orders:[orderInbox]});
+  notifications.push({id:'3', kind:'post.created', actor:'claude', source_id:'p1', created_at:'2026-12-28T09:00:00Z', read_at:null});
+  const {rows, unread} = buildFeed({notifications, orders:[orderInbox]});
   assert.equal(rows.length, 4);
   assert.equal(unread, 3);
   assert.deepEqual(filterFeed(rows, 'all').map(row => row.key), rows.map(row => row.key));
-  assert.deepEqual(filterFeed(rows, 'unread').map(row => row.key), ['order o1', 'notification 2', 'post p1']);
-  assert.deepEqual(filterFeed(rows, 'inbox').map(row => row.key), ['order o1', 'post p1']);
+  assert.deepEqual(filterFeed(rows, 'unread').map(row => row.key), ['order o1', 'notification 2', 'notification 3']);
+  assert.deepEqual(filterFeed(rows, 'inbox').map(row => row.key), ['order o1', 'notification 3']);
   assert.equal(filterFeed(rows, 'unread').every(row => row.unread), true);
 });
 
 test('방금 읽음으로 옮긴 수신함 항목은 목록에서 빠지고 보관됨으로 간다', () => {
   const moves = new Map([['post p1', {at:'2026-12-30T11:00:00Z', saved:true}]]);
-  const {rows, inbox} = buildFeed({notifications:[], posts:[postInbox], orders:[orderInbox], moves});
+  const {rows, inbox} = buildFeed({notifications:[], orders:[orderInbox], moves});
   assert.deepEqual(inbox.map(row => row.key), ['order o1']);
   assert.deepEqual(rows.map(row => row.key), ['order o1']);
   assert.deepEqual(inboxRows([postInbox], [orderInbox], moves).map(row => row.key), ['order o1']);
@@ -179,11 +184,11 @@ test('메뉴 미읽음 점은 계정 알림과 수신함을 함께 읽고, 못 �
     select() { return this; }, eq() { return this; }, order() { return this; }, in() { return this; }, abortSignal() { return this; },
     then(ok, bad) { Promise.resolve().then(() => ok(value)).catch(bad); },
   });
-  const makeClient = ({count, posts = [], orders = []}) => ({
+  const makeClient = ({count}) => ({
     rpc: () => thenable(count === 'fail' ? {data:null, error:new Error('down')} : {data:count, error:null}),
     auth: {getSession: async () => ({data:{session:{access_token:'token'}}})},
     schema: () => ({
-      from: view => thenable({data: view === 'inbox_posts' ? posts : [], error:null}),
+      from: () => thenable({data: [], error:null}),
     }),
   });
   const signal = () => AbortSignal.timeout(1000);
@@ -198,12 +203,12 @@ test('메뉴 미읽음 점은 계정 알림과 수신함을 함께 읽고, 못 �
   };
   const order = {id:'o1', platform:'coupang', at:'2026-12-30T10:00:00Z', currency:'KRW', items:[{name:'저울'}]};
 
-  // 알림 2 + 안 연 글 1 + 주문 1 = 4
-  assert.equal(await withOrders([order], () => notificationsMenuHint({client:makeClient({count:2, posts:[postInbox], orders:[order]}), owner:'u1', signal})), '안 읽은 알림 4건');
+  // 알림 2(새 글 포함) + 안 연 주문 1 = 3
+  assert.equal(await withOrders([order], () => notificationsMenuHint({client:makeClient({count:2}), owner:'u1', signal})), '안 읽은 알림 3건');
   // 둘 다 비면 빈 글자(점 없음)
   assert.equal(await withOrders([], () => notificationsMenuHint({client:makeClient({count:0}), owner:'u1', signal})), '');
   // 알림 수를 못 읽어도 수신함에 안 연 것이 있으면 점을 붙인다
-  assert.equal(await withOrders([order], () => notificationsMenuHint({client:makeClient({count:'fail', posts:[postInbox], orders:[order]}), owner:'u1', signal})), '안 읽은 알림 2건');
+  assert.equal(await withOrders([order], () => notificationsMenuHint({client:makeClient({count:'fail'}), owner:'u1', signal})), '안 읽은 알림 1건');
   // 알림 수를 못 읽고 수신함도 비었거나 못 읽었으면 던져서 보이던 점을 지키게 한다
   await assert.rejects(() => withOrders([], () => notificationsMenuHint({client:makeClient({count:'fail'}), owner:'u1', signal})), /unread unavailable/);
   await assert.rejects(() => noOrders(() => notificationsMenuHint({client:makeClient({count:0}), owner:'u1', signal})), /offline/);
