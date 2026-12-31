@@ -2,16 +2,18 @@
 // 표 post_groups(묶음), post_group_categories(묶음이 저절로 받는 카테고리), post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
 import { button, el, field, icon, iconButton, tileDrawer } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
-import { groupCard, groupRow } from '../../design/glass-card.js';
+import { groupCard } from '../../design/glass-card.js';
 import { writerName } from '../../design/badges.js';
 import { groupPosts } from './group-logic.js';
 import { cardOf } from '../../shared/post/post-summary.js';
+import { mountGroupPage } from './group-page.js';
 
 const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_writer_fkey(name,badge)';
 
 // drafts(): 지금 읽어 둔 글. categories: 글 카테고리(categories.js). showImages: 표지 주소를 넣는 함수(admin/images.js). onOpen(글 id): 읽기로 연다. onChange(): 묶음이 바뀌었을 때
+// onShow(묶음 id): 묶음 카드를 눌렀을 때. onLeave(): 묶음 페이지에서 목록으로
 // canManage: 묶음을 만들고 고칠 수 있는 계정인지
-export function mountPostGroups(client, {notice, canManage, drafts, categories, showImages, onOpen, onChange, shapes}) {
+export function mountPostGroups(client, {notice, canManage, drafts, categories, showImages, onOpen, onShow, onLeave, onChange, shapes}) {
   let groups = [], links = [], rules = [], disposed = false, target = null, busy = false, undoTimer;
   const element = el('div');
   const rows = el('ul', null, 'tile-grid draft-cards'), frame = el('div', null, 'tile-frame');
@@ -163,26 +165,30 @@ export function mountPostGroups(client, {notice, canManage, drafts, categories, 
     undoTimer = setTimeout(endUndo, 5000);
   }
 
-  // ---- 든 글 보기: 홈의 팝업과 같은 줄
-  function show(group) {
-    const posts = postsOf(group);
-    const box = popup({title:group.name, onClose:() => box.element.remove()});
-    const items = el('ul', null, 'glass-inside');
-    items.append(...posts.map(post => {
-      const title = el('button', post.title);
-      title.type = 'button';
-      title.addEventListener('click', () => { box.close(); onOpen(post.id); });
-      return groupRow(cardOf(post), title);
-    }));
-    box.body.append(el('p', posts.length + '편', 'glass-count-line'), items);
-    box.open();
+  // ---- 묶음 페이지. 열어 둔 동안 묶음이나 글이 바뀌면 다시 그린다.
+  let opened = null;
+  const view = mountGroupPage({moreShape:shapes.more, onBack:() => onLeave(), onOpen,
+    onMore:() => { const group = live().find(({id}) => id === opened); if (group) openMenu(group); }});
+  function drawPage() {
+    const group = live().find(({id}) => id === opened);
+    if (group) view.draw(group, postsOf(group), canManage);
+    return Boolean(group);
+  }
+  function openPage(id) {
+    opened = id;
+    if (!drawPage()) { opened = null; return false; }
+    view.element.hidden = false;
+    return true;
+  }
+  function closePage() {
+    opened = null;
+    view.element.hidden = true;
   }
 
   function cardElement(group) {
     const row = el('li', null, 'draft-card'), title = el('button', group.name);
     title.type = 'button';
-    title.setAttribute('aria-haspopup', 'dialog');
-    title.addEventListener('click', () => show(group));
+    title.addEventListener('click', () => onShow(group.id));
     const more = iconButton(group.name + ' 더 보기', shapes.more, {className:'ui-row-action draft-more glass-button', hint:'더 보기', onClick:() => openMenu(group)});
     more.setAttribute('aria-haspopup', 'dialog');
     more.hidden = !canManage;
@@ -206,6 +212,8 @@ export function mountPostGroups(client, {notice, canManage, drafts, categories, 
     empty.hidden = live().length > 0;
     drawCards(live());
     void showImages?.(rows, {small:true});
+    // 열어 둔 묶음이 휴지통으로 갔으면 목록으로
+    if (opened && !drawPage()) onLeave();
   }
 
   async function read() {
@@ -221,13 +229,13 @@ export function mountPostGroups(client, {notice, canManage, drafts, categories, 
     onChange();
   }
   return {
-    element, choose, render, popups:[picker.element, editor.element, menu.element],
+    element, choose, render, popups:[picker.element], page:view.element, openPage, closePage, focusPage:view.focus,
     // 묶음 탭의 +
     make() { target = null; list = []; openEditor(null); },
     get total() { return live().length; },
     trashed:() => groups.filter(group => group.trashed_at).map(rowElement),
     async refresh() { try { await read(); return true; } catch { return false; } },
     leave() { endUndo(); for (const box of [picker, editor, menu]) box.close(); },
-    dispose() { disposed = true; endUndo(); for (const box of [picker, editor, menu]) box.close(); rows.replaceChildren(); },
+    dispose() { disposed = true; endUndo(); for (const box of [picker, editor, menu]) { box.close(); box.element.remove(); } rows.replaceChildren(); },
   };
 }

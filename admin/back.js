@@ -108,6 +108,8 @@ export function closeStep(url) {
   scrollTo({top:over && seats.get(at - over) || 0, behavior:'instant'});
   if (over) move(-over); else swapStep(url);
 }
+// 한 칸만 닫는다(묶음 페이지 위에 연 글). 화면은 부른 쪽이 맞춘다
+export const backOne = () => move(-1);
 // 방금 뒤로 간 것을 되돌린다
 export function undoBack() { move(from - at, true); }
 // 화면을 모두 치운 뒤에는 방문 기록을 건드리지 않는다

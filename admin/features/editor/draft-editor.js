@@ -222,34 +222,54 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
     manager = mountDraftManager(client, owner, row => {
       if (!enter('edit', row.id)) return false;
       manager.element.hidden = true;
+      manager.closeGroup();
       if (head) head.actions.hidden = true;
       showDraft(row);
       return true;
-    }, head, {rights, categories, catalog, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
+    }, head, {rights, categories, catalog, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open,
+      openGroup:id => void showGroup(id), leaveGroup:() => void steps.exit()});
     reader = mountReader(client, owner, {rights, queries, catalog, worklogHref, canClip, onShow:id => {
       if (!enter('read', id)) return false;
       manager.element.hidden = true;
+      manager.closeGroup();
       return true;
     }, onBack:() => steps.exit(), onEdit:manager.edit, onPublic:picker.open});
+    // 묶음 페이지. 카드를 눌렀을 때와 주소(…?group=)로 왔을 때
+    async function showGroup(id) {
+      if (current && !await canLeave()) return false;
+      if (!await manager.showGroup(id)) return false;
+      if (!steps.enter('group', id)) { manager.closeGroup(); return false; }
+      if (current) clearEditor();
+      reader.close();
+      manager.element.hidden = true;
+      if (head) head.actions.hidden = true;
+      manager.focusGroup();
+      return true;
+    }
     back = button('목록으로', {className:'draft-back'});
-    const leaveEdit = async () => { if (await canLeave()) await steps.exit(); };
+    const leaveEdit = async () => {
+      if (!await canLeave()) return;
+      clearEditor(); // 묶음 페이지로 돌아갈 때 다시 묻지 않게 먼저 치운다
+      await steps.exit();
+    };
     back.onclick = leaveEdit;
     // 목록으로 돌아오면 보던 탭과 쪽, 보던 자리가 그대로다.
     steps = postSteps(panel, {
-      open:({mode, id, comment}) => mode === 'edit' ? manager.edit(id) : reader.open(id, comment),
+      open:({mode, id, comment}) => mode === 'edit' ? manager.edit(id) : mode === 'group' ? showGroup(id) : reader.open(id, comment),
       showList() {
         if (current) clearEditor();
         reader.close();
+        manager.closeGroup();
         manager.stopOpening();
         manager.element.hidden = false;
         if (head) head.actions.hidden = false;
         void manager.refresh();
       },
       unsaved:() => dirty || reader.dirty(),
-      leave:mode => mode === 'edit' ? leaveEdit() : reader.back(),
+      leave:mode => mode === 'edit' ? leaveEdit() : mode === 'group' ? steps.exit() : reader.back(),
     });
     bar.prepend(back);
-    bar.before(manager.element, reader.element, picker.element);
+    bar.before(manager.element, manager.groupPage, reader.element, picker.element);
     if (steps.start()) manager.element.hidden = true;
   }
   // ---- 저장. 손을 멈추면 저절로, 떠날 때와 Ctrl+S·'다시 저장'은 바로. 방문자에게는 다시 공개할 때만 나간다.

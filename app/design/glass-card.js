@@ -41,10 +41,10 @@ export function groupCard(posts, title, tag = 'div') {
   card.append(glassArt(posts.at(-1) ?? {id:title.textContent}), el('span', groupWord, 'glass-tag'), pane);
   return card;
 }
-// 묶음 팝업의 글 한 줄: 제목과 날짜. title: 누르면 열리는 버튼이나 링크
-export function groupRow(post, title) {
+// 묶음 팝업의 글 한 줄: #번호, 제목, 날짜. title: 누르면 열리는 버튼이나 링크
+export function groupRow(post, title, number) {
   const row = el('li');
   title.classList.add('group-post');
-  row.append(title, el('span', cardDay(post.at), 'group-post-day'));
+  row.append(el('span', '#' + number, 'group-post-number'), title, el('span', cardDay(post.at), 'group-post-day'));
   return row;
 }
