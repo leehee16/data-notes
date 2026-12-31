@@ -15,6 +15,8 @@ import { settled } from '../../back.js';
 import { openVersion } from './old-version.js';
 import { askBlock, findQuote, brief, oldVersionId, stackCards, threads } from '../../shared/post/comment-logic.js';
 import { drawLinks } from '../../shared/post/post-link.js';
+import { browserDetails } from '../../shared/browser-details.js';
+import { linkSpot, paragraphAt, probeId, probeName } from './select-logic.js';
 import { askElement } from './reader-ask.js';
 import { mountCompose } from './reader-compose.js';
 import { backlinkList, readLinks } from './reader-links.js';
@@ -23,16 +25,18 @@ import { wholeSection } from './reader-whole.js';
 import { mountSelect } from './reader-select.js';
 import { createEntityPanel } from './entity-panel.js';
 import { readEntities } from './entity-context.js';
-import { entityIdsIn } from '../../shared/post/entity-ref.js';
+import { entityIdsIn, entityRef, entityTokenPositions } from '../../shared/post/entity-ref.js';
 import { readBadge } from './draft-read-view.js';
 import { readRowFor, readState } from './read-logic.js';
 import { loadRead, saveRead, clearRead } from './draft-reads.js';
 
-const fields = 'id,writer,quote,before_text,after_text,content,created_at,reply_to,draft_version_id,writers(name,badge)';
+const fields = 'id,writer,quote,before_text,after_text,content,created_at,reply_to,reply_quote,draft_version_id,writers(name,badge)';
+const clipLimit = 32 * 1024; // 클립보드 화면과 같은 글 한 항목의 크기
 
 // onShow(글 id): 글을 보이기 바로 전. false면 열지 않는다. onBack(): 목록으로
 // rights: 이 계정이 할 수 있는 것(rights.js). onEdit(글 id, 누른 버튼): 편집을 연다. 열었으면 true. onPublic(글): 공개 팝업을 연다
-export function mountReader(client, owner, {rights, queries, catalog, onShow, onBack, onEdit, onPublic, worklogHref = null}) {
+// canClip: 고른 글자를 클립보드에 담을 수 있는 계정(작업공간 주인)인지
+export function mountReader(client, owner, {rights, queries, catalog, onShow, onBack, onEdit, onPublic, worklogHref = null, canClip = false}) {
   const element = el('section', null, 'reader');
   element.hidden = true;
   element.setAttribute('aria-label', '글 읽기');
@@ -54,8 +58,10 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   bottom.append(readButtons[1]);
   if (rights.manage) bottom.append(publishButton());
   const card = el('div', null, 'ui-card reader-card');
-  // 글자 고르기 → '코멘트' 버튼
-  const select = mountSelect({element, isOpen:() => Boolean(text), places:() => places, writable:() => writable(), start:(place, anchor) => writing.start(place, anchor)});
+  // 글자 고르기 → 말풍선(답글, 클립보드, 엔티티)
+  const select = mountSelect({element, sheet:() => writing.sheet?.element ?? null, isOpen:() => Boolean(text), places:() => places,
+    can:{write:() => writable(), clip:canClip, entity:rights.create},
+    on:{reply:picked => replyTo(picked), clip:picked => void clip(picked), entity:picked => void makeEntity(picked)}});
   const {picker, hidePicker} = select;
   const entityPanel = createEntityPanel({client, worklogHref, onJump:target => { void jumpEntity(target); }});
   element.append(top, card, bottom, picker);
@@ -92,7 +98,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   function threadFoot(place, comment) {
     const nodes = comment.replies.map(reply => {
       const row = el('div', null, 'note-reply');
-      row.append(byline(reply), el('p', reply.content, 'note-text'));
+      row.append(byline(reply), ...reply.reply_quote ? [el('q', reply.reply_quote, 'note-quote')] : [], el('p', reply.content, 'note-text'));
       return row;
     });
     if (writing.now?.replyTo === comment.id) return [...nodes, writing.now.element];
@@ -132,14 +138,14 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     if (writing.sheet?.place === place) writing.sheet.list();
   }
 
-  // ---- 저장. replyTo: 답글이면 그 위 코멘트의 id
-  async function save(place, anchor, content, replyTo) {
+  // ---- 저장. replyTo: 답글이면 그 위 코멘트의 id. replyQuote: 답글이 받은 문구
+  async function save(place, anchor, content, replyTo, replyQuote) {
     const words = content.trim();
     if (!words) return null;
     notice.busy('저장 중…');
     // comment_set_id와 draft_version_id는 보내지 않는다. DB 트리거가 기존 판 호환과 남길 때의 버전을 자동 기록한다.
     const {data, error} = await client.schema('blog').from('comments')
-      .insert(replyTo ? {reply_to:replyTo, content:words} : place.whole ? {draft_id:post.id, content:words} : {paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
+      .insert(replyTo ? {reply_to:replyTo, content:words, ...(replyQuote && {reply_quote:replyQuote})} : place.whole ? {draft_id:post.id, content:words} : {paragraph_id:place.id, ...(anchor ?? {}), content:words}).select(fields).single();
     if (disposed) return null;
     if (error || !data) {
       notice.bad(error?.code === '42501' || error?.code === '23503' ? '그 사이에 글이 바뀌었어요. 글을 다시 열어 주세요.' : '저장하지 못했어요. 쓰던 글은 그대로 있어요.');
@@ -150,6 +156,69 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     if (!place.whole && post?.publications?.comments_public) { post = {...post, changed:true}; drawStatus(); }
     notice.ok('저장했어요.');
     return data;
+  }
+
+  // ---- 고른 글자로 만들기
+  // 본문의 글자면 그 문구에 코멘트, 코멘트 글의 글자면 그 코멘트의 답글
+  function replyTo({body, comment}) {
+    if (body) { writing.start(body.place, body.anchor); return; }
+    const place = seats().find(one => one.comments.some(item => item.id === comment.id));
+    if (!place) return;
+    getSelection()?.removeAllRanges();
+    writing.startReply(place, comment.id, comment.quote);
+  }
+  async function clip({text:words}) {
+    getSelection()?.removeAllRanges();
+    if (new TextEncoder().encode(words).length > clipLimit) { notice.bad('글이 너무 길어요. 나눠서 담아 주세요.'); return; }
+    notice.busy('저장 중…');
+    const {error} = await client.schema('clipboard').from('items').insert({content:words, ...browserDetails()});
+    if (disposed) return;
+    if (error) notice.bad('저장하지 못했어요. 다시 눌러 주세요.');
+    else notice.ok('클립보드에 저장했어요.');
+  }
+  // 고른 본문 글자를 참조로 바꿀 자리. 이 글을 고칠 수 없거나 원문에서 자리를 못 찾으면 null
+  function spotFor({place, start, end, block, inside}) {
+    if (block || !inside || !rights.edits(post.writer)) return null;
+    const probe = el('div');
+    const render = source => {
+      probe.innerHTML = markdown.render(source, {...env, entities:new Map([...entities, [probeId, {name:probeName}]])});
+      drawLinks(probe, id => linked.get(id));
+      return probe.textContent;
+    };
+    const live = places.filter(one => one.position !== null);
+    const at = paragraphAt(post.body, live.map(one => one.content), live.indexOf(place));
+    const spot = at < 0 ? null : linkSpot({source:place.content, shown:place.text.textContent, start, end, render});
+    return spot && {draftId:post.id, body:post.body, place, from:at + spot.from, to:at + spot.to, offset:spot.from};
+  }
+  async function makeEntity(picked) {
+    const spot = picked.body ? spotFor(picked.body) : null;
+    // 본문을 이으면 글을 다시 그리므로, 쓰던 코멘트가 있으면 먼저 끝낸다.
+    if (spot && dirty()) { notice.info('쓰던 코멘트를 먼저 저장하거나 취소해 주세요.'); return; }
+    getSelection()?.removeAllRanges();
+    await catalog.ready;
+    const known = new Set(catalog.map.keys());
+    const entity = await catalog.register(picked.name);
+    if (!entity || disposed) return;
+    // 창을 연 사이에 글을 다시 열었거나 다른 글이면 자리가 달라져 잇지 않는다.
+    if (spot && post?.id === spot.draftId && post.body === spot.body) { await linkEntity(spot, entity); return; }
+    const done = known.has(entity.id) ? '이미 있는 엔티티예요.' : '엔티티를 등록했어요.';
+    notice.ok(picked.body ? done + ' 본문 글자는 그대로예요.' : done);
+  }
+  async function linkEntity({draftId, place, from, to, offset}, entity) {
+    const body = post.body.slice(0, from) + entityRef(entity.id) + post.body.slice(to);
+    notice.busy('저장 중…');
+    const {data, error} = await client.schema('blog').from('drafts').update({body, revision:post.revision + 1})
+      .eq('author_id', owner).eq('id', draftId).eq('revision', post.revision).select('revision').maybeSingle();
+    if (disposed || post?.id !== draftId) return;
+    if (error || !data) {
+      notice.bad(error ? '저장하지 못했어요. 다시 눌러 주세요.' : '그 사이에 글이 바뀌었어요. 글을 다시 열어 주세요.');
+      return;
+    }
+    // 다시 열고 방금 이은 참조로 간다.
+    const live = places.filter(one => one.position !== null);
+    const tokenIndex = live.slice(0, live.indexOf(place)).reduce((sum, one) => sum + entityTokenPositions(one.content, entity.id).length, 0)
+      + entityTokenPositions(place.content, entity.id).filter(position => position < offset).length;
+    if (await open(draftId, null, {entityId:entity.id, tokenIndex})) notice.ok('본문에 이었어요.');
   }
 
   // ---- 문단과 밑줄
@@ -454,7 +523,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     openedEntity = null;
     if (target) returnSeats.delete(draftId);
     edit.hidden = !rights.edits(draft.data.writer);
-    post = {id:draftId, writer:draft.data.writer, title:draft.data.title, revision:draft.data.revision, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};
+    post = {id:draftId, writer:draft.data.writer, title:draft.data.title, body:draft.data.body ?? '', revision:draft.data.revision, publications:draft.data.publications, written:draft.data.updated_at || draft.data.created_at, changed:changed.has(draftId)};
     places = rows.data.map(row => ({id:row.id, position:row.position, content:row.content, ask:askBlock(row.content),
       comments:[...row.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))}));
     whole = {whole:true, position:null, failed:Boolean(general.error), comments:[...general.data ?? []]};

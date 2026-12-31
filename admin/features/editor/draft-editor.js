@@ -25,7 +25,7 @@ import { settled } from '../../back.js';
 const columns = 'id,title,category_id,body,topics,revision';
 
 // head: 글 관리 화면의 제목 줄(pageHead). 목록 화면에서만 넘어온다. rights: 이 계정이 할 수 있는 것(rights.js)
-export function mountDraftEditor(panel, client, owner, view, onSaved, head, rights, {worklogHref = null} = {}) {
+export function mountDraftEditor(panel, client, owner, view, onSaved, head, rights, {worklogHref = null, canClip = false} = {}) {
   const element = id => panel.querySelector('#' + id);
   const editor = element('editor');
   const saveButton = element('save');
@@ -226,7 +226,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
       showDraft(row);
       return true;
     }, head, {rights, categories, catalog, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open});
-    reader = mountReader(client, owner, {rights, queries, catalog, worklogHref, onShow:id => {
+    reader = mountReader(client, owner, {rights, queries, catalog, worklogHref, canClip, onShow:id => {
       if (!enter('read', id)) return false;
       manager.element.hidden = true;
       return true;

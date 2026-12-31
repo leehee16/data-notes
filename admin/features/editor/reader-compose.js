@@ -4,8 +4,8 @@ import { popup } from '../../design/popup.js';
 import { threads } from '../../shared/post/comment-logic.js';
 import { grow, noteBox, saveKey, textarea } from './reader-parts.js';
 
-// 아래는 모두 reader.js의 함수다. writable(), narrow(): 쓸 수 있는지, 좁은 화면인지. save(자리, 문구, 글, 답글이면 그 위 코멘트 id): 저장한 코멘트 또는 null
-// commentCard, paint, drawSide, redraw, layout, point: 그리기와 짚기. hidePicker(): 고른 글자의 '코멘트' 버튼을 감춘다
+// 아래는 모두 reader.js의 함수다. writable(), narrow(): 쓸 수 있는지, 좁은 화면인지. save(자리, 문구, 글, 답글이면 그 위 코멘트 id, 답글이 받은 문구): 저장한 코멘트 또는 null
+// commentCard, paint, drawSide, redraw, layout, point: 그리기와 짚기. hidePicker(): 고른 글자의 말풍선을 감춘다
 export function mountCompose({notice, writable, narrow, save, commentCard, paint, drawSide, redraw, layout, point, hidePicker}) {
   let compose = null, sheet = null; // 쓰는 중인 칸 {place, anchor 또는 replyTo, area, element}, 열린 팝업
 
@@ -26,20 +26,21 @@ export function mountCompose({notice, writable, narrow, save, commentCard, paint
     if (compose) endCompose();
     return true;
   }
-  // 답글: 그 코멘트 상자 안에서 쓴다.
-  function startReply(place, replyTo) {
+  // 답글: 그 코멘트 상자 안에서 쓴다. quote: 코멘트 글에서 골라 받은 문구
+  function startReply(place, replyTo, quote) {
     if (!freeCompose()) return;
     const box = el('div', null, 'note-reply note-compose');
     const area = textarea('답글', 'note-pen');
     const submit = button('저장', {small:true, primary:true});
     const foot = el('div', null, 'note-foot');
     foot.append(button('취소', {small:true, onClick:() => endCompose()}), submit);
+    if (quote) box.append(el('q', quote, 'note-quote'));
     box.append(area, foot);
     compose = {place, replyTo, area, element:box};
     const run = async () => {
       if (submit.disabled || !area.value.trim()) return;
       submit.disabled = true;
-      const saved = await save(place, null, area.value, replyTo);
+      const saved = await save(place, null, area.value, replyTo, quote);
       submit.disabled = false;
       if (saved) endCompose();
     };

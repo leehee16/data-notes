@@ -1,7 +1,7 @@
 // 저장할 때 적는 기기 정보(브라우저, OS, PC인지 휴대폰인지)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { browserDetails, whereOf } from '../admin/features/clipboard/browser-details.js';
+import { browserDetails, whereOf } from '../admin/shared/browser-details.js';
 
 const chrome = 'Chrome/140.0.0.0 Safari/537.36';
 const seen = client => { const {source, browser, os} = browserDetails(client); return [source, browser, os]; };
