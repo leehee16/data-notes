@@ -1,19 +1,16 @@
-// 수신함이 읽는 자료: 아직 안 연 글(blog.inbox_posts)과 보관한 글(inbox_archived_posts), 최근 30일의 주문과 연 때(inbox_views).
+// 수신함이 읽는 자료: 보관한 글(blog.inbox_archived_posts), 최근 30일의 주문과 연 때(inbox_views), 아이폰 알림.
+// 새 글은 계정 알림(kind 'post.created')으로 온다.
 // 알림센터(/notifications/와 대시보드 카드)와 메뉴의 미읽음 점(notifications/menu-hint.js)이 같이 쓴다.
 import {readFunction} from '../warehouse.js';
 
-const POST = 'id,title,created_at,writer_name,writer_badge';
+const POST = 'id,title,created_at,writer_name,writer_badge,viewed_at';
 const DAY = 86400000, PHONE_DAYS = 7;
 
-export async function readInboxPosts(client, owner, signal) {
-  const read = view => client.schema('blog').from(view).select(view === 'inbox_posts' ? POST : POST + ',viewed_at').eq('author_id', owner);
-  const results = await Promise.all([
-    read('inbox_posts').order('created_at', {ascending:false}).abortSignal(signal()),
-    read('inbox_archived_posts').order('viewed_at', {ascending:false}).order('created_at', {ascending:false}).abortSignal(signal()),
-  ]);
-  for (const {error} of results) if (error) throw error;
-  // 두 번 읽는 사이에 연 글은 한 번만
-  return [...new Map(results.flatMap(({data}) => data).map(post => [post.id, post])).values()];
+export async function readArchivedPosts(client, owner, signal) {
+  const {data, error} = await client.schema('blog').from('inbox_archived_posts').select(POST).eq('author_id', owner)
+    .order('viewed_at', {ascending:false}).order('created_at', {ascending:false}).abortSignal(signal());
+  if (error) throw error;
+  return data;
 }
 
 export async function readInboxOrders(client, signal) {
@@ -47,8 +44,6 @@ export function withPhoneViews(notifications = [], views = [], now = Date.now())
 
 // 하나라도 읽지 못하면 던진다(화면은 둘을 따로 읽어 하나가 실패해도 나머지를 보여 준다).
 export async function readInbox(client, owner, signal) {
-  const [posts, orders, phones] = await Promise.all([
-    readInboxPosts(client, owner, signal), readInboxOrders(client, signal), readInboxPhones(client, owner, signal),
-  ]);
-  return {posts, orders, phones};
+  const [orders, phones] = await Promise.all([readInboxOrders(client, signal), readInboxPhones(client, owner, signal)]);
+  return {orders, phones};
 }

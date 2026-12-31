@@ -9,11 +9,13 @@ export const KIND_LABELS = Object.freeze({message:'메시지', comment:'코멘�
 // list_notifications의 kind → 줄 종류. 모르는 종류는 '알림'으로 보여 준다.
 export const NOTIFICATION_KINDS = Object.freeze({
   'message.received':'message',
+  'post.created':'post',
   'comment.created':'comment',
   'comment.reopened':'comment',
 });
 export const EVENT_TITLES = Object.freeze({
   'message.received':'새 메시지',
+  'post.created':'새 글',
   'comment.created':'새 코멘트',
   'comment.reopened':'재개된 코멘트',
 });
@@ -95,8 +97,8 @@ const writerOf = (writers, key) => {
 };
 
 // 계정 알림을 줄로 바꾼다. comments: 코멘트 id → {draft_id, title, content} (미해결 코멘트·코멘트 조회로 채운다)
-// messages: 메시지 id → 본문, writers: 작성자 key → {name, badge}
-export function notificationRows(notifications = [], comments = new Map(), messages = new Map(), writers = new Map()) {
+// messages: 메시지 id → 본문, writers: 작성자 key → {name, badge}, titles: 글 id → 제목
+export function notificationRows(notifications = [], comments = new Map(), messages = new Map(), writers = new Map(), titles = new Map()) {
   return (notifications ?? []).map(item => {
     const kind = NOTIFICATION_KINDS[item.kind] ?? 'notice';
     const info = kind === 'comment' ? comments.get(String(item.source_id)) ?? null : null;
@@ -109,6 +111,10 @@ export function notificationRows(notifications = [], comments = new Map(), messa
     if (kind === 'message') {
       row.title = excerpt(messages.get(String(item.source_id)), 120) || (EVENT_TITLES[item.kind] ?? '새 메시지');
       row.href = messageUrl(item.actor ?? null);
+    } else if (kind === 'post') {
+      row.title = titles.get(String(item.source_id)) || (EVENT_TITLES[item.kind] ?? '새 글');
+      row.draftId = item.source_id ?? null;
+      if (item.source_id) row.href = postUrl(item.source_id);
     } else if (kind === 'comment') {
       const content = excerpt(info?.content, 120);
       row.title = content || info?.title || EVENT_TITLES[item.kind] || '코멘트';
@@ -136,9 +142,10 @@ export function pendingRows(comments = [], writers = new Map()) {
 }
 
 // 수신함 항목(안 연 글·주문), 계정 알림, 아이폰 알림을 새것부터 한 목록으로 합친다.
-export function buildFeed({notifications = [], posts = [], orders = [], moves = new Map(), comments = new Map(), messages = new Map(), writers = new Map(), phones = []} = {}) {
-  const inbox = inboxRows(posts, orders, moves);
-  const notes = notificationRows(notifications, comments, messages, writers);
+export function buildFeed({notifications = [], orders = [], moves = new Map(), comments = new Map(), messages = new Map(), writers = new Map(), titles = new Map(), phones = []} = {}) {
+  const inbox = inboxRows([], orders, moves);
+  // 읽은 글 알림은 '보관됨'에서 본다
+  const notes = notificationRows(notifications, comments, messages, writers, titles).filter(row => row.kind !== 'post' || row.unread);
   const rows = [...inbox, ...notes, ...phoneRows(phones, moves)].sort(newest);
   return {rows, inbox, unread:rows.filter(row => row.unread).length};
 }
@@ -149,7 +156,7 @@ export const visibleRows = (rows, limit) => rows.filter((row, at) => at < limit 
 // 탭 고르기: all 전체 · unread 안 읽음 · inbox 수신함(안 연 글·주문)
 export function filterFeed(rows = [], tab = 'all') {
   if (tab === 'unread') return rows.filter(row => row.unread);
-  if (tab === 'inbox') return rows.filter(row => row.source === 'inbox');
+  if (tab === 'inbox') return rows.filter(row => row.source === 'inbox' || (row.source === 'notification' && row.kind === 'post'));
   return rows;
 }
 
