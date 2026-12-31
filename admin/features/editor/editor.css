@@ -6,7 +6,7 @@
 .draft-pick-count { flex:1 1 0; min-width:0; margin:0; font-weight:650; font-variant-numeric:tabular-nums; }
 .draft-manager-toolbar .ui-text { flex:none; font-weight:650; }
 .draft-pick-bar > .ui-text[aria-pressed="true"] { color:var(--ink); }
-:is(.draft-pick-bar, .draft-manager-toolbar .ui-text, .draft-layout, .draft-more, .draft-tick)[hidden] { display:none; }
+:is(.draft-pick-bar, .draft-manager-toolbar .ui-text, .draft-more, .draft-tick)[hidden] { display:none; }
 .draft-count { font-size:var(--type-small); color:var(--quiet); }
 .draft-count { margin:.25rem 0; }
 .draft-count:empty { display:none; }
@@ -36,15 +36,13 @@
   background:none; color:var(--ink); border:0; font-family:inherit; font-size:inherit; font-weight:650; overflow-wrap:anywhere;
 }
 .draft-row-top > .button { margin-block:-.2rem; min-height:2rem; }
-/* 글과 묶음의 카드. 그림과 유리는 design/glass.css, 격자는 홈과 같은 .tile-grid. ⋯는 아이콘만 보이고 누르는 자리는 44px이다. */
+/* 묶음의 카드. 그림과 유리는 design/glass.css, 격자는 홈과 같은 .tile-grid. ⋯는 아이콘만 보이고 누르는 자리는 44px이다. */
 .draft-cards { list-style:none; margin:.6rem 0 0; padding:0; }
 .draft-card { position:relative; min-width:0; }
-.draft-card-wide { grid-column:span 2; }
-/* 고르기: ⋯ 자리에 동그란 체크. 고른 카드는 둘레가 또렷하다. */
+/* 고르기: ⋯ 자리에 동그란 체크. */
 .draft-tick { position:absolute; z-index:1; top:8px; right:8px; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--bg); color:transparent; opacity:.8; pointer-events:none; }
 .draft-tick > .ui-icon { width:17px; height:17px; stroke-width:3; }
 [data-picked] > .draft-tick { background:var(--ink); color:var(--bg); opacity:1; }
-[data-picked] > .glass-card { outline:3px solid var(--ink); outline-offset:2px; }
 .draft-more { position:absolute; z-index:1; top:0; right:0; }
 .draft-more::before { content:""; position:absolute; top:8px; right:8px; width:28px; height:28px; z-index:-1; border-radius:50%; }
 .draft-more > .ui-icon { position:absolute; top:13px; right:13px; width:18px; height:18px; stroke-width:3; }
@@ -64,17 +62,6 @@ button.draft-dot:focus-visible { outline:2px solid var(--focus); outline-offset:
 .draft-published-check { display:inline-grid; place-items:center; width:1.1rem; height:1.1rem; color:inherit; }
 .draft-published-check::after { content:""; position:absolute; inset:-.5rem -.3rem; }
 .draft-published-check > .ui-icon { width:1rem; height:1rem; stroke-width:3; }
-/* 카드: 왼쪽 위 유리에 읽음 점·카테고리·코멘트 수. 점만 눌리고 나머지는 카드를 누른 것과 같다 */
-.draft-card-lead { display:flex; align-items:center; gap:.4rem; }
-.draft-card-lead > .draft-dot { flex:none; width:.9rem; height:.9rem; pointer-events:auto; }
-.draft-card-lead > button.draft-dot:is([data-state="read"], [data-state="read-edited"])::before { box-shadow:inset 0 0 0 1.5px currentColor; opacity:.55; }
-.draft-card-category { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.draft-card-lead > .draft-notes { flex:none; font-size:inherit; }
-.draft-title-row { display:flex; align-items:flex-start; gap:.3rem; min-width:0; }
-.draft-title-row > .glass-title { flex:0 1 auto; min-width:0; }
-.draft-title-row > .draft-published { margin-top:.15em; }
-.draft-card-note { align-self:flex-start; margin-top:4px; padding:.2rem .55rem; border-radius:var(--radius-pill); background:color-mix(in srgb, var(--bg) 88%, transparent); font-size:var(--type-label); line-height:1.35; }
-.draft-card-note.draft-read-note::before { content:none; }
 /* 리스트: 읽음 점 → 카테고리 → 코멘트 수 → 제목 → 쓴 사람과 때. 좁으면 두 줄, 넓으면 한 줄. 어디를 눌러도 제목을 누른 것과 같다. */
 .draft-lines { list-style:none; margin:.4rem 0 0; padding:0; }
 .draft-line { position:relative; display:grid; grid-template-columns:1.2rem 4.6rem 2.2rem minmax(0,1fr) 2.5rem; grid-template-areas:"dot category notes by more" ". main main main more"; column-gap:.3rem; row-gap:.1rem; align-items:center; padding:.35rem 0; border-top:1px solid var(--line); }

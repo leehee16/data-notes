@@ -18,9 +18,7 @@ import { matchesRead, readModes, readCounts, readChipLabels, readRowFor } from '
 import { loadReads, saveRead, clearRead } from './draft-reads.js';
 
 const columns = 'id,title,category_id,categories(name),topics,revision,created_at,updated_at,trashed_at,is_planned,cover_image_id,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
-const cardPage = 12; // 한 쪽에 놓는 카드 수. 두 줄과 세 줄 격자에서 모두 꽉 찬다
-const linePage = 20; // 리스트로 볼 때 한 쪽에 놓는 줄 수
-const layoutKey = 'data-notes-posts-layout'; // 이 기기에서 마지막으로 고른 보기: cards / list
+const linePage = 20; // 한 쪽에 놓는 줄 수
 // 글의 앞부분은 요약만 뽑고 버린다
 const withSummary = ({draft_paragraphs, ...row}) => ({...row, category:row.categories?.name ?? '', summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
 
@@ -74,17 +72,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     render();
   }};
   pickBar.append(stopPick, pickCount, pickEvery, pickPublic);
-  // 글을 카드나 리스트로. 버튼에는 누르면 바뀔 보기의 그림이 보인다.
-  let layout = 'cards';
-  try { if (localStorage.getItem(layoutKey) === 'list') layout = 'list'; } catch {}
-  const toLayout = (next, label) => iconButton(label, shapes[next], {className:'ui-row-action draft-layout', onClick:() => {
-    layout = next;
-    try { localStorage.setItem(layoutKey, next); } catch {}
-    reset();
-    (next === 'list' ? asCards : asList).focus();
-  }});
-  const asList = toLayout('list', '리스트로 보기'), asCards = toLayout('cards', '카드로 보기');
-  toolbar.append(tabs, asList, asCards, startPick, pickBar);
+  toolbar.append(tabs, startPick, pickBar);
 
   const search = searchBox('글');
   let bodies = new Map(); // 찾은 낱말 → 본문에 그 낱말이 있는 글의 번호들
@@ -258,9 +246,9 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       if (!disposed && token === opening) { loadNotice.clear(); notice.bad('글을 열지 못했어요. 새로고침을 눌러 주세요.'); }
     } finally { if (control) control.disabled = false; }
   }
-  const {cardElement, lineElement} = draftTiles({rights, isPicking:() => picking.isOpen, toggle, readDraft, openMenu:menu.openMenu, openPublic, readOf, toggleRead, notesOf:id => noteCounts.get(id) ?? 0});
+  const {lineElement} = draftTiles({rights, isPicking:() => picking.isOpen, toggle, readDraft, openMenu:menu.openMenu, openPublic, readOf, toggleRead, notesOf:id => noteCounts.get(id) ?? 0});
   const showsRead = item => ({...item, read:readOf(item.id), notes:noteCounts.get(item.id) ?? 0});
-  const drawCards = tileDrawer(rows, cardElement, showsRead), drawLines = tileDrawer(rows, lineElement, showsRead);
+  const drawLines = tileDrawer(rows, lineElement, showsRead);
   function toggle(id) {
     if (!chosen.delete(id)) chosen.add(id);
     showPicked();
@@ -272,8 +260,6 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     tabs.hidden = on;
     pickBar.hidden = !on;
     startPick.hidden = !rights.manage || on || view !== 'active' || !shown.length;
-    asList.hidden = on || view !== 'active' || layout === 'list';
-    asCards.hidden = on || view !== 'active' || layout === 'cards';
     pickCount.textContent = chosen.size + '편';
     pickPublic.disabled = !chosen.size;
     pickEvery.setAttribute('aria-pressed', String(shown.length > 0 && chosen.size === shown.length));
@@ -340,13 +326,12 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     summary.textContent = loaded ? filtered.length + above.length + '개' : '';
     empty.hidden = !loaded || filtered.length + above.length > 0 || words.some(word => !bodies.has(word)); // 본문을 찾는 동안에는 없다고 하지 않는다
     empty.textContent = group.length ? '고른 조건에 맞는 글이 없어요.' : trash ? '휴지통이 비어 있어요.' : '아직 저장한 글이 없어요.';
-    const asLines = !trash && layout === 'list', size = trash ? listPageSize : asLines ? linePage : cardPage, pages = Math.max(1, Math.ceil(filtered.length / size));
+    const size = trash ? listPageSize : linePage, pages = Math.max(1, Math.ceil(filtered.length / size));
     page = Math.min(page, pages - 1);
     const offset = page * size;
-    rows.className = trash ? 'draft-rows' : asLines ? 'draft-lines' : 'tile-grid draft-cards';
+    rows.className = trash ? 'draft-rows' : 'draft-lines';
     const onPage = filtered.slice(offset, offset + size);
-    if (trash) rows.replaceChildren(...above, ...onPage.map(rowElement)); else if (asLines) drawLines(onPage); else drawCards(onPage);
-    if (!trash && !asLines) void showImages?.(rows, {small:true});
+    if (trash) rows.replaceChildren(...above, ...onPage.map(rowElement)); else drawLines(onPage);
     pager.update(page, page + 1 < pages, pages);
     // 찾거나 걸러서 안 보이게 된 글은 고른 것에서 뺀다. 다른 쪽에 있는 글은 그대로다.
     shown = view === 'active' ? filtered : [];

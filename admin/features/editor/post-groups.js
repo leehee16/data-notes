@@ -2,7 +2,7 @@
 // 표 post_groups(묶음), post_group_categories(묶음이 저절로 받는 카테고리), post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
 import { button, el, field, icon, iconButton, tileDrawer } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
-import { groupCard, postCard } from '../../design/glass-card.js';
+import { groupCard, groupRow } from '../../design/glass-card.js';
 import { writerName } from '../../design/badges.js';
 import { groupPosts } from './group-logic.js';
 import { cardOf } from '../../shared/post/post-summary.js';
@@ -163,25 +163,23 @@ export function mountPostGroups(client, {notice, canManage, drafts, categories, 
     undoTimer = setTimeout(endUndo, 5000);
   }
 
-  // ---- 든 글 보기: 홈의 팝업과 같은 모양
+  // ---- 든 글 보기: 홈의 팝업과 같은 줄
   function show(group) {
     const posts = postsOf(group);
     const box = popup({title:group.name, onClose:() => box.element.remove()});
     const items = el('ul', null, 'glass-inside');
     items.append(...posts.map(post => {
-      const row = el('li'), title = el('button', post.title);
+      const title = el('button', post.title);
       title.type = 'button';
       title.addEventListener('click', () => { box.close(); onOpen(post.id); });
-      row.append(postCard(cardOf(post), title));
-      return row;
+      return groupRow(cardOf(post), title);
     }));
     box.body.append(el('p', posts.length + '편', 'glass-count-line'), items);
     box.open();
-    void showImages?.(items, {small:true});
   }
 
   function cardElement(group) {
-    const row = el('li', null, 'draft-card draft-card-wide'), title = el('button', group.name);
+    const row = el('li', null, 'draft-card'), title = el('button', group.name);
     title.type = 'button';
     title.setAttribute('aria-haspopup', 'dialog');
     title.addEventListener('click', () => show(group));
