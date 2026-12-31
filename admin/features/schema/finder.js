@@ -318,6 +318,8 @@ function resultScreen(result) {
   };
   let rowPages = [[0, rows.length]], columnPages = [[0, columns.length]], rowAt = 0, columnAt = 0, size = '';
   const columnTurn = turner('칼럼', step => { columnAt += step; showColumns(); cutRows(); });
+  // 다시 나눠도 보던 줄·칼럼이 든 쪽에 머문다.
+  const holds = (pages, at) => Math.max(0, pages.findIndex(([from, to]) => at >= from && at < to));
   const rowTurn = turner('줄', step => { rowAt += step; showRows(); });
   const cells = () => [headRow, ...lines].map(line => [...line.children]);
   // 앞에서부터 칸에 들어가는 만큼씩 나눈다.
@@ -331,17 +333,21 @@ function resultScreen(result) {
   function showColumns() {
     const [from, to] = columnPages[columnAt];
     for (const line of cells()) line.forEach((cell, i) => { cell.hidden = i < from || i >= to; });
-    columnTurn(columnAt, columnPages.length, `칼럼 ${from + 1}–${to}`);
+    columnTurn(columnAt, columnPages.length, to - from > 1 ? `칼럼 ${from + 1}–${to}` : `칼럼 ${to}`);
   }
   function showRows() {
     const [from, to] = rowPages[rowAt];
     lines.forEach((line, i) => { line.hidden = i < from || i >= to; });
-    rowTurn(rowAt, rowPages.length, `${count(from + 1)}–${count(to)}줄`);
+    rowTurn(rowAt, rowPages.length, to - from > 1 ? `${count(from + 1)}–${count(to)}줄` : `${count(to)}줄`);
   }
   function cutRows() {
+    const first = rowPages[rowAt][0];
     for (const line of lines) line.hidden = false;
-    rowPages = pages(lines.map(line => line.offsetHeight), view.clientHeight - thead.offsetHeight);
-    rowAt = 0;
+    const room = view.clientHeight - thead.offsetHeight, heights = lines.map(line => line.offsetHeight);
+    rowPages = pages(heights, room);
+    // 한 줄이 칸보다 크면(긴 글 값) 잘라 버리지 않고 그 칸 안에서 내려 볼 수 있게 둔다.
+    view.toggleAttribute('data-tall', heights.some(height => height > room));
+    rowAt = holds(rowPages, first);
     showRows();
   }
   function fit() {
@@ -349,12 +355,13 @@ function resultScreen(result) {
     const now = view.clientWidth + 'x' + view.clientHeight;
     if (now === size) return;
     size = now;
+    const column = columnPages[columnAt][0];
     for (const line of cells()) for (const cell of line) cell.hidden = false;
     // 칸을 좁히지 않은 제 폭으로 재서 나눈다. 그래야 값이 좁은 칸에서 여러 줄로 접히지 않는다.
     table.style.width = 'max-content';
     columnPages = pages([...headRow.children].map(cell => cell.offsetWidth), view.clientWidth);
     table.style.width = '';
-    columnAt = 0;
+    columnAt = holds(columnPages, column);
     showColumns();
     cutRows();
   }
