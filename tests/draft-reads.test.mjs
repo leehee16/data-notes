@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { loadReads } from '../admin/features/editor/draft-reads.js';
 import { listWhen } from '../app/design/card-day.js';
 import { readState, matchesRead, filterByRead, readCounts, readChipLabels, readRowFor, readModes } from '../admin/features/editor/read-logic.js';
 
@@ -79,4 +80,117 @@ test('목록의 때는 날짜와 시간, 올해가 아니면 해를 붙인다', 
   assert.equal(listWhen('2026-12-30T11:07:00Z', now), '12. 30. 20:07');
   assert.equal(listWhen('2025-12-31T14:59:00Z', now), '2025. 12. 31. 23:59');
   assert.equal(listWhen('2025-12-31T15:00:00Z', now), '1. 1. 00:00');
+});
+
+// 실제 쿼리 모양을 기록하되 DB에는 접근하지 않는 Supabase 대역.
+function readsClient(rows, page = () => undefined) {
+  const calls = [];
+  const client = {schema(name) {
+    assert.equal(name, 'blog');
+    return {from(name) {
+      assert.equal(name, 'draft_reads');
+      const call = {after:null, signal:undefined};
+      calls.push(call);
+      const query = {
+        select(fields) { call.fields = fields; return this; },
+        order(field, options) { call.order = [field, options]; return this; },
+        limit(size) { call.size = size; return this; },
+        gt(field, after) { assert.equal(field, 'draft_id'); call.after = after; return this; },
+        abortSignal(signal) { call.signal = signal; return this; },
+        then(resolve, reject) {
+          return Promise.resolve().then(() => {
+            const result = page(call, calls.length - 1);
+            if (result !== undefined) return result;
+            const ordered = [...rows].sort((a, b) => a.draft_id.localeCompare(b.draft_id));
+            return {data:ordered.filter(row => !call.after || row.draft_id > call.after).slice(0, call.size ?? 1000), error:null};
+          }).then(resolve, reject);
+        },
+      };
+      return query;
+    }};
+  }};
+  return {client, calls};
+}
+const readRows = count => Array.from({length:count}, (_, i) => ({
+  draft_id:'post-' + String(i).padStart(5, '0'), read_revision:2, read_at:'2026-12-30T10:00:00Z',
+}));
+
+test('읽음 줄은 안정적인 ID 순서와 명시적 크기로 1000건 이후까지 누적 조회한다', async () => {
+  const rows = readRows(1127), controller = new AbortController();
+  const {client, calls} = readsClient([...rows].reverse());
+  const found = await loadReads(client, controller.signal);
+  assert.equal(found.ok, true);
+  assert.deepEqual([...found.reads.values()], rows);
+  assert.equal(calls.length, 8);
+  for (const [i, call] of calls.entries()) {
+    assert.equal(call.fields, 'draft_id,read_at,read_revision');
+    assert.deepEqual(call.order, ['draft_id', {ascending:true}]);
+    assert.equal(call.size, 150);
+    assert.equal(call.after, i ? rows[i * 150 - 1].draft_id : null);
+    assert.equal(call.signal, controller.signal, '모든 페이지에 같은 취소 신호를 전달한다');
+  }
+  assert.equal(matchesRead({id:rows[1100].draft_id, revision:2}, found.reads.get(rows[1100].draft_id), 'unread'), false);
+});
+
+test('읽음 줄이 없으면 성공한 빈 Map이며 취소 신호 없이도 조회한다', async () => {
+  const {client, calls} = readsClient([]);
+  assert.deepEqual(await loadReads(client), {ok:true, reads:new Map()});
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].signal, undefined);
+});
+
+test('읽음 건수가 페이지 크기의 배수면 빈 끝 페이지까지 확인한다', async () => {
+  const rows = readRows(300), {client, calls} = readsClient(rows);
+  const found = await loadReads(client);
+  assert.equal(found.ok, true);
+  assert.equal(found.reads.size, 300);
+  assert.deepEqual(calls.map(call => call.after), [null, rows[149].draft_id, rows[299].draft_id]);
+});
+
+for (const [name, failure] of [
+  ['오류 응답', () => ({data:null, error:{message:'failed'}})],
+  ['데이터 누락', () => ({data:null, error:null})],
+  ['요청 예외', () => { throw new Error('network failed'); }],
+]) {
+  test(`읽음 조회 중간 페이지 실패(${name})는 일부 줄을 성공으로 돌려주지 않는다`, async () => {
+    const {client, calls} = readsClient(readRows(301), (_, page) => page === 1 ? failure() : undefined);
+    assert.deepEqual(await loadReads(client), {ok:false, reads:new Map()});
+    assert.equal(calls.length, 2, '실패한 뒤 다음 페이지를 조회하지 않는다');
+  });
+}
+
+test('이미 취소된 읽음 조회는 요청하지 않는다', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const {client, calls} = readsClient(readRows(1));
+  assert.deepEqual(await loadReads(client, controller.signal), {ok:false, reads:new Map()});
+  assert.equal(calls.length, 0);
+});
+
+test('조회 중 취소되면 응답이 성공이어도 누적 결과를 버리고 다음 페이지를 요청하지 않는다', async () => {
+  const controller = new AbortController();
+  const {client, calls} = readsClient(readRows(451), (_, page) => {
+    if (page === 1) controller.abort();
+  });
+  assert.deepEqual(await loadReads(client, controller.signal), {ok:false, reads:new Map()});
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call.signal === controller.signal));
+});
+
+test('페이지 요청의 abort 예외도 실패 결과로 돌아온다', async () => {
+  const controller = new AbortController();
+  let started;
+  const waiting = new Promise(resolve => { started = resolve; });
+  const {client, calls} = readsClient(readRows(301), (call, page) => {
+    if (page !== 1) return;
+    started();
+    return new Promise((resolve, reject) => {
+      call.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {once:true});
+    });
+  });
+  const pending = loadReads(client, controller.signal);
+  await waiting;
+  controller.abort();
+  assert.deepEqual(await pending, {ok:false, reads:new Map()});
+  assert.equal(calls.length, 2);
 });

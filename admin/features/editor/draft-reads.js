@@ -7,12 +7,24 @@ const table = client => client.schema('blog').from('draft_reads');
 
 // 내 읽음 줄 모두. draft_id → {draft_id, read_at, read_revision}
 export async function loadReads(client, signal) {
-  await postReadSettled(); // 알림센터에서 방금 누른 읽음이 적힌 뒤에 읽는다
-  let query = table(client).select('draft_id,read_at,read_revision');
-  if (signal) query = query.abortSignal(signal);
-  const {data, error} = await query;
-  if (error || !data) return {ok:false, reads:new Map()};
-  return {ok:true, reads:new Map(data.map(row => [row.draft_id, row]))};
+  const failed = () => ({ok:false, reads:new Map()});
+  if (signal?.aborted) return failed();
+  try {
+    await postReadSettled(); // 알림센터에서 방금 누른 읽음이 적힌 뒤에 읽는다
+    const reads = new Map(), size = 150;
+    let after = null;
+    while (true) {
+      if (signal?.aborted) return failed();
+      let query = table(client).select('draft_id,read_at,read_revision').order('draft_id', {ascending:true}).limit(size);
+      if (after) query = query.gt('draft_id', after);
+      if (signal) query = query.abortSignal(signal);
+      const {data, error} = await query;
+      if (signal?.aborted || error || !data) return failed();
+      for (const row of data) reads.set(row.draft_id, row);
+      if (data.length < size) return {ok:true, reads};
+      after = data.at(-1).draft_id;
+    }
+  } catch { return failed(); }
 }
 
 // 글 하나의 내 읽음 줄. 없으면 null
