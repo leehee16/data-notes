@@ -1,6 +1,6 @@
 // 새 항목 저장: 입력칸, 저장 버튼, 붙여넣기 버튼, 이미지·파일 끌어 놓기.
 import { maxFileSize, pastedFiles, uploadFile } from '../../shared/files/clipboard-files.js';
-import { browserDetails } from './browser-details.js';
+import { browserDetails } from '../../shared/browser-details.js';
 import { tooLong } from './clipboard-writes.js';
 import { createPasteButton } from './paste-button.js';
 import { button, el, icon, icons } from '../../design/ui.js';

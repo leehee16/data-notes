@@ -1,6 +1,6 @@
 // 항목에 하는 저장 요청 모음. 모두 Supabase 요청을 그대로 돌려준다({data, error}). 결과 안내와 다시 읽기는 부르는 쪽이 한다.
 // 이미지·파일 올리기는 clipboard-files.js의 uploadFile.
-import { browserDetails } from './browser-details.js';
+import { browserDetails } from '../../shared/browser-details.js';
 
 const bytes = new TextEncoder();
 const maxSize = 32 * 1024;

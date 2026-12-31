@@ -2,7 +2,7 @@
 import { isImage, takeFile } from '../../shared/files/clipboard-files.js';
 import { categoryOf, uncategorized } from './clipboard-data.js';
 import { tooLong } from './clipboard-writes.js';
-import { whereOf } from './browser-details.js';
+import { whereOf } from '../../shared/browser-details.js';
 import { time } from './clipboard-time.js';
 import { button, el, field as labelled, pick } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
