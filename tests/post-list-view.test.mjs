@@ -68,3 +68,18 @@ test('공개한 글은 제목 뒤에 ✓, 읽은 뒤 고친 글은 그 말을 �
   assert.equal(one(li, 'draft-read-note').textContent, '읽은 뒤 수정됨');
   assert.equal(one(li, 'draft-notes').textContent, '');
 });
+
+test('두 번째 줄은 태그 3개와 +N만 두고 카테고리와 같은 이름은 생략한다', () => {
+  const li = tiles().lineElement({...row, topics:['통계','표본','SQL','모델','추정','검증','SQL']});
+  const secondary = one(li, 'draft-line-secondary');
+  assert.equal(one(li, 'draft-line-main').textContent, '제목');
+  assert.deepEqual(all(secondary, 'draft-line-tag').map(node => node.textContent), ['표본','SQL','모델']);
+  assert.equal(one(secondary, 'draft-line-tag-extra').textContent, '+2');
+  assert.equal(one(secondary, 'draft-line-tag-extra').attrs['aria-label'], '다른 태그: 추정, 검증');
+  assert.equal(one(li, 'draft-line-title').title, '제목');
+});
+test('태그 없는 글은 빈 두 번째 줄을 만들지 않고 긴 카테고리 이름을 보존한다', () => {
+  const li = tiles().lineElement({...row, category:'아주 긴 데이터베이스 카테고리', topics:[]});
+  assert.equal(one(li, 'draft-line-category').textContent, '아주 긴 데이터베이스 카테고리');
+  assert.equal(one(li, 'draft-line-secondary').hidden, true);
+});

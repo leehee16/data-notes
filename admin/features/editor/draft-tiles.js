@@ -6,6 +6,7 @@ import { cardOf } from '../../shared/post/post-summary.js';
 import { publishMark } from './public-picker.js';
 import { readDot } from './draft-read-view.js';
 import { readState } from './read-logic.js';
+import { rowTags } from './list-filters.js';
 
 const date = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', year:'numeric', month:'numeric', day:'numeric'});
 
@@ -51,18 +52,28 @@ export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, open
     const read = readOf?.(row.id);
     return {more, tick, published, dot:dotOf(row), notes:notesMark(row), edited:read ? readState(row, read).note : ''};
   }
-  // 목록의 글 하나: 읽음 점 → 카테고리 칸 → 코멘트 수 → 제목(✓, 태그) → 쓴 사람과 때 → ⋯. 넓으면 한 줄, 좁으면 두 줄
+  // 첫 줄은 제목 중심, 둘째 줄은 태그와 수정 상태. 메타데이터가 제목과 경쟁하지 않는다.
   function lineElement(row) {
     const li = el('li', null, 'draft-line'), title = el('button', row.title, 'draft-line-title');
     li.dataset.id = row.id;
     const {more, tick, published, dot, notes, edited} = partsOf(row, title), post = cardOf(row);
     const main = el('div', null, 'draft-line-main'), by = el('p', null, 'draft-line-by');
     main.append(title, published);
-    if (row.topics?.length) main.append(el('span', row.topics.join(' · '), 'draft-line-tags'));
-    if (edited) main.append(el('span', edited, 'draft-read-note'));
+    title.title = row.title;
+    const secondary = el('div', null, 'draft-line-secondary'), tagLine = el('div', null, 'draft-line-tags');
+    const labels = rowTags(row);
+    for (const tag of labels.shown) tagLine.append(el('span', tag, 'draft-line-tag'));
+    if (labels.extra) {
+      const extra = el('span', '+' + labels.extra, 'draft-line-tag-extra');
+      extra.title = labels.hidden.join(' · '); extra.setAttribute('aria-label', '다른 태그: ' + labels.hidden.join(', ')); tagLine.append(extra);
+    }
+    secondary.append(tagLine);
+    if (edited) secondary.append(el('span', edited, 'draft-read-note'));
+    secondary.hidden = !labels.shown.length && !edited;
     if (post.writer) by.append(writerName(post.writer, post.badge));
-    by.append(el('span', listWhen(post.at), 'draft-line-when'));
-    li.append(dot ?? el('span', null, 'draft-dot'), el('span', row.category, 'draft-line-category'), notes ?? el('span', null, 'draft-notes'), main, by, more, tick);
+    if (post.writer) by.append(el('span', '·', 'draft-meta-separator'));
+    const when = el('time', listWhen(post.at), 'draft-line-when'); if (post.at) when.dateTime = post.at; by.append(when);
+    li.append(dot ?? el('span', null, 'draft-dot'), el('span', row.category, 'draft-line-category'), notes ?? el('span', null, 'draft-notes'), main, by, more, tick, secondary);
     return li;
   }
   return {lineElement};
