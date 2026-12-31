@@ -108,7 +108,9 @@ function build() {
 function place() {
   const dialog = document.activeElement?.closest?.('dialog:modal')
     ?? [...document.querySelectorAll('dialog[open]')].filter(node => node.matches(':modal')).at(-1);
-  const header = document.querySelector('.masthead .brand-hello');
+  // 로고가 지금 보이는 곳: 작업공간 PC는 사이드바, 그 밖은 헤더
+  const header = [...document.querySelectorAll('.side-brand, .masthead .brand-hello')].find(node => node.getClientRects().length)
+    ?? document.querySelector('.masthead .brand-hello');
   const host = dialog ?? header ?? document.body;
   if (region.parentElement !== host) host.append(region);
   region.className = header ? (dialog ? 'notice notice-dialog' : 'notice') : 'notice notice-loose';

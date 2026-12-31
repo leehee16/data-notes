@@ -76,6 +76,10 @@
   --line: color-mix(in srgb, var(--quiet) 24%, transparent);
   --edge: color-mix(in srgb, var(--quiet) 36%, transparent);
   --active-surface: color-mix(in srgb, var(--panel), var(--accent) 12%);
+  /* 작업공간 PC의 사이드바: 바탕, 마우스를 올린 줄, 위로 뜨는 칸 */
+  --side: var(--panel);
+  --side-hover: var(--hover);
+  --side-pop: var(--panel);
   --shadow-pop: 0 .45rem 1.5rem #0005;
   --scrim: #0009;
   --type-small: .85rem;
@@ -119,6 +123,17 @@
   --ink-hover: #494234;
   --shadow-pop: 0 .45rem 1.5rem #0002;
   --scrim: #0006;
+}
+
+/* 작업공간 PC의 어두운 화면: 바탕과 사이드바·카드 색이 다르다. 휴대폰·공개 글·밝은 화면은 그대로. */
+@media (min-width: 53.76rem) {
+  :root:not([data-theme="light"]):has(.workspace-page) {
+    --bg: #191919;
+    --panel: #1f1f1f;
+    --side: #1f1f1f;
+    --side-hover: #303030;
+    --side-pop: #262626;
+  }
 }
 
 /* 신호등처럼 색을 줄로 칠하는 곳: 글 옆 길. 밝은 화면의 글자용 노랑은 갈색에 가까워 빨강과 헷갈린다. */

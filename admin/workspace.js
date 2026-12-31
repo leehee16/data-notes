@@ -7,6 +7,7 @@ import allFeatures from './features/registry.js';
 import {createNotice, clearNotice} from './design/notice.js';
 import {popup} from './design/popup.js';
 import {announcePopup} from './design/ui.js';
+import {writerMark} from './design/badges.js';
 import {changesUnread} from './features/notifications/inbox-change.js';
 import {watchInbox} from './features/notifications/watch.js';
 import {createMenuHints} from './menu-hints.js';
@@ -37,7 +38,7 @@ function locationView(target = new URL(location.href)) {
 
 // owner: 보고 있는 작업공간의 주인. account: 지금 로그인한 계정(에이전트면 owner와 다르다). user: 그 계정의 정보와 권한.
 let client, owner, account, user, activeView, activeLocation = null, closed = false;
-let stopInboxWatch;
+let stopInboxWatch, stopAccountMenu;
 let viewRoot, menu, menuHints, drawer, navHandler, historyHandler, navigation = 0;
 // current: 지금 보이는 화면. persistentViews: 한 번 연 persistent 화면(글 관리).
 // behind: persistent 화면을 보는 동안 세워 둔 keepBehindPersistent 화면 하나(대시보드·클립보드).
@@ -168,6 +169,8 @@ function clear() {
   }
   stopInboxWatch?.();
   stopInboxWatch = null;
+  stopAccountMenu?.();
+  stopAccountMenu = null;
   menuHints?.clear();
   menuHints = null;
   owner = null;
@@ -177,6 +180,9 @@ function clear() {
   window.removeEventListener('popstate', historyHandler);
   root.replaceChildren();
 }
+// 작업공간 틀을 못 그릴 때는 PC에서도 헤더를 남긴다(workspace.css가 .workspace-page에서 헤더를 감춘다).
+const bare = () => document.body.classList.remove('workspace-page');
+
 function requireLogin(remember = true) {
   if (closed) return;
   closed = true;
@@ -231,6 +237,80 @@ function passkeyFor() {
   }};
 }
 
+// PC 사이드바 맨 위: 헤더의 로고와 메뉴를 옮겨 온다. 메뉴 버튼은 세 줄 대신 가로 점 셋이다.
+// 헤더는 휴대폰에서 그대로 쓰므로 옮기지 않고 베낀다. 메뉴 열고 닫기는 public/site-menu.js가 같이 맡는다.
+function buildSideTop() {
+  const top = el('div', null, 'side-top');
+  const brand = document.querySelector('.masthead .brand'), slot = document.querySelector('.masthead .menu-slot');
+  if (!brand || !slot) return top;
+  const logo = el('div', null, 'side-brand');
+  logo.append(brand.cloneNode(true));
+  const menuSlot = slot.cloneNode(true);
+  menuSlot.querySelector('.theme-switch')?.remove();
+  const list = menuSlot.querySelector('.site-menu'), opener = menuSlot.querySelector('.menu-open');
+  list.id = 'side-menu';
+  list.hidden = true;
+  opener.setAttribute('aria-controls', list.id);
+  opener.setAttribute('aria-expanded', 'false');
+  const dots = icon('M5 12h.01 M12 12h.01 M19 12h.01');
+  dots.setAttribute('width', '24');
+  dots.setAttribute('height', '24');
+  dots.setAttribute('stroke-width', '3.2');
+  opener.replaceChildren(dots);
+  list.addEventListener('click', event => {
+    if (!event.target.closest('a')) return;
+    list.hidden = true;
+    opener.setAttribute('aria-expanded', 'false');
+  });
+  top.append(logo, menuSlot);
+  return top;
+}
+
+// PC 사이드바 맨 아래: 계정 그림과 이름, 그 옆에 밝은·어두운 화면 버튼. 이름을 누르면 계정 관리·로그아웃이 위로 뜬다.
+// 휴대폰 메뉴에서는 이 줄 없이 계정 관리·로그아웃을 그대로 늘어놓는다.
+function buildAccount(actions) {
+  const row = el('div', null, 'side-me');
+  const opener = button('');
+  opener.className = 'side-me-open';
+  opener.setAttribute('aria-expanded', 'false');
+  opener.setAttribute('aria-controls', 'side-account');
+  const who = el('div', null, 'side-who');
+  who.setAttribute('aria-hidden', 'true');
+  actions.id = 'side-account';
+  actions.prepend(who);
+  const name = text => {
+    const [first, second] = [0, 1].map(() => [writerMark(text.name, text.badge), el('span', text.name, 'side-name')]);
+    opener.replaceChildren(...first);
+    who.replaceChildren(...second);
+  };
+  name({name:user.email?.split('@')[0] ?? '계정'});
+  void client.from('account').select('name,badge').eq('login_id', account).maybeSingle()
+    .then(({data}) => { if (data?.name) name(data); }, () => {});
+  row.append(opener);
+  const theme = document.querySelector('.masthead .theme-switch');
+  if (theme) row.append(theme.cloneNode(true));
+
+  const set = open => {
+    actions.toggleAttribute('data-open', open);
+    opener.setAttribute('aria-expanded', String(open));
+  };
+  opener.addEventListener('click', () => set(!actions.hasAttribute('data-open')));
+  actions.addEventListener('click', event => { if (event.target.closest('a')) set(false); });
+  const outside = event => { if (!actions.contains(event.target) && !opener.contains(event.target)) set(false); };
+  const escape = event => {
+    if (event.key !== 'Escape' || !actions.hasAttribute('data-open')) return;
+    set(false);
+    opener.focus();
+  };
+  document.addEventListener('pointerdown', outside);
+  document.addEventListener('keydown', escape);
+  stopAccountMenu = () => {
+    document.removeEventListener('pointerdown', outside);
+    document.removeEventListener('keydown', escape);
+  };
+  return row;
+}
+
 async function showWorkspace() {
   const checking = createNotice(root.parentElement);
   checking.busy('로그인 확인하는 중…');
@@ -238,6 +318,7 @@ async function showWorkspace() {
   checking.clear();
   if (closed) return;
   if (error && ![401,403].includes(error.status) && error.name !== 'AuthSessionMissingError') {
+    bare();
     access.replaceChildren('로그인 상태를 확인하지 못했어요. ', link('로그인 화면', signIn));
     return;
   }
@@ -245,6 +326,7 @@ async function showWorkspace() {
   features = allFeatures.filter(feature => canSeeFeature(auth.user, feature));
   if (!workspaceOf(auth.user) || !features.length) {
     clear();
+    bare();
     access.replaceChildren('이 계정은 작업공간을 쓸 수 없어요.');
     const other = button('다른 계정으로 로그인');
     other.addEventListener('click', async () => {
@@ -281,7 +363,7 @@ async function showWorkspace() {
   // 계정 화면과 로그아웃은 메뉴 맨 아래
   const actions = el('div', null, 'workspace-account');
   actions.append(...features.filter(feature => feature.group === accountGroup).map(item), out);
-  side.append(nav, actions);
+  side.append(buildSideTop(), nav, buildAccount(actions), actions);
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   if (isOneTime()) note.textContent = '일회용 로그인 · 이 탭에서만 유지';
@@ -461,6 +543,7 @@ if (!url || !key?.startsWith('sb_publishable_')) {
   });
   showWorkspace().catch(() => {
     clear();
+    bare();
     access.replaceChildren('작업공간에 연결하지 못했어요. ',link('로그인 화면',signIn));
   });
 }

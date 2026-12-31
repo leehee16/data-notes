@@ -206,7 +206,7 @@
 .ui-row-action:is(:hover, :focus-visible) { color:var(--ink); }
 
 /* 안내 말풍선(design/notice.js): 로고 옆 손그림 말풍선. 자리를 차지하지 않아 화면이 밀리지 않는다. */
-.masthead .brand-hello { position:relative; }
+.masthead .brand-hello, .side-brand { position:relative; }
 .notice { position:absolute; top:50%; left:calc(42px + .7rem); translate:0 -50%; z-index:6; width:max-content; max-width:min(28rem, calc(100vw - 9.5rem)); }
 .notice-loose { position:fixed; top:auto; bottom:max(1rem, env(safe-area-inset-bottom)); left:1rem; translate:none; max-width:calc(100vw - 2rem); }
 .notice-dialog { --notice-header-middle:50%; --notice-header-left:0px; position:fixed; top:var(--notice-header-middle); left:calc(var(--notice-header-left) + 42px + .7rem); }
