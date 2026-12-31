@@ -21,7 +21,9 @@ create function blog.login_writer() returns text language sql stable security de
 create function public.workspace_owner(text,text) returns uuid language sql stable as $$ select '00000000-0000-0000-0000-000000000009'::uuid $$;
 create function public.readable_workspace(text,text) returns uuid language sql stable as $$ select '00000000-0000-0000-0000-000000000009'::uuid $$;
 create function realtime.topic() returns text language sql stable as $$ select ''::text $$;
-create function realtime.send(jsonb,text,text,boolean) returns void language plpgsql as $$ begin return; end $$;
+-- 보낸 신호를 적어 두고 담긴 것을 확인한다
+create table realtime.sent(n serial,payload jsonb,topic text);
+create function realtime.send(jsonb,text,text,boolean) returns void language plpgsql security definer as $$ begin insert into realtime.sent(payload,topic) values($1,$3); end $$;
 create table blog.comments(id uuid primary key default gen_random_uuid(),
  paragraph_id uuid not null references blog.draft_paragraphs(id) on delete cascade,
  reply_to uuid references blog.comments(id) on delete cascade,
@@ -43,6 +45,7 @@ insert into blog.comments(paragraph_id,writer,content) select id,'pickle','기�
 \ir ../../supabase/migrations/20261230090100_comment_threads.sql
 \ir ../../supabase/migrations/20261230113000_reply_resolves_comment.sql
 \ir ../../supabase/migrations/20261230120000_post_comments.sql
+\ir ../../supabase/migrations/20261231010000_inbox_signal_kind.sql
 do $$ begin
  assert (select draft_id='10000000-0000-0000-0000-000000000001' from blog.comments where content='기존');
 end $$;
@@ -75,5 +78,29 @@ do $$ begin
  assert (select count(*) from blog.list_pending_comments())=2;
  perform blog.set_comment_resolved((select id from blog.comments where content='글 전체'),false,1);
  assert (select count(*) from blog.list_pending_comments())=3;
+end $$;
+
+-- 신호: 무엇이 바뀌었는지(종류와 번호)만 담고 내용은 싣지 않는다
+reset role;
+truncate realtime.sent;
+select account_inbox.publish('hojin','pickle','comment.created',gen_random_uuid(),'신호 한 건');
+do $$ begin
+ assert (select count(*) from realtime.sent)=1;
+ assert (select payload=jsonb_build_object('kind','notification','ids',jsonb_build_array((select max(id)::text from account_inbox.notifications))) from realtime.sent);
+ assert (select topic='inbox:00000000-0000-0000-0000-000000000001' from realtime.sent);
+end $$;
+truncate realtime.sent;
+update account_inbox.notifications set read_at=now() where read_at is null and id<0;
+do $$ begin assert (select count(*) from realtime.sent)=0; end $$;
+insert into account_inbox.notifications(recipient,kind,source_id,event_key)
+ select 'hojin','comment.created',gen_random_uuid(),'여러 건 '||n from generate_series(1,21) n;
+do $$ begin assert (select payload='{"kind":"notification"}'::jsonb from realtime.sent); end $$;
+truncate realtime.sent;
+set local role authenticated;
+set local test.uid='00000000-0000-0000-0000-000000000001';
+select blog.set_comment_resolved((select id from blog.comments where content='문단'),true,0);
+reset role;
+do $$ begin
+ assert (select payload=jsonb_build_object('kind','comment','ids',jsonb_build_array((select id from blog.comments where content='문단'))) from realtime.sent);
 end $$;
 rollback;

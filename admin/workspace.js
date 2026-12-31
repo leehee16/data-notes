@@ -7,6 +7,7 @@ import allFeatures from './features/registry.js';
 import {createNotice, clearNotice} from './design/notice.js';
 import {popup} from './design/popup.js';
 import {announcePopup} from './design/ui.js';
+import {changesUnread} from './features/notifications/inbox-change.js';
 import {watchInbox} from './features/notifications/watch.js';
 import {createMenuHints} from './menu-hints.js';
 import {goTo, settled, stopBack, swapStep, takeSeat} from './back.js';
@@ -347,7 +348,7 @@ async function showWorkspace() {
   if (features.some(feature => feature.key === 'notifications')) {
     stopInboxWatch = watchInbox(client, account,
       refreshNotificationsHint,
-      () => window.dispatchEvent(new Event('account-inbox-changed')));
+      change => window.dispatchEvent(new CustomEvent('account-inbox-changed', {detail:change})));
   }
   void readMenuHints();
   // 다른 화면의 코드도 미리 받아 두어 메뉴를 누르면 바로 열린다.
@@ -357,12 +358,13 @@ async function showWorkspace() {
 // 알림센터 메뉴의 미읽음 점(계정 알림 + 수신함 항목). 그 화면을 열지 않고 다른 화면에서 들어와도 보이게,
 // 기능이 menuHint를 내놓으면 한 번 읽는다. 지금 여는 화면은 mount가 직접 알리므로 건너뛴다.
 // 읽는 동안 그 메뉴가 바뀌었으면 늦게 온 답은 버린다. 못 읽으면 던져서, 보이던 점을 그대로 둔다.
-async function refreshNotificationsHint() {
+async function refreshNotificationsHint(change) {
+  if (!changesUnread(change)) return;
   const feature = byKey.get('notifications');
   if (!feature?.menuHint || !menuHints || !owner) return;
   const mine = owner, version = menuHints.version('notifications');
   try {
-    const hint = await feature.menuHint({client, owner:mine, signal:() => AbortSignal.timeout(10000)});
+    const hint = await feature.menuHint({client, owner:mine, signal:() => AbortSignal.timeout(10000), change});
     if (owner === mine) menuHints?.apply('notifications', version, hint);
   } catch {}
 }
