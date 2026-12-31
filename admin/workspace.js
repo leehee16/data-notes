@@ -132,6 +132,17 @@ async function openOverlay(view, params) {
   mine.box = popup({title:feature.label, wide:true, frameHeight:feature.popupHeight ?? '40rem', className:view + '-popup',
     changed:() => mine.instance?.changed?.(), onClose:() => { if (overlay === mine) closeOverlay(); }});
   overlay = mine;
+  // followLinks: 창 안에서 다른 화면의 링크를 누르면 창을 닫고 그 화면으로 간다. 지금 화면의 링크면 새로 연다.
+  mine.box.element.addEventListener('click', event => {
+    if (!mine.instance?.followLinks || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target.closest('a[href]');
+    const next = anchor && locationView(new URL(anchor.href));
+    if (!next) return;
+    if (next !== activeView) { closeOverlay(); void navHandler(event); return; }
+    event.preventDefault();
+    closeOverlay();
+    void settled().then(() => location.assign(anchor.href));
+  });
   mine.box.open();
   try {
     const mod = await loadModule(feature);
@@ -140,6 +151,7 @@ async function openOverlay(view, params) {
     if (overlay !== mine) { try { instance?.dispose?.(); } catch {} return; }
     mine.instance = instance;
     mine.box.body.append(instance.element);
+    if (!window.matchMedia?.('(pointer:coarse)').matches) instance.focus?.();
   } catch {
     if (overlay === mine) createNotice(mine.box.body).bad('화면을 열지 못했어요. 메뉴를 다시 눌러 주세요.');
   }
@@ -213,7 +225,7 @@ function buildNav() {
     nav.append(entry);
   }
   if (nav.childElementCount) nav.append(el('hr', null, 'workspace-nav-line'));
-  for (const feature of features) if (!feature.group && !feature.top) nav.append(item(feature));
+  for (const feature of features) if (!feature.group && !feature.top && !feature.box) nav.append(item(feature));
   for (const name of groups) {
     const members = features.filter(feature => feature.group === name);
     if (!members.length) continue;
@@ -264,6 +276,23 @@ function buildSideTop() {
   });
   top.append(logo, menuSlot);
   return top;
+}
+
+// 검색 칸(box): 돋보기만 있는 칸. 누르면 그 화면이 팝업으로 뜬다. PC는 사이드바 위, 휴대폰은 메뉴 맨 위에 있다.
+function buildSearchBoxes() {
+  return features.filter(feature => feature.box).map(feature => {
+    const box = button('');
+    box.className = 'side-search';
+    box.setAttribute('aria-label', feature.label);
+    box.setAttribute('aria-haspopup', 'dialog');
+    box.append(icon(feature.icon));
+    box.addEventListener('click', async () => {
+      closeDrawer();
+      await settled(); // 휴대폰 메뉴의 방문 기록부터 지운다
+      if (owner) void openOverlay(feature.key, new URLSearchParams());
+    });
+    return box;
+  });
 }
 
 // PC 사이드바 맨 아래: 계정 그림과 이름, 그 옆에 밝은·어두운 화면 버튼. 이름을 누르면 계정 관리·로그아웃이 위로 뜬다.
@@ -363,7 +392,7 @@ async function showWorkspace() {
   // 계정 화면과 로그아웃은 메뉴 맨 아래
   const actions = el('div', null, 'workspace-account');
   actions.append(...features.filter(feature => feature.group === accountGroup).map(item), out);
-  side.append(buildSideTop(), nav, buildAccount(actions), actions);
+  side.append(buildSideTop(), ...buildSearchBoxes(), nav, buildAccount(actions), actions);
   const note = el('p',null,'workspace-note');
   note.setAttribute('role','status');
   if (isOneTime()) note.textContent = '일회용 로그인 · 이 탭에서만 유지';

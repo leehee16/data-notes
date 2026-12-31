@@ -2,7 +2,6 @@
 // 새 카드는 그 기능 폴더의 index.js에 widgets를 적으면 된다. 화면이 따로 없는 카드는 아래 dashboardWidgets에 둔다.
 import { mountDashboardLayout } from './dashboard-layout.js';
 import { createLocationCard } from './location-card.js';
-import { createSearch } from './search-card.js';
 import { createQuota } from './quota.js';
 import { page } from '../../design/ui.js';
 import { accessTo } from '../../auth-session.js';
@@ -32,16 +31,11 @@ export async function mountDashboard(ctx) {
   const request = new AbortController();
   // 공통 화면 틀: 다른 화면과 같은 폭(메뉴 줄과 같은 폭)
   const element = page({className:'dashboard-view'});
-  const search = createSearch(ctx);
-  providers.push({widgets:[
-    {key:'search', order:1, name:'통합 검색', element:search.element, tile:true},
-  ]});
   // 트래커 권한은 대시보드 권한(ctx.access)과 따로다. '오늘 체크' 카드는 트래커 권한을 본다.
   const { data: authData } = await ctx.client.auth.getSession();
   const trackerAccess = accessTo(authData?.session?.user, 'tracker');
   const dispose = () => {
     request.abort();
-    search.dispose();
     for (const provider of providers) provider.dispose?.();
   };
   try {
@@ -57,5 +51,5 @@ export async function mountDashboard(ctx) {
     .map(widget => [widget.key, {name:widget.name, element:widget.tile ? tile(widget.element) : widget.element, wide:widget.wide}]);
   element.append(mountDashboardLayout({client:ctx.client, owner:ctx.owner, trackerUrl:ctx.hrefOf('tracker'), signal:request.signal, widgets, access:ctx.access, trackerAccess}));
   // 글을 읽고 돌아오면 그 글이 빠진다
-  return {element, show:() => { for (const provider of providers) provider.show?.(); search.reset(); }, dispose};
+  return {element, show:() => { for (const provider of providers) provider.show?.(); }, dispose};
 }

@@ -154,10 +154,10 @@ test('네 상태를 오갈 수 있고 오류에는 재시도 버튼이 붙는다
   assert.throws(() => widget.setState('nope'), /알 수 없는 위젯 상태/);
 });
 
-test('대시보드 위젯 분류는 2:2이고 계약 필드를 모두 갖는다', () => {
+test('대시보드 위젯 분류는 1:2이고 계약 필드를 모두 갖는다', () => {
   assert.deepEqual(WIDGET_STATES, ['loading', 'empty', 'ready', 'error']);
   assert.deepEqual(WIDGET_KINDS, ['sub-widget', 'mini-widget']);
-  assert.deepEqual(Object.keys(WIDGET_META), ['inbox', 'search', 'quota', 'location']);
+  assert.deepEqual(Object.keys(WIDGET_META), ['inbox', 'quota', 'location']);
   for (const [key, meta] of Object.entries(WIDGET_META)) {
     assert.equal(meta.id, key);
     assert.ok(meta.label);
@@ -170,23 +170,22 @@ test('대시보드 위젯 분류는 2:2이고 계약 필드를 모두 갖는다'
     Object.values(WIDGET_META).map(({ id, kind, ownerDomain, moreHref }) => [id, kind, ownerDomain, moreHref]),
     [
       ['inbox', 'sub-widget', '알림센터', '/notifications/'],
-      ['search', 'sub-widget', '작업공간 전체', null],
       ['quota', 'mini-widget', null, null],
       ['location', 'mini-widget', null, null],
     ],
   );
-  assert.equal(Object.values(WIDGET_META).filter(meta => meta.kind === 'sub-widget').length, 2);
+  assert.equal(Object.values(WIDGET_META).filter(meta => meta.kind === 'sub-widget').length, 1);
   assert.equal(Object.values(WIDGET_META).filter(meta => meta.kind === 'mini-widget').length, 2);
 });
 
-test('위젯 껍데기 CSS는 토큰만 쓰고 공통 부품이 불러오며, 네 카드가 껍데기를 쓴다', async () => {
+test('위젯 껍데기 CSS는 토큰만 쓰고 공통 부품이 불러오며, 세 카드가 껍데기를 쓴다', async () => {
   const css = await readFile('app/design/widget.css', 'utf8');
   for (const className of ['.widget-head', '.widget-title', '.widget-count', '.widget-actions', '.widget-body', '.widget-state', '.widget-retry']) {
     assert.ok(css.includes(className), className);
   }
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
   assert.match(await readFile('app/design/parts.css', 'utf8'), /@import '\.\/widget\.css';/);
-  for (const file of ['notifications/view.js', 'dashboard/search-card.js', 'dashboard/quota-card.js', 'dashboard/location-card.js']) {
+  for (const file of ['notifications/view.js', 'dashboard/quota-card.js', 'dashboard/location-card.js']) {
     const source = await readFile('admin/features/' + file, 'utf8');
     assert.match(source, /createWidget/, file);
     assert.doesNotMatch(source, /workspace-section-head|inbox-head|el\(['"]section['"], null, ['"]workspace-section/);
