@@ -4,10 +4,9 @@ export const cardDay = at => day.format(new Date(at));
 // 글을 열었을 때 날짜 뒤에 붙는 발행 시간(서울). 20:07
 const clock = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 export const postTime = at => clock.format(new Date(at));
-// 목록의 날짜와 시간. 12. 30. 20:07, 올해가 아니면 해까지
-const year = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul', year:'numeric'});
-const monthDay = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'numeric', day:'numeric'});
-export function listWhen(at, now = new Date()) {
-  const date = new Date(at);
-  return (year.format(date) === year.format(now) ? monthDay.format(date) : cardDay(date)) + ' ' + postTime(date);
+// 목록의 날짜와 시간. 해·월·일을 두 자리로 채워 모든 행의 폭을 같게 한다. 2027.01.01 02:14
+const listParts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+export function listWhen(at) {
+  const parts = Object.fromEntries(listParts.formatToParts(new Date(at)).map(({type, value}) => [type, value]));
+  return `${parts.year}.${parts.month}.${parts.day} ${parts.hour}:${parts.minute}`;
 }

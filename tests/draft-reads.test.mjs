@@ -75,11 +75,11 @@ test('글 읽기 화면은 위와 맨 밑에 읽음 표시와 공개 버튼을 �
   assert.match(reader, /bottom\.append\(publishButton\(\)\)/);
 });
 
-test('목록의 때는 날짜와 시간, 올해가 아니면 해를 붙인다', () => {
-  const now = new Date('2026-12-30T12:00:00Z');
-  assert.equal(listWhen('2026-12-30T11:07:00Z', now), '12. 30. 20:07');
-  assert.equal(listWhen('2025-12-31T14:59:00Z', now), '2025. 12. 31. 23:59');
-  assert.equal(listWhen('2025-12-31T15:00:00Z', now), '1. 1. 00:00');
+test('목록의 때는 해·월·일 두 자리 고정 포맷이라 연도와 상관없이 폭이 같다', () => {
+  assert.equal(listWhen('2026-12-30T11:07:00Z'), '2026.12.30 20:07');
+  assert.equal(listWhen('2025-12-31T14:59:00Z'), '2025.12.31 23:59');
+  assert.equal(listWhen('2025-12-31T15:00:00Z'), '2026.01.01 00:00');
+  assert.equal(listWhen('2027-01-01T00:00:00Z'), '2027.01.01 09:00');
 });
 
 // 실제 쿼리 모양을 기록하되 DB에는 접근하지 않는 Supabase 대역.

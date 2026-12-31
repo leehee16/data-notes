@@ -4,7 +4,7 @@ import { normalizeSearch } from '../../search.js';
 const tabs = ['active', 'planned', 'groups', 'kept', 'trash'];
 const statuses = ['all', 'unread', 'updated', 'read'];
 const sorts = ['updated', 'created', 'title'];
-const layouts = ['list', 'compact'];
+// layout은 예전 '목록|간결' 보기 주소를 정리하려고 남긴다. 이제 읽지 않고 간결 뷰 하나만 쓴다.
 const keys = ['tab', 'status', 'writer', 'tag', 'category', 'q', 'show', 'sort', 'layout'];
 const oneOf = (value, values, fallback) => values.includes(value) ? value : fallback;
 export function listFiltersFrom(search = '') {
@@ -13,7 +13,7 @@ export function listFiltersFrom(search = '') {
     writer:p.get('writer') ?? '', tags:[...new Set(p.getAll('tag').filter(Boolean))],
     category:p.get('category') ?? '', query:p.get('q') ?? '',
     show:oneOf(p.get('show'), ['private', 'post', 'post_and_comments'], ''),
-    sort:oneOf(p.get('sort'), sorts, 'updated'), layout:oneOf(p.get('layout'), layouts, 'list')};
+    sort:oneOf(p.get('sort'), sorts, 'updated')};
 }
 export function listFiltersUrl(href, state) {
   const url = new URL(href, 'https://hojinlee.com');
@@ -22,7 +22,7 @@ export function listFiltersUrl(href, state) {
   put('tab', state.tab, 'active'); put('status', state.status, 'all'); put('writer', state.writer);
   for (const tag of new Set(state.tags ?? [])) if (tag) url.searchParams.append('tag', tag);
   put('category', state.category); put('q', state.query?.trim()); put('show', state.show);
-  put('sort', state.sort, 'updated'); put('layout', state.layout, 'list');
+  put('sort', state.sort, 'updated');
   return url.pathname + url.search + url.hash;
 }
 export const hasListFilters = state => Boolean(state.query?.trim() || state.show || state.category || state.writer || state.tags?.length || state.status !== 'all');

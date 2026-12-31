@@ -29,6 +29,8 @@ test('실제 목록은 탭→툴바→조건→행, 기본 건수 없음, 복합
     assert.equal(root.querySelector('.draft-count').textContent,'');
     assert.equal(root.querySelector('.draft-manager-toolbar').nextElementSibling.classList.contains('draft-list-tools'),true);
     assert.equal(root.querySelector('[data-value="active"]').textContent,'글');
+    assert.equal(root.querySelector('.draft-layout'),null); // 목록|간결 전환 없이 간결 뷰만
+    assert.equal(root.querySelector('.draft-list-tools [data-value="compact"]'),null);
     assert.equal(root.querySelector('.draft-line-tags').querySelectorAll('.draft-line-tag').length,3);
     assert.equal(root.querySelector('.draft-line-tag-extra').textContent,'+2');
     const dialog=root.querySelector('dialog.draft-filter-dialog');
