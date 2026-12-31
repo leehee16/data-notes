@@ -123,6 +123,8 @@ export function postSteps(panel, {open, showList, unsaved, leave}) {
     // 다른 화면이 글 하나를 골라 보냈으면(대시보드) 그 글을 연다. 쓰던 것이 있으면 쓰던 글이 먼저다.
     show() {
       const now = here();
+      // 처음 글을 여는 중 떠났으면 shown은 아직 null이어도 목록은 숨겨져 있다.
+      if (now === null && !shown) { opening = null; back(); return; }
       if (same(now, shown)) return;
       if (now && !(shown && unsaved())) {
         if (shown) back();
