@@ -1,14 +1,11 @@
 /* 유리 카드: 글은 한 칸, 묶음은 옆으로 두 칸. 색은 그림이 갖고 있고, 유리 위 글자는 밝은 화면과 어두운 화면에서 모두 검정이다.
    홈과 글 관리가 같이 쓴다. theme.css가 불러온다. */
 .glass-card { position:relative; isolation:isolate; display:block; box-sizing:border-box; width:100%; height:100%; padding:0; overflow:hidden; container-type:inline-size; border:0; border-radius:var(--radius); background:var(--field); color:#15130f; font:inherit; text-align:start; text-decoration:none; -webkit-tap-highlight-color:transparent; }
-.glass-group { grid-column:span 2; }
 :is(a, button).glass-card { cursor:pointer; }
 :is(a, button).glass-card:focus-visible, .glass-card:has(.glass-title:focus-visible) { outline:2px solid var(--focus); outline-offset:3px; }
 
 /* 그림. 직접 그린 그림(SVG)은 위쪽 절반이 바탕색뿐이라 아래쪽 절반을 카드 위로 올리고, 남는 자리는 그 바탕색으로 채운다. 사진은 칸을 가득 채운다. */
 .glass-art { position:absolute; inset:0; overflow:hidden; container-type:size; }
-.glass-row { position:absolute; inset:0; display:flex; }
-.glass-row > .glass-art { --tall:118cqh; position:relative; inset:auto; flex:1 1 0; min-width:0; }
 .glass-art > img { position:absolute; top:0; left:0; max-width:none; }
 .glass-art > .glass-ground { display:none; }
 .glass-art > .glass-picture { width:100%; height:100%; object-fit:cover; }
@@ -39,17 +36,21 @@
 .glass-by > b { min-width:0; overflow:hidden; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
 .glass-by > span { flex:none; margin-inline-start:auto; color:#15130fd9; font-variant-numeric:tabular-nums; }
 .glass-count { flex:none; color:#15130fd9; font-size:clamp(.8rem, 3.7cqi, 1rem); font-weight:500; line-height:1.4; }
-/* 옆으로 두 칸인 카드(묶음, 홈에 고정한 글) */
-.glass-group > .glass-pane { flex-direction:row; align-items:baseline; justify-content:space-between; gap:.7rem; padding:max(8px, 2.3cqi) max(15px, 4cqi) max(9px, 2.5cqi); }
-.glass-group .glass-art > .glass-picture[data-type="image/svg+xml"] { top:calc(100% - var(--side)); }
-.glass-group .glass-title { min-width:0; -webkit-line-clamp:1; font-size:clamp(1.2rem, 6.2cqi, 2.1rem); }
+/* 옆으로 두 칸인 카드(홈에 고정한 글) */
 .glass-card.tile-wide > .glass-art { --tall:118cqh; }
 .glass-card.tile-wide > .glass-pane { padding:max(11px, 3cqi) max(15px, 4cqi); }
 .glass-card.tile-wide .glass-title { font-size:clamp(1.05rem, 5cqi, 1.8rem); }
 .glass-card.tile-wide .glass-summary { font-size:clamp(.84rem, 3.7cqi, 1.05rem); }
 .glass-card.tile-wide .glass-by { font-size:clamp(.78rem, 3.3cqi, .95rem); }
 
-/* 묶음을 누르면 열리는 팝업: 든 글이 같은 카드로 두 줄로 놓인다 */
+/* 묶음을 누르면 열리는 팝업: 든 글이 제목과 날짜의 줄로 놓인다 */
 .ui-popup .glass-count-line { color:var(--quiet); font-size:var(--type-small); }
-.ui-popup .glass-inside { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.7rem; padding:0; list-style:none; }
-.glass-inside > li { aspect-ratio:1; min-width:0; }
+.ui-popup .glass-inside { margin:0; padding:0; list-style:none; }
+.glass-inside > li { position:relative; display:flex; align-items:baseline; justify-content:space-between; gap:.8rem; padding:.65rem 0; border-top:1px solid var(--line); }
+.glass-inside > li:first-child { border-top:0; }
+.glass-inside .group-post { min-width:0; margin:0; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-weight:650; line-height:1.4; text-align:start; text-decoration:none; word-break:keep-all; overflow-wrap:anywhere; cursor:pointer; }
+.glass-inside .group-post::after { content:""; position:absolute; inset:0; }
+.glass-inside .group-post:focus-visible { outline:0; }
+.glass-inside > li:has(.group-post:focus-visible) { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--radius-control); }
+.group-post-day { flex:none; color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+@media (hover:hover) { .glass-inside > li:hover .group-post { text-decoration:underline; text-underline-offset:3px; } }

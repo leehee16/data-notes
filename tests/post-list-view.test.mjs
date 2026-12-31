@@ -1,4 +1,4 @@
-// 글 목록의 줄과 카드: 읽음 점 → 카테고리 → 코멘트 수 → 제목(✓) → 쓴 사람과 때.
+// 글 목록의 줄: 읽음 점 → 카테고리 → 코멘트 수 → 제목(✓) → 쓴 사람과 때.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
@@ -67,12 +67,4 @@ test('공개한 글은 제목 뒤에 ✓, 읽은 뒤 고친 글은 그 말을 �
   assert.equal(one(li, 'draft-row-changed').textContent, '바뀜');
   assert.equal(one(li, 'draft-read-note').textContent, '읽은 뒤 수정됨');
   assert.equal(one(li, 'draft-notes').textContent, '');
-});
-
-test('카드: 왼쪽 위 유리에 점·카테고리·코멘트 수, 날짜에는 시간까지', () => {
-  const li = tiles({notes:1}).cardElement(row);
-  const lead = one(li, 'draft-card-lead');
-  assert.deepEqual(lead.children.map(node => node.className.split(' ')[0]), ['draft-dot', 'draft-card-category', 'draft-notes']);
-  assert.match(one(li, 'glass-by').textContent, /20:07$/);
-  assert.equal(all(li, 'glass-tag').length, 1);
 });
