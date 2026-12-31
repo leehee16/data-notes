@@ -40,15 +40,15 @@ let active = null;
 
 // 화면 코드(draft-editor.js)가 넘기는 것과 같은 함수를 흉내 낸다. leave(mode): '목록으로'를 누른 것.
 // confirm이 false면 묻는 창에서 취소한 것과 같다.
-function setup({unsaved = false, confirm = true} = {}) {
+function setup({unsaved = false, confirm = true, open} = {}) {
   active?.dispose();
   entries.splice(0, entries.length, {state:null, url:LIST});
   now = 0;
   let dirty = unsaved, allowed = confirm;
-  const calls = {opened:[], shown:0, left:[]};
+  const calls = {opened:[], shown:0, left:[], hidden:false};
   const steps = postSteps({isConnected:true}, {
-    open: async want => { calls.opened.push(want); return true; },
-    showList: () => { calls.shown++; },
+    open: async want => { calls.opened.push(want); return open ? open(want) : true; },
+    showList: () => { calls.shown++; calls.hidden = false; },
     unsaved: () => dirty,
     leave: async mode => { calls.left.push(mode); if (allowed) await steps.exit(); },
   });
@@ -159,6 +159,46 @@ test('다른 화면에서 글 하나를 골라 오면(대시보드 수신함) �
   await later();
   assert.deepEqual(calls.opened, [{mode:'read', id:'9'}]);
   assert.equal(location.href, LIST + '?read=9');
+});
+
+test('첫 글 로딩 중 떠났다가 목록 재진입하면 숨김을 복구하고 늦은 실패 응답은 무시한다', async () => {
+  let finish;
+  const {steps, calls} = setup({open:() => new Promise(resolve => { finish = resolve; })});
+  history.replaceState(null, '', LIST + '?read=7');
+  calls.hidden = steps.start(); // 실제 화면도 최초 글 주소면 목록을 숨긴다
+  assert.equal(calls.hidden, true);
+  assert.deepEqual(calls.opened, [{mode:'read', id:'7'}]);
+
+  history.pushState(null, '', '/workspace/');
+  history.pushState(null, '', LIST);
+  steps.show();
+  assert.equal(calls.hidden, false);
+  assert.equal(calls.shown, 1);
+  finish(false);
+  await later();
+  assert.equal(location.href, LIST);
+  assert.equal(calls.shown, 1, '취소된 글 조회가 목록을 다시 닫거나 기록을 바꾸지 않는다');
+});
+
+test('첫 글 로딩을 취소한 후 같은 글을 다시 열 수 있고 이전 응답이 새 요청을 지우지 않는다', async () => {
+  const pending = [];
+  const {steps, calls} = setup({open:() => new Promise(resolve => { pending.push(resolve); })});
+  history.replaceState(null, '', LIST + '?read=7');
+  assert.equal(steps.start(), true);
+  history.pushState(null, '', '/workspace/');
+  history.pushState(null, '', LIST);
+  steps.show();
+  history.pushState(null, '', LIST + '?read=7');
+  steps.show();
+  assert.equal(pending.length, 2, '같은 ID여도 취소한 요청을 재사용하지 않는다');
+  pending[0](false);
+  await later();
+  assert.equal(location.href, LIST + '?read=7');
+  assert.equal(calls.shown, 1);
+  pending[1](true);
+  await later();
+  assert.equal(steps.enter('read', '7'), true);
+  assert.equal(location.href, LIST + '?read=7');
 });
 
 test('묶음 페이지에서 연 글은 목록으로를 누르면 묶음 페이지로 돌아간다', async () => {
