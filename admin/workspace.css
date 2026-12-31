@@ -65,9 +65,13 @@
   .workspace-side .button:hover { background:var(--side-hover); }
   .workspace-side .button[aria-current="page"] { background:var(--ink); }
 
-  .side-top { display:flex; flex:none; align-items:center; justify-content:space-between; gap:.5rem; min-height:3.5rem; margin-bottom:.5rem; }
+  .side-top { display:flex; flex:none; align-items:center; gap:.4rem; min-height:3.5rem; margin-bottom:.5rem; }
   .side-brand { position:relative; display:flex; padding-left:.5rem; }
-  .side-top .menu-open { transform:none; }
+  .side-top .menu-open { transform:none; border-radius:var(--radius-control); color:var(--quiet); }
+  .side-top .menu-open:hover, .side-top .menu-open[aria-expanded="true"] { background:var(--side-hover); color:var(--ink); }
+  .side-top .menu-slot { margin-left:auto; }
+  /* 말풍선은 로고 옆에서 시작해 사이드바 밖으로 넘친다 */
+  .side-brand > .notice { left:calc(42px + 1.2rem); }
 
   .side-me { display:flex; flex:none; align-items:center; gap:.25rem; margin-top:.6rem; padding-top:.6rem; border-top:1px solid var(--line); }
   .side-me-open {
