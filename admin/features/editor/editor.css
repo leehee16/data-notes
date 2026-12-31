@@ -62,31 +62,40 @@ button.draft-dot:focus-visible { outline:2px solid var(--focus); outline-offset:
 .draft-published-check { display:inline-grid; place-items:center; width:1.1rem; height:1.1rem; color:inherit; }
 .draft-published-check::after { content:""; position:absolute; inset:-.5rem -.3rem; }
 .draft-published-check > .ui-icon { width:1rem; height:1rem; stroke-width:3; }
-/* 리스트: 읽음 점 → 카테고리 → 코멘트 수 → 제목 → 쓴 사람과 때. 좁으면 두 줄, 넓으면 한 줄. 어디를 눌러도 제목을 누른 것과 같다. */
+/* 기본 목록은 두 줄. 카테고리는 자연 폭으로 두고 전체 이름을 보여 준다. */
 .draft-lines { list-style:none; margin:.4rem 0 0; padding:0; }
-.draft-line { position:relative; display:grid; grid-template-columns:1.2rem 4.6rem 2.2rem minmax(0,1fr) 2.5rem; grid-template-areas:"dot category notes by more" ". main main main more"; column-gap:.3rem; row-gap:.1rem; align-items:center; padding:.35rem 0; border-top:1px solid var(--line); }
+.draft-line { position:relative; display:grid; grid-template-columns:1.4rem auto auto minmax(10rem,1fr) auto 44px; grid-template-areas:"dot category notes main by more" ". . . secondary secondary ."; column-gap:.55rem; row-gap:.2rem; align-items:center; padding:.65rem 0; border-top:1px solid var(--line); }
 .draft-line:first-child { border-top:0; }
 .draft-line > .draft-dot { grid-area:dot; }
-.draft-line-category { grid-area:category; box-sizing:border-box; overflow:hidden; padding:.1rem .35rem; border-radius:.3rem; background:var(--hover); color:var(--quiet); font-size:var(--type-label); font-weight:700; line-height:1.35; text-align:center; text-overflow:ellipsis; white-space:nowrap; }
-.draft-line-category:empty { visibility:hidden; }
+.draft-line-category { grid-area:category; box-sizing:border-box; justify-self:start; padding:.15rem .45rem; border-radius:.3rem; background:var(--hover); color:var(--quiet); font-size:var(--type-label); font-weight:600; line-height:1.35; white-space:nowrap; }
+.draft-line-category:empty { display:none; }
 .draft-line > .draft-notes { grid-area:notes; color:var(--quiet); }
 .draft-line-main { grid-area:main; display:flex; align-items:center; gap:.4rem; min-width:0; }
-.draft-line-title { flex:0 1 auto; min-width:0; overflow:hidden; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-weight:650; line-height:1.4; text-align:start; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+.draft-line-title { flex:0 1 auto; min-width:0; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-weight:650; line-height:1.5; text-align:start; overflow-wrap:anywhere; cursor:pointer; }
 .draft-line-title::after { content:""; position:absolute; inset:0; }
 .draft-line-title:focus-visible { outline:0; }
 .draft-line:has(.draft-line-title:focus-visible) { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--radius-control); }
-.draft-line-tags { flex:1 100 0; min-width:0; overflow:hidden; color:var(--quiet); font-size:var(--type-label); text-overflow:ellipsis; white-space:nowrap; }
-.draft-line-by { grid-area:by; display:flex; align-items:center; justify-content:flex-end; gap:.35rem; min-width:0; overflow:hidden; margin:0; color:var(--quiet); font-size:var(--type-label); white-space:nowrap; font-variant-numeric:tabular-nums; }
-.draft-line-by > * { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.draft-line-by > .draft-line-when { flex:none; }
-.draft-line-main > .draft-read-note { flex:none; font-size:var(--type-label); }
-.draft-line-main > .draft-read-note::before { content:none; }
-.draft-line > .draft-more { grid-area:more; justify-self:end; position:relative; top:auto; right:auto; }
-.draft-line > .draft-tick { top:50%; right:8px; translate:0 -50%; box-shadow:inset 0 0 0 1.5px var(--edge); }
+.draft-line-secondary { grid-area:secondary; display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; min-width:0; }
+.draft-line-secondary[hidden] { display:none; }
+.draft-line-tags { display:flex; flex-wrap:wrap; gap:.25rem .5rem; min-width:0; color:var(--quiet); font-size:var(--type-label); }
+.draft-line-tag { padding:.05rem .35rem; border-radius:.25rem; background:var(--field); overflow-wrap:anywhere; line-height:1.5; }
+.draft-line-tag-extra { align-self:center; font-variant-numeric:tabular-nums; }
+.draft-line-by { grid-area:by; display:flex; align-items:center; justify-content:flex-end; gap:.35rem; margin:0; color:var(--quiet); font-size:var(--type-label); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.draft-line-secondary > .draft-read-note { font-size:var(--type-label); font-weight:400; color:var(--quiet); }
+.draft-line-secondary > .draft-read-note::before { content:none; }
+.draft-line > .draft-more { grid-area:more; justify-self:end; align-self:start; position:relative; top:auto; right:auto; }
+.draft-line > .draft-tick { top:1.1rem; right:8px; box-shadow:inset 0 0 0 1.5px var(--edge); }
 .draft-line[data-picked] { background:var(--active-surface); }
+.draft-manager[data-layout="compact"] .draft-line-secondary { display:none; }
+.draft-manager[data-layout="compact"] .draft-line { padding:.35rem 0; grid-template-areas:"dot category notes main by more"; }
 @media (hover:hover) { .draft-line:hover .draft-line-title { text-decoration:underline; text-underline-offset:3px; } }
-@container (min-width:56rem) {
-  .draft-line { grid-template-columns:1.4rem 7rem 2.8rem minmax(0,1fr) 14rem 44px; grid-template-areas:"dot category notes main by more"; column-gap:.6rem; padding:.1rem 0; }
+@container (max-width:52rem) {
+  .draft-line, .draft-manager[data-layout="compact"] .draft-line { grid-template-columns:1.4rem auto auto minmax(0,1fr) 44px; grid-template-areas:"dot category notes main more" ". secondary secondary by ."; }
+  .draft-line-by { flex-wrap:wrap; white-space:normal; }
+}
+@container (max-width:34rem) {
+  .draft-line, .draft-manager[data-layout="compact"] .draft-line { grid-template-columns:1.4rem auto minmax(0,1fr) 44px; grid-template-areas:"dot category notes more" ". main main more" ". secondary secondary ." ". by by ."; }
+  .draft-line-by { justify-content:flex-start; }
 }
 .draft-row-title:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
 .draft-row-labels { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-top:.25rem; }
@@ -252,3 +261,33 @@ a.entity-sentence { text-decoration:none; box-sizing:border-box; }
 .entity-sentence-go { flex:none; color:var(--quiet); font-size:var(--type-label); white-space:nowrap; padding-top:.12em; }
 .entity-sentence:hover .entity-sentence-go, .entity-sentence:focus-visible .entity-sentence-go { color:var(--ink); }
 .entity-loading { margin:0; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }
+
+/* 한 줄 툴바, 조건 칩, 낮은 강도의 결과 수. 동작 버튼은 상단 제목 줄에 둔다. */
+.draft-list-tools { margin:.5rem 0 .65rem; }
+.draft-layout { display:flex; flex:none; gap:.2rem; margin:0; }
+.draft-layout .ui-chip { min-height:var(--control-height); padding:0 .55rem; font-size:var(--type-label); border-radius:var(--radius-control); }
+.draft-result-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; }
+.draft-active-filters { flex:1; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+.draft-active-filters[hidden], .draft-count[hidden] { display:none; }
+.draft-active-filter.ui-chip { min-height:32px; padding:.25rem .5rem; font-size:var(--type-label); gap:.4rem; white-space:normal; overflow-wrap:anywhere; text-align:start; }
+.draft-active-filter > .ui-icon { width:.75rem; height:.75rem; }
+.draft-count { flex:none; margin:0; font-variant-numeric:tabular-nums; }
+.draft-filter-options { display:flex; flex-wrap:wrap; gap:.4rem; width:100%; }
+.draft-filter-option { display:inline-flex; align-items:center; gap:.4rem; min-width:0; }
+.draft-filter-option > span:first-child { display:inline-flex; align-items:center; gap:.3rem; }
+.draft-filter-count { color:var(--quiet); font-weight:400; font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.draft-filter-option[aria-pressed="true"] .draft-filter-count { color:inherit; opacity:.7; }
+.draft-tag-filter { display:grid; gap:.5rem; width:100%; min-width:0; }
+.draft-filter-dialog .draft-tag-filter > .ui-search { width:100%; max-width:none; box-sizing:border-box; }
+.draft-tag-filter > .ui-text { justify-self:start; }
+.draft-tag-filter > [hidden] { display:none; }
+/* 팝업 전체가 아니라 선택 영역만 스크롤하여 닫기/초기화가 화면 밖으로 밀리지 않는다. */
+.draft-filter-dialog.ui-sheet { overflow:hidden; max-height:min(44rem, 85dvh); }
+.draft-filter-dialog > .ui-sheet-body { display:flex; flex-direction:column; max-height:calc(min(44rem, 85dvh) - 2px); box-sizing:border-box; padding:0; }
+.draft-filter-dialog > .ui-sheet-body > div:first-child { overflow-y:auto; overscroll-behavior:contain; padding:1rem 1.1rem; min-height:0; }
+.draft-filter-dialog .ui-sheet-foot { position:static; flex:none; margin:0; padding:.7rem 1.1rem max(.7rem, env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+.draft-filter-dialog .ui-option { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+@media (max-width:40rem) {
+  .draft-layout .ui-chip { padding-inline:.4rem; font-size:.75rem; }
+  .draft-list-tools { gap:.25rem; }
+}

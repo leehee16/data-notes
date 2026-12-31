@@ -14,22 +14,24 @@ import { keepShown, pickAll } from './pick-logic.js';
 import { bodyPattern, isFound, isPicked } from './find-logic.js';
 import { shows } from './public-logic.js';
 import { settled } from '../../back.js';
-import { matchesRead, readModes, readCounts, readChipLabels, readRowFor } from './read-logic.js';
+import { matchesRead, readCounts, readModes, readRowFor } from './read-logic.js';
+import { hasListFilters, listFiltersFrom, listFiltersUrl, writerChoices } from './list-filters.js';
+import { createListFilterView } from './list-filter-view.js';
+import { createListLocation } from './list-location.js';
 import { loadReads, saveRead, clearRead } from './draft-reads.js';
 
 const columns = 'id,title,category_id,categories(name),topics,revision,created_at,updated_at,trashed_at,is_planned,cover_image_id,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at),draft_paragraphs(position,content)';
 const linePage = 20; // 한 쪽에 놓는 줄 수
 // 글의 앞부분은 요약만 뽑고 버린다
-const withSummary = ({draft_paragraphs, ...row}) => ({...row, category:row.categories?.name ?? '', summary:summaryOf(draft_paragraphs.filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
-
-const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
+const withSummary = ({draft_paragraphs, ...row}) => ({...row, category:row.categories?.name ?? '', summary:summaryOf((draft_paragraphs ?? []).filter(part => part.position !== null).sort((a, b) => a.position - b.position).map(part => part.content))});
 
 // head: 화면 제목 줄. 새 글 버튼을 그 오른쪽에 두고, 목록을 읽는 동안 새로고침 아이콘이 돈다.
 // rights: 이 계정이 할 수 있는 것(rights.js). categories: 글 카테고리(categories.js). readDraft(글 id, 코멘트 id): 글 읽기 화면을 연다. showImages: 표지 주소를 넣는 함수(admin/images.js). openPublic(글 또는 글 여러 편): 공개 팝업을 연다
 // openGroup(묶음 id): 묶음 페이지로 간다. leaveGroup(): 묶음 페이지에서 목록으로
 export function mountDraftManager(client, owner, openDraft, head, {rights, categories, catalog, readDraft, showImages, openPublic, openGroup, leaveGroup}) {
   let items = [], loaded = false, disposed = false, request = 0, controller, opening = 0;
-  let view = 'active', trash = false, page = 0, mutation = false;
+  const initial = listFiltersFrom(location.search);
+  let view = initial.tab, trash = view === 'trash', page = 0, mutation = false;
   let reads = new Map(), readsOk = true; // 글 번호 → 내 읽음 줄. 못 읽었으면 readsOk=false이고 읽음 표시를 감춘다
   const readBusy = new Set(); // 저장 중인 글 번호
   const readOf = id => readsOk ? (reads.get(id) ?? null) : undefined;
@@ -71,25 +73,44 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     chosen = new Set();
     announcePopup(picking);
     render();
+    listLocation.afterPopup();
   }};
   pickBar.append(stopPick, pickCount, pickEvery, pickPublic);
   toolbar.append(tabs, startPick, pickBar);
 
   const search = searchBox('글');
   let bodies = new Map(); // 찾은 낱말 → 본문에 그 낱말이 있는 글의 번호들
-  let show = '', category = '', topic = '', writer = '', readMode = 'all';
-  const readBox = chips(readModes.map(([value, label]) => ({value, label})), {selected:'all', label:'읽음 상태', onChange:value => { readMode = value; reset(); }});
-  readBox.element.classList.add('draft-read-filter');
-  const clearPicks = () => { show = category = topic = writer = ''; readMode = 'all'; readBox.set('all'); };
-  const picks = filter({onReset:() => { clearPicks(); reset(); }});
-  const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']]);
-  const keptCount = keptSummary(); // 예약글, 묶음, 코멘트에는 검색이 없어 그 자리에 건수를 둔다
-  const filters = controls(search, keptCount, picks.element, sort.element);
-  // 카드 첫 줄: 검색·필터·정렬·새 글·새로고침. 보기 탭은 그 아래.
-  filters.classList.add('ui-card-top');
-  filters.append(head.actions);
+  let show = initial.show, category = initial.category, tags = initial.tags, writer = initial.writer, readMode = initial.status;
+  search.value = initial.query;
+  const clearPicks = () => { show = category = writer = ''; tags = []; readMode = 'all'; search.value = ''; };
+  const clearAll = () => { clearPicks(); reset(); search.focus(); };
+  const picks = filter({onReset:clearAll});
+  const filterDialog = picks.element.querySelector('dialog');
+  filterDialog.classList.add('draft-filter-dialog');
+  const filterView = createListFilterView({
+    onTag:value => { tags = tags.includes(value) ? tags.filter(tag => tag !== value) : [...tags, value]; reset(); },
+    onWriter:value => { writer = value; reset(); },
+    onStatus:value => { readMode = value; reset(); },
+    onRemove:key => {
+      if (key === 'q') search.value = '';
+      else if (key === 'show') show = '';
+      else if (key === 'category') category = '';
+      else if (key === 'writer') writer = '';
+      else if (key === 'status') readMode = 'all';
+      else if (key.startsWith('tag:')) tags = tags.filter(tag => tag !== key.slice(4));
+      reset();
+      if (!hasListFilters(filterState())) search.focus();
+    }, onClear:clearAll,
+  });
+  const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']], {value:initial.sort});
+  const layout = chips([{value:'list', label:'목록'}, {value:'compact', label:'간결'}],
+    {selected:initial.layout, label:'목록 보기', onChange:() => reset()});
+  layout.element.classList.add('draft-layout');
+  const keptCount = keptSummary(); // 검색이 없는 탭의 건수는 한 번만 보인다
+  const filters = controls(search, keptCount, picks.element, sort.element, layout.element);
+  filters.classList.add('draft-list-tools');
 
-  const notice = createNotice(root), loadNotice = createNotice(root);
+  const notice = createNotice(root), loadNotice = createNotice(root), searchNotice = createNotice(root);
   const summary = el('p',null,'draft-count');
   summary.setAttribute('aria-live','polite');
   const rows = el('ul',null,'draft-rows'), frame = el('div',null,'tile-frame');
@@ -102,12 +123,12 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     revealPageTop(rows, fromButton);
   });
   const empty = emptyText('');
-  const readBar = el('div', null, 'draft-read-bar');
-  readBar.append(readBox.element, summary);
   const list = el('div');
-  list.append(readBar, empty, frame, pager.element);
+  const resultBar = el('div', null, 'draft-result-bar');
+  resultBar.append(filterView.active, summary);
+  list.append(resultBar, empty, frame, pager.element);
   const kept = mountKeptList(client, {catalog, onOpen:(draftId, commentId) => readDraft(draftId, commentId), onChange:total => {
-    keptTab.textContent = '코멘트 ' + total;
+    keptTab.textContent = '코멘트';
     count();
   }, onFail:() => loadNotice.bad('목록을 불러오지 못했어요. 새로고침을 눌러 주세요.')});
 
@@ -128,7 +149,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   const meta = mountDraftMeta({notice, categories, isBusy:() => mutation, update, onSaved:row => (moreOf(row.id) ?? search).focus()});
   const menu = mountDraftMenu({rights, isBusy:() => mutation, open, openPublic, editMeta:meta.editMeta, chooseGroup:row => groups.choose(row), setTrashed});
   const moreOf = id => rows.querySelector('[data-id="' + id + '"] .draft-more');
-  root.append(filters,toolbar,list,planned.element,groups.element,kept.element,meta.element,menu.element,planned.popup,...groups.popups);
+  root.append(toolbar,filters,list,planned.element,groups.element,kept.element,meta.element,menu.element,planned.popup,...groups.popups);
 
   // 휴지통으로 옮긴 글은 5초 동안 말풍선에서 되돌릴 수 있다.
   let undoTimer;
@@ -275,15 +296,14 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     }
   }
   const rowElement = row => trashRow(row, {rights, restoreRow:one => void setTrashed(one, false),
-    pickCategory:value => { category = value; reset(); }, pickTopic:value => { topic = value; reset(); }});
+    pickCategory:value => { category = value; reset(); }, pickTopic:value => { tags = [value]; reset(); }});
 
   function render() {
-    const activeCount = items.filter(item => !item.trashed_at && !item.is_planned).length, trashCount = items.filter(item => item.trashed_at).length;
-    activeTab.textContent = '글 ' + (loaded ? activeCount : '');
-    plannedTab.textContent = '예약글 ' + (loaded ? plans().length : '');
+    activeTab.textContent = '글';
+    plannedTab.textContent = '예약글';
     const oldGroups = groups.trashed();
-    trashTab.textContent = '휴지통 ' + (loaded ? trashCount+oldGroups.length : '');
-    groupTab.textContent = '묶음 ' + (loaded ? groups.total : '');
+    trashTab.textContent = '휴지통';
+    groupTab.textContent = '묶음';
     views.set(view);
     list.hidden = view === 'kept' || view === 'groups' || view === 'planned';
     keptCount.hidden = !list.hidden;
@@ -294,38 +314,49 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     addGroup.hidden = !rights.manage || view !== 'groups';
     addPost.hidden = !rights.create || view === 'groups' || view === 'planned';
     count();
-    search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
+    search.hidden = picks.element.hidden = sort.element.hidden = layout.element.hidden = list.hidden;
+    root.dataset.layout = layout.value;
+    sort.select.options[0].textContent = trash ? '최근 휴지통 이동순' : '최근 수정순';
     const group = items.filter(item => Boolean(item.trashed_at) === trash && (trash || !item.is_planned));
-    const counts = readCounts(group, reads), chipText = readChipLabels(counts);
-    for (const [value, text] of Object.entries(chipText)) {
-      const node = readBox.element.querySelector(`[data-value="${value}"]`);
-      if (node) node.textContent = text;
-    }
-    if (!readsOk) readMode = 'all';
-    readBox.set(readMode);
-    readBox.element.hidden = !loaded || trash || !readsOk;
-    const used = new Set(group.map(item => item.category)), names = categories.list.map(({name}) => name).filter(name => used.has(name)), topics = unique(group.flatMap(item=>item.topics ?? [])), writers = unique(group.map(item => item.writers?.name));
-    // 고치거나 옮겨서 없어진 카테고리·태그를 고른 채로 두지 않는다
-    if (loaded && !used.has(category)) category = '';
-    if (loaded && !topics.includes(topic)) topic = '';
-    if (loaded && !writers.includes(writer)) writer = '';
+    const words = searchWords(search.value);
+    const searchGroup = group.filter(item => isFound(item, words, bodies));
+    const scope = searchGroup.filter(item => isPicked(item, {show, category, writer}));
+    const readScope = scope.filter(item => isPicked(item, {tags}));
+    const writerRows = writerChoices(group);
+    filterView.set({tagPosts:scope.filter(item => trash || !readsOk || matchesRead(item, reads.get(item.id), readMode)),
+      tags, writers:writerRows, writer, status:readMode, counts:readCounts(readScope, reads)});
+    const names = [...new Set(group.map(item => item.category).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'));
+    if (category && !names.includes(category)) names.push(category);
     const options = (values, chosen) => ['', ...values].map(value => ({value, label:value || '전체', pressed:value === chosen}));
     picks.set([
+      ...(!trash && readsOk ? [{label:'읽음 상태', active:readMode !== 'all', node:filterView.states}] : []),
       ...(trash ? [] : [{label:'공개', active:Boolean(show), options:[['', '전체'], ...shows].map(([value, label]) => ({value, label, pressed:value === show})), onPick:value => { show = value; reset(); }}]),
       {label:'카테고리', action:rights.manage && {label:'관리', onClick:categories.open}, active:Boolean(category), options:options(names, category), onPick:value => { category = value; reset(); }},
-      {label:'태그', action:rights.manage && {label:'관리', onClick:categories.openTags}, active:Boolean(topic), options:options(topics, topic), onPick:value => { topic = value; reset(); }},
-      {label:'쓴 사람', active:Boolean(writer), options:options(writers, writer), onPick:value => { writer = value; reset(); }},
+      {label:'태그', action:rights.manage && {label:'관리', onClick:categories.openTags}, active:Boolean(tags.length), node:filterView.tags},
+      {label:'쓴 사람', active:Boolean(writer), node:filterView.writers},
     ]);
-    const words = searchWords(search.value);
-    const filtered = group.filter(item => isPicked(item, {show, category, topic, writer}) && isFound(item, words, bodies) && (trash || matchesRead(item, reads.get(item.id) ?? null, readMode)));
+    const readLabel = readModes.find(([value]) => value === readMode)?.[1];
+    filterView.setActive([
+      ...(search.value.trim() ? [{key:'q', label:'search:' + search.value.trim()}] : []),
+      ...(readMode !== 'all' ? [{key:'status', label:'status:' + readLabel}] : []),
+      ...(show ? [{key:'show', label:'공개:' + (shows.find(([value]) => value === show)?.[1] ?? show)}] : []),
+      ...(category ? [{key:'category', label:'category:' + category}] : []),
+      ...(writer ? [{key:'writer', label:'writer:' + (writerRows.find(row => row.value === writer || row.name === writer)?.name ?? writer),
+        writer:writerRows.find(row => row.value === writer || row.name === writer)}] : []),
+      ...tags.map(tag => ({key:'tag:' + tag, label:'tag:' + tag})),
+    ]);
+    // 읽음 조회 실패 때는 없는 상태라고 추측하지 않는다. 선택한 조건은 칩에 남기고 오류를 보인다.
+    const filtered = readsOk || readMode === 'all' || trash ? readScope.filter(item => trash || matchesRead(item, reads.get(item.id), readMode)) : [];
     const byDate = row => sort.select.value === 'created' ? row.created_at :
       (trash && row.trashed_at) || row.updated_at || row.created_at;
     filtered.sort((a,b) => sort.select.value === 'title' ? a.title.localeCompare(b.title,'ko') :
       new Date(byDate(b)) - new Date(byDate(a)) || a.id.localeCompare(b.id));
     // 휴지통의 묶음은 첫 쪽 맨 위에. 글을 찾거나 고르는 동안에는 글만 보인다.
-    const above = trash && !page && !words.length && !category && !topic && !writer ? oldGroups : [];
-    summary.textContent = loaded ? filtered.length + above.length + '개' : '';
-    empty.hidden = !loaded || filtered.length + above.length > 0 || words.some(word => !bodies.has(word)); // 본문을 찾는 동안에는 없다고 하지 않는다
+    const above = trash && !page && !words.length && !category && !tags.length && !writer ? oldGroups : [];
+    const searching = words.some(word => !bodies.has(word) && !bodyFailed.has(word));
+    summary.textContent = loaded && !searching && hasListFilters(filterState()) ? `${filtered.length + above.length} results` : '';
+    summary.hidden = !summary.textContent;
+    empty.hidden = !loaded || filtered.length + above.length > 0 || searching; // 본문을 찾는 동안에는 없다고 하지 않는다
     empty.textContent = group.length ? '고른 조건에 맞는 글이 없어요.' : trash ? '휴지통이 비어 있어요.' : '아직 저장한 글이 없어요.';
     const size = trash ? listPageSize : linePage, pages = Math.max(1, Math.ceil(filtered.length / size));
     page = Math.min(page, pages - 1);
@@ -339,7 +370,19 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     if (loaded) chosen = keepShown(chosen, shown);
     showPicked();
   }
-  function reset() { page = 0; render(); }
+  const filterState = () => ({tab:view, status:readMode, show, category, tags, writer, query:search.value, sort:sort.select.value, layout:layout.value});
+  const listLocation = createListLocation({state:filterState, isActive:() => root.isConnected && !root.hidden,
+    popupOpen:() => filterDialog.open || picking.isOpen,
+    onRestore(state) {
+      view = state.tab; trash = view === 'trash'; show = state.show; category = state.category; tags = state.tags;
+      writer = state.writer; readMode = state.status; search.value = state.query; sort.select.value = state.sort; layout.set(state.layout);
+      page = 0; render(); scheduleSearch();
+    },
+  });
+  const filterClosed = listLocation.afterPopup;
+  filterDialog.addEventListener('close', filterClosed);
+  let editingSearch = false;
+  function reset(replace = false) { if (!replace) editingSearch = false; page = 0; render(); void listLocation.sync(replace); scheduleSearch(); }
   function switchTo(next) {
     if (next === view) return;
     picking.requestClose();
@@ -353,22 +396,40 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     reset();
   }
   // 본문은 낱말마다 DB에서 찾아 두고 쓴다. 제목·카테고리·태그로 찾은 글이 먼저 보이고, 본문에서 찾은 글이 뒤따른다.
-  let findTimer;
+  let findTimer, findController, findRequest = 0;
+  const bodyFailed = new Set();
+  function scheduleSearch() {
+    clearTimeout(findTimer);
+    searchNotice.clear();
+    findRequest++; findController?.abort();
+    findTimer = setTimeout(() => void findInBodies(), 250);
+  }
   async function findInBodies() {
     const into = bodies, words = searchWords(search.value).filter(word => !into.has(word));
-    if (!words.length) return;
-    const found = await Promise.all(words.map(word => client.schema('blog').from('drafts').select('id').eq('author_id', owner).filter('body', 'imatch', bodyPattern(word))));
-    if (disposed || into !== bodies) return;
-    if (found.some(({error}) => error)) { loadNotice.bad('본문까지 찾지 못했어요. 새로고침을 눌러 주세요.'); return; }
-    words.forEach((word, i) => into.set(word, new Set(found[i].data.map(({id}) => id))));
-    render();
+    if (!words.length || disposed) return;
+    const token = ++findRequest;
+    findController?.abort();
+    const signal = (findController = new AbortController()).signal;
+    try {
+      const found = await Promise.all(words.map(word => client.schema('blog').from('drafts').select('id').eq('author_id', owner)
+        .filter('body', 'imatch', bodyPattern(word)).abortSignal(signal)));
+      if (disposed || token !== findRequest || into !== bodies) return;
+      found.forEach(({data, error}, i) => {
+        if (error || !data) bodyFailed.add(words[i]);
+        else { bodyFailed.delete(words[i]); into.set(words[i], new Set(data.map(({id}) => id))); }
+      });
+      if (found.some(({error, data}) => error || !data)) searchNotice.bad('본문까지 찾지 못했어요. 제목·분류 검색 결과만 보여요.');
+      if (!found.some(({error, data}) => error || !data)) searchNotice.clear();
+      render();
+    } catch {
+      if (disposed || token !== findRequest || signal.aborted) return;
+      words.forEach(word => bodyFailed.add(word));
+      searchNotice.bad('본문까지 찾지 못했어요. 제목·분류 검색 결과만 보여요.'); render();
+    }
   }
-  search.oninput = () => {
-    reset();
-    clearTimeout(findTimer);
-    findTimer = setTimeout(findInBodies, 250);
-  };
-  sort.select.onchange = reset;
+  search.oninput = () => { reset(editingSearch); editingSearch = true; };
+  search.addEventListener('blur', () => { editingSearch = false; }); // 타이핑 한 글자마다 방문 기록을 쌓지 않는다
+  sort.select.onchange = () => reset();
 
   // 글마다 코멘트 수. 목록을 기다리게 하지 않는다
   async function readNoteCounts(signal) {
@@ -420,12 +481,11 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       if (disposed || token !== request) return false;
       readsOk = foundReads.ok;
       reads = foundReads.reads;
-      if (!readsOk) readMode = 'all';
       const before = new Set(items.filter(item => item.changed).map(item => item.id));
       items = found.map(item => ({...withSummary(item), changed:before.has(item.id)}));
       loaded = true;
-      bodies = new Map();
-      void findInBodies();
+      bodies = new Map(); bodyFailed.clear();
+      scheduleSearch();
       loadNotice.clear();
       groups.render();
       render();
@@ -472,6 +532,6 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   }
   return {element:root, refresh, setPublic, edit:(id, control) => open({id}, control),
     showGroup, groupPage:groups.page, closeGroup:groups.closePage, focusGroup:groups.focusPage, groupOrderChanged:groups.orderChanged,
-    stopOpening() { opening++; loadNotice.clear(); },
-    leave() { opening++; endUndo(); picking.requestClose(); menu.close(); meta.close(); planned.leave(); groups.leave(); }, dispose() {disposed = true; clearTimeout(findTimer); opening++; endUndo(); controller?.abort(); menu.close(); meta.close(); planned.leave(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
+    stopOpening() { opening++; loadNotice.clear(); listLocation.restore(); },
+    leave() { opening++; endUndo(); picking.requestClose(); picks.close(); menu.close(); meta.close(); planned.leave(); groups.leave(); }, dispose() {disposed = true; listLocation.dispose(); filterDialog.removeEventListener('close', filterClosed); clearTimeout(findTimer); findController?.abort(); opening++; endUndo(); controller?.abort(); picks.close(); menu.close(); meta.close(); planned.leave(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
 }

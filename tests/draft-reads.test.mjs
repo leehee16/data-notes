@@ -25,20 +25,24 @@ test('읽음 상태: 줄이 없으면 안 읽음, 있으면 읽음, 읽은 리�
   assert.equal(readState({id:'a'}, reads.get('a')).kind, 'read');
 });
 
-test('읽음 필터: 전체 / 안 읽음 / 읽음(읽은 뒤 수정된 글도 읽음)', () => {
+test('읽음 필터: 전체 / 안 읽음 / 읽은 뒤 수정됨 / 읽음은 배타적이다', () => {
   assert.deepEqual(filterByRead(drafts, reads, 'all').map(draft => draft.id), ['a', 'b', 'c']);
   assert.deepEqual(filterByRead(drafts, reads, 'unread').map(draft => draft.id), ['c']);
-  assert.deepEqual(filterByRead(drafts, reads, 'read').map(draft => draft.id), ['a', 'b']);
+  assert.deepEqual(filterByRead(drafts, reads, 'updated').map(draft => draft.id), ['b']);
+  assert.deepEqual(filterByRead(drafts, reads, 'read').map(draft => draft.id), ['a']);
   assert.equal(matchesRead(drafts[1], reads.get('b'), 'unread'), false);
+  assert.equal(matchesRead(drafts[1], reads.get('b'), 'read'), false);
+  assert.equal(matchesRead(drafts[0], reads.get('a'), 'updated'), false);
   assert.equal(matchesRead(drafts[2], null, 'unknown'), true);
 });
 
-test('읽음 수와 칩 글자: 안 읽음 (N)과 읽음 수를 더하면 전체다', () => {
+test('읽음 수와 칩 글자: 안 읽음·수정됨·읽음 수를 더하면 전체다', () => {
   const counts = readCounts(drafts, reads);
-  assert.deepEqual(counts, {all:3, unread:1, read:2});
-  assert.deepEqual(readChipLabels(counts), {all:'전체', unread:'안 읽음 (1)', read:'읽음'});
-  assert.deepEqual(readChipLabels(readCounts([], reads)), {all:'전체', unread:'안 읽음 (0)', read:'읽음'});
-  assert.deepEqual(readModes, [['all', '전체'], ['unread', '안 읽음'], ['read', '읽음']]);
+  assert.deepEqual(counts, {all:3, unread:1, updated:1, read:1});
+  assert.equal(counts.unread + counts.updated + counts.read, counts.all);
+  assert.deepEqual(readChipLabels(counts), {all:'전체', unread:'안 읽음 (1)', updated:'읽은 뒤 수정됨 (1)', read:'읽음 (1)'});
+  assert.deepEqual(readChipLabels(readCounts([], reads)), {all:'전체', unread:'안 읽음 (0)', updated:'읽은 뒤 수정됨 (0)', read:'읽음 (0)'});
+  assert.deepEqual(readModes, [['all', '전체'], ['unread', '안 읽음'], ['updated', '읽은 뒤 수정됨'], ['read', '읽음']]);
 });
 
 test('읽음으로 표시할 줄: 지금 글 리비전과 시각을 적는다', () => {
