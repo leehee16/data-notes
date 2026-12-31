@@ -1,10 +1,11 @@
 // 글묶음. 한 글이 여러 묶음에 들 수 있다. '묶음' 탭의 카드, 글 하나를 묶음에 넣고 빼는 팝업, 새 묶음과 고치기.
 // 표 post_groups(묶음), post_group_categories(묶음이 저절로 받는 카테고리), post_group_decisions(누가 넣고 뺐는지). 정해진 결과는 뷰 post_group_posts에서 읽는다.
+// 묶음 안의 차례는 post_group_positions에 있다.
 import { button, el, field, icon, iconButton, tileDrawer } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
 import { groupCard } from '../../design/glass-card.js';
 import { writerName } from '../../design/badges.js';
-import { groupPosts } from './group-logic.js';
+import { groupPosts, positionRows } from './group-logic.js';
 import { cardOf } from '../../shared/post/post-summary.js';
 import { mountGroupPage } from './group-page.js';
 
@@ -14,14 +15,16 @@ const columns = 'id,name,created_at,trashed_at,maker:writers!blog_post_groups_wr
 // onShow(묶음 id): 묶음 카드를 눌렀을 때. onLeave(): 묶음 페이지에서 목록으로
 // canManage: 묶음을 만들고 고칠 수 있는 계정인지
 export function mountPostGroups(client, {notice, canManage, drafts, categories, showImages, onOpen, onShow, onLeave, onChange, shapes}) {
-  let groups = [], links = [], rules = [], disposed = false, target = null, busy = false, undoTimer;
+  let groups = [], links = [], rules = [], positions = [], disposed = false, target = null, busy = false, undoTimer;
   const element = el('div');
   const rows = el('ul', null, 'tile-grid draft-cards'), frame = el('div', null, 'tile-frame');
   frame.append(rows);
   const empty = el('p', '아직 묶음이 없어요.', 'ui-empty');
   element.append(empty, frame);
   const live = () => groups.filter(group => !group.trashed_at);
-  const postsOf = group => groupPosts(group, links, drafts());
+  const postsOf = group => groupPosts(group, links, drafts(), positions);
+  // 카드의 그림은 차례와 상관없이 가장 새 글의 것
+  const newestOf = posts => posts.reduce((found, post) => !found || new Date(post.created_at) > new Date(found.created_at) ? post : found, null);
 
   const failed = () => { if (!disposed) notice.bad('저장하지 못했어요. 다시 눌러 주세요.'); };
   // 한 번에 하나씩 저장한다. run이 돌려준 {error}가 없으면 true
@@ -168,7 +171,13 @@ export function mountPostGroups(client, {notice, canManage, drafts, categories, 
   // ---- 묶음 페이지. 열어 둔 동안 묶음이나 글이 바뀌면 다시 그린다.
   let opened = null;
   const view = mountGroupPage({moreShape:shapes.more, onBack:() => onLeave(), onOpen,
-    onMore:() => { const group = live().find(({id}) => id === opened); if (group) openMenu(group); }});
+    onMore:() => { const group = live().find(({id}) => id === opened); if (group) openMenu(group); },
+    onSaveOrder:async ids => {
+      const rows = positionRows(opened, ids);
+      const saved = await save(null, () => client.schema('blog').from('post_group_positions').upsert(rows, {onConflict:'group_id,draft_id'}).then(must));
+      if (saved) notice.ok('저장했어요.');
+      return saved;
+    }});
   function drawPage() {
     const group = live().find(({id}) => id === opened);
     if (group) view.draw(group, postsOf(group), canManage);
@@ -182,6 +191,7 @@ export function mountPostGroups(client, {notice, canManage, drafts, categories, 
   }
   function closePage() {
     opened = null;
+    view.stopOrdering();
     view.element.hidden = true;
   }
 
@@ -192,7 +202,8 @@ export function mountPostGroups(client, {notice, canManage, drafts, categories, 
     const more = iconButton(group.name + ' 더 보기', shapes.more, {className:'ui-row-action draft-more glass-button', hint:'더 보기', onClick:() => openMenu(group)});
     more.setAttribute('aria-haspopup', 'dialog');
     more.hidden = !canManage;
-    row.append(groupCard(postsOf(group).map(cardOf), title), more);
+    const posts = postsOf(group), newest = newestOf(posts);
+    row.append(groupCard(posts.map(cardOf), title, 'div', newest && cardOf(newest)), more);
     return row;
   }
   const drawCards = tileDrawer(rows, cardElement, group => [group, postsOf(group).map(cardOf)]);
@@ -213,23 +224,26 @@ export function mountPostGroups(client, {notice, canManage, drafts, categories, 
     drawCards(live());
     void showImages?.(rows, {small:true});
     // 열어 둔 묶음이 휴지통으로 갔으면 목록으로
-    if (opened && !drawPage()) onLeave();
+    if (opened && !drawPage()) { view.stopOrdering(); onLeave(); }
   }
 
   async function read() {
-    const [found, inside, picked] = await Promise.all([
+    const [found, inside, picked, placed] = await Promise.all([
       client.schema('blog').from('post_groups').select(columns).order('created_at', {ascending:false}).order('id').then(must),
       client.schema('blog').from('post_group_posts').select('group_id,draft_id').then(must),
-      client.schema('blog').from('post_group_categories').select('group_id,category_id').then(must)]);
+      client.schema('blog').from('post_group_categories').select('group_id,category_id').then(must),
+      // 표가 아직 없거나 못 읽으면 쓴 차례로 보인다
+      client.schema('blog').from('post_group_positions').select('group_id,draft_id,position').then(({data}) => data ?? [])]);
     if (disposed) return;
     groups = found;
     links = inside;
     rules = picked;
+    positions = placed;
     render();
     onChange();
   }
   return {
-    element, choose, render, popups:[picker.element], page:view.element, openPage, closePage, focusPage:view.focus,
+    element, choose, render, popups:[picker.element], page:view.element, openPage, closePage, focusPage:view.focus, orderChanged:view.dirty,
     // 묶음 탭의 +
     make() { target = null; list = []; openEditor(null); },
     get total() { return live().length; },

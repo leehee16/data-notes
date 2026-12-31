@@ -471,7 +471,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     return groups.openPage(id);
   }
   return {element:root, refresh, setPublic, edit:(id, control) => open({id}, control),
-    showGroup, groupPage:groups.page, closeGroup:groups.closePage, focusGroup:groups.focusPage,
+    showGroup, groupPage:groups.page, closeGroup:groups.closePage, focusGroup:groups.focusPage, groupOrderChanged:groups.orderChanged,
     stopOpening() { opening++; loadNotice.clear(); },
     leave() { opening++; endUndo(); picking.requestClose(); menu.close(); meta.close(); planned.leave(); groups.leave(); }, dispose() {disposed = true; clearTimeout(findTimer); opening++; endUndo(); controller?.abort(); menu.close(); meta.close(); planned.leave(); kept.dispose(); groups.dispose(); rows.replaceChildren();}};
 }

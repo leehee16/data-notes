@@ -33,12 +33,12 @@ export function postCard(post, title, tag = 'div') {
   card.append(glassArt(post), ...(post.category ? [el('span', post.category, 'glass-tag')] : []), pane);
   return card;
 }
-// 묶음 카드. posts는 먼저 쓴 글부터이고, 그림은 가장 새 글의 것이다. 든 글이 없으면 이름으로 정한 도형
-export function groupCard(posts, title, tag = 'div') {
+// 묶음 카드. 그림은 art(가장 새 글)의 것이다. 든 글이 없으면 이름으로 정한 도형
+export function groupCard(posts, title, tag = 'div', art = posts.at(-1)) {
   const card = el(tag, null, 'glass-card'), pane = el('span', null, 'glass-pane');
   title.classList.add('glass-title');
   pane.append(title, el('span', posts.length + '편', 'glass-count'));
-  card.append(glassArt(posts.at(-1) ?? {id:title.textContent}), el('span', groupWord, 'glass-tag'), pane);
+  card.append(glassArt(art ?? {id:title.textContent}), el('span', groupWord, 'glass-tag'), pane);
   return card;
 }
 // 묶음 팝업의 글 한 줄: #번호, 제목, 날짜. title: 누르면 열리는 버튼이나 링크
