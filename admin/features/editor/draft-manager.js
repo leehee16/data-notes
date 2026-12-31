@@ -103,11 +103,8 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     }, onClear:clearAll,
   });
   const sort = sorter([['updated','최근 수정순'], ['created','최근 작성순'], ['title','제목순']], {value:initial.sort});
-  const layout = chips([{value:'list', label:'목록'}, {value:'compact', label:'간결'}],
-    {selected:initial.layout, label:'목록 보기', onChange:() => reset()});
-  layout.element.classList.add('draft-layout');
   const keptCount = keptSummary(); // 검색이 없는 탭의 건수는 한 번만 보인다
-  const filters = controls(search, keptCount, picks.element, sort.element, layout.element);
+  const filters = controls(search, keptCount, picks.element, sort.element);
   filters.classList.add('draft-list-tools');
 
   const notice = createNotice(root), loadNotice = createNotice(root), searchNotice = createNotice(root);
@@ -314,8 +311,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     addGroup.hidden = !rights.manage || view !== 'groups';
     addPost.hidden = !rights.create || view === 'groups' || view === 'planned';
     count();
-    search.hidden = picks.element.hidden = sort.element.hidden = layout.element.hidden = list.hidden;
-    root.dataset.layout = layout.value;
+    search.hidden = picks.element.hidden = sort.element.hidden = list.hidden;
     sort.select.options[0].textContent = trash ? '최근 휴지통 이동순' : '최근 수정순';
     const group = items.filter(item => Boolean(item.trashed_at) === trash && (trash || !item.is_planned));
     const words = searchWords(search.value);
@@ -370,12 +366,12 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
     if (loaded) chosen = keepShown(chosen, shown);
     showPicked();
   }
-  const filterState = () => ({tab:view, status:readMode, show, category, tags, writer, query:search.value, sort:sort.select.value, layout:layout.value});
+  const filterState = () => ({tab:view, status:readMode, show, category, tags, writer, query:search.value, sort:sort.select.value});
   const listLocation = createListLocation({state:filterState, isActive:() => root.isConnected && !root.hidden,
     popupOpen:() => filterDialog.open || picking.isOpen,
     onRestore(state) {
       view = state.tab; trash = view === 'trash'; show = state.show; category = state.category; tags = state.tags;
-      writer = state.writer; readMode = state.status; search.value = state.query; sort.select.value = state.sort; layout.set(state.layout);
+      writer = state.writer; readMode = state.status; search.value = state.query; sort.select.value = state.sort;
       page = 0; render(); scheduleSearch();
     },
   });

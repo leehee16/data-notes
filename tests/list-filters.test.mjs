@@ -8,22 +8,23 @@ const posts = [
   {id:'b', writer:'w2', writers:{name:'pickle', badge:'dot'}, category:'통계', topics:['SQL', '분석']},
   {id:'c', writer:'w1', writers:{name:'pickle', badge:'pickle'}, category:'SQL', topics:['db']},
 ];
-test('URL에 한글·특수문자·다중 태그·보기·정렬·탭을 저장하고 같은 상태로 복원한다', () => {
-  const state = {tab:'trash', status:'updated', writer:'pickle', tags:['SQL', '데이터 & AI', 'SQL'], category:'개발', query:'  Git + SQL  ', show:'', sort:'title', layout:'compact'};
+test('URL에 한글·특수문자·다중 태그·정렬·탭을 저장하고 같은 상태로 복원한다', () => {
+  const state = {tab:'trash', status:'updated', writer:'pickle', tags:['SQL', '데이터 & AI', 'SQL'], category:'개발', query:'  Git + SQL  ', show:'', sort:'title'};
   const address = listFiltersUrl('https://hojinlee.com/editor/?keep=1#top', state);
   const url = new URL(address, 'https://hojinlee.com');
   assert.equal(url.searchParams.get('keep'), '1'); assert.equal(url.hash, '#top');
   assert.deepEqual(listFiltersFrom(url.search), {...state, query:'Git + SQL', tags:['SQL', '데이터 & AI']});
 });
-test('알 수 없는 상태·정렬·보기는 안전한 기본값, 존재하지 않는 작성자/태그는 제거하지 않는다', () => {
-  const state = listFiltersFrom('?status=oops&sort=oops&layout=oops&tab=oops&writer=gone&tag=zero&tag=zero');
-  assert.equal(state.status, 'all'); assert.equal(state.sort, 'updated'); assert.equal(state.layout, 'list'); assert.equal(state.tab, 'active');
+test('알 수 없는 상태·정렬은 안전한 기본값, 예전 보기(layout) 값은 읽지 않고 주소에서 지운다', () => {
+  const state = listFiltersFrom('?status=oops&sort=oops&layout=list&tab=oops&writer=gone&tag=zero&tag=zero');
+  assert.equal(state.status, 'all'); assert.equal(state.sort, 'updated'); assert.equal(state.tab, 'active');
+  assert.equal('layout' in state, false);
   assert.equal(state.writer, 'gone'); assert.deepEqual(state.tags, ['zero']);
-  assert.equal(listFiltersUrl('/editor/?q=abc&tag=SQL&status=read', listFiltersFrom('')), '/editor/');
+  assert.equal(listFiltersUrl('/editor/?q=abc&tag=SQL&status=read&layout=compact', listFiltersFrom('')), '/editor/');
 });
-test('건수는 실제 검색/필터가 있을 때만 표시하며 보기·정렬 변경은 필터로 세지 않는다', () => {
+test('건수는 실제 검색/필터가 있을 때만 표시하며 정렬 변경은 필터로 세지 않는다', () => {
   assert.equal(hasListFilters(listFiltersFrom('')), false);
-  assert.equal(hasListFilters(listFiltersFrom('?layout=compact&sort=title')), false);
+  assert.equal(hasListFilters(listFiltersFrom('?layout=list&sort=title')), false);
   for (const query of ['?q=x','?writer=w1','?tag=SQL','?category=SQL','?status=updated','?show=private']) assert.equal(hasListFilters(listFiltersFrom(query)), true, query);
 });
 test('태그 글 수는 글별 중복을 빼고 빈도순, 최대 10개, 검색·더 보기로 모두 탐색한다', () => {

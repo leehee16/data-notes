@@ -1,6 +1,6 @@
 // 글 목록에 보이는 글 하나: 목록의 줄, 휴지통의 줄. 목록은 draft-manager.js가 고르고 놓는다.
 import { button, el, icon, iconButton } from '../../design/ui.js';
-import { writerName } from '../../design/badges.js';
+import { writerMark, writerName } from '../../design/badges.js';
 import { listWhen } from '../../design/card-day.js';
 import { cardOf } from '../../shared/post/post-summary.js';
 import { publishMark } from './public-picker.js';
@@ -32,10 +32,9 @@ export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, open
   function notesMark(row) {
     const count = notesOf?.(row.id) ?? 0;
     if (!count) return null;
-    const node = el('span', null, 'draft-notes');
+    const node = el('span', `[${count}]`, 'draft-notes');
     node.setAttribute('role', 'img');
     node.setAttribute('aria-label', `코멘트 ${count}개`);
-    node.append(icon(shapes.comment), el('span', String(count)));
     return node;
   }
   // 줄에 쓰는 것: 제목 누르기, ⋯, 고르기 체크, 공개 ✓, 읽음 점, 코멘트 수, '읽은 뒤 수정됨'
@@ -58,7 +57,8 @@ export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, open
     li.dataset.id = row.id;
     const {more, tick, published, dot, notes, edited} = partsOf(row, title), post = cardOf(row);
     const main = el('div', null, 'draft-line-main'), by = el('p', null, 'draft-line-by');
-    main.append(title, published);
+    // 제목 말줄임과 별개로 코멘트 수 [N]은 잘리지 않게 같은 flex 그룹에 둔다.
+    main.append(title, ...(notes ? [notes] : []), published);
     title.title = row.title;
     const secondary = el('div', null, 'draft-line-secondary'), tagLine = el('div', null, 'draft-line-tags');
     const labels = rowTags(row);
@@ -70,10 +70,13 @@ export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, open
     secondary.append(tagLine);
     if (edited) secondary.append(el('span', edited, 'draft-read-note'));
     secondary.hidden = !labels.shown.length && !edited;
-    if (post.writer) by.append(writerName(post.writer, post.badge));
-    if (post.writer) by.append(el('span', '·', 'draft-meta-separator'));
+    if (post.writer) {
+      const mark = writerMark(post.writer, post.badge);
+      mark.classList.add('draft-line-writer');
+      by.append(mark, el('span', '·', 'draft-meta-separator'));
+    }
     const when = el('time', listWhen(post.at), 'draft-line-when'); if (post.at) when.dateTime = post.at; by.append(when);
-    li.append(dot ?? el('span', null, 'draft-dot'), el('span', row.category, 'draft-line-category'), notes ?? el('span', null, 'draft-notes'), main, by, more, tick, secondary);
+    li.append(dot ?? el('span', null, 'draft-dot'), el('span', row.category, 'draft-line-category'), main, by, more, tick, secondary);
     return li;
   }
   return {lineElement};
