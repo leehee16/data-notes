@@ -39,7 +39,7 @@ export function mountPurchases({client, label, params, only = null, onClose}) {
   const stop = new AbortController();
   const call = createApi(client, stop.signal), callOrders = createApi(client, stop.signal, ORDERS);
   const head = pageHead(label, {onRefresh:() => void load()});
-  const box = card(null, {className:'buy-card'});
+  const box = card(null, {className:'buy-card ui-card-flat'});
   if (!only) element.append(head.element, box);
 
   const top = el('div', null, 'buy-head'), outSlot = el('span', null, 'buy-out');

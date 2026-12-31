@@ -5,7 +5,7 @@
 .timeline-more { width:100%; margin:.5rem 0; font-size:var(--type-small); }
 .timeline-more[hidden] { display:none; }
 .timeline,.timeline-events { list-style:none; margin:0; padding:0; }
-.timeline-date { position:sticky; top:var(--header-offset, 0); z-index:2; margin:0; padding:.6rem 0 .4rem; background:var(--panel); font-size:var(--type-small); font-weight:700; }
+.timeline-date { position:sticky; top:var(--header-offset, 0); z-index:2; margin:0; padding:.6rem 0 .4rem; background:var(--bg); font-size:var(--type-small); font-weight:700; }
 .timeline-events { position:relative; margin-bottom:.6rem; }
 .timeline-events::before {
   content:""; position:absolute; top:0; bottom:0; width:2px;
@@ -17,7 +17,7 @@
   grid-template-areas:"time dot body"; column-gap:var(--tl-gap); align-items:start; padding:.35rem 0;
 }
 .timeline-event > .timeline-time { grid-area:time; padding-top:.1rem; text-align:right; font-size:var(--type-label); color:var(--quiet); font-variant-numeric:tabular-nums; }
-.timeline-event > .timeline-dot { grid-area:dot; justify-self:center; width:.65rem; height:.65rem; margin-top:.3rem; box-shadow:0 0 0 3px var(--panel); position:relative; z-index:1; }
+.timeline-event > .timeline-dot { grid-area:dot; justify-self:center; width:.65rem; height:.65rem; margin-top:.3rem; box-shadow:0 0 0 3px var(--bg); position:relative; z-index:1; }
 .timeline-body { grid-area:body; min-width:0; }
 .timeline-meta { margin:0; font-size:var(--type-label); color:var(--quiet); }
 .timeline-title { margin:.1rem 0 0; font-size:var(--type-body); line-height:1.45; overflow-wrap:anywhere; }

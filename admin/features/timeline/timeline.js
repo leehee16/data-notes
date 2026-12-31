@@ -56,7 +56,7 @@ export function mountTimeline(client, {owner, features}) {
   const input = el('details');
   const links = el('div', null, 'ui-form-row');
   input.append(el('summary', '직접 입력', 'ui-text'), links);
-  const frame = card(null, {className:'timeline-card'});
+  const frame = card(null, {className:'timeline-card ui-card-flat'});
   let month = ''; // 달로 이동한 값(YYYY-MM)
   const summary = summaryLine();
   const picks = filter({onReset:() => resetFilters()});

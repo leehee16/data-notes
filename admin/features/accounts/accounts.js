@@ -11,7 +11,7 @@ import { accessRows, addProblem, kindName, menuRows, passwordProblem, toolRows }
 export function mountAccounts({client, access, features, label, passkey}) {
   const element = page({className:'accounts-page'});
   const notice = createNotice(element), loadNotice = createNotice(element);
-  const box = card(null, {className:'accounts-card'}), names = el('div'), list = el('ul', null, 'accounts-list'), side = el('section', null, 'accounts-detail');
+  const box = card(null, {className:'accounts-card ui-card-flat'}), names = el('div'), list = el('ul', null, 'accounts-list'), side = el('section', null, 'accounts-detail');
   names.append(list);
   if (access === 'manage') names.append(button('계정 추가', {className:'accounts-add', onClick:() => openNew()}));
   box.append(names, side);

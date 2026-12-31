@@ -39,7 +39,7 @@ export function mountThings({client, label, hrefOf, only = null, onClose}) {
   const call = createApi(client, stop.signal), callOrders = createApi(client, stop.signal, ORDERS);
   const store = attributeStore(client), records = recordStore(client), files = createFiles(client), aliases = thingAliases(client), categories = productCategories(client), tags = productTags(client);
   const head = pageHead(label, {onRefresh:() => void load()});
-  const box = card(null), search = searchBox('물건'), kindSlot = el('div'), tileSlot = el('div'), bar = el('div', null, 'thing-bar'), list = el('div', null, 'thing-list');
+  const box = card(null, {className:'ui-card-flat'}), search = searchBox('물건'), kindSlot = el('div'), tileSlot = el('div'), bar = el('div', null, 'thing-bar'), list = el('div', null, 'thing-list');
   let at = 0, kind = DURABLE, top = '', all = false, stay = new Set();
   const pager = createListPager(list, '물건 페이지', step => { at += step; draw(); revealPageTop(list, true); });
   const owning = chips([{value:'', label:'소유'}, {value:'all', label:'전체'}], {selected:'', label:'소유', onChange(value) { all = Boolean(value); at = 0; stay = new Set(); draw(); }});

@@ -73,6 +73,8 @@ function showEditor(client, rights) {
   heading.className = 'quota-sr-only';
   heading.textContent = '새 글';
   panel.append(heading,document.querySelector('#draft-panel-template').content.cloneNode(true));
+  // 새 글도 화면을 통째로 쓰므로 카드 모양(.surface)을 벗긴다. 템플릿은 /admin과 같이 쓴다.
+  panel.querySelector('#editor')?.classList.remove('surface');
   root.replaceChildren(panel);
   root.hidden = false;
   access.hidden = true;
