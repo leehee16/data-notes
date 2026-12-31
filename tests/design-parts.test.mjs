@@ -81,21 +81,17 @@ test('밝은 화면은 쓰는 색을 빠짐없이 정하고, 글자는 어두운
   }
 });
 
-test('쿼리 편집기 실행 결과는 상자 안에서만 스크롤하고 머리글을 고정한다', async () => {
+test('쿼리 편집기 실행 결과는 창을 스크롤하지 않고 상자 안에서 넘겨 본다', async () => {
   const css = await readFile('admin/features/schema/schema.css', 'utf8');
-  const rule = selector => css.match(new RegExp(selector.replace(/\./g, '\\.') + ' \\{([^}]*)\\}'))?.[1] ?? '';
-  const box = rule('.schema-result-box'), scroll = rule('.schema-result-scroll'), cell = rule('.schema-result td'), head = rule('.schema-result th');
-  for (const [name, text] of Object.entries({box, scroll, cell, head})) assert.ok(text, `${name} 규칙이 있어야`);
+  const rule = selector => css.match(new RegExp(selector.replace(/[.[\]]/g, '\\$&') + ' \\{([^}]*)\\}'))?.[1] ?? '';
+  const box = rule('.schema-result-box'), view = rule('.schema-result-view'), tall = rule('.schema-result-view[data-tall]'), cell = rule('.schema-result td');
+  for (const [name, text] of Object.entries({box, view, tall, cell})) assert.ok(text, `${name} 규칙이 있어야`);
   assert.match(box, /min-width:\s*0/);
-  assert.match(box, /max-width:\s*100%/);
-  assert.match(scroll, /min-width:\s*0/);
-  assert.match(scroll, /max-width:\s*100%/);
-  assert.match(scroll, /overflow:\s*auto/);
-  assert.match(scroll, /max-height:\s*min\([^)]*vh[^)]*\)/);
-  assert.match(cell, /min-width:/, '칼럼이 많아도 한 글자 폭까지 눌리지 않게');
+  assert.match(box, /min-height:\s*0/);
+  assert.match(view, /overflow:\s*hidden/, '줄과 칼럼은 넘겨서 본다');
+  assert.match(tall, /overflow:\s*auto/, '칸보다 큰 한 줄은 잘라 버리지 않는다');
   assert.match(cell, /max-width:/);
-  assert.match(head, /position:\s*sticky/);
-  assert.match(head, /top:\s*0/);
+  assert.match(rule('.ui-popup.schema-popup .ui-popup-body'), /overflow:\s*hidden/, '창 본문은 스크롤하지 않는다');
   const js = await readFile('admin/features/schema/finder.js', 'utf8');
   assert.match(js, /'실행 결과'/, '결과 영역에 머리줄을 둔다');
   assert.match(js, /칼럼/, '머리줄에 줄·칼럼 수를 적는다');
