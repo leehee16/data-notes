@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { postHits, productHits, taskHits } from '../admin/features/dashboard/search-logic.js';
+import { postHits, productHits, taskHits } from '../admin/features/search/search-logic.js';
 import { searchWords } from '../admin/search.js';
 
 test('통합 검색의 글: 제목·카테고리·태그·본문, 늦게 고친 것부터', () => {

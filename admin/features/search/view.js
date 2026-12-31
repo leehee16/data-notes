@@ -1,19 +1,20 @@
-// 대시보드 카드 '통합 검색'. 치면 아래에 글, 테스크, 프로덕트를 묶음으로 보여 주고, 누르면 그 화면에서 그것이 열린다.
-// 다른 카드와 같은 네모 칸이다. 검색창은 위에 남고 결과가 칸 안에서 밀린다(search.css).
+// '통합 검색' 팝업. 치면 아래에 글, 테스크, 프로덕트를 묶음으로 보여 주고, 누르면 그 화면에서 그것이 열린다.
+// 검색창은 위에 남고 결과가 창 안에서 밀린다(search.css).
 import { button, el, searchBox } from '../../design/ui.js';
-import { createWidget } from '../../design/widget.js';
 import { searchWords } from '../../search.js';
 import { searchGroups } from './search-sources.js';
 
 const SHOWN = 5, MORE = 20; // 묶음마다 처음 보이는 줄, '더 보기'를 누를 때마다 더 보이는 줄
 
-export function createSearch(ctx, makeGroups = searchGroups) {
-  const widget = createWidget({id:'search', title:'통합 검색', className:'workspace-search', state:'ready'});
-  const {element, body} = widget;
+export function mountSearch(ctx, makeGroups = searchGroups) {
+  const element = el('div', null, 'workspace-search');
   const input = searchBox('통합'), results = el('div', null, 'workspace-search-results');
+  // 창 제목이 '통합 검색'이라 칸 안에는 글자를 두지 않는다
+  input.removeAttribute('placeholder');
   results.hidden = true;
-  body.append(input, results);
-  let groups = makeGroups(ctx), turn = 0, timer, disposed = false;
+  element.append(input, results);
+  const groups = makeGroups(ctx);
+  let turn = 0, timer, disposed = false;
 
   function link(group, {title, meta, query}) {
     const url = new URL(ctx.hrefOf(group.view), location.origin);
@@ -58,8 +59,9 @@ export function createSearch(ctx, makeGroups = searchGroups) {
 
   return {
     element,
-    // 다른 화면에서 돌아오면 새로 읽는다
-    reset() { groups = makeGroups(ctx); if (input.value.trim()) run(); },
+    focus:() => input.focus(),
+    // 결과를 누르면 창을 닫고 그 화면으로 간다(admin/workspace.js)
+    followLinks:true,
     dispose() { disposed = true; clearTimeout(timer); },
   };
 }

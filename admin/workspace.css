@@ -46,6 +46,9 @@
 .workspace-account .button { color:var(--quiet); }
 .workspace-menu-button,.workspace-scrim { display:none; }
 .side-top,.side-me,.side-who { display:none; }
+/* 검색 칸: 돋보기만 */
+.side-search { display:flex; flex:none; align-items:center; width:100%; min-height:40px; margin:0 0 .6rem; padding:0 .75rem; border:1px solid var(--edge); border-radius:var(--radius); background:var(--bg); color:var(--quiet); cursor:pointer; }
+.side-search:hover { border-color:var(--quiet); color:var(--ink); }
 @media (pointer:coarse) { .workspace-side .button { min-height:44px; } }
 
 /* 넓은 화면: 헤더 없이 사이드바가 화면 왼쪽 위아래에 붙고 본문과 따로 움직인다.
