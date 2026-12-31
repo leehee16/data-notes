@@ -15,6 +15,7 @@ import {markPostRead} from '../../shared/inbox/post-read.js';
 import {
   archivedInboxRows, buildFeed, combinedUnread, filterFeed, pendingRows, rowContext, shortWhen, unreadHint, visibleRows,
 } from './feed-logic.js';
+import {mergeNotification} from './inbox-change.js';
 
 const PAGE = 25;          // 목록을 한 번에 펼치는 줄 수. list_notifications도 이만큼 읽는다(하나 더 읽어 더 있는지 본다)
 const NOTES_MAX = 99;     // 다시 읽을 때 펼쳐 둔 만큼 읽는 최대 수(list_notifications의 상한 100에서 하나를 뺀 것)
@@ -39,6 +40,17 @@ async function readNotifications(client, before, size = PAGE) {
   if (count.error) throw count.error;
   const data = Array.isArray(list.data) ? list.data : [];
   return {rows:data.slice(0, size), more:data.length > size, unread:Number(count.data) || 0};
+}
+
+// 한 건만: 목록이 번호 내림차순이라 그 번호 바로 다음 앞의 첫 줄이 그 알림이다. 이제 안 보이면 row는 null.
+async function readNotification(client, id) {
+  const [list, count] = await Promise.all([
+    client.rpc('list_notifications', {p_before:String(BigInt(id) + 1n), p_limit:1}),
+    client.rpc('notification_unread_count'),
+  ]);
+  if (list.error) throw list.error;
+  if (count.error) throw count.error;
+  return {row:(list.data ?? []).find(item => String(item.id) === id) ?? null, unread:Number(count.data) || 0};
 }
 
 async function readPending(client, cursor) {
@@ -77,7 +89,8 @@ async function readMessageBodies(client, notes, known) {
     for (const row of data ?? []) known.set(String(row.id), row.body ?? '');
   };
   try {
-    await read(null);
+    // 몇 건뿐이면 그 메시지만 읽는다
+    if (missing().length > 3) await read(null);
     await Promise.all(missing().slice(0, MESSAGE_SINGLE).map(read));
   } catch { /* 본문 없이 보여 준다 */ }
 }
@@ -101,8 +114,8 @@ async function collectCommentInfo(client, pendingList, notes) {
   return info;
 }
 
-// 수신함 항목을 읽음·되돌리기 한 것을 메뉴의 미읽음 점이 다시 세도록 알린다(계정 알림은 DB가 신호를 보낸다)
-const announceInbox = () => window.dispatchEvent(new Event('inbox-views-changed'));
+// 수신함 항목을 읽음·되돌리기 한 것(rowKey → {at, saved})을 다른 화면과 메뉴의 미읽음 점에 알린다(계정 알림은 DB가 신호를 보낸다)
+const announceInbox = moved => window.dispatchEvent(new CustomEvent('inbox-views-changed', {detail:{moves:new Map(moved)}}));
 
 // 대시보드에 내놓는 카드. 키 'inbox'는 저장해 둔 배치의 자리를 그대로 쓰려고 옛 '수신함' 것을 쓴다.
 export function notificationsWidgets({client, owner}) {
@@ -321,7 +334,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
         .upsert([{kind:row.kind, item_id:row.id}], {onConflict:'kind,item_id', ignoreDuplicates:true});
       if (error) throw error;
       move.saved = true;
-      announceInbox();
+      announceInbox([[row.key, move]]);
     } catch {
       if (disposed || moves.get(row.key) !== move) return;
       moves.delete(row.key);
@@ -369,7 +382,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
           .upsert(inbox.map(row => ({kind:row.kind, item_id:row.id})), {onConflict:'kind,item_id', ignoreDuplicates:true});
         if (error) throw error;
         for (const move of sent.values()) move.saved = true;
-        announceInbox();
+        announceInbox(sent);
       } catch {
         ok = false;
         for (const [key, move] of sent) if (moves.get(key) === move) moves.delete(key);
@@ -394,7 +407,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
       const {error} = await client.schema('blog').from('inbox_views').delete().eq('kind', row.kind).eq('item_id', row.id);
       if (error) throw error;
       move.saved = true;
-      announceInbox();
+      announceInbox([[row.key, move]]);
       if (disposed) return;
       notice.ok('수신함으로 옮겼어요.');
     } catch {
@@ -412,7 +425,16 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     archive.open();
   }
 
-  async function load({quiet = false} = {}) {
+  let loading = 0; // 전부 읽는 중인 수
+  let patching = Promise.resolve();
+
+  async function load(options) {
+    loading++;
+    try { await readAll(options); }
+    finally { loading--; }
+  }
+
+  async function readAll({quiet = false} = {}) {
     const current = ++version;
     if (!quiet) refreshButton.setBusy(true);
     const settledAtStart = new Set([...moves].filter(([, move]) => move.saved).map(([key]) => key));
@@ -422,8 +444,9 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
       card ? Promise.resolve({rows:[], more:false}) : readPending(client, null),
       readInboxPhones(client, owner, signal),
     ]);
-    if (disposed || current !== version) return;
+    if (disposed) return;
     if (!quiet) refreshButton.setBusy(false);
+    if (current !== version) return;
     const failures = [];
     if (notesResult.status === 'fulfilled') {
       notifications = notesResult.value.rows;
@@ -461,6 +484,55 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     if (failures.length) notice.bad(failures.length === 1 ? failures[0] + ' 새로고침을 눌러 주세요.' : '일부를 불러오지 못했어요. 새로고침을 눌러 주세요.');
     else notice.clear('bad');
     draw();
+  }
+
+  // 신호를 받으면 바뀐 것만 다시 읽는다. 무엇인지 모르거나, 전부 읽는 중이거나, 앞선 읽기가 실패했으면 전부 읽는다.
+  function applyChange(change) {
+    if (!change) return void load({quiet:true});
+    // 다른 화면에서 읽음·되돌리기 한 것. 여기서 아직 저장 중인 것은 그대로 둔다
+    for (const [key, move] of change.moves) if (!moves.has(key) || moves.get(key).saved) moves.set(key, move);
+    if (!change.notification && !change.comment) return void draw();
+    if (!loaded || failed || loading) return void load({quiet:true});
+    const at = version;
+    patching = patching.then(() => patch(change, at));
+  }
+
+  async function patch({notification, comment}, at) {
+    // 그 뒤에 시작한 전체 읽기가 있으면 거기에 담긴다
+    const stale = () => disposed || at !== version;
+    if (stale()) return;
+    const id = typeof notification === 'string' ? notification : null;
+    try {
+      const [notes, changed] = await Promise.all([
+        id ? readNotification(client, id)
+          : notification ? readNotifications(client, null, Math.min(NOTES_MAX, Math.max(PAGE, notifications.length))) : null,
+        comment && !card ? readPending(client, null) : null,
+      ]);
+      if (stale()) return;
+      const before = new Set(notifications.map(item => String(item.id)));
+      if (id) notifications = mergeNotification(notifications, id, notes.row, notesMore);
+      else if (notes) { notifications = notes.rows; notesMore = notes.more; }
+      if (notes) { notificationUnread = notes.unread; notesCursor = notifications.at(-1)?.id ?? null; }
+      const added = notifications.filter(item => !before.has(String(item.id)));
+      // 새로 온 코멘트 알림은 '새 코멘트' 목록도 바꾼다
+      const comments = changed ?? (!card && added.some(item => !item.read_at && COMMENT_KINDS.has(item.kind))
+        ? await readPending(client, null) : null);
+      if (stale()) return;
+      if (comments) {
+        pending = comments.rows;
+        pendingMore = comments.more;
+        pendingCursor = pending.at(-1) ?? null;
+      }
+      // 새 줄의 내용만 읽는다
+      const [info] = await Promise.all([collectCommentInfo(client, pending, added), readMessageBodies(client, added, messageBodies)]);
+      const people = added.some(item => item.actor && !writers.has(item.actor)) ? await readWriters(client) : null;
+      if (stale()) return;
+      for (const [key, value] of info) commentInfo.set(key, value);
+      if (people) writers = people;
+      draw();
+    } catch {
+      if (!stale()) await load({quiet:true});
+    }
   }
 
   async function loadMore() {
@@ -501,10 +573,9 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     }
   }
 
-  const onInboxChanged = () => { if (!disposed) void load({quiet:true}); };
-  const onVisible = () => { if (!disposed && !document.hidden && element.isConnected && !sheet.isOpen && !archive.isOpen) void load({quiet:true}); };
+  // 화면 복귀는 watch.js가 '전부'로 알린다
+  const onInboxChanged = event => { if (!disposed) applyChange(event.detail ?? null); };
   window.addEventListener('account-inbox-changed', onInboxChanged);
-  document.addEventListener('visibilitychange', onVisible);
 
   void load();
 
@@ -516,6 +587,5 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     sheet.dispose();
     archive.element.remove();
     window.removeEventListener('account-inbox-changed', onInboxChanged);
-    document.removeEventListener('visibilitychange', onVisible);
   }};
 }
