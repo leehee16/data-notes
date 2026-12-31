@@ -227,7 +227,7 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
       showDraft(row);
       return true;
     }, head, {rights, categories, catalog, readDraft:(draftId, commentId) => reader.open(draftId, commentId), showImages:images.show, openPublic:picker.open,
-      openGroup:id => void showGroup(id), leaveGroup:() => void steps.exit()});
+      openGroup:id => void showGroup(id), leaveGroup:() => void leaveGroup()});
     reader = mountReader(client, owner, {rights, queries, catalog, worklogHref, canClip, onShow:id => {
       if (!enter('read', id)) return false;
       manager.element.hidden = true;
@@ -245,6 +245,12 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
       if (head) head.actions.hidden = true;
       manager.focusGroup();
       return true;
+    }
+    // 묶음 페이지에서 목록으로. 옮겨 놓고 저장하지 않은 차례가 있으면 묻는다
+    async function leaveGroup() {
+      if (manager.groupOrderChanged() && !await ask('저장하지 않은 순서가 있어요. 닫을까요?', '닫기')) return;
+      manager.closeGroup();
+      await steps.exit();
     }
     back = button('목록으로', {className:'draft-back'});
     const leaveEdit = async () => {
@@ -265,8 +271,8 @@ export function mountDraftEditor(panel, client, owner, view, onSaved, head, righ
         if (head) head.actions.hidden = false;
         void manager.refresh();
       },
-      unsaved:() => dirty || reader.dirty(),
-      leave:mode => mode === 'edit' ? leaveEdit() : mode === 'group' ? steps.exit() : reader.back(),
+      unsaved:() => dirty || reader.dirty() || manager.groupOrderChanged(),
+      leave:mode => mode === 'edit' ? leaveEdit() : mode === 'group' ? leaveGroup() : reader.back(),
     });
     bar.prepend(back);
     bar.before(manager.element, manager.groupPage, reader.element, picker.element);
