@@ -27,9 +27,12 @@ export function createFinder({client, notice, openTable, onChange}) {
   const copy = button('복사', {onClick:() => void copyQuery()});
   const actions = el('div', null, 'schema-find-actions'), write = el('div', null, 'schema-find-write'), seek = el('div', null, 'schema-find-seek');
   actions.append(run, copy);
-  write.append(actions, pane);
+  // 오른쪽: 위는 결과 모니터, 아래는 입력창. 결과는 실행 전에도 자리를 지킨다.
+  write.append(results, actions, pane);
   seek.append(search, tabs.element, list);
-  element.append(seek, write, results);
+  element.append(seek, write);
+  let screen = resultScreen(null);
+  results.append(screen.element);
 
   const queries = createQueries(client, null), values = popup({wide:true, className:'schema-detail schema-values', onClose() { asked++; }});
   const past = [];
@@ -139,7 +142,7 @@ export function createFinder({client, notice, openTable, onChange}) {
   }
   function changedQuery() {
     showQuery();
-    if (results.firstChild) results.dataset.old = ''; // 고치는 동안 앞의 결과는 흐리게 둔다
+    if (screen.filled) results.dataset.old = ''; // 고치는 동안 앞의 결과는 흐리게 둔다
     onChange();
   }
 
@@ -165,20 +168,16 @@ export function createFinder({client, notice, openTable, onChange}) {
       const result = await queries.run(sql);
       if (disposed || mine !== turn) return;
       notice.clear();
-      results.replaceChildren(resultTable(result));
+      screen.dispose();
+      screen = resultScreen(result);
+      results.replaceChildren(screen.element);
+      screen.fit();
       if (kept.sql === sql) delete results.dataset.old; else results.dataset.old = '';
-      revealResult();
     } catch (error) {
       if (!disposed && mine === turn) notice.bad(queryProblem(error));
     } finally {
       if (mine === turn) run.disabled = !kept.sql.trim();
     }
-  }
-  // 결과를 보여 줄 때: 좁은 화면에서는 위에 붙어 있는 쿼리 칸 높이만큼 띄워, 결과 머리줄이 가리지 않게 한다.
-  function revealResult() {
-    const stuck = matchMedia('(max-width:64rem)').matches ? Math.round(write.getBoundingClientRect().height) : 0;
-    results.style.scrollMarginTop = stuck ? `${stuck}px` : '';
-    results.scrollIntoView?.({block:'nearest'});
   }
   async function copyQuery() {
     endUndo();
@@ -261,7 +260,7 @@ export function createFinder({client, notice, openTable, onChange}) {
     refresh(root) {
       for (const row of root.querySelectorAll('.schema-find-row[data-column]')) row.querySelector('.schema-find-used').hidden = here() !== row.dataset.project || !usesColumn(kept.sql, row.dataset.table, row.dataset.column);
     },
-    dispose() { disposed = true; endUndo(); document.removeEventListener('selectionchange', moved); values.close(); values.element.remove(); },
+    dispose() { disposed = true; screen.dispose(); endUndo(); document.removeEventListener('selectionchange', moved); values.close(); values.element.remove(); },
   };
 }
 
@@ -285,26 +284,81 @@ function editor() {
   return {box, input, paint};
 }
 
-// 실행 결과: 쿼리 칸과 나눈 상자에 머리줄(실행 결과·줄·칼럼 수)을 두고, 표는 이 상자 안에서만 가로·세로로 스크롤한다.
-function resultTable({columns, rows}) {
-  const box = el('section', null, 'schema-result-box'), head = el('div', null, 'schema-result-head');
-  head.append(el('h2', '실행 결과', 'schema-result-title'), el('p', `${count(rows.length)}줄 · ${count(columns.length)}칼럼`, 'schema-result-count'));
+// 결과 모니터: 머리줄(실행 결과·줄·칼럼 수)과 표. 창 안에서 스크롤하지 않게, 칸에 들어가는 만큼만 보이고 ‹ › 로 넘긴다.
+// 줄이 넘치면 줄 쪽, 칼럼이 넘치면 칼럼 쪽을 나눈다. 빼는 값은 없다.
+function resultScreen(result) {
+  const box = el('section', null, 'schema-result-box'), head = el('div', null, 'schema-result-head'), tools = el('div', null, 'schema-result-tools');
+  head.append(el('h2', '실행 결과', 'schema-result-title'), tools);
   box.append(head);
-  if (!rows.length) { box.append(empty('나온 줄이 없어요.')); return box; }
-  const scroll = el('div', null, 'schema-result-scroll'), table = el('table'), headRow = el('tr'), body = el('tbody'), thead = el('thead');
-  scroll.tabIndex = 0; // 칸을 골라 키보드로도 스크롤한다
-  scroll.setAttribute('role', 'region');
-  scroll.setAttribute('aria-label', '실행 결과 표');
+  const none = {element:box, filled:false, fit() {}, dispose() {}};
+  if (!result) return none;
+  const {columns, rows} = result;
+  tools.append(el('p', `${count(rows.length)}줄 · ${count(columns.length)}칼럼`, 'schema-result-count'));
+  if (!rows.length) { box.append(empty('나온 줄이 없어요.')); return {...none, filled:true}; }
+  const view = el('div', null, 'schema-result-view'), table = el('table'), headRow = el('tr'), body = el('tbody'), thead = el('thead');
   const number = columns.map((_, i) => rows.every(row => row[i] === null || /^-?\d+(\.\d+)?$/.test(row[i])) && rows.some(row => row[i] !== null));
   headRow.append(...columns.map((name, i) => { const cell = el('th', name); cell.scope = 'col'; if (number[i]) cell.dataset.number = ''; return cell; }));
-  for (const row of rows) {
+  const lines = rows.map(row => {
     const line = el('tr');
     line.append(...row.map((value, i) => { const cell = el('td', value); if (number[i]) cell.dataset.number = ''; return cell; }));
-    body.append(line);
-  }
+    return line;
+  });
+  body.append(...lines);
   thead.append(headRow);
   table.append(thead, body);
-  scroll.append(table);
-  box.append(scroll);
-  return box;
+  view.append(table);
+  box.append(view);
+
+  const turner = (label, move) => {
+    const element = el('span', null, 'schema-result-pages'), back = el('button', '‹'), now = el('span'), next = el('button', '›');
+    for (const [node, words, step] of [[back, '이전', -1], [next, '다음', 1]]) { node.type = 'button'; node.setAttribute('aria-label', `${words} ${label}`); node.addEventListener('click', () => move(step)); }
+    element.append(back, now, next);
+    tools.append(element);
+    return (at, total, words) => { element.hidden = total < 2; now.textContent = words; back.disabled = at <= 0; next.disabled = at >= total - 1; };
+  };
+  let rowPages = [[0, rows.length]], columnPages = [[0, columns.length]], rowAt = 0, columnAt = 0, size = '';
+  const columnTurn = turner('칼럼', step => { columnAt += step; showColumns(); cutRows(); });
+  const rowTurn = turner('줄', step => { rowAt += step; showRows(); });
+  const cells = () => [headRow, ...lines].map(line => [...line.children]);
+  // 앞에서부터 칸에 들어가는 만큼씩 나눈다.
+  function pages(sizes, room) {
+    const made = [];
+    let from = 0, used = 0;
+    sizes.forEach((one, i) => { if (i > from && used + one > room) { made.push([from, i]); from = i; used = 0; } used += one; });
+    made.push([from, sizes.length]);
+    return made;
+  }
+  function showColumns() {
+    const [from, to] = columnPages[columnAt];
+    for (const line of cells()) line.forEach((cell, i) => { cell.hidden = i < from || i >= to; });
+    columnTurn(columnAt, columnPages.length, `칼럼 ${from + 1}–${to}`);
+  }
+  function showRows() {
+    const [from, to] = rowPages[rowAt];
+    lines.forEach((line, i) => { line.hidden = i < from || i >= to; });
+    rowTurn(rowAt, rowPages.length, `${count(from + 1)}–${count(to)}줄`);
+  }
+  function cutRows() {
+    for (const line of lines) line.hidden = false;
+    rowPages = pages(lines.map(line => line.offsetHeight), view.clientHeight - thead.offsetHeight);
+    rowAt = 0;
+    showRows();
+  }
+  function fit() {
+    if (!view.clientWidth || !view.clientHeight) return;
+    const now = view.clientWidth + 'x' + view.clientHeight;
+    if (now === size) return;
+    size = now;
+    for (const line of cells()) for (const cell of line) cell.hidden = false;
+    // 칸을 좁히지 않은 제 폭으로 재서 나눈다. 그래야 값이 좁은 칸에서 여러 줄로 접히지 않는다.
+    table.style.width = 'max-content';
+    columnPages = pages([...headRow.children].map(cell => cell.offsetWidth), view.clientWidth);
+    table.style.width = '';
+    columnAt = 0;
+    showColumns();
+    cutRows();
+  }
+  const observer = new ResizeObserver(() => fit());
+  observer.observe(view);
+  return {element:box, filled:true, fit, dispose() { observer.disconnect(); }};
 }

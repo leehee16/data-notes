@@ -1,12 +1,9 @@
-/* 쿼리 편집기: 맨 위에서 프로젝트와 스키마를 고르고, 아래는 그 스키마의 그림(ERD·흐름)과 표 목록. 칸의 줄 높이와 여백은 erd-layout.js·flow-layout.js의 계산과 같아야 선이 맞는다. */
+/* 쿼리 편집기: 창 크기는 고정하고 탭 셋(쿼리 편집기·ERD·테이블)으로 오간다. 창은 스크롤하지 않고, 찾은 칼럼·테이블 목록만 스크롤한다. 칸의 줄 높이와 여백은 erd-layout.js·flow-layout.js의 계산과 같아야 선이 맞는다. */
 .schema-page :is(ul, h3) { margin:0; padding:0; }
 .schema-page ul, .schema-detail ul { list-style:none; margin:0; padding:0; }
 .schema-page h3, .schema-detail h3 { margin:0; color:var(--quiet); font-size:var(--type-label); font-weight:600; letter-spacing:0; }
 
-.schema-where { margin-bottom:.875rem; }
-.schema-where > .ui-tabs { margin-bottom:.9rem; }
 .schema-where > :empty { display:none; }
-.schema-where > .ui-tabs:has(+ :empty) { margin-bottom:0; }
 
 .schema-picture > .ui-card-tabs { align-items:center; margin-bottom:.9rem; }
 .schema-legend { flex:none; display:flex; gap:1rem; color:var(--quiet); font-size:var(--type-label); white-space:nowrap; }
@@ -91,20 +88,23 @@
 .schema-near-columns { color:var(--quiet); overflow-wrap:anywhere; font:var(--type-label)/1.45 var(--mono); }
 .schema-column-type { color:var(--quiet); font:var(--type-label)/1.4 var(--mono); }
 
-/* 화면 전체가 팝업 하나(workspace.js가 'schema-popup'을 붙인다). 쿼리 칸이 넓게 놓이도록 창을 크게 연다. */
-.ui-popup.schema-popup { height:calc(100dvh - 4.5rem); }
-@media (min-width:40.01rem) { .ui-popup.schema-popup { width:min(80rem, calc(100vw - 2rem)); height:calc(100dvh - 3rem); max-height:calc(100dvh - 3rem); } }
-.schema-popup .schema-find-write { --header-offset:-.4rem; }
+/* 화면 전체가 팝업 하나(workspace.js가 'schema-popup'을 붙인다). 창 크기는 메시지 창과 같게 고정한다. */
+@media (min-width:40.01rem) { .ui-popup.schema-popup { width:min(56rem, calc(100vw - 2rem)); height:min(40rem, calc(100dvh - 4.5rem)); block-size:min(40rem, calc(100dvh - 4.5rem)); } }
+@media (max-width:40rem) { .ui-popup.schema-popup { height:calc(100dvh - 4.5rem); block-size:calc(100dvh - 4.5rem); } }
+.ui-popup.schema-popup .ui-popup-body { display:flex; flex-direction:column; padding:.4rem .75rem .75rem; overflow:hidden; }
+.schema-popup .schema-page { flex:1; display:flex; flex-direction:column; min-height:0; max-width:none; margin:0; }
+.schema-page > .schema-sections { flex:none; margin-bottom:.6rem; }
+.schema-page > [hidden] { display:none; }
+.schema-page .ui-card { margin:0; padding:0; border:0; background:transparent; }
 
-/* 칼럼 찾기: 왼쪽 좁은 칸에서 찾아 누르면 오른쪽 넓은 쿼리 칸의 커서 자리에 들어가고 결과는 그 아래. 좁으면 쿼리 칸이 위에 붙어 있다. */
-.schema-find { display:grid; grid-template-areas:"seek write" "seek result"; grid-template-columns:minmax(14rem,19rem) minmax(0,1fr); grid-template-rows:auto 1fr; gap:0 1.25rem; margin-bottom:.875rem; }
-.schema-find-seek { grid-area:seek; min-width:0; }
-.schema-find-write { grid-area:write; min-width:0; }
-.schema-result { grid-area:result; min-width:0; }
-.schema-page .schema-find input.ui-search { max-width:none; }
-.schema-find-seek > .ui-tabs { margin:.35rem 0 .6rem; }
+/* 쿼리 편집기 탭: 왼쪽에서 칼럼·테이블을 찾고, 오른쪽은 위가 결과 모니터, 아래가 입력창 */
+.schema-page .schema-find { flex:1; display:grid; grid-template-areas:"seek write"; grid-template-columns:minmax(12rem,17rem) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:0 .9rem; min-height:0; }
+.schema-find-seek { grid-area:seek; display:flex; flex-direction:column; min-width:0; min-height:0; }
+.schema-find-write { grid-area:write; display:grid; grid-template-rows:minmax(0,1fr) auto 9.5rem; gap:.6rem; min-width:0; min-height:0; }
+.schema-page .schema-find input.ui-search { flex:none; max-width:none; }
+.schema-find-seek > .ui-tabs { flex:none; margin:.35rem 0 .6rem; }
 .schema-find-count { font-weight:400; font-variant-numeric:tabular-nums; }
-.schema-find-seek > .schema-find-list { max-height:min(36rem, 70svh); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.schema-find-seek > .schema-find-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .schema-find-list { display:grid; gap:.4rem; align-content:start; }
 .schema-columns > .schema-find-list { margin-top:.5rem; }
 .schema-find-heading { padding:.5rem 0 .1rem; color:var(--quiet); font:600 var(--type-label)/1.4 var(--mono); }
@@ -124,9 +124,9 @@
 .schema-find-values > .ui-chip { background:var(--panel); }
 .schema-find-values > .ui-chip > span { color:var(--quiet); }
 
-.schema-query { max-height:24rem; overflow-y:auto; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--bg); scrollbar-width:thin; }
+.schema-query { min-height:0; overflow-y:auto; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--bg); scrollbar-width:thin; }
 .schema-query:focus-within { border-color:var(--ink); }
-.schema-query-layer { position:relative; min-height:14rem; }
+.schema-query-layer { position:relative; min-height:100%; }
 .schema-query-back, .schema-query-input { box-sizing:border-box; margin:0; padding:.75rem .85rem; border:0; font:.88rem/1.65 var(--mono); letter-spacing:0; white-space:pre-wrap; overflow-wrap:anywhere; word-break:normal; }
 .schema-query-back { min-height:inherit; color:transparent; }
 .schema-query-back mark { border-radius:.2rem; background:color-mix(in srgb, var(--ok) 26%, transparent); color:transparent; }
@@ -135,27 +135,31 @@
 .schema-query:focus-within .schema-query-caret::before { display:none; }
 .schema-query-input { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; background:transparent; color:var(--ink); outline:0; resize:none; }
 .schema-query-input::placeholder { color:var(--quiet); }
-.schema-find-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.6rem; }
+.schema-find-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 
-/* 실행 결과: 쿼리 칸과 다른 면(머리줄·테두리·배경)으로 나누고, 표는 이 상자 안에서만 가로·세로로 스크롤한다.
-   칼럼이 많거나 값이 길어도 창과 카드는 그대로 두고, 칸마다 최소 너비를 둬 글자가 한 자씩 세로로 접히지 않게 한다. */
-.schema-result { min-width:0; max-width:100%; }
+/* 결과 모니터: 늘 같은 자리. 표는 칸에 들어가는 만큼만 보이고 머리줄의 ‹ › 로 넘긴다(스크롤 없음). */
+.schema-result { display:flex; min-width:0; min-height:0; }
 .schema-result[data-old] { opacity:.45; }
-.schema-result-box { box-sizing:border-box; min-width:0; max-width:100%; margin-top:.9rem; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--bg); }
-.schema-result-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.15rem .75rem; padding:.55rem .85rem; border-bottom:1px solid var(--line); background:var(--panel); }
+.schema-result-box { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--bg); }
+.schema-result-head { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.15rem .75rem; min-height:2.6rem; padding:.2rem .5rem .2rem .85rem; border-bottom:1px solid var(--line); background:var(--panel); }
 .schema-page .schema-result-title { margin:0; color:var(--ink); font-size:var(--type-small); font-weight:650; }
-.schema-result-count { margin:0; color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.schema-result-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .9rem; color:var(--quiet); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.schema-result-count { margin:0; }
+.schema-result-pages { display:flex; align-items:center; gap:.35rem; }
+.schema-result-pages[hidden] { display:none; }
+.schema-result-pages > button { min-width:2rem; min-height:2rem; border:1px solid var(--edge); border-radius:var(--radius-control); background:var(--field); color:var(--ink); font:inherit; cursor:pointer; }
+.schema-result-pages > button:disabled { opacity:.4; cursor:default; }
 .schema-result-box > .ui-empty { margin:0; padding:.75rem .85rem; }
-.schema-result-scroll { box-sizing:border-box; min-width:0; max-width:100%; max-height:min(60vh, 560px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.schema-result-view { flex:1; min-height:0; overflow:hidden; }
 .schema-result table { width:100%; border-collapse:separate; border-spacing:0; font-size:var(--type-small); line-height:1.45; }
+.schema-result [hidden] { display:none; }
 .schema-result :is(th, td) { box-sizing:border-box; padding:.45rem .75rem; border-bottom:1px solid var(--line); word-break:normal; overflow-wrap:anywhere; text-align:start; vertical-align:top; }
 .schema-result :is(th, td):first-child { padding-left:.85rem; }
 .schema-result :is(th, td):last-child { padding-right:.85rem; }
-.schema-result td { min-width:5.5rem; max-width:22rem; white-space:pre-wrap; }
-.schema-result th { position:sticky; top:0; z-index:1; min-width:4.5rem; max-width:18rem; border-bottom-color:var(--edge); background:var(--field); color:var(--quiet); font-size:var(--type-label); font-weight:600; white-space:normal; }
+.schema-result td { max-width:22rem; white-space:pre-wrap; }
+.schema-result th { min-width:4.5rem; max-width:18rem; border-bottom-color:var(--edge); background:var(--field); color:var(--quiet); font-size:var(--type-label); font-weight:600; white-space:nowrap; }
 .schema-result [data-number] { text-align:end; font-variant-numeric:tabular-nums; }
 .schema-result td[data-number] { white-space:nowrap; }
-.schema-result tbody tr:last-child > * { border-bottom:0; }
 .schema-result tbody tr:hover > * { background:var(--field); }
 
 /* 칼럼 하나의 값: [값] [뜻] [줄 수], 아래 막대는 가장 많은 값에 견준 길이 */
@@ -171,22 +175,26 @@
 .schema-value-count { font-variant-numeric:tabular-nums; }
 .schema-value > i { position:absolute; bottom:.15rem; left:.6rem; max-width:calc(100% - 1.2rem); height:3px; border-radius:2px; background:var(--quiet); }
 
-@media (max-width:64rem) {
-  .schema-find { display:flex; flex-direction:column; }
-  .schema-find-write { order:-1; }
-  .schema-result { order:0; }
-  .schema-find-seek { order:1; margin-top:.9rem; }
-  .schema-find:not([data-empty]) > .schema-find-write { position:sticky; top:var(--header-offset, 0px); z-index:3; margin-inline:-.25rem; padding:.5rem .25rem; background:var(--panel); }
-  .schema-query { max-height:30svh; }
-  .schema-query-layer { min-height:6rem; }
-  .schema-find-seek > .schema-find-list { max-height:none; overflow:visible; }
+/* ERD 탭과 테이블 탭: 위에서 프로젝트·스키마를 고르고 남은 칸을 그림이나 목록이 채운다. */
+.schema-page > .schema-where { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1.25rem; margin-bottom:.6rem; }
+.schema-where > .ui-tabs, .schema-where > .ui-tabs:has(+ :empty) { margin:0; border:0; }
+.schema-page > :not(.schema-find, .schema-where, .schema-sections):not([hidden]):has(> .schema-picture) { flex:1; display:flex; flex-direction:column; min-height:0; }
+.schema-page[data-section="erd"] .schema-list, .schema-page[data-section="tables"] .schema-picture { display:none; }
+.schema-page .schema-picture { flex:1; display:flex; flex-direction:column; min-height:0; }
+.schema-page .schema-canvas { flex:1; min-height:0; overflow:hidden; }
+/* 테이블 목록: 테이블을 찾는 목록이라 여기만 스크롤한다. */
+.schema-page .schema-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.schema-page .schema-list > .ui-card-title { display:none; }
+
+@media (max-width:40rem) {
+  .schema-page .schema-find { grid-template-areas:"write" "seek"; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,3fr) minmax(0,2fr); gap:.6rem; }
+  .schema-find-write { grid-template-rows:minmax(0,1fr) auto 6.5rem; }
 }
 /* 아이폰은 글자가 16px보다 작은 칸을 누르면 화면을 키운다 */
 @media (pointer:coarse) { .schema-query-back, .schema-query-input { font-size:1rem; } }
 
 /* 휴대폰: 그림이 카드 안쪽 여백까지 써서 옆으로 밀지 않고 들어간다 */
 @media (max-width:40rem) {
-  .schema-canvas { margin-inline:-10px; }
   .schema-step-names { flex-basis:100%; }
 }
 

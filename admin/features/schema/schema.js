@@ -23,6 +23,9 @@ const projects = [
   }},
 ];
 
+// 창을 닫았다 열어도 보던 탭이 남는다.
+let seen = 'query';
+
 const lineClass = rule => 'schema-line' + (rule ? ' schema-line-rule' : '');
 
 // 줄 모양 보기. paths: [[class, d]]
@@ -214,7 +217,16 @@ export function mountSchema({client, label, params}) {
   const schemaBox = el('div');
   let schemaChips = null; // {project, element, set}
   where.append(projectTabs.element, schemaBox);
-  element.append(finder.element, where, body);
+  // 탭 셋: 쿼리 편집기 · ERD · 테이블. ERD와 테이블은 위의 프로젝트·스키마 고르기를 같이 쓴다.
+  const sections = chips([{value:'query', label:'쿼리 편집기'}, {value:'erd', label:'ERD'}, {value:'tables', label:'테이블'}], {tabs:true, label:'보기', selected:seen, onChange:value => { seen = value; section(); }});
+  const section = () => {
+    element.dataset.section = seen;
+    finder.element.hidden = seen !== 'query';
+    where.hidden = body.hidden = seen === 'query';
+  };
+  sections.element.classList.add('schema-sections');
+  element.append(sections.element, finder.element, where, body);
+  section();
 
   function read(key) {
     if (!loaded.has(key)) {
@@ -294,7 +306,9 @@ export function mountSchema({client, label, params}) {
     }
     const views = data.views.get(now.schema);
     picture = views.length ? createPicture(views, {key:view, onView:key => { view = key; }}) : null;
-    body.replaceChildren(...[picture?.element, tableList(tables, open)].filter(Boolean));
+    const blank = picture ? null : card(null, {className:'schema-picture'});
+    blank?.append(empty('그릴 이어짐이 없어요.'));
+    body.replaceChildren(picture?.element ?? blank, tableList(tables, open));
     if (pick) picture?.pick(pick, {find:true});
   }
 

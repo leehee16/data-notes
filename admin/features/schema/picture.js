@@ -37,12 +37,20 @@ export function createPicture(views, {key, onView} = {}) {
 
   function draw() {
     if (!width) return;
-    const plan = view.plan(width);
+    // 칸에 다 들어가는 폭을 고른다. 넓게 펼칠수록 낮아지므로 몇 폭을 견줘 가장 크게 보이는 것을 쓴다.
+    const height = canvas.clientHeight;
+    const scaleOf = plan => height ? Math.min(1, width / plan.width, height / plan.height) : 1;
+    let plan = view.plan(width), scale = scaleOf(plan);
+    for (let wider = width * 1.25; scale < 1 && wider <= width * 5; wider *= 1.25) {
+      const next = view.plan(Math.round(wider));
+      if (scaleOf(next) > scale) { plan = next; scale = scaleOf(next); }
+    }
     const focused = [...cells].find(([, node]) => node === document.activeElement)?.[0];
     const board = el('div', null, 'schema-board');
     board.dataset.view = view.key;
     board.style.width = plan.width + 'px';
     board.style.height = plan.height + 'px';
+    board.style.zoom = scale;
     board.toggleAttribute('data-compact', plan.compact);
     board.toggleAttribute('data-rows', Boolean(plan.rows));
     const place = (node, {x, y, w, h}) => { node.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; return node; };
@@ -71,10 +79,12 @@ export function createPicture(views, {key, onView} = {}) {
   function reveal() { found = !cells.size; cells.get(picked)?.scrollIntoView({block:'center', inline:'nearest'}); }
   function pick(id, {find = false} = {}) { picked = id; show(); if (find) reveal(); }
   canvas.addEventListener('click', event => { if (!event.target.closest('.schema-node')) pick(null); });
+  let tall = 0;
   const observer = new ResizeObserver(() => {
     const now = canvas.clientWidth;
-    if (!now || now === width) return;
+    if (!now || (now === width && canvas.clientHeight === tall)) return;
     width = now;
+    tall = canvas.clientHeight;
     draw();
   });
   observer.observe(canvas);
