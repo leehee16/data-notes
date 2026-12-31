@@ -84,6 +84,11 @@
 /* 카드 */
 .ui-card { box-sizing:border-box; min-width:0; padding:clamp(14px,3.5vw,26px); background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-card); }
 .ui-card + .ui-card { margin-top:.875rem; }
+/* 화면 하나를 통째로 담는 자리: 카드 모양 없이 바탕에 바로 놓는다. 여러 덩어리를 나눠 담는 카드(대시보드·통계·홈 관리)는 그대로 카드다. */
+.ui-card.ui-card-flat { padding:0; border:0; border-radius:0; background:none; --blk-surface:var(--bg); }
+/* 글 읽기는 위아래 버튼 줄과 글 사이만 띄운다 */
+.ui-card.ui-card-flat.reader-card { padding-block:var(--space-md); }
+.ui-card-flat .flow-canvas { --mermaid-background:var(--bg); --mermaid-secondaryColor:var(--bg); --mermaid-tertiaryColor:var(--bg); --mermaid-edgeLabelBackground:var(--bg); }
 .ui-card-title { margin:0 0 .65rem; font-size:var(--type-body); font-weight:650; }
 
 /* 고르기 칩: 고른 것은 aria-pressed="true"(여럿 중 하나 켜기)나 aria-current="true"(이동)로 표시 */

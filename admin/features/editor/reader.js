@@ -57,7 +57,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   const bottom = el('div', null, 'reader-bottom');
   bottom.append(readButtons[1]);
   if (rights.manage) bottom.append(publishButton());
-  const card = el('div', null, 'ui-card reader-card');
+  const card = el('div', null, 'ui-card ui-card-flat reader-card');
   // 글자 고르기 → 말풍선(답글, 클립보드, 엔티티)
   const select = mountSelect({element, sheet:() => writing.sheet?.element ?? null, isOpen:() => Boolean(text), places:() => places,
     can:{write:() => writable(), clip:canClip, entity:rights.create},

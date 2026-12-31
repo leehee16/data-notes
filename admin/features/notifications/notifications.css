@@ -1,7 +1,7 @@
-/* 알림센터(화면과 대시보드 카드): 둥근 카드 안의 한 줄 목록. 색은 토큰만 쓴다. */
+/* 알림센터(화면과 대시보드 카드): 한 줄 목록. 화면은 바탕에 바로, 대시보드는 카드 안에 놓는다. 색은 토큰만 쓴다. */
 .notifications-page .notifications.workspace-section {
-  width: 100%; min-width: 0; margin: 0; padding: .9rem 1rem 1rem;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card);
+  width: 100%; min-width: 0; margin: 0; padding: 0;
+  background: none; border-radius: 0;
 }
 .notifications .widget-head { align-items: center; gap: .5rem; margin-bottom: .35rem; }
 .notifications .widget-title { font-size: var(--type-section); font-weight: 700; line-height: 1.2; }
@@ -58,11 +58,6 @@
 }
 .notif-phone-open:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .notif-line:has(.notif-phone-open) .notif-read { position: relative; z-index: 2; }
-
-/* 좁은 화면: 카드 안 여백을 줄인다 */
-@media (max-width: 30rem) {
-  .notifications-page .notifications.workspace-section { padding: .75rem .7rem .9rem; }
-}
 
 /* 대시보드 '알림센터' 카드: 네모 칸. 위의 버튼 줄은 남고 줄이 칸 안에서 밀린다. 줄 모양은 화면과 같다(좁으면 두 줄). */
 .notifications-card.workspace-section { padding: 0 .5rem .25rem; }

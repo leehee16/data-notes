@@ -14,8 +14,9 @@ export function mountEditor({client, owner, isOwner, access, label, hrefOf}) {
   // 제목 줄: 글 관리 + 새 글(+) + 목록 새로고침. 새 글·새로고침은 목록을 볼 때만 보인다(draft-manager가 채운다).
   const head = pageHead(label, {refreshLabel:'글 목록 새로고침', onRefresh:() => { if (controller) refresh(); }});
   element.append(head.element, document.querySelector('#draft-panel-template').content.cloneNode(true));
-  // 쓰는 칸도 다른 화면 카드와 같은 틀(ui-card). 템플릿은 새 글·/admin과 같이 쓰므로 여기서만 바꾼다.
+  // 쓰는 칸도 다른 화면과 같은 틀(ui-card, 화면을 통째로 담으니 카드 모양 없이). 템플릿은 /admin과 같이 쓰므로 여기서만 바꾼다.
   element.querySelector('#editor')?.classList.replace('surface', 'ui-card');
+  element.querySelector('#editor')?.classList.add('ui-card-flat');
   const view = {element, broken:false};
   Promise.all([import('./draft-editor.js'), editorRights(client, access)]).then(([{mountDraftEditor}, rights]) => {
     if (disposed) return;

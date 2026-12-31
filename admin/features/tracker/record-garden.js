@@ -14,7 +14,7 @@ export function mountRecordGarden(client,initialTracker,access,params){
 // read 권한이면 보기만: 쓰기 버튼(했음·고치기·추가·되살리기)은 감춘다.
 const canEdit=canWrite(access);
 const root=page({width:'wide',className:'record-garden'});
-const board=el('section',null,'ui-card topic-board'),list=el('div',null,'topic-list');
+const board=el('section',null,'ui-card ui-card-flat topic-board'),list=el('div',null,'topic-list');
 const actions=el('div',null,'topic-actions');
 const newGroup=button('+ 묶음',{small:true,onClick:()=>openEditor('group',null,null)});
 const newTopic=button('+ 주제',{small:true,onClick:()=>openEditor('topic',validGroups()[0],null)});

@@ -33,7 +33,7 @@ export function mountWorklog({client, label, params, access}) {
   const element = page({className:'worklog-page'});
   const notice = createNotice(element);
   const editable = canWrite(access); // 읽기 계정에는 쓰기 버튼도 편집 칸도 만들지 않는다 (#200)
-  const box = card(null, {className:'worklog-card'});
+  const box = card(null, {className:'worklog-card ui-card-flat'});
   const search = searchBox('작업일지');
   search.maxLength = 200;
   const count = summaryLine();

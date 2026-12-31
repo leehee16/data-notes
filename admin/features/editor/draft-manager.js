@@ -35,7 +35,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
   const readBusy = new Set(); // 저장 중인 글 번호
   const readOf = id => readsOk ? (reads.get(id) ?? null) : undefined;
   let noteCounts = new Map(); // 글 번호 → 코멘트 수(답글 포함). 못 읽으면 비어 있고 수를 감춘다
-  const root = el('section', null, 'ui-card draft-manager');
+  const root = el('section', null, 'ui-card ui-card-flat draft-manager');
   root.setAttribute('aria-label','글 목록');
   const toolbar = el('div', null, 'draft-manager-toolbar');
   const views = chips([{value:'active', label:'글'}, {value:'planned', label:'예약글'}, {value:'groups', label:'묶음'}, {value:'kept', label:'코멘트'}, {value:'trash', label:'휴지통'}],
