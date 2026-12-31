@@ -70,7 +70,8 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   let lostBox = null; // 지금 글에 없는 자리
   let whole = null; // 글 전체에 남긴 코멘트 {whole, comments, row, list, area}
   let post = null, status = null, when = null; // 지금 읽는 글과, 그 글의 공개 상태와 날짜가 놓인 자리
-  let readRow = null, readOk = true, readLine = null, readBusy = false; // 내 읽음 줄, 읽음 상태를 쓸 수 있는지, 상태를 적을 자리
+  let readRow = null, readOk = true, readLine = null; // 내 읽음 줄, 읽음 상태를 쓸 수 있는지, 상태를 적을 자리
+  const readBusy = new Set(); // 읽음 저장 중인 글 번호. 다른 글의 버튼은 막지 않는다
   let request = 0, disposed = false, places = [], text = null, side = null;
   let env = {};
   let entities = new Map(); // 이 글에서 가리킨 엔티티 정보(번호 → 행). 보관·권한 밖은 빠진다
@@ -454,6 +455,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
   function drawRead() {
     for (const node of readButtons) {
       node.hidden = !readOk || !post;
+      node.disabled = !post || readBusy.has(post.id);
       if (!post) continue;
       node.textContent = readRow ? '안 읽음으로 표시' : '읽음으로 표시';
       node.setAttribute('aria-label', post.title + ' ' + node.textContent);
@@ -467,23 +469,27 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     readLine.append(readBadge(post, readRow));
   }
   async function toggleRead() {
-    if (!post || !readOk || readBusy) return;
-    const target = post, before = readRow;
-    readBusy = true;
-    readRow = before ? null : readRowFor(target);
+    if (!post || !readOk || readBusy.has(post.id)) return;
+    const target = post, before = readRow, token = request;
+    const next = before ? null : readRowFor(target);
+    readBusy.add(target.id);
+    readRow = next;
     drawRead();
     try {
-      const {error} = readRow ? await saveRead(client, target, readRow.read_at) : await clearRead(client, target.id);
-      if (disposed || post?.id !== target.id) return;
+      const {error} = next ? await saveRead(client, target, next.read_at) : await clearRead(client, target.id);
+      if (disposed || token !== request || post?.id !== target.id) return;
       if (error) throw error;
-      notice.ok(readRow ? '읽음으로 표시했어요.' : '안 읽음으로 표시했어요.');
+      notice.ok(next ? '읽음으로 표시했어요.' : '안 읽음으로 표시했어요.');
     } catch {
-      if (!disposed && post?.id === target.id) {
+      if (!disposed && token === request && post?.id === target.id) {
         readRow = before;
         drawRead();
         notice.bad('읽음 상태를 저장하지 못했어요. 다시 눌러 주세요.');
       }
-    } finally { readBusy = false; }
+    } finally {
+      readBusy.delete(target.id);
+      if (!disposed) drawRead();
+    }
   }
   // 못 열면 false
   async function open(draftId, commentId, target) {
