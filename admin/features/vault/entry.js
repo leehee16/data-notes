@@ -1,8 +1,7 @@
 // 보관함 빠른 추가의 공통 부분: 키·값 입력칸, 자동완성 차단, 분류 선택 창.
 // 대시보드 카드(card.js)와 팝업(view.js)이 같은 입력 경험을 쓰도록 한 곳에 둔다.
-import { el, icon } from '../../design/ui.js';
+import { button, el, icon } from '../../design/ui.js';
 import { popup } from '../../design/popup.js';
-import { tip } from '../../design/tip.js';
 import { getDek } from '../../shared/vault/session.js';
 import { DEFAULT_CATEGORY, VAULT_CATEGORIES } from './categories.js';
 
@@ -53,7 +52,6 @@ export function vaultKeyInput({ className = '', name, placeholder = '키', label
   return input;
 }
 
-const SEND_ARROW = 'M12 19V5m-6 6 6-6 6 6';
 const COPY_ICON = 'M8 8h12v12H8zM16 8V4H4v12h4';
 
 // 행 오른쪽의 복사 표시: 마우스를 올리면 복사 아이콘, 누르면 잠깐 체크가 된다(클립보드 카드와 같음).
@@ -64,7 +62,7 @@ export function copyFeedback() {
   return feedback;
 }
 
-// 키·값 입력칸 하나(둥근 틀). 키와 값을 모두 넣고 Enter·저장을 누르거나 값을 붙여넣으면
+// 키 칸, 값 칸, 저장 버튼을 위에서 아래로 놓는다. 키와 값을 모두 넣고 Enter·저장을 누르거나 값을 붙여넣으면
 // 분류 선택 창이 뜨고(기본 '비밀번호'), 고르면 바로 암호화해 저장한다.
 // onSave({ key, secret, category })는 암호화해 저장하고, 실패하면 throw한다.
 export function createQuickAdd({ notice, onSave, isDisposed = () => false, label = '보관함 빠른 추가' }) {
@@ -72,14 +70,16 @@ export function createQuickAdd({ notice, onSave, isDisposed = () => false, label
   form.setAttribute('autocomplete', 'off');
   form.setAttribute('aria-label', label);
 
-  const keyInput = vaultKeyInput({ className: 'vault-entry-key', name: entryName('k') });
-  const valueInput = vaultValueInput({ className: 'vault-entry-value', name: entryName('v') });
-  const send = el('button', null, 'vault-entry-send');
-  send.type = 'submit';
-  send.setAttribute('aria-label', '저장');
-  send.append(icon(SEND_ARROW, 'vault-entry-send-arrow'));
-  tip(send, '저장');
-  form.append(keyInput, valueInput, send);
+  const keyInput = vaultKeyInput({ className: 'vault-entry-key', name: entryName('k'), placeholder: '' });
+  const valueInput = vaultValueInput({ className: 'vault-entry-value', name: entryName('v'), placeholder: '' });
+  const send = button('저장', { primary: true, submit: true, className: 'vault-entry-send' });
+  // 칸마다 테두리를 두고 이름을 칸 안 왼쪽에 적는다. 이름을 눌러도 그 칸에 들어간다.
+  const line = (name, input) => {
+    const row = el('label', null, 'vault-line');
+    row.append(el('span', name, 'vault-line-name'), input);
+    return row;
+  };
+  form.append(line('키', keyInput), line('값', valueInput), send);
 
   let picker = null; // 열려 있는 분류 선택 창
   let saving = false;

@@ -14,29 +14,21 @@
 /* 값 입력칸: type="text"에 CSS로 가린다. type="password"를 쓰지 않아 브라우저 비밀번호 자동완성이 뜨지 않는다. */
 .vault-masked { -webkit-text-security: disc; text-security: disc; }
 
-/* 빠른 추가: 클립보드 카드처럼 한 줄 둥근 틀 안에 [키][값][저장] (팝업·대시보드 카드 공통) */
-.vault-quick-add {
-  display: grid; box-sizing: border-box; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 44px;
-  align-items: center; gap: 0; width: 100%; min-width: 0; border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 7%, var(--panel));
+/* 빠른 추가(팝업·대시보드 카드 공통): 키 칸, 값 칸, 저장 버튼을 위에서 아래로 놓는다. */
+.vault-quick-add { display: flex; flex: none; flex-direction: column; gap: .4rem; width: 100%; min-width: 0; margin: 0; }
+.vault-line {
+  display: flex; box-sizing: border-box; align-items: center; gap: .6rem; min-width: 0; min-height: 44px; padding-inline: .75rem;
+  border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--field); cursor: text;
 }
-.vault-quick-add:focus-within {
-  background: color-mix(in srgb, var(--ink) 11%, var(--panel)); outline: 1px solid var(--quiet);
+.vault-line:focus-within { border-color: var(--ink); }
+.vault-line-name { flex: none; color: var(--quiet); font-size: var(--type-label); }
+.vault-quick-add .vault-line input.control {
+  flex: 1; inline-size: 100%; min-inline-size: 0; max-width: none; min-height: 42px; margin: 0; padding: 0;
+  border: 0; background: transparent; box-shadow: none; outline: 0; color: var(--ink);
+  font: inherit; font-size: var(--type-body);
 }
-.vault-quick-add input.control {
-  display: block; inline-size: 100%; min-inline-size: 0; max-width: none; min-height: 44px;
-  margin: 0; padding: .65rem .35rem .65rem .9rem; border: 0; border-radius: 999px;
-  background: transparent; box-shadow: none; outline: 0; color: var(--ink);
-  font: inherit; font-size: var(--type-body); line-height: 1.4;
-}
-.vault-quick-add input.vault-entry-value { padding-inline-start: .45rem; }
-.vault-quick-add input.control::placeholder { color: var(--quiet); opacity: 1; }
-.vault-quick-add .vault-entry-send {
-  display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0;
-  border: 0; border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer;
-}
-.vault-quick-add .vault-entry-send:disabled { color: var(--quiet); opacity: .6; cursor: default; }
-.vault-entry-send-arrow { width: 1.05rem; height: 1.05rem; }
+.vault-quick-add .vault-entry-send { width: 100%; min-height: 40px; }
+.vault-quick-add .vault-entry-send:disabled { opacity: .45; cursor: default; }
 
 /* 분류 선택 창(design/popup.js): 분류를 세로로 놓는다. */
 .ui-popup .vault-category-picker { display: grid; gap: .35rem; }
@@ -131,9 +123,19 @@
 .vault-widget .vault-widget-open > .ui-tabs { flex: none; margin: 0; }
 .vault-widget .vault-widget-open [hidden] { display: none !important; }
 .vault-widget .vault-widget-open { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
-.workspace-tile .vault-widget .vault-widget-open:not([hidden]) { flex: 1; min-height: 0; }
+/* 카드는 정사각형이라 입력칸까지 함께 스크롤한다. 목록만 따로 스크롤하면 목록 자리가 남지 않는다. */
+.workspace-tile .vault-widget .vault-widget-open:not([hidden]) { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .vault-widget .vault-widget-list { list-style: none; margin: 0; padding: .05rem .05rem .15rem; display: flex; flex-direction: column; min-height: 0; }
-.workspace-tile .vault-widget-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.workspace-tile .vault-widget-list { flex: none; }
+/* 카드 안에서는 칸과 탭을 낮춰 목록이 보이는 자리를 남긴다. 손가락으로 누르는 화면은 44px 그대로. */
+@media (pointer: fine) {
+  .vault-widget .vault-widget-open { gap: .35rem; }
+  .vault-widget .vault-widget-open .vault-line { min-height: 36px; }
+  .vault-widget .vault-widget-open .vault-line input.control { min-height: 34px; }
+  .vault-widget .vault-widget-open .vault-entry-send { min-height: 34px; padding-block: 0; }
+  .vault-widget .vault-widget-open > .ui-tabs .ui-tab { min-height: 32px; }
+  .vault-widget .vault-all { min-height: 32px; }
+}
 .vault-widget-row { display: flex; align-items: center; }
 .vault-widget-row + .vault-widget-row { border-top: 1px solid var(--line); margin-top: .15rem; padding-top: .15rem; }
 .vault-widget-copy {
