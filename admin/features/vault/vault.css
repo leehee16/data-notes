@@ -38,20 +38,31 @@
 .vault-quick-add .vault-entry-send:disabled { color: var(--quiet); opacity: .6; cursor: default; }
 .vault-entry-send-arrow { width: 1.05rem; height: 1.05rem; }
 
-/* 분류 선택 목록: 입력칸 바로 아래. 기본 첫 번째(비밀번호)가 선택·포커스된다. */
-.vault-category-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; }
-.vault-open > .vault-category-picker { margin-top: -.3rem; }
-.vault-widget-open > .vault-category-picker { margin-top: -.15rem; }
-.vault-category-picker[hidden] { display: none; }
+/* 분류 선택 창(design/popup.js): 분류를 세로로 놓는다. */
+.ui-popup .vault-category-picker { display: grid; gap: .35rem; }
 .vault-category {
-  display: inline-flex; align-items: center; flex: none; min-height: 36px; padding: 0 .8rem;
-  border: 1px solid var(--edge); border-radius: var(--radius-pill); background: var(--field);
+  display: flex; align-items: center; min-height: 44px; padding: 0 .9rem; text-align: start;
+  border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--field);
   color: var(--ink); font: inherit; font-size: var(--type-small); cursor: pointer;
 }
-.vault-category:hover { background: var(--hover); }
-.vault-category[aria-checked="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); font-weight: 650; }
-.vault-category:disabled { opacity: .45; cursor: default; }
-@media (pointer: coarse) { .vault-category { min-height: 44px; } }
+.vault-category:hover, .vault-category:focus-visible { border-color: var(--ink); background: var(--hover); }
+@media (min-width: 40.01rem) { .ui-popup.vault-picker-popup { width: min(18rem, calc(100vw - 2rem)); } }
+
+/* 잠김 화면(카드·팝업 공통): 가운데 자물쇠 */
+.vault-lock { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem; min-width: 0; padding: .5rem; }
+.vault-lock[hidden], .vault-lock [hidden] { display: none !important; }
+.vault-lock-button {
+  display: grid; place-items: center; width: 4.5rem; height: 4.5rem; padding: 0; border: 1px solid var(--edge);
+  border-radius: 999px; background: var(--field); color: var(--ink); cursor: pointer;
+}
+.vault-lock-button:hover, .vault-lock-button:focus-visible { border-color: var(--ink); }
+.vault-lock-button:disabled { opacity: .5; cursor: progress; }
+.vault-lock-icon { width: 1.6rem; height: 1.6rem; }
+.vault-lock-hint { margin: 0; color: var(--quiet); font-size: var(--type-small); }
+.vault-lock-form { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; width: 100%; margin: 0; }
+.vault-lock-input { flex: 1 1 10rem; min-inline-size: 7rem; max-inline-size: var(--width-field); }
+.vault-lock-error { margin: 0; color: var(--bad); font-size: var(--type-small); text-align: center; }
+.vault-page .vault-passkey-setup, .vault-widget .vault-passkey-setup { align-self: flex-start; flex: none; }
 
 /* 팝업 도구 줄: [검색][잠금] */
 .vault-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
@@ -61,7 +72,7 @@
 /* 항목 목록: 클립보드 목록처럼 줄 사이는 선 하나, 줄 전체가 복사 칸 */
 .vault-list {
   list-style: none; margin: 0; padding: .15rem .2rem .3rem; display: flex; flex-direction: column;
-  max-block-size: min(28rem, calc(100dvh - 19rem)); overflow-y: auto; scrollbar-width: thin;
+  max-block-size: min(28rem, calc(100dvh - 23rem)); min-block-size: 6rem; overflow-y: auto; scrollbar-width: thin;
 }
 .vault-row { display: flex; align-items: center; gap: .15rem; }
 .vault-row + .vault-row { border-top: 1px solid var(--line); margin-top: .25rem; padding-top: .25rem; }
@@ -116,9 +127,9 @@
   display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden;
 }
 .vault-widget .widget-body[hidden] { display: none; }
-.vault-widget .vault-widget-lock { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; overflow: auto; }
-.vault-widget .vault-widget-input { flex: 1 1 10rem; min-inline-size: 7rem; }
-.vault-widget .vault-widget-error { flex: 1 1 100%; margin: 0; color: var(--bad); font-size: var(--type-small); }
+.workspace-tile .vault-widget .vault-lock:not([hidden]) { flex: 1; min-height: 0; overflow: auto; justify-content: safe center; }
+.vault-widget .vault-widget-open > .ui-tabs { flex: none; margin: 0; }
+.vault-widget .vault-widget-open [hidden] { display: none !important; }
 .vault-widget .vault-widget-open { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
 .workspace-tile .vault-widget .vault-widget-open:not([hidden]) { flex: 1; min-height: 0; }
 .vault-widget .vault-widget-list { list-style: none; margin: 0; padding: .05rem .05rem .15rem; display: flex; flex-direction: column; min-height: 0; }

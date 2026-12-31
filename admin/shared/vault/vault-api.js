@@ -22,6 +22,18 @@ export async function createVaultMeta(client, { ownerId, salt, kdfParams, wrappe
   return { data, error };
 }
 
+// 패스키용 DEK 사본. 비밀번호 쪽 칸은 건드리지 않는다.
+export async function savePasskeyEnvelope(client, ownerId, { salt, credentialId, wrapped }) {
+  const { data, error } = await table(client, 'vault_meta').update({
+    wrapped_dek_prf: toBytea(wrapped.ct),
+    wrapped_dek_prf_iv: toBytea(wrapped.iv),
+    prf_credential_id: credentialId,
+    prf_salt: toBytea(salt),
+    updated_at: new Date().toISOString(),
+  }).eq('owner_id', ownerId).select(META_COLUMNS).single();
+  return { data, error };
+}
+
 export async function listVaultEntries(client) {
   const { data, error } = await table(client, 'vault_entry')
     .select(ENTRY_COLUMNS)

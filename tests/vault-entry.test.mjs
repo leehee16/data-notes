@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  DEFAULT_CATEGORY, VAULT_CATEGORIES, VAULT_KINDS,
-  categoryLabelOf, categoryNameOf, kindOf, overviewOf,
+  ALL_TAB, DEFAULT_CATEGORY, VAULT_CATEGORIES, VAULT_KINDS, VAULT_TABS,
+  categoryLabelOf, categoryOf, inTab, kindOf, overviewOf,
 } from '../admin/features/vault/categories.js';
 
 const read = name => readFile(new URL('../admin/features/vault/' + name, import.meta.url), 'utf8');
@@ -19,29 +19,38 @@ test('분류는 많이 쓰는 순서: 비밀번호 → 토큰 → API 키 → �
   for (const category of VAULT_CATEGORIES) assert.ok(VAULT_KINDS.includes(category.kind));
 });
 
-test('저장 모양: kind는 허용값, overview는 { title, category } (기존 항목과 호환)', () => {
+test('저장 모양: kind는 허용값, overview.category는 영어 값', () => {
   const byLabel = label => VAULT_CATEGORIES.find(category => category.label === label);
-  assert.deepEqual(overviewOf('OPENAI_API_KEY', byLabel('API 키')), { title: 'OPENAI_API_KEY', category: 'API 키' });
+  assert.deepEqual(VAULT_CATEGORIES.map(category => category.value), ['password', 'token', 'api_key', 'account', 'etc']);
+  assert.deepEqual(overviewOf('OPENAI_API_KEY', byLabel('API 키')), { title: 'OPENAI_API_KEY', category: 'api_key' });
   assert.equal(kindOf(byLabel('API 키')), 'token');
-  assert.deepEqual(overviewOf('네이버', byLabel('계정')), { title: '네이버', category: '계정' });
+  assert.deepEqual(overviewOf('네이버', byLabel('계정')), { title: '네이버', category: 'account' });
   assert.equal(kindOf(byLabel('계정')), 'login');
   assert.equal(kindOf(byLabel('기타')), 'secret');
-  assert.deepEqual(overviewOf('현관문', DEFAULT_CATEGORY), { title: '현관문', category: '비밀번호' });
-  assert.deepEqual(overviewOf('현관문'), { title: '현관문', category: '비밀번호' });
+  assert.deepEqual(overviewOf('현관문'), { title: '현관문', category: 'password' });
 });
 
-test('행에는 고른 분류만 조용히 보이고 비밀번호(기본)·예전 secret은 생략한다', () => {
-  assert.equal(categoryLabelOf({ kind: 'secret', overview: { title: 'a', category: '비밀번호' } }), '');
-  assert.equal(categoryLabelOf({ kind: 'token', overview: { title: 'a', category: '토큰' } }), '토큰');
+test('분류 탭: 전체 → 비밀번호 → 토큰 → API 키 → 계정 → 기타, 새 값과 예전 한글·kind 항목을 같이 나눈다', () => {
+  assert.deepEqual(VAULT_TABS.map(tab => tab.label), ['전체', '비밀번호', '토큰', 'API 키', '계정', '기타']);
+  const value = (kind, category) => categoryOf({ kind, overview: { title: 'a', category } }).value;
+  assert.equal(value('token', 'api_key'), 'api_key');
+  assert.equal(value('token', 'API 키'), 'api_key');
+  assert.equal(value('secret', '비밀번호'), 'password');
+  assert.equal(value('secret'), 'password');
+  assert.equal(value('login'), 'account');
+  assert.equal(value('token'), 'token');
+  const entry = { kind: 'token', overview: { title: 'a', category: 'token' } };
+  assert.equal(inTab(entry, ALL_TAB), true);
+  assert.equal(inTab(entry, 'token'), true);
+  assert.equal(inTab(entry, 'password'), false);
+});
+
+test('행에는 분류만 조용히 보이고 비밀번호(기본)는 생략한다', () => {
+  assert.equal(categoryLabelOf({ kind: 'secret', overview: { title: 'a', category: 'password' } }), '');
+  assert.equal(categoryLabelOf({ kind: 'token', overview: { title: 'a', category: 'token' } }), '토큰');
   assert.equal(categoryLabelOf({ kind: 'token', overview: { title: 'a', category: 'API 키' } }), 'API 키');
-  assert.equal(categoryLabelOf({ kind: 'login', overview: { title: 'a', category: '계정' } }), '계정');
-  assert.equal(categoryLabelOf({ kind: 'secret', overview: { title: 'a', category: '기타' } }), '기타');
-  // 예전 항목(kind만 있고 category 없음) 호환
+  assert.equal(categoryLabelOf({ kind: 'login', overview: { title: 'a' } }), '계정');
   assert.equal(categoryLabelOf({ kind: 'secret', overview: { title: 'a' } }), '');
-  assert.equal(categoryLabelOf({ kind: 'login', overview: { title: 'a' } }), '로그인');
-  assert.equal(categoryLabelOf({ kind: 'token', overview: { title: 'a' } }), '토큰');
-  assert.equal(categoryNameOf({ kind: 'secret', overview: { title: 'a' } }), '비밀번호');
-  assert.equal(categoryNameOf({ kind: 'login', overview: { title: 'a' } }), '로그인');
 });
 
 test('입력칸 자동완성 차단: form autocomplete=off, 고유 name, 1Password·LastPass·Bitwarden·브라우저 속성', async () => {
@@ -67,29 +76,25 @@ test('입력칸 자동완성 차단: form autocomplete=off, 고유 name, 1Passwo
   }
 });
 
-test('분류 선택 플로우: 붙여넣기·Enter·저장으로 열고 Tab/화살표로 이동, Enter로 저장, Escape로 취소', async () => {
+test('분류 선택 플로우: 붙여넣기·Enter·저장이면 창을 띄우고, 키와 값이 둘 다 있어야 한다', async () => {
   const entry = await read('entry.js');
   assert.match(entry, /addEventListener\('paste'/);
+  assert.match(entry, /popup\(\{ title: '분류 선택'/);
+  assert.match(entry, /키를 입력해 주세요/);
+  assert.match(entry, /값을 입력해 주세요/);
   assert.match(entry, /ArrowDown/);
-  assert.match(entry, /ArrowRight/);
-  assert.match(entry, /ArrowUp/);
-  assert.match(entry, /ArrowLeft/);
-  assert.match(entry, /key === 'Tab'/);
-  assert.match(entry, /key === 'Escape'/);
+  assert.match(entry, /event\.repeat/);
   assert.match(entry, /event\.isComposing \|\| composing \|\| event\.keyCode === 229/);
-  assert.match(entry, /selected = 0;\s*\/\/ 기본은 첫 번째\(비밀번호\)/);
-  // Tab 포커스용: 고른 칩만 tabindex=0, 나머지 -1
-  assert.match(entry, /chip\.tabIndex = index === selected \? 0 : -1/);
-  // 두 화면 모두 같은 입력 부품과 분류 목록을 붙인다
+  // 두 화면 모두 같은 입력 부품·분류 탭·잠김 화면을 쓴다
   const card = await read('card.js');
   const view = await read('view.js');
   for (const source of [card, view]) {
     assert.match(source, /createQuickAdd\(/);
-    assert.match(source, /quickAdd\.form, quickAdd\.picker/);
+    assert.match(source, /chips\(VAULT_TABS/);
+    assert.match(source, /createLockPanel\(/);
+    assert.match(source, /createPasskeySetup\(/);
     assert.match(source, /overviewOf\(key, category\)/);
   }
-  const picker = await read('vault.css');
-  assert.match(picker, /\.vault-category-picker\[hidden\]\s*\{\s*display:\s*none/);
 });
 
 test('대시보드 카드: 잠금 버튼 없음, 전체 보기는 왼쪽 아래(클립보드 카드와 같은 자리), 비밀값 문구 없음', async () => {
