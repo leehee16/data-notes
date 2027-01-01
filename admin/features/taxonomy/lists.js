@@ -102,6 +102,7 @@ function objectList(client) {
     }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'));
   }
   return {word:'대상', search:true, read, reload:read, items:() => list,
+    add:name => table().insert({name}),
     rename:(id, name) => table().update({name}).eq('object_id', id).select('object_id'),
     locked:one => one.kept ? '지울 수 없음' : '',
     remove:id => table().delete().eq('object_id', id).select('object_id'),
@@ -122,7 +123,8 @@ function categoryList(client, signal) {
   const items = () => own.map(({category}) => ({id:category, name:categories.text(category), count:counts.get(category) ?? 0, note:count(counts.get(category) ?? 0, '개')}))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'));
   return {value:'category', label:'카테고리', word:'카테고리', maxLength:40, search:true, read, reload:read, items,
-    rename:(key, name) => categories.taken(key, name) ? refuse('23505') : run(() => categories.renameOwn(key, name))};
+    rename:(key, name) => categories.taken(key, name) ? refuse('23505') : run(() => categories.renameOwn(key, name)),
+    add:categories.names.add, remove:categories.names.remove, locked:categories.names.locked, askRemove:categories.names.askRemove};
 }
 
 // 분류 편집기의 탭

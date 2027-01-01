@@ -120,8 +120,8 @@ export function categoryPanels({categories, call, data, shown, open, paint, shee
   function categoryPanel({id}, line) {
     const product = () => data().productById.get(id) ?? {}, links = el('div', null, 'buy-category-links');
     links.append(press('새 카테고리', 'buy-link buy-other', 'new-category', () => {
-      const [key, above] = categories.above(product().category); // 처음에는 지금 카테고리의 옆자리
-      open({view:'newCategory', line:line.id, name:shown().typed.trim(), typed:'', parent:above ?? key ?? null});
+      const [, above] = categories.above(product().category); // 처음에는 지금 카테고리의 옆자리. 위 갈래가 없으면 맨 위
+      open({view:'newCategory', line:line.id, name:shown().typed.trim(), typed:'', parent:above ?? null});
     }), press('관리', 'buy-link buy-other', 'manage', () => openNames()));
     const {input_category:picked, base_category:first, category} = product();
     if (picked && !(first && categories.isLeaf(first))) links.append(press('처음 카테고리로', 'buy-link buy-other', 'first-category', () => chooseCategory(product(), category)));
@@ -159,14 +159,15 @@ export function categoryPanels({categories, call, data, shown, open, paint, shee
       pick:key => { Object.assign(shown(), {step:null, seen:null}); chooseCategory(product(), key); },
     }), links];
   }
-  // 이름과 상위 카테고리. 상위는 표준 분류에서만 고른다
+  // 이름과 상위 카테고리. 상위는 비워도 된다
   function newCategory(line) {
     const input = el('input', null, 'control buy-typing'), parents = key => !isCustom(key) || categories.canHold(key), above = categories.above(line.product.category).filter(parents), heading = el('h3', '상위 카테고리', 'buy-category-head');
     input.value = shown().name;
     input.maxLength = 40;
     input.addEventListener('input', () => { shown().name = input.value; });
-    const picker = categoryPicker({now:() => shown().parent, near:() => above.length ? above : categories.near(null), use:parents, pick:key => { shown().parent = key; shown().fill(); }});
-    return {title:'새 카테고리', nodes:[field('이름', input), heading, ...picker],
+    const picker = categoryPicker({now:() => shown().parent, near:() => above.length ? above : categories.near(null), use:parents, pick:key => { shown().parent = key; paint(); }});
+    const clear = shown().parent ? [press('상위 비우기', 'buy-link buy-other', 'no-parent', () => { shown().parent = null; paint(); })] : [];
+    return {title:'새 카테고리', nodes:[field('이름', input), heading, ...picker, ...clear],
       foot:[button('취소', {onClick:() => open({view:'product', tab:'category', line:line.id})}), button('저장', {primary:true, submit:true})]};
   }
   return {picker:categoryPicker, panel:categoryPanel, newCategory};

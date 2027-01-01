@@ -1,5 +1,5 @@
 // 태그. 표 public.tag(한 줄 = 태그 하나)를 글, 프로덕트, 작업일지가 같이 쓰고, 화면은 뷰 blog.tags, purchase.tags, work.tags로 읽는다.
-// 어느 한 곳에 붙이면 생기고 어디에도 안 붙으면 없어진다. 그래서 여기서는 만들지 않는다.
+// 어느 한 곳에 붙이면 생기고, 붙어 있다가 어디에도 안 붙게 되면 없어진다. 여기서 만든 것은 붙이기 전에도 남는다.
 import { replaceTag, sameTag } from './draft-taxonomy.js';
 import { tagEntityControl } from './tag-entity.js';
 
@@ -46,6 +46,7 @@ export function postTags(client, {onChange, onMoved} = {}) {
     value:'tag', label:'태그', word:'태그', maxLength:40, items:() => list, same:sameTag,
     read,
     async reload() { await read(); onChange?.(); },
+    add:name => table().insert({name}),
     rename:(id, name) => moving(id, name, table().update({name}).eq('id', id).select('id')),
     remove:id => remove(id),
     merge:remove,
