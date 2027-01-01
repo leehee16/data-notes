@@ -206,7 +206,8 @@ export function tileDrawer(tiles, makeCard, shows = item => item) {
 export const announcePopup = box => document.dispatchEvent(new CustomEvent('ui-popup', {detail:box}));
 
 // 필터: 버튼을 누르면 판이 열리고, 고르면 바로 적용된다.
-// set(groups): [{label, action:{label, onClick}, options:[{value, label, pressed, disabled}], multi, onPick(value), node, active}]
+// set(groups): [{label, action:{label, onClick}, options:[{value, label, pressed, disabled, tag}], multi, onPick(value), node, active}]
+//   tag: 태그를 고르는 칸이면 true. 태그 모양(tag.js)으로 그린다.
 //   node를 주면 options 대신 그 요소를 넣는다. active는 버튼의 숫자(걸린 필터 수)에 센다.
 export function filter({onReset} = {}) {
   const element = el('div', null, 'ui-filter');
@@ -263,7 +264,7 @@ export function filter({onReset} = {}) {
       else place(entry.box, group.options.map(option => {
         let node = entry.buttons.get(option.value);
         if (!node) {
-          node = el('button', null, 'ui-option');
+          node = el('button', null, option.tag ? 'ui-tag' : 'ui-option');
           node.type = 'button';
           node.dataset.value = option.value;
           if (group.multi) node.dataset.multi = '';

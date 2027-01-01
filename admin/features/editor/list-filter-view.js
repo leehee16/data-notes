@@ -1,5 +1,6 @@
 import { el, icon, searchBox } from '../../design/ui.js';
 import { writerName } from '../../design/badges.js';
+import { tagText } from '../../design/tag.js';
 import { readModes } from './read-logic.js';
 import { tagChoices } from './list-filters.js';
 
@@ -17,10 +18,10 @@ export function createListFilterView({onTag, onWriter, onStatus, onRemove, onCle
   function place(parent, children) {
     if (children.length !== parent.children.length || children.some((node, i) => node !== parent.children[i])) parent.replaceChildren(...children);
   }
-  function option(key, value, label, pressed, pick, count) {
+  function option(key, value, label, pressed, pick, count, look = 'ui-option') {
     let node = nodes.get(key);
     if (!node) {
-      node = el('button', null, 'ui-option draft-filter-option'); node.type = 'button'; node.dataset.value = value;
+      node = el('button', null, look + ' draft-filter-option'); node.type = 'button'; node.dataset.value = value;
       node.addEventListener('click', () => node.pick?.()); nodes.set(key, node);
     }
     node.pick = () => pick(value);
@@ -30,7 +31,7 @@ export function createListFilterView({onTag, onWriter, onStatus, onRemove, onCle
   }
   function drawTags() {
     const result = tagChoices(posts, {query:tagSearch.value, selected, expanded});
-    place(tagList, result.items.map(({value, count}) => option('tag:' + value, value, value, selected.includes(value), onTag, count)));
+    place(tagList, result.items.map(({value, count}) => option('tag:' + value, value, tagText(value), selected.includes(value), onTag, count, 'ui-tag')));
     more.hidden = !result.hasMore && !expanded;
     more.textContent = expanded ? '접기' : '더 보기'; more.setAttribute('aria-expanded', String(expanded));
     tagEmpty.hidden = Boolean(result.items.length);
@@ -49,8 +50,8 @@ export function createListFilterView({onTag, onWriter, onStatus, onRemove, onCle
   function setActive(entries) {
     const currentFocus = document.activeElement;
     const focusedKey = currentFocus?.dataset?.filterKey;
-    const children = entries.map(({key, label, writer:by}) => {
-      const node = el('button', null, 'ui-chip draft-active-filter'); node.type = 'button'; node.dataset.filterKey = key;
+    const children = entries.map(({key, label, writer:by, tag}) => {
+      const node = el('button', null, (tag ? 'ui-tag' : 'ui-chip') + ' draft-active-filter'); node.type = 'button'; node.dataset.filterKey = key;
       node.setAttribute('aria-label', `${label} 필터 해제`);
       node.append(by ? writerName(label, by.badge) : label, icon('close'));
       node.addEventListener('click', () => onRemove(key));

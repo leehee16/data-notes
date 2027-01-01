@@ -155,6 +155,14 @@
 
 /* 꼬리표 */
 .ui-tag { padding:0 .4rem; border:1px solid var(--edge); border-radius:var(--radius-pill); color:var(--quiet); font-size:var(--type-label); line-height:1.4; white-space:nowrap; }
+/* 태그(design/tag.js)를 여럿 늘어놓는 줄. 긴 이름은 알약 안에서 접힌다 */
+.ui-tags { display:flex; flex-wrap:wrap; gap:.3rem; min-width:0; }
+.ui-tags > .ui-tag { max-width:100%; overflow-wrap:anywhere; white-space:normal; }
+/* 누르는 태그: 같은 알약에 누를 자리만 키운다. 고른 것은 채운다 */
+button.ui-tag { display:inline-flex; align-items:center; gap:.4rem; min-width:0; max-width:100%; min-height:40px; padding:0 .7rem; background:transparent; font-family:inherit; text-align:start; overflow-wrap:anywhere; white-space:normal; cursor:pointer; }
+button.ui-tag:hover { background:var(--hover); color:var(--ink); }
+button.ui-tag[aria-pressed="true"] { border-color:var(--ink); background:var(--ink); color:var(--bg); }
+@media (pointer:coarse) { button.ui-tag { min-height:44px; } }
 
 /* 빈 목록: 카드 안에 작은 회색 글 한 줄 */
 .ui-empty { margin:.5rem 0; color:var(--quiet); font-size:var(--type-small); }
