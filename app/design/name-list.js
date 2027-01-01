@@ -14,7 +14,6 @@ const gripIcon = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
 // extra(id): 줄마다 붙는 추가 동작 {element, sync(항목)} (예: 태그의 엔티티 연결). 없으면 붙지 않는다
 // rename이 없으면 이름은 보기만 한다. locked(항목): 지울 수 없는 줄에 지우기 대신 보일 말, 지울 수 있으면 ''
 // source: 목록 위에 적는 원천 표의 위치. search: 이름 찾기 칸을 둔다. find(글자): 찾은 항목(없으면 지금 목록에서 이름으로 거른다)
-// head(): 목록 위에 두는 것(갈래 길). 없으면 null
 // inline: 창이 아니라 화면 안에 둔다(분류 편집기). 되묻기는 작은 창으로 한다
 export function nameList({title, notice, lists, inline = false}) {
   let now = lists[0];
@@ -34,10 +33,10 @@ export function nameList({title, notice, lists, inline = false}) {
     tabs.element.classList.add('name-list-tabs');
     box.body.append(tabs.element);
   }
-  const search = searchBox(title), source = el('p', null, 'name-list-source'), headSlot = el('div', null, 'name-list-head');
+  const search = searchBox(title), source = el('p', null, 'name-list-source');
   search.addEventListener('input', () => draw());
   search.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
-  box.body.append(source, line, search, headSlot, list, none);
+  box.body.append(source, line, search, list, none);
 
   const entries = new Map(lists.map(one => [one, new Map()])); // 목록마다 id → 줄. 다시 그려도 쓰던 이름칸과 초점이 남게 줄을 다시 쓴다.
   let queue = Promise.resolve();
@@ -158,7 +157,6 @@ export function nameList({title, notice, lists, inline = false}) {
     source.hidden = !from.source;
     source.textContent = from.source ? `원천 테이블: ${from.source}` + (from.total && read ? ` · ${from.total()}` : '') : '';
     search.hidden = !from.search;
-    headSlot.replaceChildren(...[from.head?.()].filter(Boolean));
     const rows = items.map(item => {
       let entry = made.get(item.id);
       if (!entry) made.set(item.id, entry = createEntry(from, item.id));

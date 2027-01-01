@@ -30,15 +30,12 @@ export function productCategories(client, {used, onChange} = {}) {
     // 처음 고치는 이름이면 줄이 아직 없다
     rename:(key, name) => (tree.hasName(key) ? table().update({name}).eq('key', key) : table().insert({key, name})).select('key'),
   };
-  // 이름 찾기는 화면 안의 목록에서 한다(category-search.js). 표준 분류는 같이 배포한 파일, 직접 만든 것은 원본 표. 읽지 못하면 창구가 찾는다
-  let standard = null, index = null, building = null;
+  // 이름 찾기는 화면 안의 목록에서 한다(category-search.js). 카테고리는 원본 표 custom_category 의 것뿐이다. 읽지 못하면 창구가 찾는다
+  let index = null, building = null;
   const build = () => building ??= (async () => {
-    const rows = standard ?? await fetch(new URL('./category-index.json', import.meta.url)).then(response => response.ok ? response.json() : null);
-    if (!Array.isArray(rows)) throw new Error();
-    standard = rows;
     const {data, error} = await client.schema('purchase').from('custom_category').select('category,name,parent');
     if (error) throw error;
-    return index = categoryIndex(standard, data ?? []);
+    return index = categoryIndex([], data ?? []);
   })().catch(() => { building = null; return null; });
   // 무엇을 적은 뒤에는 직접 만든 것이 바뀌었을 수 있어 다음에 다시 만든다
   const changed = () => { index = building = null; };
@@ -54,11 +51,6 @@ export function productCategories(client, {used, onChange} = {}) {
     tree.take(categories);
     return found;
   }
-  // 쓰는 값의 이름과 위 갈래를 같이 배포한 파일에서도 채운다(분류 편집기가 위 갈래를 따라 내려간다)
-  async function known(keys) {
-    const local = index ?? await build();
-    if (local) tree.take(categoryRows(local, keys));
-  }
   // 직접 만든 것의 이름은 원본(custom_category)을 고친다. 전에 덮어쓴 줄이 있으면 화면이 그것을 먼저 보이므로 같이 맞춘다
   async function renameOwn(key, name) {
     const {error} = await client.schema('purchase').from('custom_category').update({name}).eq('category', key).select('category').single();
@@ -68,7 +60,7 @@ export function productCategories(client, {used, onChange} = {}) {
     await read();
   }
   // warm(): 첫 글자를 치기 전에 목록을 만들어 둔다. ready(): 만들어져 있어 기다릴 것이 없다
-  return {...tree, names, read, find, known, renameOwn, changed, warm:() => void build(), ready:() => Boolean(index)};
+  return {...tree, names, read, find, renameOwn, changed, warm:() => void build(), ready:() => Boolean(index)};
 }
 
 // 구매 화면이 아닌 곳에서 쓰는 카테고리 세기: 기록 DB에서 한 번만 읽는다

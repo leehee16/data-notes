@@ -10,9 +10,8 @@ export function mountTaxonomy({client}) {
   const element = page({className:'taxonomy'});
   const notice = createNotice(element);
   const box = card(null, {className:'ui-card-flat'});
-  let panel = null;
-  const lists = taxonomyLists(client, {signal:stop.signal, redraw:() => panel.draw()});
-  panel = nameList({title:'분류', notice, lists, inline:true});
+  const lists = taxonomyLists(client, {signal:stop.signal});
+  const panel = nameList({title:'분류', notice, lists, inline:true});
   box.append(panel.element);
   element.append(pageHead('분류 편집기').element, box);
   panel.show();

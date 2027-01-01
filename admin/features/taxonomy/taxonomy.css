@@ -4,10 +4,7 @@
 .name-list-panel .name-list { margin:0; }
 .name-list-panel .name-list li { background:var(--bg); }
 .name-list-source { margin:0; color:var(--quiet); font-size:var(--type-small); overflow-wrap:anywhere; }
-.name-list-head:empty { display:none; }
-.taxonomy-path { display:flex; flex-wrap:wrap; gap:.25rem; }
-.taxonomy-path [aria-current="true"] { font-weight:700; }
-/* 좁은 화면: 수와 위 갈래는 이름 아래 줄로, 버튼은 이름 옆에 */
+/* 좁은 화면: 수는 이름 아래 줄로, 버튼은 이름 옆에 */
 @media (max-width:37.5rem) {
   .name-list-panel .name-list li { flex-wrap:wrap; }
   .name-list-panel .name-list-count { order:1; flex-basis:100%; padding:0 .5rem .5rem; }
