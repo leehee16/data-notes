@@ -1,12 +1,10 @@
 // 분류 편집기의 목록들. 목록 하나가 탭 하나이고, 저장은 각 표에 이미 있는 기능을 그대로 쓴다.
-// 여기만 있는 것: 표준 카테고리의 갈래 보기, 직접 만든 카테고리 전부, 트래커 카테고리, '한 일' 종류, 대상 이름.
-import {button, el} from '../../design/ui.js';
+// 여기만 있는 것: 카테고리 전부, 트래커 카테고리, '한 일' 종류, 대상 이름.
 import {postCategories} from '../../shared/taxonomy/categories.js';
 import {postTags} from '../../shared/taxonomy/tags.js';
 import {workEpics} from '../../shared/taxonomy/epics.js';
 import {clipboardCategoryNames} from '../../shared/taxonomy/clipboard.js';
 import {productCategories, usedCategories} from '../../shared/purchase/product-categories.js';
-import {STEP} from '../../shared/purchase/category-tree.js';
 
 const PAGE = 1000;
 const count = (number, unit) => number.toLocaleString('ko-KR') + unit;
@@ -111,72 +109,33 @@ function objectList(client) {
     askRemove:one => `'${one.name}' 대상을 지울까요?`};
 }
 
-// 표준 카테고리(갈래로 내려가며 본다)와 직접 만든 카테고리. 수는 프로덕트 수
-function productLists(client, signal, redraw) {
+// 카테고리(purchase.custom_category). 수는 프로덕트 수
+function categoryList(client, signal) {
   const used = usedCategories(client, signal);
   const categories = productCategories(client, {used});
-  let counts = new Map(), own = [], totals = new Map(), at = null;
-  const parentOf = key => categories.above(key)[1] ?? null;
+  let counts = new Map(), own = [];
   async function read() {
     const [found] = await Promise.all([used(), categories.read()]);
     categories.take(found.categories);
     counts = found.counts;
-    await categories.known([...counts.keys()]);
     own = await readAll(() => client.schema('purchase').from('custom_category').select('category').order('category'));
-    totals = new Map();
-    for (const [key, number] of counts) if (categories.isStandard(key))
-      for (const node of categories.above(key)) totals.set(node, (totals.get(node) ?? 0) + number);
   }
-  const reload = () => read();
-  const row = (key, note) => ({id:key, name:categories.text(key), count:totals.get(key) ?? 0, note});
-  const byCount = (a, b) => b.count - a.count || categories.order(a.id, b.id);
-  const rename = (key, name) => categories.taken(key, name) ? refuse('23505') : categories.names.rename(key, name);
-
-  function go(key) { at = key; redraw(); }
-  const standard = {
-    value:'standard', label:'표준 카테고리', word:'카테고리', maxLength:40, search:true, read, reload, rename,
-    items:() => [...totals.keys()].filter(key => parentOf(key) === at).map(key => row(key, count(totals.get(key), '개'))).sort(byCount),
-    // 찾을 때는 갈래와 상관없이 쓰는 것 전부에서. 이름 옆에 위 갈래를 적는다
-    find:term => [...totals.keys()].filter(key => categories.text(key).replace(/\s/g, '').toLowerCase().includes(term))
-      .map(key => row(key, [categories.trail(key).slice(0, -1).join(STEP), count(totals.get(key), '개')].filter(Boolean).join(' · '))).sort(byCount),
-    locked:() => '지울 수 없음',
-    extra:key => {
-      const element = button('아래', {small:true, onClick:() => go(key)});
-      return {element, sync(one) {
-        element.hidden = ![...totals.keys()].some(child => parentOf(child) === one.id);
-        element.setAttribute('aria-label', one.name + ' 아래 갈래 보기');
-      }};
-    },
-    head() {
-      if (!at) return null;
-      const path = el('nav', null, 'taxonomy-path');
-      path.setAttribute('aria-label', '표준 카테고리 갈래');
-      path.append(button('맨 위', {small:true, onClick:() => go(null)}),
-        ...categories.above(at).reverse().map(key => button(categories.text(key), {small:true, onClick:() => go(key)})));
-      path.lastElementChild.setAttribute('aria-current', 'true');
-      return path;
-    },
-    total:() => '쓰는 것 ' + count(totals.size ? [...counts.keys()].filter(key => categories.isStandard(key)).length : 0, '개'),
-  };
-  const custom = {
-    value:'custom', label:'직접 만든 카테고리', word:'카테고리', maxLength:40, search:true, read, reload,
-    items:() => own.map(({category}) => ({id:category, name:categories.text(category), count:counts.get(category) ?? 0, note:count(counts.get(category) ?? 0, '개')})).sort(byCount),
-    rename:(key, name) => categories.taken(key, name) ? refuse('23505') : run(() => categories.renameOwn(key, name)),
-  };
-  return {standard, custom};
+  const items = () => own.map(({category}) => ({id:category, name:categories.text(category), count:counts.get(category) ?? 0, note:count(counts.get(category) ?? 0, '개')}))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'));
+  return {value:'category', label:'카테고리', word:'카테고리', maxLength:40, search:true, read, reload:read, items,
+    rename:(key, name) => categories.taken(key, name) ? refuse('23505') : run(() => categories.renameOwn(key, name))};
 }
 
 // 분류 편집기의 탭. redraw(): 화면 안에서 갈래를 옮긴 뒤 다시 그리기
-export function taxonomyLists(client, {signal, redraw}) {
+export function taxonomyLists(client, {signal}) {
   const posts = postCategories(client), tags = postTags(client), epics = workEpics(client);
-  const {standard, custom} = productLists(client, signal, redraw);
+  const category = categoryList(client, signal);
   const clipboard = clipboardList(client), tracker = trackerList(client), types = factTypeList(client), objects = objectList(client);
   const lists = [
     {...tags.names, search:true, source:'hojin-apps public.tag'},
     {...posts.names, source:'hojin-apps blog.categories'},
     {...epics.names, source:'hojin-apps work.epic'},
-    {...standard, source:'hojin-dw rules.product_category · 화면 이름은 hojin-apps purchase.product_categories'},
-    {...custom, source:'hojin-apps purchase.custom_category'},
+    {...category, source:'hojin-apps purchase.custom_category'},
     {...clipboard, value:'clipboard', label:'클립보드 분류', source:'hojin-apps clipboard.categories'},
     {...tracker, value:'tracker', label:'트래커 카테고리', source:'hojin-apps tracker.categories'},
     {...types, value:'fact-type', label:"'한 일' 종류", source:'hojin-apps life.fact의 type 칸(값은 제약에 정해 둠)'},
