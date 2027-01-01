@@ -1,6 +1,7 @@
 // 작업일지 쓰기 폼과 상세 팝업의 태그·에픽 편집. worklog.js는 여기서 만든 것을 끼우기만 한다(병렬 작업 #220과 겹침을 줄이려고).
 // 쓰기는 MCP와 같은 work.log_task를 부르고, 태그 떼기·에픽 바꾸기는 work.set_task_tags, work.set_task_epic을 부른다.
 import { button, el, field } from '../../design/ui.js';
+import { tagMark } from '../../design/tag.js';
 import { popup } from '../../design/popup.js';
 import { parseTags, replaceTag, sameTag, tagLimitMessage, validTags } from '../../shared/taxonomy/draft-taxonomy.js';
 import { workEpics } from '../../shared/taxonomy/epics.js';
@@ -55,8 +56,7 @@ export function taskEditor(task, {client, notice, onChange}) {
 
   function drawTags() {
     chips.replaceChildren(...tagNames.map(name => {
-      const chip = el('span', null, 'ui-tag worklog-tag-chip');
-      chip.append(el('span', name));
+      const chip = tagMark(name, {className:'worklog-tag-chip'});
       const remove = el('button', '×', 'worklog-tag-remove');
       remove.type = 'button';
       remove.setAttribute('aria-label', name + ' 태그 빼기');

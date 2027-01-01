@@ -1,5 +1,6 @@
 // 프로덕트 팝업의 태그 탭: 찾고, 누르면 붙이거나 떼고, 없는 이름은 새로 붙인다.
 import {el, searchBox} from '../../design/ui.js';
+import {tagText} from '../../design/tag.js';
 import {matchesWords, searchWords} from '../../search.js';
 import {sameTag, tagNumbers, tagOrder} from '../../shared/purchase/purchases-model.js';
 import {press} from './view-parts.js';
@@ -22,7 +23,7 @@ export function tagsPanel(product, {tags, data, shown, setTag}) {
     names.replaceChildren(
       ...typed && !shown().tags.some(one => sameTag(one, typed)) ? [press(`‘${typed}’ 추가`, 'ui-option', 'tag-add', add)] : [],
       ...shown().tags.filter(name => matchesWords([name], found)).map(name => {
-        const one = press(name, 'ui-option', 'tag ' + name, () => setTag(product, name, !isOn(name)));
+        const one = press(tagText(name), 'ui-tag', 'tag ' + name, () => setTag(product, name, !isOn(name)));
         one.setAttribute('aria-pressed', String(isOn(name)));
         return one;
       }));

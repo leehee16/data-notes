@@ -57,7 +57,7 @@ test('리스트의 줄: 안 읽은 점, 카테고리 칸, 제목 뒤 [코멘트]
   assert.deepEqual(main.children.map(node => node.className.split(' ')[0]), ['draft-line-title', 'draft-notes', 'draft-published']);
   assert.equal(one(main, 'draft-notes').textContent, '[3]');
   assert.equal(one(main, 'draft-notes').attrs['aria-label'], '코멘트 3개');
-  assert.equal(one(li, 'draft-line-tags').textContent, '표본');
+  assert.equal(one(li, 'draft-line-tags').textContent, '#표본');
   const by = one(li, 'draft-line-by'), mark = one(by, 'draft-line-writer');
   assert.equal(mark.attrs['aria-label'], 'Claude');
   assert.equal(mark.title, 'Claude');
@@ -82,7 +82,7 @@ test('두 번째 줄은 태그 3개와 +N만 두고 카테고리와 같은 이�
   const li = tiles().lineElement({...row, topics:['통계','표본','SQL','모델','추정','검증','SQL']});
   const secondary = one(li, 'draft-line-secondary');
   assert.equal(one(li, 'draft-line-main').textContent, '제목');
-  assert.deepEqual(all(secondary, 'draft-line-tag').map(node => node.textContent), ['표본','SQL','모델']);
+  assert.deepEqual(all(secondary, 'draft-line-tag').map(node => node.textContent), ['#표본','#SQL','#모델']);
   assert.equal(one(secondary, 'draft-line-tag-extra').textContent, '+2');
   assert.equal(one(secondary, 'draft-line-tag-extra').attrs['aria-label'], '다른 태그: 추정, 검증');
   assert.equal(one(li, 'draft-line-title').title, '제목');

@@ -72,6 +72,7 @@
 .name-list-grip:hover { color:var(--ink); }
 .name-list-count { flex:none; color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
 .name-list-count:empty { display:none; }
+.name-list-lock { flex:none; color:var(--quiet); font-size:var(--type-small); }
 /* 태그 줄의 엔티티 연결 버튼과, 눌렀을 때 여는 찾기 창 */
 .name-list-entity { flex:none; max-width:11rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tag-entity-now, .tag-entity-status { margin:0; color:var(--quiet); font-size:var(--type-small); line-height:1.5; }

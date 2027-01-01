@@ -16,6 +16,7 @@
 | 버튼·링크 버튼 | 작업에는 button, 이동에는 href가 있는 a에 `.button`. 화면의 주 동작 하나에 `.button-primary`를 더한다. | 검색, 초기화, 로그인, 임시저장, 복구 후 돌아가기 |
 | 폼 | `.field`인 label 안에 `.control`인 input·select·textarea를 넣는다. 떨어진 라벨은 for/id로 연결한다. 플레이스홀더는 보조 설명이다. | 전체 글 필터, 로그인, 편집기 |
 | 필터 칩 | `.chip`에 목적지 URL을 준다. 선택한 항목 한 개에만 aria-current="true"를 준다. | [전체 글 필터](app/notes/Archive.jsx) |
+| 태그 | 태그 이름은 [tagMark](app/design/tag.js)로만 그린다. `#이름` 알약이고, 누르는 태그는 `as:'button'`, 고른 것은 aria-pressed="true"다. | 글 읽기, 글 필터, 휴지통, 작업일지, 프로덕트 태그 탭 |
 | 표면·카드 | `.surface`가 배경·반경·기본 여백을 소유한다. 카드 내부 정보 구조는 TopicCards·PostCard에 둔다. 링크 안에 별도 버튼을 넣지 않는다. | 주제 카드, 글 카드, 필터, 인증·편집 폼 |
 | 상태 | `.status`와 role="status"를 쓴다. 작업 중에는 data-state="loading", 실패 시 "error". 문구로 결과와 다음 행동을 전달한다. | 검색 개수, 저장 버튼 옆 피드백, OAuth 콜백 |
 | 헤더·폭 | [siteHeader](lib/site-header.js)와 `.nav-link`가 공통 탐색을 제공한다. `.wrap`은 셸 폭, 글·로그인·편집기는 각각 전용 폭 토큰을 사용한다. | 공개 React 셸과 관리자 HTML |

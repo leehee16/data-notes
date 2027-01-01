@@ -54,6 +54,11 @@ export function productCategories(client, {used, onChange} = {}) {
     tree.take(categories);
     return found;
   }
+  // 쓰는 값의 이름과 위 갈래를 같이 배포한 파일에서도 채운다(분류 편집기가 위 갈래를 따라 내려간다)
+  async function known(keys) {
+    const local = index ?? await build();
+    if (local) tree.take(categoryRows(local, keys));
+  }
   // 직접 만든 것의 이름은 원본(custom_category)을 고친다. 전에 덮어쓴 줄이 있으면 화면이 그것을 먼저 보이므로 같이 맞춘다
   async function renameOwn(key, name) {
     const {error} = await client.schema('purchase').from('custom_category').update({name}).eq('category', key).select('category').single();
@@ -63,7 +68,7 @@ export function productCategories(client, {used, onChange} = {}) {
     await read();
   }
   // warm(): 첫 글자를 치기 전에 목록을 만들어 둔다. ready(): 만들어져 있어 기다릴 것이 없다
-  return {...tree, names, read, find, renameOwn, changed, warm:() => void build(), ready:() => Boolean(index)};
+  return {...tree, names, read, find, known, renameOwn, changed, warm:() => void build(), ready:() => Boolean(index)};
 }
 
 // 구매 화면이 아닌 곳에서 쓰는 카테고리 세기: 기록 DB에서 한 번만 읽는다

@@ -41,7 +41,7 @@ test('실제 목록은 탭→툴바→조건→행, 기본 건수 없음, 복합
     click(dialog.querySelector('.draft-filter-option[data-value="SQL"]'));
     assert.equal(root.querySelectorAll('.draft-line').length,1);
     assert.equal(root.querySelector('.draft-count').textContent,'1 results');
-    assert.match(root.querySelector('.draft-active-filters').textContent,/writer:pickle.*tag:SQL/);
+    assert.match(root.querySelector('.draft-active-filters').textContent,/writer:pickle.*#SQL/);
     dialog.close(); await wait(20);
     assert.match(location.search,/writer=pickle.*tag=SQL/);
     click(root.querySelector('.draft-active-filters [data-filter-key="tag:SQL"]'));

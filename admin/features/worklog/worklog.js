@@ -4,6 +4,7 @@
 // 한 번에 모든 일을 읽어 두고 화면 안에서 찾고 거르고 날짜 경계로 쪽을 나눈다(통합 검색과 같은 방식).
 import { canWrite } from '../../auth-session.js';
 import { card, controls, el, empty, filter, icon, page, pageHead, searchBox, summary as summaryLine } from '../../design/ui.js';
+import { tagMark, tagText } from '../../design/tag.js';
 import { popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { writerMark, writerName } from '../../design/badges.js';
@@ -108,7 +109,7 @@ export function mountWorklog({client, label, params, access}) {
     meta.append(who(task.writer), el('span', `#${task.number}`, 'worklog-number'));
     if (!editable) { // 쓰기 권한이 있으면 아래 편집 칸이 에픽과 태그를 보여 주므로 여기서는 읽기 계정에만 붙인다
       if (task.epic) meta.append(el('span', task.epic.name, 'ui-tag'));
-      for (const tag of task.tags ?? []) meta.append(el('span', `#${tag}`, 'ui-tag'));
+      for (const tag of task.tags ?? []) meta.append(tagMark(tag));
     }
     const nodes = [meta];
     editing?.dispose();
@@ -160,13 +161,13 @@ export function mountWorklog({client, label, params, access}) {
     // 고를 것이 '전체'뿐인 칸은 두지 않는다
     const group = (label, key, choices, none = '') => choices.length ? [{
       label, active:filters[key] !== none,
-      options:[[none, '전체'], ...choices].map(([value, text]) => ({value, label:text, pressed:filters[key] === value})),
+      options:[[none, '전체'], ...choices].map(([value, text]) => ({value, label:text, pressed:filters[key] === value, tag:key === 'tag' && value !== none})),
       onPick:value => { filters[key] = value; reset(); },
     }] : [];
     picks.set([
       ...group('작성자', 'writer', writerKeys.map(key => [key, writers.get(key)?.name ?? key])),
       ...group('에픽', 'epic', epicNames.map(name => [name, name])),
-      ...group('태그', 'tag', tagNames.map(name => [name, `#${name}`])),
+      ...group('태그', 'tag', tagNames.map(name => [name, tagText(name)])),
       ...group('기간', 'period', [['7', '최근 7일'], ['30', '최근 30일']], 'all'),
       {label:'글', multi:true, active:filters.hasStory,
         options:[{value:'story', label:'글 있는 일만', pressed:filters.hasStory}],
