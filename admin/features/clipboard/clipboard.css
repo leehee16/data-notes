@@ -53,14 +53,13 @@
 .clipboard-quick .clipboard-scroll { max-block-size:none; overflow:visible; }
 .clipboard-all { display:inline-flex; align-items:center; min-height:44px; margin-inline:.6rem; font-size:var(--type-label); color:var(--quiet); }
 .clipboard-all:hover,.clipboard-all:focus-visible { color:var(--ink); }
-.clipboard-row .clipboard-copy {
-  display:grid; box-sizing:border-box; width:100%; min-width:0; min-height:44px;
-  grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.55rem;
+.clipboard-row .clipboard-open {
+  display:grid; box-sizing:border-box; flex:1; min-width:0; min-height:44px;
+  grid-template-columns:minmax(0,1fr); align-items:center;
   padding:.48rem .6rem; border:0; border-radius:var(--radius-control); background:transparent;
   text-align:start; white-space:normal; justify-content:stretch; cursor:pointer;
 }
-.clipboard-row .clipboard-copy:hover,.clipboard-row .clipboard-copy:focus-visible,
-.clipboard-row .clipboard-copy[data-copied] {
+.clipboard-row .clipboard-open:hover,.clipboard-row .clipboard-open:focus-visible {
   background:color-mix(in srgb,var(--ink) 9%,var(--panel)); color:var(--ink);
 }
 .clipboard-row-body { display:block; min-width:0; }
@@ -70,20 +69,18 @@
 }
 .clipboard-row-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:.12rem .45rem; margin-top:.12rem; }
 .clipboard-source::before { content:'·'; margin-inline-end:.45rem; }
-.clipboard-copy-feedback { display:grid; place-items:center; min-width:2.1rem; min-height:1.25rem; font-size:var(--type-label); }
-.clipboard-copy-icon,.clipboard-copy-check { grid-area:1/1; transition:opacity .16s ease, transform .2s ease; }
-.clipboard-copy-icon { width:1rem; height:1rem; opacity:.65; }
-.clipboard-copy:hover .clipboard-copy-icon,.clipboard-copy:focus-visible .clipboard-copy-icon { opacity:1; }
-.clipboard-copy-check { width:1.125rem; height:1.125rem; opacity:0; transform:scale(.6); }
-.clipboard-copy[data-copied] .clipboard-copy-check { opacity:1; transform:scale(1); }
-.clipboard-copy[data-copied] .clipboard-copy-icon { opacity:0; transform:scale(.8); }
+/* 줄의 복사 버튼: 복사하면 같은 자리가 초록 체크 */
+.clipboard-copy > svg { grid-area:1/1; transition:opacity .16s ease, transform .2s ease; }
+.clipboard-copy > .clipboard-copy-check { color:var(--ok); opacity:0; transform:scale(.6); }
+.clipboard-copy[data-copied] > .clipboard-copy-check { opacity:1; transform:scale(1); }
+.clipboard-copy[data-copied] > .ui-icon { opacity:0; transform:scale(.8); }
 @media (prefers-reduced-motion: reduce) {
-  .clipboard-copy-icon,.clipboard-copy-check { transition:none; }
+  .clipboard-copy > svg { transition:none; }
 }
 
 
 /* Keep dashboard rows stable independently of content and source lengths. */
-.workspace-tile .clipboard-copy { padding-block:.22rem; }
+.workspace-tile .clipboard-open { padding-block:.22rem; }
 .workspace-tile .clipboard-text,.workspace-tile .clipboard-date,.workspace-tile .clipboard-source {
   display:block; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }
@@ -100,7 +97,6 @@
 }
 .clipboard-hover-preview[hidden] { display:none; }
 
-.clipboard-row .clipboard-copy { flex:1; width:auto; }
 .clipboard-hover-preview { pointer-events:none; overflow:hidden; }
 
 .clipboard-quick .clipboard-body { margin-top:.25rem; }
@@ -117,11 +113,14 @@
 .workspace-tile .clipboard-title + .clipboard-text { color:inherit; }
 
 .clipboard-edit-input { min-height:7rem; overflow-wrap:anywhere; }
+/* 상세 창의 첫 줄: 제목 | 분류 */
+.clipboard-detail-head { display:grid; grid-template-columns:minmax(0,1fr) minmax(7rem,11rem); align-items:end; gap:.6rem; }
+.clipboard-detail-head .control { block-size:3rem; }
 /* 필터 옆 분류 버튼 */
 .clipboard-quick .ui-controls > .ui-tool[hidden] { display:none; }
 
 /* 대시보드 카드 */
-.workspace-tile .clipboard-copy { padding-block:1px; }
+.workspace-tile .clipboard-open { padding-block:1px; }
 .workspace-tile .clipboard-text { line-height:1.05rem; }
 .workspace-tile .clipboard-date,.workspace-tile .clipboard-source { line-height:.83rem; }
 .workspace-tile .clipboard-list { padding-block:.05rem .15rem; }
@@ -144,10 +143,8 @@
 .workspace-tile .clipboard-scroll { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 
 @media (max-width:550px) {
-  .clipboard-quick .clipboard-row .clipboard-copy { gap:0; padding-inline:.4rem; }
-  .clipboard-quick .clipboard-copy-feedback { min-width:1.2rem; }
-  .clipboard-quick .clipboard-copy:not([data-copied]) .clipboard-copy-feedback { display:none; }
-  .clipboard-quick .ui-row-action { width:36px; flex-basis:36px; }
+  .clipboard-quick .clipboard-row .clipboard-open { padding-inline:.4rem; }
+  .clipboard-card .ui-row-action { width:36px; flex-basis:36px; }
   /* 시각·분류·적은 곳은 잘리지 않게 다음 줄로 */
   .clipboard-quick .clipboard-row-meta { flex-wrap:wrap; white-space:normal; }
   .clipboard-quick .clipboard-row-meta > .clipboard-source { flex:none; max-width:100%; }
@@ -179,7 +176,6 @@
 .clipboard-send[data-saved] .clipboard-send-check { opacity:1; transform:scale(1); }
 .clipboard-send[data-saved] .clipboard-send-arrow { opacity:0; transform:scale(.8); }
 .clipboard-send[data-saved]:disabled { opacity:1; }
-.clipboard-quick .clipboard-copy[data-copied] .clipboard-copy-check { color:var(--ok); }
 @media (prefers-reduced-motion: reduce) {
   .clipboard-quick .clipboard-form .clipboard-send > svg { transition:none; }
 }

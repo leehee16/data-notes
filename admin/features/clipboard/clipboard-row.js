@@ -1,4 +1,4 @@
-// 목록의 한 줄: 누르면 복사, 마우스를 올리면 미리보기, 연필은 상세 창, 밀면 보관·휴지통.
+// 목록의 한 줄: 누르면 상세 창, 복사는 줄의 버튼, 마우스를 올리면 미리보기, 밀면 보관·휴지통.
 import { fileSize, isImage, takeFile } from '../../shared/files/clipboard-files.js';
 import { categoryOf } from './clipboard-data.js';
 import { whereOf } from '../../shared/browser-details.js';
@@ -10,16 +10,10 @@ import { alignSwipe, swipeRow } from '../../design/swipe-row.js';
 // 휴지통 항목은 옮긴 지 30일 뒤 DB 정리 작업이 지움
 const trashDays = 30;
 const archiveIcon = 'M4 7h16M6 7v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7M9 4h6l1 3H8z M10 12h4';
+const copyIcon = 'M8 8h12v12H8zM16 8V4H4v12h4';
+const downloadIcon = 'M12 4v11m-5-5 5 5 5-5M5 20h14';
 
-function copyFeedback(showIcon) {
-  const feedback = el('span', null, 'clipboard-copy-feedback');
-  feedback.setAttribute('aria-hidden', 'true');
-  if (showIcon) feedback.append(icon('M8 8h12v12H8zM16 8V4H4v12h4', 'clipboard-copy-icon'));
-  feedback.append(icon('check', 'clipboard-copy-check'));
-  return feedback;
-}
-
-// list: 줄이 들어갈 요소, quick: 클립보드 화면(연필과 밀기가 있다)인지
+// list: 줄이 들어갈 요소, quick: 클립보드 화면(밀기가 있다)인지
 // onOpen(row): 상세 창 열기, onMove(row, 'archive' | 'trash'): 밀어서 옮기기, isDisposed(): 화면을 떠났는지
 export function createRows({list, notice, quick, onOpen, onMove, isDisposed}) {
   const copyTimers = new Map(); // 복사 버튼마다 '복사 완료'를 지우는 타이머
@@ -47,7 +41,8 @@ export function createRows({list, notice, quick, onOpen, onMove, isDisposed}) {
     const entry = el('li', null, 'clipboard-row');
     entry.dataset.rowId = row.id;
     const file = Boolean(row.file_path);
-    const copyLabel = file && !isImage(row) ? '파일 받기' : '항목 복사';
+    const download = file && !isImage(row);
+    const copyLabel = download ? '파일 받기' : '항목 복사';
     const text = el('span', row.content, 'clipboard-text');
     const itemTitle = row.insight?.title?.trim();
     const heading = itemTitle && itemTitle !== row.content.trim().replace(/\s+/g, ' ')
@@ -56,7 +51,7 @@ export function createRows({list, notice, quick, onOpen, onMove, isDisposed}) {
     stamp.title = time.format(new Date(row.created_at)) + ' KST';
     stamp.dataset.relative = row.created_at;
     stamp.dateTime = row.created_at;
-    const copy = button(null, {className:'clipboard-copy', onClick:async () => {
+    const copy = iconButton(copyLabel, download ? downloadIcon : copyIcon, {className:'ui-row-action clipboard-copy', hint:download ? '받기' : '복사', onClick:async () => {
       if (copy.hasAttribute('data-copy-pending')) return;
       copy.setAttribute('data-copy-pending', '');
       try {
@@ -73,13 +68,16 @@ export function createRows({list, notice, quick, onOpen, onMove, isDisposed}) {
         }, 1500));
       } catch {
         if (!isDisposed() && copy.isConnected) {
-          notice.bad(file ? '파일을 가져오지 못했어요. 연필 버튼에서 받기를 눌러 주세요.' : '복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.');
+          notice.bad(file ? '파일을 가져오지 못했어요. 줄을 눌러 받기를 눌러 주세요.' : '복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.');
         }
       } finally {
         copy.removeAttribute('data-copy-pending');
       }
     }});
-    copy.setAttribute('aria-label', copyLabel);
+    copy.append(icon('check', 'clipboard-copy-check'));
+    // 줄을 누르면 상세 창
+    const open = button(null, {className:'clipboard-open', onClick:() => { preview.reset(); onOpen(row); }});
+    open.setAttribute('aria-haspopup', 'dialog');
     const body = el('span', null, 'clipboard-row-body');
     const meta = el('span', null, 'clipboard-row-meta');
     meta.append(stamp);
@@ -106,16 +104,10 @@ export function createRows({list, notice, quick, onOpen, onMove, isDisposed}) {
     }
     if (heading) body.append(heading);
     body.append(text, meta);
-    copy.append(body, copyFeedback(quick));
-    if (!file) preview.bind(copy, row.content);
-    entry.append(copy);
-    if (quick) {
-      const editable = view === 'all';
-      const expand = iconButton(editable ? '고치기' : '원문 보기', editable
-        ? 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4' : 'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4', {className:'ui-row-action', onClick:() => onOpen(row)});
-      entry.append(expand);
-      if (view === 'all') wrapSwipe(entry, row);
-    }
+    open.append(body);
+    if (!file) preview.bind(open, row.content);
+    entry.append(open, copy);
+    if (quick && view === 'all') wrapSwipe(entry, row);
     return entry;
   }
 
