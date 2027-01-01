@@ -44,6 +44,8 @@ const button = (text, {primary = false, small = false, submit = false, onClick, 
   if (onClick) node.addEventListener('click', onClick);
   return node;
 };
+const tagText = name => '#' + name;
+const tagMark = (name, {className} = {}) => el('span', tagText(name), ['ui-tag', className].filter(Boolean).join(' '));
 const field = (label, control) => { const node = el('label', null, 'ui-field'); node.append(el('span', label), control); return node; };
 const page = ({className = ''} = {}) => el('section', null, ('ui-page ' + className).trim());
 const card = (title, {className = ''} = {}) => el('section', null, ('ui-card ' + className).trim());
@@ -128,12 +130,12 @@ const worklogSource = strip(await readFile(new URL('../admin/features/worklog/wo
 // worklog-form.js를 브라우저 없이 돌린다
 function loadForm(popup) {
   return runInNewContext(formSource + '\n({mountWorklogForm, taskEditor})',
-    {el, field, button, popup, parseTags, tagLimitMessage, validTags, replaceTag, sameTag, workEpics, keySuffix, taskPayload, kstDay, AbortSignal});
+    {el, field, tagMark, button, popup, parseTags, tagLimitMessage, validTags, replaceTag, sameTag, workEpics, keySuffix, taskPayload, kstDay, AbortSignal});
 }
 // worklog.js를 브라우저 없이 돌린다. form은 화면이 쓰는 쓰기 폼과 편집 칸
 function loadScreen({form, popup, screenNotice}) {
   return runInNewContext(worklogSource + '\n({mountWorklog})', {
-    canWrite, card, controls, el, empty, filter, icon:() => el('svg'), writerMark, writerSeqs, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
+    canWrite, tagMark, tagText, card, controls, el, empty, filter, icon:() => el('svg'), writerMark, writerSeqs, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
     writerName, createListPager, revealPageTop,
     allEntries, dayHeading, dayName, entityNamesByTask, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName, pageDays, tagNamesByTask, taskDays, usedTags,
     mountWorklogForm:form.mountWorklogForm, taskEditor:form.taskEditor,

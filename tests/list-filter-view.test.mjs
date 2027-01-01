@@ -41,7 +41,7 @@ test('작성자는 같은 배지와 이름, 상태는 muted 개수 및 배타적
   updated.click(); assert.deepEqual(events.at(-1),['status','updated']);
 });
 test('활성 칩의 개별 해제와 Clear all은 동일한 상태를 바꾼다', () => {
-  const view=make(); view.setActive([{key:'writer',label:'writer:pickle',writer:{badge:'pickle'}},{key:'tag:SQL',label:'tag:SQL'}]);
+  const view=make(); view.setActive([{key:'writer',label:'writer:pickle',writer:{badge:'pickle'}},{key:'tag:SQL',label:'#SQL',tag:true}]);
   assert.equal(view.active.hidden,false); assert.equal(view.active.children.length,3);
   view.active.children[1].click(); assert.deepEqual(events.at(-1),['remove','tag:SQL']);
   view.active.children[2].click(); assert.deepEqual(events.at(-1),['clear']);

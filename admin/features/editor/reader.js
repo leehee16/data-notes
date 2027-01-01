@@ -5,6 +5,7 @@ import { ask, popup } from '../../design/popup.js';
 import { createNotice } from '../../design/notice.js';
 import { cardDay, postTime } from '../../design/card-day.js';
 import { writerName } from '../../design/badges.js';
+import { tagMark } from '../../design/tag.js';
 import { createMarkdown } from './markdown.js';
 import { mountBlocks } from '../../shared/post/blocks-view.js';
 import { wrapText } from '../../shared/post/mark-text.js';
@@ -417,7 +418,10 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     side.setAttribute('aria-label', '코멘트');
     side.dataset.ready = '';
     const live = places.filter(place => place.position !== null);
-    text.append(title, meta, readLine, ...live.map(paragraph));
+    // 글에 적은 태그를 적은 순서대로 모두. 없으면 줄을 두지 않는다
+    const tags = el('div', null, 'ui-tags reader-tags');
+    tags.append(...(draft.topics ?? []).map(name => tagMark(name)));
+    text.append(title, meta, ...draft.topics?.length ? [tags] : [], readLine, ...live.map(paragraph));
     if (backlinks.length) text.append(backlinkList(backlinks));
     lostBox = el('section', null, 'reader-gone');
     text.append(lostBox);
@@ -496,7 +500,7 @@ export function mountReader(client, owner, {rights, queries, catalog, onShow, on
     const token = ++request;
     notice.busy('불러오는 중…');
     const [draft, rows, kept, changed, links, savedRead, general] = await Promise.all([
-      client.schema('blog').from('drafts').select('id,title,categories(name),body,created_at,updated_at,revision,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
+      client.schema('blog').from('drafts').select('id,title,categories(name),topics,body,created_at,updated_at,revision,writer,writers!blog_drafts_writer_fkey(name,badge),publications(comments_public,published_at)').eq('author_id', owner).eq('id', draftId).maybeSingle(),
       client.schema('blog').from('draft_paragraphs').select(`id,position,content,saved_by,comments(${fields})`).eq('draft_id', draftId).order('position'),
       client.schema('blog').from('draft_versions').select('id').eq('draft_id', draftId).order('revision'),
       changedPosts(client, draftId),

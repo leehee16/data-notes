@@ -23,7 +23,9 @@
 .draft-read-note { color:var(--warn); font-weight:600; }
 .draft-read-note::before { content:"·"; margin-inline-end:.25rem; color:var(--quiet); }
 .reader-read-state { margin:0 0 1.6rem; color:var(--quiet); font-size:var(--type-small); }
-.reader-meta:has(+ .reader-read-state) { margin-bottom:.45rem; }
+.reader-meta:has(+ .reader-read-state), .reader-meta:has(+ .reader-tags) { margin-bottom:.45rem; }
+.reader-tags { margin-bottom:.45rem; }
+.reader-tags:has(+ .reader-read-state[hidden]) { margin-bottom:1.6rem; }
 .reader-read-state[data-state="unread"] .draft-read-badge { color:var(--ink); }
 .reader-read-state[hidden], :is(.reader-top, .reader-bottom) > [hidden] { display:none; }
 .draft-rows { list-style:none; padding:0; margin:.4rem 0 0; }
@@ -96,6 +98,7 @@ button.draft-dot:focus-visible { outline:2px solid var(--focus); outline-offset:
 .draft-row-labels { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-top:.25rem; }
 /* 카테고리·태그 칩은 공통 ui-chip. 여기서는 작게(손가락 화면도), 누르는 자리만 위아래로 조금 넓게 */
 .draft-chip.ui-chip { position:relative; z-index:1; font-size:var(--type-label); min-height:1.5rem; padding:0 .5rem; max-width:100%; overflow-wrap:anywhere; }
+.draft-chip.ui-tag { position:relative; z-index:1; min-height:1.5rem; padding:0 .5rem; }
 .draft-chip::after,a.draft-row-public::after { content:""; position:absolute; inset:-.3rem 0; }
 .draft-unclassified,.draft-row-meta { color:var(--quiet); font-size:var(--type-label); }
 .draft-row-meta { margin:.25rem 0 0; font-variant-numeric:tabular-nums; }
@@ -265,6 +268,7 @@ a.entity-sentence { text-decoration:none; box-sizing:border-box; }
 .draft-active-filter.ui-chip { min-height:32px; padding:.25rem .5rem; font-size:var(--type-label); gap:.4rem; white-space:normal; overflow-wrap:anywhere; text-align:start; }
 .draft-active-filter > .ui-icon { width:.75rem; height:.75rem; }
 .draft-count { flex:none; margin:0; font-variant-numeric:tabular-nums; }
+.draft-active-filter.ui-tag { min-height:32px; }
 .draft-filter-options { display:flex; flex-wrap:wrap; gap:.4rem; width:100%; }
 .draft-filter-option { display:inline-flex; align-items:center; gap:.4rem; min-width:0; }
 .draft-filter-option > span:first-child { display:inline-flex; align-items:center; gap:.3rem; }
