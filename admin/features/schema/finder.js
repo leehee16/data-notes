@@ -1,5 +1,5 @@
 // 쿼리 편집기 맨 위: 이름이나 설명으로 칼럼을 찾아 옆의 쿼리 칸에 넣고, 그 자리에서 실행한다.
-// 넣는 규칙은 query-insert.js, 찾는 규칙은 column-index.js. 실행과 값 읽기는 글의 데이터 상자와 같은 함수(hojin-dw의 run-query)라 주인 로그인으로만 된다.
+// 넣는 규칙은 query-insert.js, 찾는 규칙은 column-index.js. 실행과 값 읽기는 프로젝트마다 그 DB의 함수 run-query가 하고, 주인 로그인으로만 된다.
 import {button, card, chips, el, empty, searchBox} from '../../design/ui.js';
 import {popup} from '../../design/popup.js';
 import {createQueries, queryProblem} from '../../shared/post/query-run.js';
@@ -7,11 +7,15 @@ import {buildIndex, columnOf, everything, find, meanings, neighbors, tableOf} fr
 import {insertInto, tablesIn, usesColumn} from './query-insert.js';
 import {readRange, readTop, valuesQuery} from './column-values.js';
 
-const RUNS = 'hojin-dw'; // run-query가 읽는 프로젝트
+// 실행할 수 있는 프로젝트와 그 함수의 주소. hojin-dw는 글의 데이터 상자와 같은 주소(createQueries의 기본값)다.
+const databases = [
+  {key:'hojin-dw'},
+  {key:'hojin-apps', url:() => document.body.dataset.url + '/functions/v1/run-query'},
+];
 const STEP = 20;
 const stops = {project:'한 쿼리에는 한 프로젝트의 테이블만 들어가요.', apart:'이어진 길이 없는 테이블이에요. join을 직접 써 주세요.', has:'이미 쿼리에 있어요.'};
 // 다른 화면에 다녀와도 쓰던 쿼리가 남는다.
-const kept = {sql:'', sel:[0, 0], text:'', tab:'columns'};
+const kept = {sql:'', sel:[0, 0], text:'', tab:'columns', db:databases[0].key};
 const count = number => number.toLocaleString('ko-KR');
 const label = ({table, name}) => table.id + '.' + name;
 
@@ -26,7 +30,9 @@ export function createFinder({client, notice, openTable, onChange}) {
   const run = button('실행', {primary:true, onClick:() => void execute()});
   const copy = button('복사', {onClick:() => void copyQuery()});
   const actions = el('div', null, 'schema-find-actions'), write = el('div', null, 'schema-find-write'), seek = el('div', null, 'schema-find-seek');
-  actions.append(run, copy);
+  // 쿼리에 아는 테이블이 있으면 그 테이블의 프로젝트가 골라지고, 없으면 여기서 고른 곳에서 실행한다.
+  const db = chips(databases.map(({key}) => ({value:key, label:key})), {selected:kept.db, label:'실행할 프로젝트', onChange:pick});
+  actions.append(db.element, run, copy);
   // 오른쪽: 위는 결과 모니터, 아래는 입력창. 결과는 실행 전에도 자리를 지킨다.
   write.append(results, actions, pane);
   seek.append(search, tabs.element, list);
@@ -34,12 +40,15 @@ export function createFinder({client, notice, openTable, onChange}) {
   let screen = resultScreen(null);
   results.append(screen.element);
 
-  const queries = createQueries(client, null), values = popup({wide:true, className:'schema-detail schema-values', onClose() { asked++; }});
+  // 값은 SQL 글자로 기억하니 프로젝트마다 따로 둔다.
+  const queries = Object.fromEntries(databases.map(({key, url}) => [key, createQueries(client, null, url && {url:url()})])), values = popup({wide:true, className:'schema-detail schema-values', onClose() { asked++; }});
   const past = [];
   let index = buildIndex([]), projects = [], note = '', most = STEP, marks = [], asked = 0, turn = 0, applying = false, undoTimer, disposed = false;
 
   // 쿼리에 든 테이블이 있는 프로젝트. 아직 비었으면 null
   const here = () => tablesIn(kept.sql).map(({id}) => index.order.find(key => tableOf(index, key, id))).find(Boolean) ?? null;
+  // 지금 쿼리를 실행할 곳
+  const target = () => here() ?? kept.db;
   const inQuery = project => tablesIn(kept.sql).map(({id}) => id).filter(id => tableOf(index, project, id));
 
   // 칼럼 하나의 버튼 줄: [이름·설명(누르면 값)] [넣기] [설명에 적힌 값]
@@ -85,7 +94,11 @@ export function createFinder({client, notice, openTable, onChange}) {
   }
 
   function draw() {
-    const project = here() ?? RUNS, ids = inQuery(project), text = search.value.trim();
+    // 구조를 읽은 뒤와 쿼리가 바뀐 뒤에 같이 맞춘다.
+    const used = here();
+    if (used) kept.db = used;
+    db.set(kept.db);
+    const project = target(), ids = inQuery(project), text = search.value.trim();
     const all = text ? find(index, text, {project, ids}) : everything(index);
     // 찾는 말이 없으면 쿼리에 든 테이블의 칼럼을 보인다.
     const found = text || !ids.length ? all : {...all, columns:[...new Set(ids)].flatMap(id => tableOf(index, project, id).columns)};
@@ -146,6 +159,15 @@ export function createFinder({client, notice, openTable, onChange}) {
     onChange();
   }
 
+  function pick(key) {
+    const found = here();
+    if (found && found !== key) { db.set(found); notice.info(`이 쿼리의 테이블은 ${found}에 있어요.`); return; }
+    kept.db = key;
+    notice.clear();
+    if (screen.filled) results.dataset.old = ''; // 다른 DB에서 나온 결과는 흐리게 둔다
+    draw();
+  }
+
   const endUndo = () => { clearTimeout(undoTimer); notice.endUndo(); };
   function put(what) {
     const made = insertInto(index, kept.sql, kept.sel, what);
@@ -159,20 +181,19 @@ export function createFinder({client, notice, openTable, onChange}) {
   }
 
   async function execute() {
-    const sql = kept.sql, mine = ++turn;
+    const sql = kept.sql, key = target(), mine = ++turn;
     endUndo();
-    if (here() && here() !== RUNS) { notice.info(`실행은 ${RUNS}의 쿼리만 돼요. 복사해서 써 주세요.`); return; }
     run.disabled = true;
     notice.busy('실행하는 중…');
     try {
-      const result = await queries.run(sql);
+      const result = await queries[key].run(sql);
       if (disposed || mine !== turn) return;
       notice.clear();
       screen.dispose();
       screen = resultScreen(result);
       results.replaceChildren(screen.element);
       screen.fit();
-      if (kept.sql === sql) delete results.dataset.old; else results.dataset.old = '';
+      if (kept.sql === sql && target() === key) delete results.dataset.old; else results.dataset.old = '';
     } catch (error) {
       if (!disposed && mine === turn) notice.bad(queryProblem(error));
     } finally {
@@ -194,11 +215,10 @@ export function createFinder({client, notice, openTable, onChange}) {
     type.append(button('칼럼 넣기', {small:true, onClick:() => use({table, column})}), el('span', column.type, 'schema-column-type'));
     values.body.replaceChildren(...[column.note && el('p', column.note, 'schema-note'), type, body].filter(Boolean));
     values.open();
-    if (table.project !== RUNS) return;
-    const {sql, kind} = valuesQuery(table, column);
+    const {sql, kind} = valuesQuery(table, column), from = queries[table.project];
     body.append(empty('값을 세는 중…'));
     let result;
-    try { result = queries.known(sql) ?? await queries.run(sql); } catch (error) {
+    try { result = from.known(sql) ?? await from.run(sql); } catch (error) {
       if (mine !== asked || disposed) return;
       body.replaceChildren();
       notice.bad(queryProblem(error));
