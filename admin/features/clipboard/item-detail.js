@@ -1,4 +1,4 @@
-// 상세 창: 타이틀·분류·원문 고치기, 복사, 보관, 휴지통. 휴지통·보관본은 읽기만.
+// 상세 창: 제목·분류·내용 고치기(메모), 복사, 보관, 휴지통. 휴지통·보관본은 읽기만.
 import { isImage, takeFile } from '../../shared/files/clipboard-files.js';
 import { categoryOf, uncategorized } from './clipboard-data.js';
 import { tooLong } from './clipboard-writes.js';
@@ -19,7 +19,7 @@ export function createItemDetail({writes, moves, notice, getView, getCategories,
   const meta = el('p', null, 'ui-label');
   const picture = el('img', null, 'clipboard-detail-image');
   picture.alt = '';
-  const contentField = labelled('원문', content);
+  const contentField = labelled('내용', content);
   const editable = () => openRow && getView() === 'all' && !openRow.deleted_at;
   const snapshot = () => JSON.stringify([titleInput.value, categoryPick.value, content.value]);
   const box = popup({title:'클립보드 항목', wide:true, changed:() => editable() && snapshot() !== before, onSubmit:save, onClose() {
@@ -29,7 +29,9 @@ export function createItemDetail({writes, moves, notice, getView, getCategories,
     box.foot.replaceChildren();
     notice.clear('bad');
   }});
-  box.body.append(picture, labelled('타이틀', titleInput), category, contentField, meta);
+  const head = el('div', null, 'clipboard-detail-head');
+  head.append(labelled('제목', titleInput), category);
+  box.body.append(picture, head, contentField, meta);
 
   async function run(query, done, failed, undo) {
     box.setBusy(true);
@@ -63,7 +65,7 @@ export function createItemDetail({writes, moves, notice, getView, getCategories,
     return button('복사', {onClick:async () => {
       try {
         await navigator.clipboard.writeText(content.value);
-        notice.ok('원문을 복사했어요.');
+        notice.ok('내용을 복사했어요.');
       } catch { notice.bad('복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.'); }
     }});
   }
@@ -93,7 +95,7 @@ export function createItemDetail({writes, moves, notice, getView, getCategories,
     const row = openRow;
     if (!editable()) return;
     const value = content.value;
-    if (!value.trim()) { notice.bad('원문이 비어 있어요.'); return; }
+    if (!value.trim()) { notice.bad('내용이 비어 있어요.'); return; }
     if (tooLong(value)) { notice.bad('한 번에 32KB까지 저장할 수 있어요.'); return; }
     // 원문을 건드리지 않았으면 줄바꿈까지 저장된 그대로 보냄 (textarea는 CRLF를 LF로 바꿈)
     const kept = value === row.content.replace(/\r\n?/g, '\n') ? row.content : value;
@@ -110,7 +112,7 @@ export function createItemDetail({writes, moves, notice, getView, getCategories,
       titleInput.value = row.insight?.title ?? '';
       content.value = row.content;
       // 파일 항목의 원문은 파일 이름이다.
-      contentField.firstElementChild.textContent = row.file_path ? '파일 이름' : '원문';
+      contentField.firstElementChild.textContent = row.file_path ? '파일 이름' : '내용';
       content.rows = row.file_path ? 2 : 8;
       picture.hidden = !(row.url && isImage(row));
       if (!picture.hidden) picture.src = row.url;
