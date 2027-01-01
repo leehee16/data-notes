@@ -22,6 +22,10 @@ export { default as MarkdownIt } from 'markdown-it';
 
 빌드 옵션은 --bundle --format=esm --platform=browser --minify --legal-comments=eof 이며 라이선스는 admin/vendor/LICENSES.txt에 있다. 다시 만들 때는 `npm run vendor:editor-deps`(scripts/build-editor-deps.mjs)를 쓴다. 같은 버전을 고정해 설치하지만 하위 의존성 버전이 달라질 수 있으므로 커밋 전에 로그인과 편집을 확인한다.
 
+## 쿼리 실행
+
+`functions/run-query`는 쿼리 편집기에서 hojin-apps를 고른 쿼리를 실행합니다. 주인 로그인만 받고, 읽기 전용으로 한 문장, 10초, 500줄까지입니다. hojin-dw의 같은 이름 함수(레포 hojin-infra)와 같은 코드입니다. 새 키는 쓰지 않습니다.
+
 ## 글 관리 목록
 
 `20261215101945_blog_draft_management.sql`은 기존 임시글에 주제(복수), 갱신 시각과 휴지통 상태를 추가합니다. 기존 글의 수정 시각은 소급해 채우지 않습니다. 이전 행은 목록에서 작성 날짜를 사용합니다.
