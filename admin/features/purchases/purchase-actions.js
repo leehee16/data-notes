@@ -45,16 +45,23 @@ export function purchaseActions({queue, categories, aliases, tags, notice, data,
   // 카테고리를 만들고 이 프로덕트에 붙인다. 되돌리면 둘 다 없던 일이 된다.
   // 창구가 두 번 답하기까지 십몇 초가 걸려, 누르자마자 만든 것이 골라진 화면을 임시 값으로 먼저 보인다. 안 되면 적던 화면으로 돌아간다
   let making = 0;
+  // 위 갈래(parent)가 없으면 원본에 바로 만들고 붙인다. 이때 되돌리기는 붙인 것만 되돌리고 카테고리는 남는다(지우기는 관리 창)
+  async function addTop(name) {
+    const {data:key, error} = await categories.names.add(name).abortSignal(AbortSignal.timeout(10000));
+    if (error) { if (error.code === '23505') notice.bad('이미 있는 카테고리예요.'); throw error; }
+    return key;
+  }
   function createCategory(typed, parent) {
     const view = shown(), {product} = data().lineById.get(view.line), name = typed.trim();
-    if (!name || !parent) return false;
+    if (!name) return false;
     const temp = 'my-making-' + ++making, chosen = {view:'product', tab:'category', line:view.line};
     categories.hold(temp, name, parent);
     setCategory(product, temp);
-    record(`${name}에 넣었어요`, [
+    const put = category => ['save', {answers:[{product:product.id, category}]}];
+    record(`${name}에 넣었어요`, parent ? [
       () => ['add_category', {name, parent}],
-      (state, made) => { categories.take(made.categories); return ['save', {answers:[{product:product.id, category:made.category}]}]; },
-    ]).then(() => { if (shown() === chosen) paint(); }, () => { if (shown() === chosen) open(view); });
+      (state, made) => { categories.take(made.categories); return put(made.category); },
+    ] : [async () => put(await addTop(name))]).then(() => { if (shown() === chosen) paint(); }, () => { if (shown() === chosen) open(view); });
     open(chosen);
     sheet.body.scrollTop = 0;
     redraw();

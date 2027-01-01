@@ -27,7 +27,7 @@ export function saveQueue({call, notice, stop, onState, onSettled, reread, onUnd
     const done = send(async () => {
       let state, result;
       for (const step of steps) {
-        result = await call(...step(state, result));
+        result = await call(...await step(state, result));
         changes.unshift(result.change);
         state = result.state;
       }

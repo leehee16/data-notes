@@ -1,12 +1,12 @@
-// 카테고리 나무 화면: 갈래를 펼쳐 보고, 마디를 누르면 만들기(마지막 층이면 같은 층에. 5층 전이면 아래에도)와 프로덕트 옮기기.
+// 카테고리 나무 화면: 위의 칸에서 맨 위에 만든다. 갈래를 펼쳐 보고, 마디를 누르면 만들기(마지막 층이면 같은 층에. 5층 전이면 아래에도), 프로덕트 옮기기, 지우기.
 // 창의 갈래 줄은 층마다 눌러 그 층의 창으로 간다. 직접 만든 것은 이름도 고친다(원본 purchase.custom_category).
-// 만들기와 옮기기는 구매 화면의 창구(data-fill)로 한다.
+// 갈래 아래에 만들기와 옮기기는 구매 화면의 창구(data-fill)로, 맨 위에 만들기와 지우기는 원본에 바로 한다.
 import {button, el, empty, field, searchBox} from '../../design/ui.js';
 import {categoryCrumbs, categoryLevel} from '../../shared/purchase/category-line.js';
 import {isCustom} from '../../shared/purchase/category-tree.js';
 import {buildTree, treeRows} from './category-tree-model.js';
 
-export function categoryManage({client, categories, call, data, view, open, press, leaveToSave, picker, rename, slow, redraw, notice, stop}) {
+export function categoryManage({client, categories, call, data, view, open, press, leaveToSave, picker, rename, slow, redraw, notice, stop, sheet}) {
   let custom = [];
   const opened = new Set();
   const search = searchBox('카테고리'), list = el('div', null, 'buy-tree');
@@ -94,6 +94,36 @@ export function categoryManage({client, categories, call, data, view, open, pres
     await read().catch(() => {});
     redraw();
   }
+  // 맨 위에 만들기와 지우기. 원본에 바로 적고 다시 읽는다
+  async function write(query, done) {
+    notice.clear('bad');
+    const {error} = await query.abortSignal(AbortSignal.timeout(10000));
+    if (error) notice.bad({23505:'이미 있는 카테고리예요.', 23503:'담긴 프로덕트가 있어 지울 수 없어요.'}[error.code] ?? '저장하지 못했어요. 다시 해 주세요.');
+    await read().catch(() => {});
+    if (!error) done();
+    redraw();
+  }
+  // 위 갈래 없는 새 카테고리. 칸은 한 번만 만들어 다시 그려도 쓰던 글이 남는다
+  const fresh = el('div', null, 'buy-category-make'), freshName = el('input', null, 'control buy-typing');
+  const freshAdd = button('만들기', {primary:true, onClick:() => void addTop()});
+  freshName.maxLength = 40;
+  freshName.placeholder = '새 카테고리 이름';
+  freshName.setAttribute('aria-label', '새 카테고리 이름');
+  freshName.addEventListener('input', () => { freshAdd.disabled = !freshName.value.trim(); });
+  freshName.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); void addTop(); } });
+  freshAdd.disabled = true;
+  fresh.append(freshName, freshAdd);
+  async function addTop() {
+    const name = freshName.value.trim();
+    if (!name) return;
+    freshAdd.disabled = true;
+    await write(categories.names.add(name), () => { freshName.value = ''; });
+    freshAdd.disabled = !freshName.value.trim();
+  }
+  async function remove(key) {
+    if (!await sheet.ask(categories.names.askRemove({name:categories.text(key)}), '지우기')) return;
+    await write(categories.names.remove(key), () => sheet.close());
+  }
   const checkRow = (product, on, onChange) => {
     const label = el('label', null, 'buy-check'), box = el('input');
     box.type = 'checkbox';
@@ -142,7 +172,7 @@ export function categoryManage({client, categories, call, data, view, open, pres
     if (own.length) {
       nodes.push(heading(`담긴 프로덕트 ${many(own.length)}`), block(own.map(product => el('p', product.name, 'buy-row-name'))));
       foot.push(button('프로덕트 옮기기', {onClick:() => open({view:'move', key, typed:'', chosen:new Set()})}));
-    }
+    } else if (isCustom(key) && categories.isLeaf(key)) foot.push(button('지우기', {onClick:() => void remove(key)}));
     return {title:categories.text(key), nodes, foot};
   }
   // 옮길 프로덕트를 고른 뒤 마지막 층 하나를 누르면 옮긴다
@@ -157,5 +187,5 @@ export function categoryManage({client, categories, call, data, view, open, pres
     else nodes.push(empty('옮길 프로덕트를 먼저 골라 주세요.'));
     return {title:'옮기기', nodes};
   }
-  return {search, list, load, draw, panel, movePanel, leave() { clearTimeout(wait); }};
+  return {search, fresh, list, load, draw, panel, movePanel, leave() { clearTimeout(wait); }};
 }
