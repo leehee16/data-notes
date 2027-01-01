@@ -1,10 +1,9 @@
-// 작업일지 쓰기 폼과 상세 팝업의 태그·에픽 편집. worklog.js는 여기서 만든 것을 끼우기만 한다(병렬 작업 #220과 겹침을 줄이려고).
-// 쓰기는 MCP와 같은 work.log_task를 부르고, 태그 떼기·에픽 바꾸기는 work.set_task_tags, work.set_task_epic을 부른다.
+// 작업일지 쓰기 폼과 상세 팝업의 태그 편집. worklog.js는 여기서 만든 것을 끼우기만 한다(병렬 작업 #220과 겹침을 줄이려고).
+// 쓰기는 MCP와 같은 work.log_task를 부르고, 태그 떼기는 work.set_task_tags를 부른다.
 import { button, el, field } from '../../design/ui.js';
 import { tagMark } from '../../design/tag.js';
 import { popup } from '../../design/popup.js';
 import { parseTags, replaceTag, sameTag, tagLimitMessage, validTags } from '../../shared/taxonomy/draft-taxonomy.js';
-import { workEpics } from '../../shared/taxonomy/epics.js';
 import { kstDay, keySuffix, taskPayload } from './worklog-logic.js';
 
 // DB가 한국어로 이유를 말한 오류(22023, PT404)는 그대로 보여 주고, 권한(42501)과 그 밖의 오류는 화면의 말로 바꾼다
@@ -12,29 +11,12 @@ const problem = (error, fallback = '저장하지 못했어요. 다시 해 주세
   error?.code === '42501' ? '이 계정에는 작업일지 권한이 없어요.'
     : ['22023', 'PT404'].includes(error?.code) && /[가-힣]/.test(error?.message ?? '') ? error.message : fallback;
 
-// 고르는 칸의 목록을 바꾼다. 고른 값이 목록에 있으면 그대로 남긴다
-function fillPick(select, choices, value) {
-  select.replaceChildren(...choices.map(([key, text]) => {
-    const option = el('option', text);
-    option.value = key;
-    return option;
-  }));
-  select.value = value ?? '';
-}
-
-// 상세 팝업의 태그·에픽 편집 칸. 쓰기 권한(canWrite)이 있는 계정에만 화면이 만든다.
-// onChange(): 저장한 뒤. 목록의 에픽 표시를 새로 읽게 한다
+// 상세 팝업의 태그 편집 칸. 쓰기 권한(canWrite)이 있는 계정에만 화면이 만든다.
+// onChange(): 저장한 뒤. 목록을 새로 읽게 한다
 export function taskEditor(task, {client, notice, onChange}) {
   const work = () => client.schema('work');
-  const epics = workEpics(client);
   let tagNames = [], busy = false, gone = false;
   const box = el('div', null, 'worklog-edit');
-
-  const epicPick = el('select', null, 'control ui-pick');
-  epicPick.setAttribute('aria-label', '에픽');
-  fillPick(epicPick, [['', '에픽 없음']], '');
-  epicPick.addEventListener('change', () => void saveEpic());
-  box.append(field('에픽', epicPick));
 
   const chips = el('div', null, 'worklog-tags');
   const tagInput = el('input', null, 'control worklog-tag-input');
@@ -72,25 +54,6 @@ export function taskEditor(task, {client, notice, onChange}) {
     if (!gone && listed !== false) notice.ok(message);
   }
 
-  async function saveEpic() {
-    if (busy) return;
-    const next = epicPick.value || null;
-    const before = task.epic?.id ?? null;
-    if (next === before) return;
-    busy = true;
-    let answer;
-    try { answer = await work().rpc('set_task_epic', {p_task:task.id, p_epic:next}); } catch (error) { answer = {error}; }
-    busy = false;
-    if (gone) return;
-    if (answer.error) {
-      epicPick.value = before ?? '';
-      notice.bad(problem(answer.error));
-      return;
-    }
-    task.epic = next ? {id:next, name:epics.list.find(epic => epic.id === next)?.name ?? null} : null;
-    await announce('에픽을 바꿨어요.');
-  }
-
   async function saveTags(next) {
     if (busy) return false;
     busy = true;
@@ -115,15 +78,8 @@ export function taskEditor(task, {client, notice, onChange}) {
     if (await saveTags(next)) tagInput.value = '';
   }
 
-  // 에픽과 지금 붙은 태그를 읽어 칸을 채운다
+  // 지금 붙은 태그를 읽어 칸을 채운다
   async function load() {
-    try {
-      await epics.read();
-      if (gone) return;
-      const matched = task.epic ? epics.list.find(epic => sameTag(epic.name, task.epic.name)) ?? null : null;
-      task.epic = matched ? {id:matched.id, name:matched.name} : null;
-      fillPick(epicPick, [['', '에픽 없음'], ...epics.list.map(epic => [epic.id, epic.name])], task.epic?.id);
-    } catch { if (!gone) notice.bad('에픽을 불러오지 못했어요.'); }
     try {
       const [links, all] = await Promise.all([
         work().from('task_tag').select('tag_id').eq('task_id', task.id),
@@ -144,8 +100,7 @@ export function taskEditor(task, {client, notice, onChange}) {
 // 작업일지 쓰기 폼. 열 때마다 빈 칸으로 시작한다. 제목·날짜·결과 한 줄은 꼭, 나머지는 선택
 // onSaved(저장 결과): 저장 뒤 목록을 다시 읽는다. false를 돌려주면 목록을 못 읽은 것이니 성공 안내를 띄우지 않는다
 export function mountWorklogForm({client, notice, onSaved}) {
-  const epics = workEpics(client);
-  let epicList = [], before = '', saving = false;
+  let before = '', saving = false;
 
   const title = el('input', null, 'control');
   title.maxLength = 200;
@@ -158,8 +113,6 @@ export function mountWorklogForm({client, notice, onSaved}) {
   result.maxLength = 500;
   result.placeholder = '한 줄로 남기는 결과';
   result.setAttribute('aria-label', '결과 한 줄');
-  const epic = el('select', null, 'control ui-pick');
-  epic.setAttribute('aria-label', '에픽');
   const tags = el('input', null, 'control');
   tags.placeholder = '쉼표로 구분 (예: 작업일지, 웹)';
   tags.setAttribute('aria-label', '#태그');
@@ -173,7 +126,7 @@ export function mountWorklogForm({client, notice, onSaved}) {
   request.rows = 3;
   request.setAttribute('aria-label', '요구사항');
 
-  const values = () => ({title:title.value, log_date:date.value, result:result.value, epic:epic.value,
+  const values = () => ({title:title.value, log_date:date.value, result:result.value,
     tags:tags.value, lesson:lesson.value, better_ask:better.value, request:request.value});
   const snapshot = () => JSON.stringify(values());
   const changed = () => snapshot() !== before;
@@ -181,19 +134,15 @@ export function mountWorklogForm({client, notice, onSaved}) {
   const box = popup({title:'작업일지 쓰기', wide:true, changed, onSubmit:() => void save(), onClose:() => notice.clear('bad')});
   box.body.append(
     field('제목', title), field('날짜', date), field('결과 한 줄', result),
-    field('에픽 (선택)', epic), field('#태그 (선택)', tags),
+    field('#태그 (선택)', tags),
     field('배울 것 (선택)', lesson), field('다음에는 이렇게 (선택)', better), field('요구사항 (선택)', request),
   );
   box.foot.append(button('취소', {onClick:box.requestClose}), button('저장', {primary:true, submit:true}));
-
-  // log_task의 epic 칸은 에픽 이름을 받는다
-  function drawEpics() { fillPick(epic, [['', '에픽 없음'], ...epicList.map(one => [one.name, one.name])], epic.value); }
 
   function reset() {
     title.value = '';
     date.value = kstDay();
     result.value = '';
-    epic.value = '';
     tags.value = '';
     lesson.value = '';
     better.value = '';
@@ -226,10 +175,8 @@ export function mountWorklogForm({client, notice, onSaved}) {
 
   function open() {
     reset();
-    drawEpics();
     before = snapshot();
     box.open(title);
-    void epics.read().then(() => { epicList = epics.list; drawEpics(); }, () => {});
   }
 
   return {element:box.element, open, close:() => box.close(), dispose() { box.close(); }};

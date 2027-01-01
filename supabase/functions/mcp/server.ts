@@ -8,7 +8,7 @@ import { listMessages, messageRecipients, sendMessage } from "./messages.ts";
 
 const title = z.string().trim().min(1).max(200);
 const category = z.string().trim().min(1).describe("get_writing_guide가 알려 준 카테고리 이름. 처음 보는 이름이면 새로 생긴다");
-const tags = z.array(z.string().trim().min(1).max(40)).max(10).describe("태그 이름. 같은 뜻이 이미 있으면 그 표기를 그대로 쓴다");
+const tags = z.array(z.string().trim().min(1).max(40)).max(10).describe("태그 이름. get_writing_guide가 알려 준 태그에서 고른다. 새 태그는 호진이 늘리자고 할 때만");
 const post = z.uuid().describe("글 번호. list_posts의 id");
 const day = z.iso.date();
 const line = z.string().trim().min(1).max(2000);
@@ -18,7 +18,7 @@ const task = z.strictObject({
   title: title.optional().describe("일의 이름. 처음 적을 때 꼭 넣고, 바꾸지 않으면 다음부터 뺀다"),
   log_date: day.describe("그 일을 한 날. 한국 날짜, 2026-12-29"), result: line.describe("그날의 결과 한 문장"),
   lesson: line.optional().describe("그날의 배울 것"), better_ask: line.optional().describe("다음에는 이렇게 시키면 좋다"),
-  epic: z.string().trim().min(1).max(40).optional().describe("이 일이 든 에픽(한 목표를 향한 일 묶음)의 이름. 있는 에픽만 되고, 없는 이름을 적으면 있는 이름을 알려 준다"),
+  epic: z.string().optional().describe("더는 쓰지 않는다. 보내도 적지 않는다"),
   tags: tags.optional(),
   requests: z.array(z.strictObject({said_on: day.describe("말한 날"), quote: line.describe("사용자가 말한 그대로")})).max(50).default([]).describe("요구사항"),
   facts: z.array(z.strictObject({
@@ -167,12 +167,11 @@ export function workspaceServer(db: any) {
     z.object({place: z.enum(["bubble", "billboard"]), content: z.record(z.string(), z.unknown())}), addHomePiece);
 
   tool("list_tasks", {title: "작업일지 찾기", annotations: reads,
-    description: "일을 마지막으로 한 날이 늦은 것부터 테스크 번호(number), 에픽, 태그, 날짜별 줄(days), 요구사항, 팩트와 함께 보여 준다. last_recorded_at은 writer(안 적으면 모두)가 마지막으로 기록한 때다."},
+    description: "일을 마지막으로 한 날이 늦은 것부터 테스크 번호(number), 태그, 날짜별 줄(days), 요구사항, 팩트와 함께 보여 준다. last_recorded_at은 writer(안 적으면 모두)가 마지막으로 기록한 때다."},
     z.strictObject({
       writer: z.string().optional().describe("맡은 곳 계정의 key. 예: claude, muse"),
       from: day.optional().describe("이 날부터 한 일"), to: day.optional().describe("이 날까지 한 일"),
-      query: z.string().optional().describe("띄어 쓴 낱말이 이름, 결과, 요구사항, 팩트, 배울 것, 에픽, 태그에 모두 있는 일만. '#243'은 테스크 번호"),
-      epic: z.string().trim().min(1).optional().describe("이 에픽의 일만"),
+      query: z.string().optional().describe("띄어 쓴 낱말이 이름, 결과, 요구사항, 팩트, 배울 것, 태그에 모두 있는 일만. '#243'은 테스크 번호"),
       tag: z.string().trim().min(1).optional().describe("이 태그가 붙은 일만"),
       limit: z.int().min(1).max(100).default(20),
     }), listTasks);

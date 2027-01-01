@@ -12,18 +12,18 @@ function check(error: {code?: string; message?: string} | null) {
   throw new Error(`${error.code ?? ""} ${error.message ?? ""}`);
 }
 
-export async function logTask(db: Db, task: Record<string, unknown>) {
+export async function logTask(db: Db, {epic: _epic, ...task}: Record<string, unknown>) { // 에픽은 더 적지 않는다(#472)
   const {data, error} = await db.schema("work").rpc("log_task", {p_task: task});
   check(error);
   return data;
 }
 
-export async function listTasks(db: Db, {writer, from, to, query, epic, tag, limit}: {writer?: string; from?: string; to?: string; query?: string; epic?: string; tag?: string; limit: number}) {
+export async function listTasks(db: Db, {writer, from, to, query, tag, limit}: {writer?: string; from?: string; to?: string; query?: string; tag?: string; limit: number}) {
   const words = query?.split(/\s+/).filter(Boolean);
   const {data, error} = await db.schema("work").rpc("list_tasks",
     {p_writer: writer ?? null, p_from: from ?? null, p_to: to ?? null, p_words: words?.length ? words : null, p_limit: limit,
-      ...epic ? {p_epic: epic} : {}, ...tag ? {p_tag: tag} : {}});
+      ...tag ? {p_tag: tag} : {}});
   check(error);
   // deno-lint-ignore no-explicit-any
-  return {...data, last_recorded_at: korean(data.last_recorded_at), tasks: data.tasks.map((task: any) => ({...task, recorded_at: korean(task.recorded_at)}))};
+  return {...data, last_recorded_at: korean(data.last_recorded_at), tasks: data.tasks.map(({epic: _epic, ...task}: any) => ({...task, recorded_at: korean(task.recorded_at)}))};
 }

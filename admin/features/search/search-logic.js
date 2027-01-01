@@ -9,7 +9,7 @@ export const postHits = (drafts, words, bodies) => drafts.filter(post => isFound
 
 // 테스크: MCP list_tasks와 같은 칸. '#243'은 테스크 번호다. tags: 그 테스크에 붙은 태그 이름
 export const taskTexts = (task, tags = []) => [
-  task.key, task.title, task.epic?.name, ...tags,
+  task.key, task.title, ...tags,
   ...(task.log_entry ?? []).flatMap(day => [day.result, day.lesson, day.better_ask]),
   ...(task.request ?? []).map(one => one.quote),
   ...(task.fact ?? []).flatMap(one => [one.subject, one.value, one.evidence]),

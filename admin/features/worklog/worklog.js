@@ -1,5 +1,5 @@
 // 작업일지: 에이전트들이 한 일을 날마다 한 줄씩 훑고, 하나를 열면 날마다 어떻게 흘러갔고 무엇을 배웠는지 읽는다.
-// 표는 work.task(일. number는 테스크 번호), work.epic(에픽), work.task_tag(일에 붙은 태그), work.log_entry(날짜별 줄), work.request, work.fact.
+// 표는 work.task(일. number는 테스크 번호), work.task_tag(일에 붙은 태그), work.log_entry(날짜별 줄), work.request, work.fact.
 // 적기는 에이전트가 MCP 도구 log_task로, 또는 쓰기 권한이 있는 계정이 이 화면의 쓰기 폼으로 한다(worklog-form.js).
 // 한 번에 모든 일을 읽어 두고 화면 안에서 찾고 거르고 날짜 경계로 쪽을 나눈다(통합 검색과 같은 방식).
 import { canWrite } from '../../auth-session.js';
@@ -17,7 +17,7 @@ import { mountWorklogForm, taskEditor } from './worklog-form.js';
 
 const pageSize = 30; // 한 쪽의 줄 수. 하루는 쪼개지 않으므로 길이 조금 넘칠 수 있다
 const batch = 1000; // 한 번에 읽는 줄. 더 있으면 이어 읽는다
-const taskColumns = 'id,number,writer,title,recorded_at,epic(name),log_entry(log_date,result,lesson,better_ask),'
+const taskColumns = 'id,number,writer,title,recorded_at,log_entry(log_date,result,lesson,better_ask),'
   + 'request(id,said_on,quote),fact(id,kind,subject,value,evidence,corrects_id)';
 
 async function all(query) {
@@ -65,21 +65,20 @@ export function mountWorklog({client, label, params, access}) {
   const sheet = popup({wide:true});
 
   // 고른 조건. ''와 'all'은 전체
-  const filters = {writer:'', epic:'', tag:'', period:'all', hasStory:false};
-  const clearFilters = () => Object.assign(filters, {writer:'', epic:'', tag:'', period:'all', hasStory:false});
+  const filters = {writer:'', tag:'', period:'all', hasStory:false};
+  const clearFilters = () => Object.assign(filters, {writer:'', tag:'', period:'all', hasStory:false});
   let tasks = [], entries = [], writers = new Map(), pages = [], index = 0, turn = 0, disposed = false, editing = null;
-  let tagsOf = new Map(), seqs = new Map(), epicOrder = [];
+  let tagsOf = new Map(), seqs = new Map();
 
   const who = key => { const writer = writers.get(key); return writerName(writer?.name ?? key, writer?.badge); };
-  const narrowed = () => Boolean(search.value.trim() || filters.writer || filters.epic || filters.tag || filters.period !== 'all' || filters.hasStory);
+  const narrowed = () => Boolean(search.value.trim() || filters.writer || filters.tag || filters.period !== 'all' || filters.hasStory);
 
-  // 줄 앞: '에픽 … 순번' 상자와 그 뒤의 작성자 배지. 색은 worklog.css가 에픽 이름으로 정한다
+  // 줄 앞: 순번 상자와 그 뒤의 작성자 배지
   function lead(task) {
     const line = el('span', null, 'worklog-lead'), box = el('span', null, 'ui-tag worklog-badge'), writer = writers.get(task.writer);
     const mark = writerMark(writer?.name ?? task.writer, writer?.badge);
     mark.className = 'worklog-writer-mark';
-    if (task.epic) box.dataset.epic = task.epic.name;
-    box.append(el('span', task.epic?.name ?? '', 'worklog-badge-epic'), el('span', String(seqs.get(task.id)), 'worklog-badge-seq'));
+    box.append(el('span', String(seqs.get(task.id)), 'worklog-badge-seq'));
     line.append(box, mark);
     return line;
   }
@@ -107,8 +106,7 @@ export function mountWorklog({client, label, params, access}) {
   function read(task) {
     const meta = el('p', null, 'worklog-meta'), days = taskDays(task);
     meta.append(who(task.writer), el('span', `#${task.number}`, 'worklog-number'));
-    if (!editable) { // 쓰기 권한이 있으면 아래 편집 칸이 에픽과 태그를 보여 주므로 여기서는 읽기 계정에만 붙인다
-      if (task.epic) meta.append(el('span', task.epic.name, 'ui-tag'));
+    if (!editable) { // 쓰기 권한이 있으면 아래 편집 칸이 태그를 보여 주므로 여기서는 읽기 계정에만 붙인다
       for (const tag of task.tags ?? []) meta.append(tagMark(tag));
     }
     const nodes = [meta];
@@ -143,17 +141,12 @@ export function mountWorklog({client, label, params, access}) {
     return table;
   }
 
-  // ---- 필터 판: 작성자, 에픽, 태그, 기간, 글 있는 일만. 다른 화면과 같은 필터 버튼(design/ui.js)
+  // ---- 필터 판: 작성자, 태그, 기간, 글 있는 일만. 다른 화면과 같은 필터 버튼(design/ui.js)
   function drawFilters() {
     const used = new Set(tasks.map(task => task.writer));
     const writerKeys = [...writers.keys()].filter(key => used.has(key));
     for (const key of used) if (!writerKeys.includes(key)) writerKeys.push(key);
     if (filters.writer && !used.has(filters.writer)) filters.writer = '';
-
-    const presentEpics = new Set(tasks.map(task => task.epic?.name).filter(Boolean));
-    const epicNames = epicOrder.filter(name => presentEpics.has(name));
-    for (const name of presentEpics) if (!epicNames.includes(name)) epicNames.push(name);
-    if (filters.epic && !presentEpics.has(filters.epic)) filters.epic = '';
 
     const tagNames = usedTags(tasks);
     if (filters.tag && !tagNames.includes(filters.tag)) filters.tag = '';
@@ -166,7 +159,6 @@ export function mountWorklog({client, label, params, access}) {
     }] : [];
     picks.set([
       ...group('작성자', 'writer', writerKeys.map(key => [key, writers.get(key)?.name ?? key])),
-      ...group('에픽', 'epic', epicNames.map(name => [name, name])),
       ...group('태그', 'tag', tagNames.map(name => [name, tagText(name)])),
       ...group('기간', 'period', [['7', '최근 7일'], ['30', '최근 30일']], 'all'),
       {label:'글', multi:true, active:filters.hasStory,
@@ -216,12 +208,11 @@ export function mountWorklog({client, label, params, access}) {
     try {
       // 연결된 엔티티 이름·별칭은 검색·태그 필터 확장용이다. 못 읽으면(권한 없음 등) 이름 없이 목록은 그대로 연다
       const optional = query => all(query).catch(() => []);
-      const [taskRows, links, tagRows, names, epics, tagEntities, entities] = await Promise.all([
+      const [taskRows, links, tagRows, names, tagEntities, entities] = await Promise.all([
         all(() => client.schema('work').from('task').select(taskColumns).order('number', {ascending:false})),
         all(() => client.schema('work').from('task_tag').select('task_id,tag_id').order('task_id').order('tag_id')),
         all(() => client.schema('work').from('tags').select('id,name').order('id')),
         client.schema('blog').from('writers').select('key,name,badge'),
-        all(() => client.schema('work').from('epic').select('name').order('position').order('name')),
         optional(() => client.schema('blog').from('tag_entities').select('tag_id,entity_id').order('tag_id')),
         optional(() => client.schema('blog').from('entities').select('id,name,aliases,archived_at').order('id')),
       ]);
@@ -234,9 +225,6 @@ export function mountWorklog({client, label, params, access}) {
         entityNames:entityNamesOf.get(task.id) ?? []}));
       entries = allEntries(tasks);
       seqs = writerSeqs(tasks);
-      epicOrder = epics.map(epic => epic.name);
-      // 배지 상자의 폭은 가장 긴 에픽 이름에 맞춘다(worklog.css가 안 보이는 줄로 자리를 잡는다)
-      list.style.setProperty('--epic-names', `"${epicOrder.map(name => name.replace(/["\\]/g, '\\$&')).join('\\a ')}"`);
       drawFilters();
       draw();
       box.hidden = false;
