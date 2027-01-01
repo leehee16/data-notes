@@ -53,8 +53,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
   // selected: 왼쪽에서 고른 분류. null은 전체, ''은 분류 전
   let mode = 'all', term = '', categories = [], selected = null, latest = [], categoryDialog, manageButton, setView = () => {};
   const moves = createRowMoves({list, writes, notice, isDisposed:() => disposed, refresh:() => refresh()});
-  const detail = quick ? createItemDetail({writes, moves, notice, getView:() => mode, getCategories:() => categories,
-    refresh:() => refresh(), isDisposed:() => disposed}) : null;
+  const detail = createItemDetail({writes, moves, notice, getView:() => mode, getCategories:() => categories,
+    refresh:() => refresh(), isDisposed:() => disposed});
   // 분류는 필터 판 안에서 고른다(보기: 목록·보관함)
   const categoryFilter = quick ? filter({onReset:() => pickCategory(null)}) : null;
   if (quick) {
@@ -106,7 +106,7 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     saved.append(all);
   }
   element.append(head, saved);
-  if (detail) element.append(detail.element, categoryDialog.element);
+  if (quick) element.append(detail.element, categoryDialog.element);
 
   let disposed = false, running = false, pending = false;
   let shown = null, request, channel, revision = 0, searchTimer;
@@ -241,7 +241,8 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     moves.flush();
     rowViews.stopSwipes();
     moves.endUndo();
-    detail?.close();
+    detail.close();
+    detail.element.remove();
     categoryDialog?.close();
     clearInterval(relativeTimer);
     disposed = true;
