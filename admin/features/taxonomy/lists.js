@@ -3,7 +3,6 @@
 import {button, el} from '../../design/ui.js';
 import {postCategories} from '../../shared/taxonomy/categories.js';
 import {postTags} from '../../shared/taxonomy/tags.js';
-import {workEpics} from '../../shared/taxonomy/epics.js';
 import {clipboardCategoryNames} from '../../shared/taxonomy/clipboard.js';
 import {productCategories, usedCategories} from '../../shared/purchase/product-categories.js';
 import {STEP} from '../../shared/purchase/category-tree.js';
@@ -168,13 +167,12 @@ function productLists(client, signal, redraw) {
 
 // 분류 편집기의 탭. redraw(): 화면 안에서 갈래를 옮긴 뒤 다시 그리기
 export function taxonomyLists(client, {signal, redraw}) {
-  const posts = postCategories(client), tags = postTags(client), epics = workEpics(client);
+  const posts = postCategories(client), tags = postTags(client);
   const {standard, custom} = productLists(client, signal, redraw);
   const clipboard = clipboardList(client), tracker = trackerList(client), types = factTypeList(client), objects = objectList(client);
   const lists = [
     {...tags.names, search:true, source:'hojin-apps public.tag'},
     {...posts.names, source:'hojin-apps blog.categories'},
-    {...epics.names, source:'hojin-apps work.epic'},
     {...standard, source:'hojin-dw rules.product_category · 화면 이름은 hojin-apps purchase.product_categories'},
     {...custom, source:'hojin-apps purchase.custom_category'},
     {...clipboard, value:'clipboard', label:'클립보드 분류', source:'hojin-apps clipboard.categories'},

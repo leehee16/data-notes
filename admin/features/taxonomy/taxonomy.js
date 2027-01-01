@@ -1,4 +1,4 @@
-// 분류 편집기: 흩어진 태그·카테고리·에픽을 한 화면에서 보고 고치고 합치고 지운다.
+// 분류 편집기: 흩어진 태그·카테고리를 한 화면에서 보고 고치고 합치고 지운다.
 // 목록 화면은 글·프로덕트 화면의 관리 창과 같은 것(design/name-list.js)이고, 탭마다 원천 테이블을 적는다.
 import {card, page, pageHead} from '../../design/ui.js';
 import {createNotice} from '../../design/notice.js';

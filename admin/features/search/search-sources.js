@@ -46,7 +46,7 @@ function tasks(client) {
   const work = () => client.schema('work');
   const list = once(async () => {
     const [rows, links, names] = await Promise.all([
-      all(() => work().from('task').select('id,number,title,key,epic(name),log_entry(log_date,result,lesson,better_ask),request(quote),fact(subject,value,evidence)').order('number', {ascending:false})),
+      all(() => work().from('task').select('id,number,title,key,log_entry(log_date,result,lesson,better_ask),request(quote),fact(subject,value,evidence)').order('number', {ascending:false})),
       all(() => work().from('task_tag').select('task_id,tag_id').order('task_id').order('tag_id')),
       all(() => work().from('tags').select('id,name').order('id')),
     ]);
@@ -58,7 +58,7 @@ function tasks(client) {
     const {rows, tagsOf} = await list();
     return taskHits(rows, words, tagsOf).map(task => {
       const last = (task.log_entry ?? []).map(day => day.log_date).sort().at(-1);
-      return {title:`#${task.number} ${task.title}`, meta:[task.epic?.name, last && dayName(last)], query:{task:task.number}};
+      return {title:`#${task.number} ${task.title}`, meta:[last && dayName(last)], query:{task:task.number}};
     });
   };
 }

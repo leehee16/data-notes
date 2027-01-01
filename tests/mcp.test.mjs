@@ -120,15 +120,20 @@ test('작업일지는 DB 함수 하나로 적고, 권한이 없으면 까닭을 
   const done = fakeDb({data:{id:'t1', created:true}});
   assert.equal((await logTask(done.db, task)).created, true);
   assert.ok(done.has('schema', 'work') && done.has('rpc', 'log_task', {p_task:task}));
+  // 옛 설정대로 epic 을 보내도 거절하지 않고 빼고 적는다
+  const old = fakeDb({data:{id:'t1', created:false}});
+  await logTask(old.db, {...task, epic:'build'});
+  assert.ok(old.has('rpc', 'log_task', {p_task:task}));
   await assert.rejects(logTask(fakeDb({error:{code:'42501'}}).db, task), /작업일지 권한/);
   await assert.rejects(logTask(fakeDb({error:{code:'22023', message:'corrects 9: 같은 호출의 앞 줄에 그 ref가 없어요'}}).db, task), /corrects 9/);
 });
 test('작업일지 찾기는 낱말을 나눠 보내고 때는 한국 시간으로 알려 준다', async () => {
-  const found = fakeDb({data:{total:1, last_recorded_at:'2026-12-28T15:30:00+00:00', tasks:[{title:'마감', recorded_at:'2026-12-28T15:30:00+00:00'}]}});
+  const found = fakeDb({data:{total:1, last_recorded_at:'2026-12-28T15:30:00+00:00', tasks:[{title:'마감', epic:'build', recorded_at:'2026-12-28T15:30:00+00:00'}]}});
   const list = await listTasks(found.db, {query:' 마감  공지 ', writer:'claude', limit:20});
   assert.ok(found.has('rpc', 'list_tasks', {p_writer:'claude', p_from:null, p_to:null, p_words:['마감', '공지'], p_limit:20}));
   const narrowed = fakeDb({data:{last_recorded_at:null, total:0, tasks:[]}});
-  await listTasks(narrowed.db, {epic:'송장', tag:'택배', limit:5});
-  assert.ok(narrowed.has('rpc', 'list_tasks', {p_writer:null, p_from:null, p_to:null, p_words:null, p_limit:5, p_epic:'송장', p_tag:'택배'}));
+  await listTasks(narrowed.db, {tag:'택배', limit:5});
+  assert.ok(narrowed.has('rpc', 'list_tasks', {p_writer:null, p_from:null, p_to:null, p_words:null, p_limit:5, p_tag:'택배'}));
+  assert.equal('epic' in list.tasks[0], false);
   assert.deepEqual([list.last_recorded_at, list.tasks[0].recorded_at], ['2026-12-29T00:30:00+09:00', '2026-12-29T00:30:00+09:00']);
 });

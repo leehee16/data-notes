@@ -13,12 +13,12 @@ test('통합 검색의 글: 제목·카테고리·태그·본문, 늦게 고친 
   assert.deepEqual(postHits(drafts, searchWords('커피필터'), new Map()).map(post => post.id), ['a']);
 });
 
-test('통합 검색의 테스크: #번호, 이름, 결과, 요청, 팩트, 에픽, 태그. 낱말이 모두 있어야 한다', () => {
+test('통합 검색의 테스크: #번호, 이름, 결과, 요청, 팩트, 태그. 낱말이 모두 있어야 한다', () => {
   const tasks = [
-    {id:'t1', number:243, key:'logo', title:'로고 움직임', epic:{name:'작업 공간'}, log_entry:[{result:'PR을 올렸다'}], request:[{quote:'고개를 돌리게'}], fact:[{subject:'PR', value:'머지'}]},
-    {id:'t2', number:7, key:'x', title:'다른 일', epic:null, log_entry:[], request:[], fact:[]},
+    {id:'t1', number:243, key:'logo', title:'로고 움직임', log_entry:[{result:'PR을 올렸다'}], request:[{quote:'고개를 돌리게'}], fact:[{subject:'PR', value:'머지'}]},
+    {id:'t2', number:7, key:'x', title:'다른 일', log_entry:[], request:[], fact:[]},
   ];
-  const tags = new Map([['t2', ['데이터 모델링']]]);
+  const tags = new Map([['t1', ['작업 공간']], ['t2', ['데이터 모델링']]]);
   const found = typed => taskHits(tasks, searchWords(typed), tags).map(task => task.number);
   assert.deepEqual(found('#243'), [243]);
   assert.deepEqual(found('#24'), []);

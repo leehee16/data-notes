@@ -7,7 +7,7 @@ import {
 
 const task = (over = {}) => ({
   id:'t1', number:243, writer:'pickle', title:'로고 움직임', recorded_at:'2026-12-29T02:00:00+00:00',
-  epic:{name:'작업 공간'}, tags:['디자인'], log_entry:[], request:[], fact:[], ...over,
+  tags:['디자인', '작업 공간'], log_entry:[], request:[], fact:[], ...over,
 });
 const line = (owner, log_date, result, extra = {}) => ({log_date, result, task:owner, ...extra});
 
@@ -35,11 +35,11 @@ test('미래 날짜 기록만 예약으로 본다 (한국 날짜 기준)', () =>
   assert.equal(isFutureDay('2026-12-29', now), false);
 });
 
-test('검색: 제목·그날 결과·요구사항·팩트 대상·에픽·태그·번호, 띄어쓰기 무시', () => {
+test('검색: 제목·그날 결과·요구사항·팩트 대상·태그·번호, 띄어쓰기 무시', () => {
   const now = new Date('2026-12-30T03:00:00Z');
   const entries = [
     line(task({request:[{quote:'고개를 돌리게'}], fact:[{subject:'PR 번호'}]}), '2026-12-29', '로고를 올렸다'),
-    line(task({id:'t2', number:7, writer:'muse', title:'ＡＢＣ 색 고르기', epic:{name:'모양'}, tags:['색']}), '2026-12-28', '팔레트를 정했다'),
+    line(task({id:'t2', number:7, writer:'muse', title:'ＡＢＣ 색 고르기', tags:['색']}), '2026-12-28', '팔레트를 정했다'),
   ];
   const found = query => filterEntries(entries, {query}, now).map(entry => entry.log_date);
   assert.deepEqual(found('로고'), ['2026-12-29']);
@@ -66,19 +66,18 @@ test('검색: 결과 낱말이 한 날에만 있으면 그날 줄만 남는다',
   assert.deepEqual(filterEntries(entries, {query:'첫날'}, new Date('2026-12-30T03:00:00Z')).map(entry => entry.log_date), ['2026-12-29']);
 });
 
-test('필터: 작성자·에픽·태그·글·기간', () => {
+test('필터: 작성자·태그·글·기간', () => {
   const now = new Date('2026-12-30T03:00:00Z'); // 한국 12월 30일 낮
   const entries = [
-    line(task({id:'a', writer:'pickle', epic:{name:'작업 공간'}, tags:['디자인', 'UI'], request:[{quote:'요청'}]}), '2026-12-30', '오늘'),
-    line(task({id:'b', writer:'muse', epic:{name:'모양'}, tags:['색']}), '2026-12-24', '7일째'),
-    line(task({id:'c', writer:'pickle', epic:null, tags:[], log_entry:[{lesson:'배운 것'}]}), '2026-12-23', '따로 적은 결과'),
-    line(task({id:'d', writer:'dot', epic:null, tags:[]}), '2026-12-01', '30일째'),
-    line(task({id:'e', writer:'dot', epic:null, tags:[]}), '2026-11-30', '31일째'),
-    line(task({id:'f', writer:'dot', epic:null, tags:[]}), '2026-12-31', '예약'),
+    line(task({id:'a', writer:'pickle', tags:['디자인', 'UI'], request:[{quote:'요청'}]}), '2026-12-30', '오늘'),
+    line(task({id:'b', writer:'muse', tags:['색']}), '2026-12-24', '7일째'),
+    line(task({id:'c', writer:'pickle', tags:[], log_entry:[{lesson:'배운 것'}]}), '2026-12-23', '따로 적은 결과'),
+    line(task({id:'d', writer:'dot', tags:[]}), '2026-12-01', '30일째'),
+    line(task({id:'e', writer:'dot', tags:[]}), '2026-11-30', '31일째'),
+    line(task({id:'f', writer:'dot', tags:[]}), '2026-12-31', '예약'),
   ];
   const dates = (filters) => filterEntries(entries, filters, now).map(entry => entry.task.id);
   assert.deepEqual(dates({writer:'pickle'}), ['a', 'c']);
-  assert.deepEqual(dates({epic:'작업공간'}), ['a']);
   assert.deepEqual(dates({tag:'ui'}), ['a']);
   assert.deepEqual(dates({hasStory:true}), ['a', 'c']);
   assert.deepEqual(dates({period:'7'}), ['a', 'b']);
