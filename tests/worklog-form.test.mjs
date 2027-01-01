@@ -6,7 +6,6 @@ import { runInNewContext } from 'node:vm';
 import { canWrite } from '../admin/auth-session.js';
 import { allEntries, byDay, dayHeading, dayName, entityNamesByTask, factRows, filterEntries, groupDays, hasStory, isFutureDay, keySuffix, kindName, kstDay, pageDays, tagNamesByTask, taskDays, taskKey, taskPayload, usedTags, writerSeqs } from '../admin/features/worklog/worklog-logic.js';
 import { parseTags, replaceTag, sameTag, tagLimitMessage, validTags } from '../admin/shared/taxonomy/draft-taxonomy.js';
-import { workEpics } from '../admin/shared/taxonomy/epics.js';
 
 // ---- 브라우저 대신 쓰는 작은 DOM
 function fakeNode(tag) {
@@ -44,6 +43,8 @@ const button = (text, {primary = false, small = false, submit = false, onClick, 
   if (onClick) node.addEventListener('click', onClick);
   return node;
 };
+const tagText = name => '#' + name;
+const tagMark = (name, {className} = {}) => el('span', tagText(name), ['ui-tag', className].filter(Boolean).join(' '));
 const field = (label, control) => { const node = el('label', null, 'ui-field'); node.append(el('span', label), control); return node; };
 const page = ({className = ''} = {}) => el('section', null, ('ui-page ' + className).trim());
 const card = (title, {className = ''} = {}) => el('section', null, ('ui-card ' + className).trim());
@@ -90,14 +91,13 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 10));
 const plain = value => JSON.parse(JSON.stringify(value));
 
 // 표와 함수를 답하는 가짜 Supabase 클라이언트. rpc는 부른 기록을 남긴다
-function makeClient({writers = [], tasks = [], task = null, epics = [], taskTags = [], tags = [], rpc = {}} = {}) {
+function makeClient({writers = [], tasks = [], task = null, taskTags = [], tags = [], rpc = {}} = {}) {
   const calls = [];
   const tables = new Map([
     ['blog.writers', {data:writers, error:null}],
     ['work.task', {data:task ? [...tasks, task] : tasks, error:null}],
     ['work.task_tag', {data:taskTags, error:null}],
     ['work.tags', {data:tags, error:null}],
-    ['work.epic', {data:epics, error:null}],
   ]);
   const chain = result => {
     const node = {};
@@ -128,12 +128,12 @@ const worklogSource = strip(await readFile(new URL('../admin/features/worklog/wo
 // worklog-form.js를 브라우저 없이 돌린다
 function loadForm(popup) {
   return runInNewContext(formSource + '\n({mountWorklogForm, taskEditor})',
-    {el, field, button, popup, parseTags, tagLimitMessage, validTags, replaceTag, sameTag, workEpics, keySuffix, taskPayload, kstDay, AbortSignal});
+    {el, field, tagMark, button, popup, parseTags, tagLimitMessage, validTags, replaceTag, sameTag, keySuffix, taskPayload, kstDay, AbortSignal});
 }
 // worklog.js를 브라우저 없이 돌린다. form은 화면이 쓰는 쓰기 폼과 편집 칸
 function loadScreen({form, popup, screenNotice}) {
   return runInNewContext(worklogSource + '\n({mountWorklog})', {
-    canWrite, card, controls, el, empty, filter, icon:() => el('svg'), writerMark, writerSeqs, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
+    canWrite, tagMark, tagText, card, controls, el, empty, filter, icon:() => el('svg'), writerMark, writerSeqs, page, pageHead, searchBox, summaryLine:summaryLine, popup, createNotice:() => screenNotice,
     writerName, createListPager, revealPageTop,
     allEntries, dayHeading, dayName, entityNamesByTask, factRows, filterEntries, groupDays, hasStory, isFutureDay, kindName, pageDays, tagNamesByTask, taskDays, usedTags,
     mountWorklogForm:form.mountWorklogForm, taskEditor:form.taskEditor,
@@ -141,11 +141,11 @@ function loadScreen({form, popup, screenNotice}) {
 }
 
 test('쓰기 폼 칸으로 work.log_task에 보낼 p_task를 만든다', () => {
-  const payload = taskPayload({title:'  작업일지 폼 ', log_date:'2026-12-29', result:' 폼을 붙였다 ', epic:'작업일지',
+  const payload = taskPayload({title:'  작업일지 폼 ', log_date:'2026-12-29', result:' 폼을 붙였다 ',
     tags:'웹, 작업일지, 웹', lesson:'', better_ask:'다음엔', request:'웹에서 직접 쓴다'}, {suffix:'ab12cd'});
   assert.deepEqual(payload, {
     key:'web-2026-12-29-작업일지-폼-ab12cd', title:'작업일지 폼', log_date:'2026-12-29', result:'폼을 붙였다',
-    epic:'작업일지', tags:['웹', '작업일지'], better_ask:'다음엔', requests:[{said_on:'2026-12-29', quote:'웹에서 직접 쓴다'}],
+    tags:['웹', '작업일지'], better_ask:'다음엔', requests:[{said_on:'2026-12-29', quote:'웹에서 직접 쓴다'}],
   });
   assert.equal(taskPayload({title:'', result:'결과'}), null);
   assert.equal(taskPayload({title:'제목', result:'  '}), null);
@@ -157,14 +157,14 @@ test('쓰기 폼 칸으로 work.log_task에 보낼 p_task를 만든다', () => {
   assert.match(keySuffix(), /^[0-9a-z]{6}$/);
 });
 
-test('쓰기 버튼과 상세 팝업의 태그·에픽 편집은 write·manage에만 보이고 read에는 없다', async () => {
+test('쓰기 버튼과 상세 팝업의 태그 편집은 write·manage에만 보이고 read에는 없다', async () => {
   const task = {id:'t-1', number:7, writer:'pickle', title:'작업일지', recorded_at:'2026-12-30T00:00:00Z',
-    epic:{name:'작업일지'}, log_entry:[{log_date:'2026-12-30', result:'했다', lesson:null, better_ask:null}], request:[], fact:[]};
+    log_entry:[{log_date:'2026-12-30', result:'했다', lesson:null, better_ask:null}], request:[], fact:[]};
   for (const [access, expected] of [['read', false], ['write', true], ['manage', true], [null, false]]) {
     const screenNotice = notice(), made = popups();
     const form = loadForm(made.popup);
     const {mountWorklog} = loadScreen({form, popup:made.popup, screenNotice});
-    const {client} = makeClient({writers:[{key:'pickle', name:'피클'}], task, epics:[{id:'e1', name:'작업일지', task:[{count:1}]}]});
+    const {client} = makeClient({writers:[{key:'pickle', name:'피클'}], task});
     const view = mountWorklog({client, label:'작업일지', params:new URLSearchParams('task=7'), access});
     await settle();
     const writeButtons = findAll(view.element, node => node.tag === 'button' && node.attrs['aria-label'] === '작업일지 쓰기');
@@ -180,7 +180,6 @@ test('쓰기 폼은 work.log_task를 부르고 성공하면 목록을 다시 읽
   const formNotice = notice(), made = popups();
   const form = loadForm(made.popup);
   const {client, calls} = makeClient({
-    epics:[{id:'e1', name:'작업일지', task:[{count:1}]}],
     rpc:{log_task:{data:{id:'t-1', number:42, created:true}, error:null}},
   });
   let saved = null;
@@ -192,7 +191,6 @@ test('쓰기 폼은 work.log_task를 부르고 성공하면 목록을 다시 읽
   control('제목').value = '작업일지 폼';
   control('날짜').value = '2026-12-29';
   control('결과 한 줄').value = '폼을 붙였다';
-  control('에픽').value = '작업일지';
   control('#태그').value = '웹, 작업일지';
   control('배울 것').value = '닫을 때 비운다';
   control('다음에는 이렇게').value = '';
@@ -206,7 +204,7 @@ test('쓰기 폼은 work.log_task를 부르고 성공하면 목록을 다시 읽
   assert.equal(sent.title, '작업일지 폼');
   assert.equal(sent.log_date, '2026-12-29');
   assert.equal(sent.result, '폼을 붙였다');
-  assert.equal(sent.epic, '작업일지');
+  assert.equal(sent.epic, undefined);
   assert.deepEqual(sent.tags, ['웹', '작업일지']);
   assert.equal(sent.lesson, '닫을 때 비운다');
   assert.equal(sent.better_ask, undefined);
@@ -246,30 +244,21 @@ test('쓰기 폼은 제목·결과가 비면 보내지 않고, 권한 오류는 
   assert.equal(box.closed, 0);
 });
 
-test('상세 팝업 편집은 에픽 바꾸기와 태그 떼기·붙이기를 각각의 함수로 보낸다', async () => {
+test('상세 팝업 편집은 태그 떼기·붙이기를 함수로 보낸다', async () => {
   const formNotice = notice(), made = popups();
   const form = loadForm(made.popup);
   const {client, calls} = makeClient({
-    epics:[{id:'e1', name:'작업일지', task:[{count:1}]}, {id:'e2', name:'뷰어', task:[{count:0}]}],
     tags:[{id:'g1', name:'웹'}, {id:'g2', name:'작업일지'}],
     taskTags:[{tag_id:'g1'}],
-    rpc:{set_task_epic:{data:null, error:null}, set_task_tags:args => ({data:{tags:args.p_names}, error:null})},
+    rpc:{set_task_tags:args => ({data:{tags:args.p_names}, error:null})},
   });
   let changes = 0;
-  const task = {id:'t-1', number:7, epic:{name:'작업일지'}};
+  const task = {id:'t-1', number:7};
   const editor = form.taskEditor(task, {client, notice:formNotice, onChange:() => { changes++; }});
   await settle();
 
-  const epicPick = findAll(editor.element, node => node.tag === 'select')[0];
-  assert.equal(epicPick.value, 'e1');
   const remove = findAll(editor.element, node => node.tag === 'button' && node.attrs['aria-label'] === '웹 태그 빼기')[0];
   assert.ok(remove, '붙은 태그의 빼기 단추가 있어요');
-
-  epicPick.value = 'e2';
-  epicPick.handlers.change();
-  await settle();
-  assert.deepEqual(plain(calls.at(-1)), {fn:'set_task_epic', args:{p_task:'t-1', p_epic:'e2'}});
-  assert.equal(task.epic.name, '뷰어');
 
   remove.handlers.click();
   await settle();
@@ -281,7 +270,7 @@ test('상세 팝업 편집은 에픽 바꾸기와 태그 떼기·붙이기를 �
   add.handlers.click();
   await settle();
   assert.deepEqual(plain(calls.at(-1)), {fn:'set_task_tags', args:{p_task:'t-1', p_names:['새태그']}});
-  assert.equal(changes, 3);
+  assert.equal(changes, 2);
 });
 
 test('웹 편집 함수는 작업일지에 쓸 수 있는 계정만 부를 수 있다', async () => {

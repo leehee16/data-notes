@@ -21,4 +21,4 @@
 
 ## 표준 분류
 
-2027-01-01에 Shopify 표준 분류를 버렸다. 쓰던 482개를 마지막 층 이름 그대로 `my-1001` ~ `my-1482` 로 옮겼다(`20270101060000_category_standard_to_own.sql`). `rules.product_category` 표와 옮기기 전의 상세정보 키 줄은 확인한 뒤에 지운다.
+2027-01-01에 Shopify 표준 분류를 버렸다. 쓰던 482개를 마지막 층 이름 그대로 `my-1001` ~ `my-1482` 로 옮겼다(`20270101080000_category_standard_to_own.sql`). `rules.product_category` 표와 옮기기 전의 상세정보 키 줄은 확인한 뒤에 지운다.

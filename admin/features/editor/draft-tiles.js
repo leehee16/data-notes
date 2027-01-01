@@ -1,6 +1,7 @@
 // 글 목록에 보이는 글 하나: 목록의 줄, 휴지통의 줄. 목록은 draft-manager.js가 고르고 놓는다.
 import { button, el, icon, iconButton } from '../../design/ui.js';
 import { writerMark, writerName } from '../../design/badges.js';
+import { tagMark } from '../../design/tag.js';
 import { listWhen } from '../../design/card-day.js';
 import { cardOf } from '../../shared/post/post-summary.js';
 import { publishMark } from './public-picker.js';
@@ -62,7 +63,7 @@ export function draftTiles({rights, isPicking, toggle, readDraft, openMenu, open
     title.title = row.title;
     const secondary = el('div', null, 'draft-line-secondary'), tagLine = el('div', null, 'draft-line-tags');
     const labels = rowTags(row);
-    for (const tag of labels.shown) tagLine.append(el('span', tag, 'draft-line-tag'));
+    for (const tag of labels.shown) tagLine.append(tagMark(tag, {className:'draft-line-tag'}));
     if (labels.extra) {
       const extra = el('span', '+' + labels.extra, 'draft-line-tag-extra');
       extra.title = labels.hidden.join(' · '); extra.setAttribute('aria-label', '다른 태그: ' + labels.hidden.join(', ')); tagLine.append(extra);
@@ -100,7 +101,11 @@ export function trashRow(row, {rights, restoreRow, pickCategory, pickTopic}) {
   };
   if (row.category) labels.append(label(row.category, pickCategory));
   else labels.append(el('span','카테고리 없음','draft-unclassified'));
-  for (const value of row.topics ?? []) labels.append(label(value, pickTopic));
+  for (const value of row.topics ?? []) {
+    const b = tagMark(value, {as:'button', className:'draft-chip'});
+    b.onclick = () => pickTopic(value);
+    labels.append(b);
+  }
 
   const meta = el('p',null,'draft-row-meta');
   const time = el('time',date.format(new Date(row.trashed_at)));

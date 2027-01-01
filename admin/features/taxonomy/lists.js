@@ -2,7 +2,6 @@
 // 여기만 있는 것: 카테고리 전부, 트래커 카테고리, '한 일' 종류, 대상 이름.
 import {postCategories} from '../../shared/taxonomy/categories.js';
 import {postTags} from '../../shared/taxonomy/tags.js';
-import {workEpics} from '../../shared/taxonomy/epics.js';
 import {clipboardCategoryNames} from '../../shared/taxonomy/clipboard.js';
 import {productCategories, usedCategories} from '../../shared/purchase/product-categories.js';
 
@@ -126,15 +125,14 @@ function categoryList(client, signal) {
     rename:(key, name) => categories.taken(key, name) ? refuse('23505') : run(() => categories.renameOwn(key, name))};
 }
 
-// 분류 편집기의 탭. redraw(): 화면 안에서 갈래를 옮긴 뒤 다시 그리기
+// 분류 편집기의 탭
 export function taxonomyLists(client, {signal}) {
-  const posts = postCategories(client), tags = postTags(client), epics = workEpics(client);
+  const posts = postCategories(client), tags = postTags(client);
   const category = categoryList(client, signal);
   const clipboard = clipboardList(client), tracker = trackerList(client), types = factTypeList(client), objects = objectList(client);
   const lists = [
     {...tags.names, search:true, source:'hojin-apps public.tag'},
     {...posts.names, source:'hojin-apps blog.categories'},
-    {...epics.names, source:'hojin-apps work.epic'},
     {...category, source:'hojin-apps purchase.custom_category'},
     {...clipboard, value:'clipboard', label:'클립보드 분류', source:'hojin-apps clipboard.categories'},
     {...tracker, value:'tracker', label:'트래커 카테고리', source:'hojin-apps tracker.categories'},

@@ -7,6 +7,7 @@ import { changedPosts } from './public-picker.js';
 import { mountPostGroups } from './post-groups.js';
 import { mountPlannedPosts } from './planned-posts.js';
 import { draftTiles, shapes, trashRow } from './draft-tiles.js';
+import { tagText } from '../../design/tag.js';
 import { mountDraftMeta } from './draft-meta.js';
 import { mountDraftMenu } from './draft-menu.js';
 import { summaryOf, summaryPart } from '../../shared/post/post-summary.js';
@@ -339,7 +340,7 @@ export function mountDraftManager(client, owner, openDraft, head, {rights, categ
       ...(category ? [{key:'category', label:'category:' + category}] : []),
       ...(writer ? [{key:'writer', label:'writer:' + (writerRows.find(row => row.value === writer || row.name === writer)?.name ?? writer),
         writer:writerRows.find(row => row.value === writer || row.name === writer)}] : []),
-      ...tags.map(tag => ({key:'tag:' + tag, label:'tag:' + tag})),
+      ...tags.map(tag => ({key:'tag:' + tag, label:tagText(tag), tag:true})),
     ]);
     // 읽음 조회 실패 때는 없는 상태라고 추측하지 않는다. 선택한 조건은 칩에 남기고 오류를 보인다.
     const filtered = readsOk || readMode === 'all' || trash ? readScope.filter(item => trash || matchesRead(item, reads.get(item.id), readMode)) : [];

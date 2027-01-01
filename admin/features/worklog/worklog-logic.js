@@ -88,9 +88,9 @@ export function usedTags(tasks) {
   return [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b, 'ko'));
 }
 
-// 검색할 칸: 제목, 그날 결과, 에픽, 태그, 연결된 엔티티 대표 이름·별칭, 요구사항, 팩트 대상. 번호는 따로 견준다
+// 검색할 칸: 제목, 그날 결과, 태그, 연결된 엔티티 대표 이름·별칭, 요구사항, 팩트 대상. 번호는 따로 견준다
 export const entryTexts = ({task, result}) => [
-  task.title, result, task.epic?.name, ...(task.tags ?? []), ...(task.entityNames ?? []),
+  task.title, result, ...(task.tags ?? []), ...(task.entityNames ?? []),
   ...(task.request ?? []).map(one => one.quote),
   ...(task.fact ?? []).map(one => one.subject),
 ];
@@ -109,7 +109,7 @@ export function matchesEntry(entry, words) {
   }
 }
 
-// 에픽·태그 이름 견주기: 대소문자·전각·띄어쓰기 차이는 무시한다
+// 태그 이름 견주기: 대소문자·전각·띄어쓰기 차이는 무시한다
 const nameKey = value => normalizeSearch(value).replace(/\s+/g, '');
 
 // 기간 필터('7'·'30'일)의 첫 날. 'all'·빈 값이면 null. 오늘을 포함한 N일
@@ -123,14 +123,13 @@ export function periodStart(period, now = new Date()) {
 }
 
 // 조건에 맞는 날짜별 줄. 기간은 오늘까지(예약한 미래 날짜는 '전체'에서만 본다)
-export function filterEntries(entries, {query = '', writer = '', epic = '', tag = '', period = 'all', hasStory: onlyStory = false} = {}, now = new Date()) {
+export function filterEntries(entries, {query = '', writer = '', tag = '', period = 'all', hasStory: onlyStory = false} = {}, now = new Date()) {
   const words = searchWords(query);
   const since = periodStart(period, now), today = kstDay(now);
-  const epicKey = epic ? nameKey(epic) : '', tagKey = tag ? nameKey(tag) : '';
+  const tagKey = tag ? nameKey(tag) : '';
   return entries.filter(entry => {
     const {task, log_date} = entry;
     if (writer && task.writer !== writer) return false;
-    if (epicKey && nameKey(task.epic?.name) !== epicKey) return false;
     if (tagKey && ![...(task.tags ?? []), ...(task.entityNames ?? [])].some(name => nameKey(name) === tagKey)) return false;
     if (onlyStory && !hasStory(task)) return false;
     if (since && (log_date < since || log_date > today)) return false;
@@ -181,7 +180,6 @@ export function taskPayload(fields, {now = new Date(), suffix = keySuffix()} = {
   const date = text(fields.log_date);
   const log_date = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : kstDay(now);
   const payload = {key:taskKey(title, log_date, suffix), title, log_date, result};
-  if (text(fields.epic)) payload.epic = text(fields.epic);
   const tags = parseTags(text(fields.tags));
   if (tags.length) payload.tags = tags;
   if (text(fields.lesson)) payload.lesson = text(fields.lesson);
