@@ -213,20 +213,18 @@ function item(feature) {
   menu.push(a);
   return a;
 }
-// 메뉴(왼쪽 사이드바): 모든 항목에 아이콘을 붙인다. 맨 위 화면(top)은 위아래 선으로 따로 두고, 묶음 없는 화면을 그 아래에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
+// 메뉴(왼쪽 사이드바): 모든 항목에 아이콘을 붙인다. 맨 위 화면(top)을 먼저, 묶음 없는 화면을 그 아래에, 나머지는 groups 순서로 이름표를 붙여 묶는다.
 // '계정' 묶음은 여기서 그리지 않고 메뉴 맨 아래 계정 자리에 로그아웃과 같이 둔다.
 function buildNav() {
   const nav = el('nav', null, 'workspace-nav');
   nav.setAttribute('aria-label', '작업공간 메뉴');
   menu = [];
   const tops = features.filter(feature => !feature.group && feature.top);
-  if (tops.length) nav.append(el('hr', null, 'workspace-nav-line'));
   for (const feature of tops) {
     const entry = item(feature);
     entry.classList.add('workspace-nav-top');
     nav.append(entry);
   }
-  if (tops.length) nav.append(el('hr', null, 'workspace-nav-line'));
   for (const feature of features) if (!feature.group && !feature.top && !feature.box) nav.append(item(feature));
   for (const name of groups) {
     const members = features.filter(feature => feature.group === name);
