@@ -6,8 +6,10 @@
 .workspace-tile { min-width:0; }
 .workspace-tile > .workspace-section {
   width:100%; min-width:0; margin:0; aspect-ratio:1; min-height:0; overflow:auto;
-  scrollbar-width:thin;
 }
+/* 카드 안은 스크롤하되 스크롤바는 보이지 않는다: 오른쪽 아래 '전체 보기' 선과 겹쳐 보이지 않게 한다 */
+.workspace-tile, .workspace-tile * { scrollbar-width:none !important; }
+.workspace-tile ::-webkit-scrollbar { display:none; }
 .workspace-tile-label {
   margin:.6rem 0 0; text-align:center; font-size:var(--type-label); font-weight:500; color:var(--quiet);
 }

@@ -64,7 +64,7 @@
 .notifications-card.workspace-section { padding: 0 .5rem .25rem; }
 /* 대시보드에서는 목록만 스크롤해 아래 모서리의 '전체 보기'에 줄이 가리지 않게 한다 */
 .workspace-tile .notifications-card.workspace-section { display: flex; flex-direction: column; overflow: hidden; }
-.workspace-tile .notifications-card > .widget-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.workspace-tile .notifications-card > .widget-body { flex: 1; min-height: 0; overflow-y: auto; }
 .notifications-card > .widget-head { position: sticky; top: 0; z-index: 1; justify-content: flex-end; margin: 0; background: var(--panel); }
 
 .notifications-card .notif-mark[data-read]::before { content: none; }
