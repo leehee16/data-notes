@@ -3,6 +3,11 @@ import { matchesWords, searchWords } from '../../search.js';
 import { entityName, useEntities } from '../../shared/post/entity-ref.js';
 import { entityForm } from './entity-form.js';
 
+// DB의 이름 규칙에 걸리면 이유를 말한다. 23505의 말은 DB(blog.prepare_entity)가 겹친 이름을 담아 보낸다.
+export const refusal = error => error?.code === '23505' ? error.message
+  : error?.code === '23514' ? '이름과 별칭에는 [ ], 줄바꿈, 이어진 공백을 넣을 수 없어요.'
+  : '등록하지 못했어요. 다시 눌러 주세요.';
+
 // onRead(): 읽거나 만든 뒤. notice: 저장 상태를 알리는 말풍선(design/notice.js)
 export function createEntities(client, onRead, notice) {
   let all = new Map(), reading, form = null;
@@ -31,7 +36,7 @@ export function createEntities(client, onRead, notice) {
     const {data, error} = await client.schema('blog').from('entities').insert(row).select('id,name,kind,description,aliases').single();
     if (error || !data) {
       await read();
-      notice.bad('등록하지 못했어요. 다시 눌러 주세요.');
+      notice.bad(refusal(error));
       return null;
     }
     notice.clear();
