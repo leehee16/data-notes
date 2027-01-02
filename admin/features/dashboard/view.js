@@ -13,8 +13,8 @@ function cornerMore(href, name) {
   link.href = href;
   link.title = '전체 보기';
   link.setAttribute('aria-label', name + ' 전체 보기');
-  const curve = icon('M12.8 2.3A13 13 0 0 1 2.3 12.8');
-  curve.setAttribute('viewBox', '0 0 20 20');
+  const curve = icon('M25 2V12A13 13 0 0 1 12 25H2');
+  curve.setAttribute('viewBox', '0 0 32 32');
   link.append(curve);
   return link;
 }
