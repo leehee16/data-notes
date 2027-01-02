@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
-import {getPosts,articleBody} from '../../../lib/posts';
-import {Shell} from '../../Shell';
-import WriterName from '../../WriterName';
-import {articlePublicUrl} from '../../../lib/public-url';
+import {getPosts,articleBody} from '../../../../lib/posts';
+import Pane from '../../Pane';
+import WriterName from '../../../WriterName';
+import {articlePublicUrl} from '../../../../lib/public-url';
 import ArticleNotes from './ArticleNotes';
 import ArticleBlocks from './ArticleBlocks';
 import CopyArticleLink from './CopyArticleLink';
@@ -24,7 +24,8 @@ export default async function Article({params}){
   // 코멘트가 옆에 있는 글은 왼쪽에 길이 설 자리를 비운다. 제목 없는 길은 좁아서 비우지 않아도 된다.
   const shape = ['reading', body.withNotes && 'reading-wide', body.withNotes && body.road.kind === 'names' && 'reading-road'].filter(Boolean).join(' ');
   return (
-    <Shell>
+    <Pane>
+      <Link className="pane-back" href="/">← 목록</Link>
       {body.math && <link rel="stylesheet" href="/admin-assets/vendor/katex/katex.css" precedence="default"/>}
       <article className={shape} data-road={body.road?.kind || undefined}>
         {p.cover && <div className="cover-band" aria-hidden="true"><img src={p.cover} alt=""/></div>}
@@ -45,6 +46,6 @@ export default async function Article({params}){
           </nav>
         )}
       </article>
-    </Shell>
+    </Pane>
   );
 }

@@ -151,4 +151,4 @@
 ## 아직 남은 겹침
 
 - 대시보드 기록 잔디 카드(`dashboard-layout.js`)가 `tracker/today-checks.js`의 `todayChecks`를 불러온다.
-- `admin/home-tiles.js`는 공개 홈(`app/page.jsx`)도 읽어서 기능 폴더 밖에 둔다.
+- `admin/home-tiles.js`는 공개 홈(`app/(split)/layout.jsx`)도 읽어서 기능 폴더 밖에 둔다.
