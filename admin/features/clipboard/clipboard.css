@@ -110,6 +110,7 @@
 .workspace-tile .clipboard-title + .clipboard-text { color:inherit; }
 
 .clipboard-edit-input { min-height:7rem; overflow-wrap:anywhere; }
+.clipboard-copy-main { min-inline-size:7.5rem; min-block-size:3rem; font-size:var(--type-body); }
 /* 상세 창의 첫 줄: 제목 | 분류 */
 .clipboard-detail-head { display:grid; grid-template-columns:minmax(0,1fr) minmax(7rem,11rem); align-items:end; gap:.6rem; }
 .clipboard-detail-head .control { block-size:3rem; }
