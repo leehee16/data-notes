@@ -1,0 +1,105 @@
+.showcase {
+  padding-block-end: var(--space-xl);
+}
+
+.hero {
+  padding-block: clamp(3rem, 8vw, 7rem) clamp(2.5rem, 6vw, 5rem);
+  text-align: center;
+}
+
+.hero h1 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 clamp(2.35rem, 6.8vw, 5.75rem) / 1.12 var(--display);
+  letter-spacing: -.055em;
+}
+
+.lead {
+  max-width: 32rem;
+  margin: var(--space-lg) auto 0;
+  color: var(--quiet);
+  font-size: var(--type-reading);
+  line-height: var(--leading-body);
+  word-break: keep-all;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+  margin-block-start: var(--space-lg);
+}
+
+.nav a {
+  gap: var(--space-sm);
+}
+
+.figure {
+  max-width: 56rem;
+  margin: clamp(2.5rem, 6vw, 5rem) auto 0;
+  padding: var(--pad);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: radial-gradient(ellipse at 50% 100%, var(--field), var(--panel) 76%);
+}
+
+.diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.marks {
+  fill: var(--panel);
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+
+.marks path {
+  fill: none;
+}
+
+.highlight {
+  fill: var(--panel);
+  stroke: var(--tone-2);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.highlight path {
+  fill: none;
+}
+
+.arrows {
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: var(--type-meta);
+  font-weight: 650;
+}
+
+.caption {
+  margin: var(--space-lg) 0 0;
+  color: var(--quiet);
+  font-size: var(--type-small);
+  word-break: keep-all;
+}
+
+.section {
+  padding-block: clamp(2.5rem, 6vw, 5rem);
+  border-block-start: 1px solid var(--line);
+  scroll-margin-block-start: 5rem;
+}
