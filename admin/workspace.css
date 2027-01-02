@@ -29,8 +29,10 @@
 .workspace-shell { display:grid; grid-template-columns:11.5rem minmax(0,1fr); gap:1.25rem; align-items:start; }
 .workspace-side {
   position:sticky; top:calc(var(--header-offset, 5rem) + .5rem); box-sizing:border-box;
-  max-height:calc(100dvh - var(--header-offset, 5rem) - 1rem); overflow-y:auto; scrollbar-width:thin;
+  max-height:calc(100dvh - var(--header-offset, 5rem) - 1rem); overflow-y:auto; scrollbar-width:none;
 }
+/* 사이드바는 스크롤하되 스크롤바는 보이지 않는다 */
+.workspace-side::-webkit-scrollbar, .workspace-nav::-webkit-scrollbar { display:none; }
 .workspace-main { min-width:0; }
 .workspace-view > .ui-page { margin-top:0; }
 .workspace-nav,.workspace-nav-group,.workspace-account { display:flex; flex-direction:column; align-items:stretch; gap:.125rem; }
@@ -63,7 +65,7 @@
     position:fixed; top:0; bottom:0; left:0; z-index:12; display:flex; flex-direction:column; width:var(--side-width);
     max-height:none; overflow:visible; padding:.6rem .6rem .75rem; background:var(--side); border-right:1px solid var(--line);
   }
-  .workspace-nav { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+  .workspace-nav { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
   .workspace-nav > * { flex:none; }
   .workspace-side .button:hover { background:var(--side-hover); }
   .workspace-side .button[aria-current="page"] { background:var(--ink); }
