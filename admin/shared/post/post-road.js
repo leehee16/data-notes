@@ -104,7 +104,11 @@ export function mountRoad(host, {popup, read}) {
   }
 
   // ---- 지금 읽는 곳
-  const header = () => Math.max(0, document.querySelector('.masthead')?.getBoundingClientRect().bottom ?? 0);
+  // 머리말이 글 위를 덮는 높이. 공개 글의 넓은 화면처럼 머리말이 글 옆에 있으면 0이다.
+  const header = () => {
+    const bar = document.querySelector('.masthead')?.getBoundingClientRect();
+    return bar && bar.right > host.getBoundingClientRect().left ? Math.max(0, bar.bottom) : 0;
+  };
   let line = 0;
   const current = () => held ?? Math.max(0, parts.findLastIndex(part => part.top <= line + 1));
   function follow() {

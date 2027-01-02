@@ -1,0 +1,92 @@
+/* 공개 홈과 글: 왼쪽 목록, 오른쪽 콘텐츠 칸. 64rem 미만은 한 칸이라 홈은 목록만, 글은 콘텐츠만 보인다.
+   넓은 화면에서 왼쪽은 제자리에 서서 따로 굴러가고, 오른쪽은 창의 스크롤을 쓴다(글 옆 길과 방문 기록이 창의 스크롤을 잰다). */
+.split-side { display:flex; flex-direction:column; min-width:0; }
+.pane { min-width:0; padding-inline:clamp(1rem, 3.5vw, 3.5rem); }
+.pane:focus, .split-list:focus { outline:0; }
+.pane-back { display:inline-flex; align-items:center; min-height:44px; color:var(--quiet); font-size:var(--type-meta); text-decoration:none; }
+
+/* 얼굴: 공통 헤더를 크게 놓는다. 펼친 말풍선과 메뉴는 목록과 오른쪽 칸 위로 뜬다. */
+.split .masthead { position:relative; z-index:3; flex:none; background:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+.split .masthead .bar { display:block; width:auto; min-height:0; margin:0; padding:1.5rem var(--row-pad) 1.25rem; }
+.split .masthead .menu-slot { position:absolute; top:1rem; right:calc(var(--row-pad) - .6rem); }
+.split .masthead .brand-hello { align-items:flex-end; }
+.split .masthead .brand-symbol { width:var(--face); height:auto; }
+.split { --row-pad:1.75rem; --face:11rem; }
+
+.split-filter { display:flex; flex-wrap:wrap; gap:.5rem; padding:0 var(--row-pad) 1.25rem; }
+.split-filter .chip { border:0; cursor:pointer; font-weight:650; }
+.split-filter .chip[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+.split-list[data-show="post"] .rows-feature, .split-list[data-show="feature"] .rows-post { display:none; }
+
+.rows { margin:0; padding:0; list-style:none; }
+.rows > li { border-top:1px solid var(--line); }
+.row { display:flex; align-items:flex-start; justify-content:space-between; gap:1.25rem; box-sizing:border-box; width:100%; padding:1.4rem var(--row-pad); border:0; background:none; color:var(--ink); font:inherit; text-align:start; text-decoration:none; -webkit-tap-highlight-color:transparent; }
+button.row { cursor:pointer; }
+:is(a, button).row:hover { background:var(--field); }
+.row[aria-current] { background:var(--panel); }
+:is(a, button).row:focus-visible { outline-offset:-3px; }
+.row-text { display:flex; flex:1; flex-direction:column; align-items:flex-start; min-width:0; }
+.row-tags { display:flex; flex-wrap:wrap; gap:.35rem; margin-bottom:.5rem; }
+.row-tags > span { padding:.1rem .6rem; border:1px solid var(--edge); border-radius:var(--radius-pill); font-size:var(--type-label); font-weight:600; }
+.row-title { margin:0; font-size:1.15rem; font-weight:700; line-height:1.4; letter-spacing:-.03em; }
+.row-summary { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-top:.5rem; color:var(--quiet); font-size:var(--type-meta); line-height:1.6; }
+.row-by { display:flex; gap:.6rem; margin-top:.7rem; color:var(--quiet); font-size:var(--type-small); font-variant-numeric:tabular-nums; }
+.row-cover { flex:none; width:5.5rem; aspect-ratio:3 / 4; object-fit:cover; border-radius:.3rem; box-shadow:0 .3rem .8rem #0003; }
+.split-foot { margin:0; padding:1rem var(--row-pad) 1.5rem; border-top:1px solid var(--line); }
+
+@media (min-width:64rem) {
+  .split { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
+  .split-side { position:sticky; z-index:1; top:0; height:100svh; }
+  .split-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--hover) transparent; }
+  .pane { --header-offset:0rem; min-height:100svh; border-left:1px solid var(--line); background:var(--panel); }
+  .pane-back { display:none; }
+}
+@media (max-width:63.99rem) {
+  .split { --row-pad:1rem; --face:7.5rem; }
+  .pane-home { display:none; }
+  /* 글을 열면 목록은 숨고 헤더는 다른 화면처럼 작게 위에 붙는다 */
+  .split:has(> .pane:not(.pane-home)) {
+    --face:42px;
+    .split-side { display:contents; }
+    .split-list, .greeting, .reply-slot { display:none; }
+    .masthead { position:sticky; z-index:10; background:color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+    .masthead .bar { padding-block:.75rem; }
+    .masthead .menu-slot { top:.75rem; }
+  }
+}
+
+/* 기능 줄의 그림: 264×192로 그려 3분의 1로 줄인다. 커서를 올리면 움직인다. */
+.row-feature { align-items:center; padding-block:.9rem; }
+.row-art { position:relative; flex:none; width:88px; height:64px; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--panel); }
+.row-stage { position:absolute; top:0; left:0; width:264px; height:192px; scale:.3333; transform-origin:0 0; }
+.tile-art { position:absolute; inset:0; }
+.tile-art span { display:block; }
+.tile-line { height:10px; border-radius:5px; background:var(--field); }
+.clip-bin { position: absolute; left: 68%; width: 24%; height: 12%; border: 1px dashed var(--hover); border-radius: .6rem; }
+.clip-chip { position: absolute; width: 18%; height: 10%; border-radius: .55rem; background: var(--field); }
+.clip-chip.c1 { left: 8%; top: 36%; }.clip-chip.c2 { left: 9%; top: 40%; }.clip-chip.c3 { left: 10%; top: 44%; }
+.row-feature:hover .clip-chip { left: 69%; }
+.row-feature:hover .clip-chip.c1 { top: 23%; }.row-feature:hover .clip-chip.c2 { top: 42%; }.row-feature:hover .clip-chip.c3 { top: 61%; }
+.timeline-art { inset: 3.5rem 1.5rem 1.5rem 2.5rem; overflow: hidden; border-left: 2px solid var(--hover); }
+.timeline-rail { display: flex; flex-direction: column; gap: 1.4rem; padding: 1.2rem 0 0 1.1rem; }
+.row-feature:hover .timeline-rail { transform: translateY(-35%); }
+.things-art { inset: 34% 14% 20%; display: flex; align-items: end; justify-content: center; gap: 6%; border-bottom: 3px solid var(--hover); }
+.things-art span { width: 22%; height: 62%; border-radius: .45rem; background: var(--field); }
+.things-art span:nth-child(2) { height: 88%; background: var(--hover); }
+.things-art span:last-child { height: 44%; background: var(--accent); transform: translateY(-55%) rotate(12deg); }
+.row-feature:hover .things-art span:last-child { transform: none; }
+.worklog-art { display: flex; flex-direction: column; justify-content: center; gap: 12%; padding-left: 24%; }
+.worklog-art .tile-line { position: relative; }
+.worklog-art .tile-line::before { content: ''; position: absolute; right: calc(100% + .8rem); width: 1.5rem; height: 100%; border-radius: inherit; background: var(--hover); }
+.worklog-art .tile-line:last-child { background: var(--accent); width: 24%; }
+.row-feature:hover .worklog-art .tile-line:last-child { width: 80%; }
+.notes-art { display: flex; flex-direction: column; justify-content: center; gap: .9rem; padding: 0 14%; }
+.notes-art .tile-line { width: 24%; }
+.row-feature:hover .notes-art .tile-line { width: var(--grow); background: var(--hover); }
+.garden-art { display: grid; grid-template-columns: repeat(7, 1.1rem); gap: .35rem; justify-content: center; align-content: center; }
+.garden-art span { height: 1.1rem; border-radius: .25rem; background: var(--field); }
+.row-feature:hover .garden-art span:nth-child(3n+1) { background: var(--accent); }
+.row-feature:hover .garden-art span:nth-child(5n+2) { background: var(--quiet); }
+@media (prefers-reduced-motion: no-preference) {
+  .tile-art span, .timeline-rail { transition: left .6s cubic-bezier(.2,.8,.2,1), top .6s cubic-bezier(.2,.8,.2,1), bottom .6s cubic-bezier(.2,.8,.2,1), transform .9s cubic-bezier(.2,.8,.2,1), width .6s ease, background-color .4s ease; }
+}

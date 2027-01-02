@@ -66,8 +66,8 @@
 .road-popup .road-text { -webkit-line-clamp:2; }
 .road-popup .road-row[data-sub] > .road-name { padding-inline-start:2.9rem; color:var(--quiet); font-size:.95rem; }
 
-/* 넓은 공개 글: 글 왼쪽에 길과 제목을 같이 둔다 */
-@media (min-width:79rem) {
+/* 아주 넓은 공개 글: 글 왼쪽에 길과 제목을 같이 둔다. 오른쪽 칸(창의 5분의 3) 안에 길의 자리가 남을 때만 */
+@media (min-width:125rem) {
   .reading .road { --tick-short:6px; --tick-first:11px; --tick-now:19px; inset-inline:auto calc(100% + 2.25rem); width:12.25rem; }
   .reading .road-stick { height:min(max(100svh - 17rem, 20rem), 100%, 42rem); gap:.7rem; }
   .reading .road-stick > .road-left { display:block; }
@@ -85,8 +85,6 @@
   .reading .road[data-kind=bare] { width:1.5rem; inset-inline-end:calc(100% + .9rem); }
   .reading .road[data-kind=bare] .road-left { display:none; }
   @container road-row (min-height:2.7rem) { .reading .road-text { -webkit-line-clamp:2; } }
-  /* 코멘트가 옆에 있는 글은 길, 글, 코멘트를 한 덩어리로 가운데에 둔다(길 14.5rem + 글과 코멘트 65.5rem) */
-  .reading.reading-road {
-    margin-inline:calc(max(var(--space-md), 50vw - 40rem) + 14.5rem - (50vw - var(--shell-width) / 2)) calc(max(var(--space-md), 50vw - 40rem) - (50vw - var(--shell-width) / 2));
-  }
+  /* 코멘트가 옆에 있는 글은 왼쪽에 길이 설 자리를 비운다 */
+  .reading.reading-road { margin-inline:14.5rem 0; }
 }

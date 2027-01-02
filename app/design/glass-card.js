@@ -1,6 +1,6 @@
 // 유리 카드(모양은 glass.css). 글은 그림 위 유리에 제목, 짧은 요약, 쓴 사람과 날짜. 묶음은 같은 한 칸 카드에 새 글의 그림, 유리에 이름과 편수.
 // 왼쪽 위 작은 유리에 글은 카테고리, 묶음은 '묶음'.
-// 작업공간의 글 관리와 홈의 팝업이 쓴다. 홈의 카드(app/GlassCard.jsx)도 같은 모양을 쓴다.
+// 작업공간의 글 관리와 홈의 묶음 팝업이 쓴다.
 import { el } from './ui.js';
 import { writerName } from './badges.js';
 import { cardDay } from './card-day.js';
