@@ -1,0 +1,16 @@
+/* 잘린 글과 스크롤의 페이드. data-* 속성은 design/fade.js가 실제로 넘칠 때만 붙인다. */
+[data-clipped] { text-overflow:clip !important; }
+[data-clipped="x"] { -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 1.5rem), rgb(0 0 0 / .25)); mask-image:linear-gradient(90deg, #000 calc(100% - 1.5rem), rgb(0 0 0 / .25)); }
+/* 여러 줄은 '…'가 붙는 자르기를 높이 제한으로 바꾸고 마지막 줄의 끝만 옅게 한다 */
+[data-clamp] { display:block !important; box-sizing:content-box !important; overflow:hidden !important; -webkit-line-clamp:unset !important; }
+[data-clamp="1"] { max-height:1lh !important; }
+[data-clamp="2"] { max-height:2lh !important; }
+[data-clamp="3"] { max-height:3lh !important; }
+[data-clamp="4"] { max-height:4lh !important; }
+[data-clamp="5"] { max-height:5lh !important; }
+[data-clipped="y"] {
+  -webkit-mask:linear-gradient(#000 0 0) top / 100% calc(100% - 1lh) no-repeat, linear-gradient(90deg, #000 60%, rgb(0 0 0 / .25)) bottom / 100% 1lh no-repeat;
+  mask:linear-gradient(#000 0 0) top / 100% calc(100% - 1lh) no-repeat, linear-gradient(90deg, #000 60%, rgb(0 0 0 / .25)) bottom / 100% 1lh no-repeat;
+}
+/* 스크롤: 아래에 더 있을 때 아래쪽만 */
+[data-fade] { -webkit-mask-image:linear-gradient(#000 calc(100% - 1.5rem), transparent); mask-image:linear-gradient(#000 calc(100% - 1.5rem), transparent); }
