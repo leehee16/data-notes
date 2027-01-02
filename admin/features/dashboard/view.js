@@ -3,7 +3,6 @@
 import { mountDashboardLayout } from './dashboard-layout.js';
 import { createLocationCard } from './location-card.js';
 import { createQuota } from './quota.js';
-import { watchFades } from './fade.js';
 import { icon, page } from '../../design/ui.js';
 import { accessTo } from '../../auth-session.js';
 
@@ -52,9 +51,7 @@ export async function mountDashboard(ctx) {
   // 트래커 권한은 대시보드 권한(ctx.access)과 따로다. '오늘 체크' 카드는 트래커 권한을 본다.
   const { data: authData } = await ctx.client.auth.getSession();
   const trackerAccess = accessTo(authData?.session?.user, 'tracker');
-  const stopFades = watchFades(element);
   const dispose = () => {
-    stopFades();
     request.abort();
     for (const provider of providers) provider.dispose?.();
   };
