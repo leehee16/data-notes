@@ -1,7 +1,7 @@
 // 알림센터의 계산. DOM 없이 Node에서 시험한다.
 // 계정 알림(list_notifications)과 수신함 항목(글·주문), 미해결 코멘트를 한 모양의 줄로 합친다.
 // DB는 그대로 두고(list_notifications + inbox 뷰/RPC), 화면에서 하나의 목록으로 묶는다(#333).
-// 아이폰 알림은 계정 알림처럼 읽어도 목록에 남는다(#375). 글·주문만 읽으면 '보관됨'으로 간다.
+// 받은 것은 읽어도 모두 목록에 남는다(#485).
 // 줄은 어디서(kindLabel) → 작성자 배지(from, badge) → 내용(title) · 곁말(note) → 시각(at) 순서다(#353).
 import {rowKey, splitInbox} from '../../shared/inbox/inbox-logic.js';
 
@@ -68,26 +68,16 @@ export function phoneRows(phones = [], moves = new Map()) {
   });
 }
 
-// 수신함(아직 열지 않은 글·주문)을 줄로 바꾼다.
+// 글·주문을 줄로 바꾼다. 읽은 것(viewed_at이 있음)도 남는다. moves: 방금 눌렀지만 아직 다시 읽지 않은 것
 export function inboxRows(posts = [], orders = [], moves = new Map()) {
-  return splitInbox(posts, orders, moves).inbox.map(row => ({
+  const {inbox, archived} = splitInbox(posts, orders, moves);
+  return [...inbox, ...archived].map(row => ({
     key:rowKey(row), source:'inbox', kind:row.kind, kindLabel:KIND_LABELS[row.kind],
     id:row.id, at:row.at, title:row.title, ...sender(row),
-    tag:'', unread:true, readAt:null,
+    tag:'', unread:!row.viewed, readAt:row.viewed ?? null,
     action:ACTION_LABELS[row.kind], href:row.kind === 'post' ? postUrl(row.id) : null,
     order:row.kind === 'order' ? row.order : null,
-  }));
-}
-
-// 보관됨(이미 읽은 글·주문)을 같은 모양의 줄로 바꾼다.
-export function archivedInboxRows(posts = [], orders = [], moves = new Map()) {
-  return splitInbox(posts, orders, moves).archived.map(row => ({
-    key:rowKey(row), source:'inbox', kind:row.kind, kindLabel:KIND_LABELS[row.kind],
-    id:row.id, at:row.at, title:row.title, ...sender(row),
-    tag:'', unread:false, readAt:row.viewed,
-    action:ACTION_LABELS[row.kind], href:row.kind === 'post' ? postUrl(row.id) : null,
-    order:row.kind === 'order' ? row.order : null,
-  }));
+  })).sort(newest);
 }
 
 // 작성자 key → 화면 이름과 배지(blog.writers). 목록에 없으면 key를 그대로 쓴다.
@@ -143,10 +133,10 @@ export function pendingRows(comments = [], writers = new Map()) {
 
 // 수신함 항목(안 연 글·주문), 계정 알림, 아이폰 알림을 새것부터 한 목록으로 합친다.
 export function buildFeed({notifications = [], orders = [], moves = new Map(), comments = new Map(), messages = new Map(), writers = new Map(), titles = new Map(), phones = []} = {}) {
-  const inbox = inboxRows([], orders, moves);
-  // 읽은 글 알림은 '보관됨'에서 본다
-  const notes = notificationRows(notifications, comments, messages, writers, titles).filter(row => row.kind !== 'post' || row.unread);
-  const rows = [...inbox, ...notes, ...phoneRows(phones, moves)].sort(newest);
+  const received = inboxRows([], orders, moves);
+  const notes = notificationRows(notifications, comments, messages, writers, titles);
+  const rows = [...received, ...notes, ...phoneRows(phones, moves)].sort(newest);
+  const inbox = received.filter(row => row.unread); // 안 연 주문
   return {rows, inbox, unread:rows.filter(row => row.unread).length};
 }
 
@@ -156,7 +146,7 @@ export const visibleRows = (rows, limit) => rows.filter((row, at) => at < limit 
 // 탭 고르기: all 전체 · unread 안 읽음 · inbox 수신함(안 연 글·주문)
 export function filterFeed(rows = [], tab = 'all') {
   if (tab === 'unread') return rows.filter(row => row.unread);
-  if (tab === 'inbox') return rows.filter(row => row.source === 'inbox' || (row.source === 'notification' && row.kind === 'post'));
+  if (tab === 'inbox') return rows.filter(row => row.unread && (row.source === 'inbox' || (row.source === 'notification' && row.kind === 'post')));
   return rows;
 }
 

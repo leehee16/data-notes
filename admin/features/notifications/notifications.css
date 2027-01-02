@@ -1,8 +1,9 @@
-/* 알림센터(화면과 대시보드 카드): 한 줄 목록. 화면은 바탕에 바로, 대시보드는 카드 안에 놓는다. 색은 토큰만 쓴다. */
-.notifications-page .notifications.workspace-section {
+/* 알림센터(팝업과 대시보드 카드): 한 줄 목록. 팝업은 바탕에 바로, 대시보드는 카드 안에 놓는다. 색은 토큰만 쓴다. */
+.notifications-popup .notifications.workspace-section {
   width: 100%; min-width: 0; margin: 0; padding: 0;
   background: none; border-radius: 0;
 }
+.notifications-popup .notifications .widget-title { display: none; } /* 제목은 팝업에 있다 */
 .notifications .widget-head { align-items: center; gap: .5rem; margin-bottom: .35rem; }
 .notifications .widget-title { font-size: var(--type-section); font-weight: 700; line-height: 1.2; }
 .notifications .widget-count { font-size: var(--type-body); }
@@ -86,5 +87,5 @@
 }
 .notif-line .notif-open:hover { background: transparent; }
 .notif-line .notif-open:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.notif-line .notif-read, .notif-line .notif-restore { position: relative; z-index: 2; }
+.notif-line .notif-read { position: relative; z-index: 2; }
 .notif-actions:empty { min-width: 0; }
