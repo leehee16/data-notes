@@ -7,7 +7,7 @@ import {writerMark} from '../../design/badges.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {createRefreshButton} from '../../design/refresh-button.js';
-import {button, chips, el, empty, icon, iconButton} from '../../design/ui.js';
+import {button, chips, el, empty, iconButton} from '../../design/ui.js';
 import {createWidget} from '../../design/widget.js';
 import {readInboxOrders, readInboxPhones} from '../../shared/inbox/inbox-data.js';
 import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
@@ -133,7 +133,7 @@ const announceInbox = moved => window.dispatchEvent(new CustomEvent('inbox-views
 // 대시보드에 내놓는 카드. 키 'inbox'는 저장해 둔 배치의 자리를 그대로 쓰려고 옛 '수신함' 것을 쓴다.
 export function notificationsWidgets({client, owner}) {
   const view = mountNotifications({client, owner, card:true});
-  return {widgets:[{key:'inbox', order:2, name:'알림센터', element:view.element, tile:true}], show:view.show, dispose:view.dispose};
+  return {widgets:[{key:'inbox', order:2, name:'알림센터', element:view.element, tile:true, moreHref:'/notifications/'}], show:view.show, dispose:view.dispose};
 }
 
 export function mountNotifications({client, owner, setMenuHint, card = false}) {
@@ -146,16 +146,10 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   const widget = createWidget({
     id:card ? 'inbox' : 'notifications', title:'알림센터', className:card ? 'notifications notifications-card' : 'notifications',
     actions:[allRead, refreshButton.element],
-    moreHref:card ? '/notifications/' : null, state:'loading',
+    state:'loading',
   });
   if (card) {
     allRead.title = '모두 읽음';
-    widget.more.className = 'button button-icon widget-more';
-    widget.more.replaceChildren(icon('M4 6h16M4 12h16M4 18h16'));
-    widget.more.title = '전체 보기';
-    widget.more.setAttribute('aria-label', '전체 보기');
-    refreshButton.element.title = '알림센터 새로고침';
-    widget.actions.insertBefore(widget.more, refreshButton.element);
   }
   const {body, setCount, setState} = widget;
   const element = widget.element;

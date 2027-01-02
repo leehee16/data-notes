@@ -53,3 +53,15 @@
 }
 .dashboard-layout-cell > .workspace-section > header :is(h2) { font-size:var(--type-body); }
 .dashboard-layout-toolbar { justify-content:flex-end; margin-bottom:.4rem; }
+
+/* '전체 보기' 모서리 버튼: 선은 가늘게, 누르는 자리는 44px. 카드 아래에 선의 자리를 비운다. */
+.workspace-tile-more { position:relative; }
+.workspace-tile.workspace-tile-more > .workspace-section { padding-bottom:1.75rem; }
+.workspace-tile-corner {
+  position:absolute; right:0; bottom:0; z-index:3; display:flex; align-items:flex-end; justify-content:flex-end;
+  width:2.75rem; height:2.75rem; color:var(--quiet); border-radius:0 0 var(--radius-card) 0;
+}
+.workspace-tile-corner svg { width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; opacity:.6; }
+.workspace-tile-corner:hover, .workspace-tile-corner:focus-visible { color:var(--ink); }
+.workspace-tile-corner:hover svg, .workspace-tile-corner:focus-visible svg { opacity:1; }
+.workspace-tile-corner:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
