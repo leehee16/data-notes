@@ -18,7 +18,7 @@ const dashboardPageSize = 20;
 // 클립보드 화면은 분류별로 골라 볼 수 있게 한 번에 읽음
 const screenLimit = 500;
 
-export function mountClipboard(client, owner, {quick = false, historyUrl = '/clipboard/', watchChanges} = {}) {
+export function mountClipboard(client, owner, {quick = false, watchChanges} = {}) {
   // 클립보드 화면은 공통 카드, 대시보드 칸은 대시보드 틀(workspace-section) 그대로.
   const element = el('section', null, quick ? 'ui-card clipboard-card' : 'workspace-section clipboard-card');
   element.id = 'clipboard';
@@ -100,11 +100,6 @@ export function mountClipboard(client, owner, {quick = false, historyUrl = '/cli
     saved.append(views.element, trashKinds.element, controls(search, categoryFilter.element, manage));
   }
   saved.append(scroll);
-  if (!quick) {
-    const all = el('a', '전체 보기', 'clipboard-all');
-    all.href = historyUrl;
-    saved.append(all);
-  }
   element.append(head, saved);
   if (quick) element.append(detail.element, categoryDialog.element);
 

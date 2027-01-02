@@ -33,8 +33,8 @@ export function teardown() {
   watchers.clear();
 }
 
-export function mountClipboardView({client, owner, hrefOf}) {
-  const clipboard = mountClipboard(client, owner, {quick:true, historyUrl:hrefOf('clipboard'), watchChanges:watcher(client, owner)});
+export function mountClipboardView({client, owner}) {
+  const clipboard = mountClipboard(client, owner, {quick:true, watchChanges:watcher(client, owner)});
   // 공통 화면 틀(넓게) 안에 제목 줄과 카드
   const element = page({className:'clipboard-quick', width:'wide'});
   element.append(clipboard.head, clipboard.element);
@@ -42,9 +42,9 @@ export function mountClipboardView({client, owner, hrefOf}) {
 }
 
 export function dashboardWidgets({client, owner, hrefOf}) {
-  const clipboard = mountClipboard(client, owner, {quick:false, historyUrl:hrefOf('clipboard'), watchChanges:watcher(client, owner)});
+  const clipboard = mountClipboard(client, owner, {quick:false, watchChanges:watcher(client, owner)});
   return {
-    widgets:[{key:'clipboard', order:20, name:'클립보드', element:clipboard.element, tile:true}],
+    widgets:[{key:'clipboard', order:20, name:'클립보드', element:clipboard.element, tile:true, moreHref:hrefOf('clipboard')}],
     dispose() { clipboard.dispose(); },
   };
 }

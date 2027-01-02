@@ -3,15 +3,32 @@
 import { mountDashboardLayout } from './dashboard-layout.js';
 import { createLocationCard } from './location-card.js';
 import { createQuota } from './quota.js';
-import { page } from '../../design/ui.js';
+import { icon, page } from '../../design/ui.js';
 import { accessTo } from '../../auth-session.js';
 
-function tile(section) {
+// 팝업이 있는 카드의 '전체 보기': 오른쪽 아래 모서리를 따라 휜 선. 카드 안이 아니라 틀에 두어 스크롤해도 제자리에 있다.
+function cornerMore(href, name) {
+  const link = document.createElement('a');
+  link.className = 'workspace-tile-corner';
+  link.href = href;
+  link.title = '전체 보기';
+  link.setAttribute('aria-label', name + ' 전체 보기');
+  const curve = icon('M25 2V12A13 13 0 0 1 12 25H2');
+  curve.setAttribute('viewBox', '0 0 32 32');
+  link.append(curve);
+  return link;
+}
+
+function tile(section, {name, moreHref}) {
   const wrap = document.createElement('div');
   wrap.className = 'workspace-tile';
   const heading = section.querySelector('h2');
   heading.classList.add('workspace-tile-label');
   wrap.append(section, heading);
+  if (moreHref) {
+    wrap.classList.add('workspace-tile-more');
+    wrap.append(cornerMore(moreHref, name));
+  }
   return wrap;
 }
 
@@ -48,7 +65,7 @@ export async function mountDashboard(ctx) {
   } catch (error) { dispose(); throw error; }
   const widgets = providers.flatMap(provider => provider.widgets)
     .sort((a, b) => a.order - b.order)
-    .map(widget => [widget.key, {name:widget.name, element:widget.tile ? tile(widget.element) : widget.element, wide:widget.wide}]);
+    .map(widget => [widget.key, {name:widget.name, element:widget.tile ? tile(widget.element, widget) : widget.element, wide:widget.wide}]);
   element.append(mountDashboardLayout({client:ctx.client, owner:ctx.owner, trackerUrl:ctx.hrefOf('tracker'), signal:request.signal, widgets, access:ctx.access, trackerAccess}));
   // 글을 읽고 돌아오면 그 글이 빠진다
   return {element, show:() => { for (const provider of providers) provider.show?.(); }, dispose};

@@ -20,7 +20,7 @@ function sortEntries(rows) {
 export function vaultWidgets(ctx) {
   if (!ctx.isOwner) return { widgets: [], dispose() {} };
   const popupHref = ctx.hrefOf?.('vault') ?? '/vault/';
-  // 잠금 버튼은 팝업에만 둔다. 카드에는 제목·내용·왼쪽 아래 '전체 보기'(클립보드 카드와 같음)만.
+  // 잠금 버튼은 팝업에만 둔다. 카드에는 제목·내용만. '전체 보기'는 대시보드 틀의 모서리 버튼이다.
   const widget = createWidget({
     id: 'vault', title: '보관함', className: 'vault-widget', state: 'loading',
   });
@@ -70,11 +70,6 @@ export function vaultWidgets(ctx) {
   lockPanel.element.hidden = true;
   openBox.hidden = true;
   widget.body.append(lockPanel.element, openBox);
-
-  // 대시보드 카드의 '전체 보기': 클립보드 카드처럼 카드 왼쪽 아래에 둔다.
-  const all = el('a', '전체 보기', 'vault-all');
-  all.href = popupHref;
-  widget.element.append(all);
 
   function showLocked() {
     state = 'locked';
@@ -216,7 +211,7 @@ export function vaultWidgets(ctx) {
   void load();
 
   return {
-    widgets: [{ key: 'vault', order: 15, name: '보관함', element: widget.element, tile: true }],
+    widgets: [{ key: 'vault', order: 15, name: '보관함', element: widget.element, tile: true, moreHref: popupHref }],
     dispose() {
       disposed = true;
       version++;

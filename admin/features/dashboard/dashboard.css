@@ -6,8 +6,10 @@
 .workspace-tile { min-width:0; }
 .workspace-tile > .workspace-section {
   width:100%; min-width:0; margin:0; aspect-ratio:1; min-height:0; overflow:auto;
-  scrollbar-width:thin;
 }
+/* 카드 안은 스크롤하되 스크롤바는 보이지 않는다: 오른쪽 아래 '전체 보기' 선과 겹쳐 보이지 않게 한다 */
+.workspace-tile, .workspace-tile * { scrollbar-width:none !important; }
+.workspace-tile ::-webkit-scrollbar { display:none; }
 .workspace-tile-label {
   margin:.6rem 0 0; text-align:center; font-size:var(--type-label); font-weight:500; color:var(--quiet);
 }
@@ -53,3 +55,15 @@
 }
 .dashboard-layout-cell > .workspace-section > header :is(h2) { font-size:var(--type-body); }
 .dashboard-layout-toolbar { justify-content:flex-end; margin-bottom:.4rem; }
+
+/* '전체 보기' 모서리 버튼: 선은 가늘게, 누르는 자리는 44px. 카드 아래에 선의 자리를 비운다. */
+.workspace-tile-more { position:relative; }
+.workspace-tile.workspace-tile-more > .workspace-section { padding-bottom:1.75rem; }
+.workspace-tile-corner {
+  position:absolute; right:0; bottom:0; z-index:3; display:flex; align-items:flex-end; justify-content:flex-end;
+  width:3.25rem; height:3.25rem; color:var(--quiet); border-radius:0 0 var(--radius-card) 0;
+}
+.workspace-tile-corner svg { width:2rem; height:2rem; fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; opacity:.7; }
+.workspace-tile-corner:hover, .workspace-tile-corner:focus-visible { color:var(--ink); }
+.workspace-tile-corner:hover svg, .workspace-tile-corner:focus-visible svg { opacity:1; }
+.workspace-tile-corner:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }

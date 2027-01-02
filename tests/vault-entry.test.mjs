@@ -97,20 +97,18 @@ test('분류 선택 플로우: 붙여넣기·Enter·저장이면 창을 띄우�
   }
 });
 
-test('대시보드 카드: 잠금 버튼 없음, 전체 보기는 왼쪽 아래(클립보드 카드와 같은 자리), 비밀값 문구 없음', async () => {
+test('대시보드 카드: 잠금 버튼 없음, 전체 보기는 대시보드 틀의 모서리 버튼, 비밀값 문구 없음', async () => {
   const card = await read('card.js');
   const view = await read('view.js');
   // 잠금 버튼은 팝업에만
   assert.doesNotMatch(card, /button\('잠금',/);
   assert.match(view, /button\('잠금'/);
-  // 대시보드 카드는 createWidget의 moreHref(오른쪽 위)를 쓰지 않고, 본문 아래 왼쪽에 링크를 붙인다
-  assert.doesNotMatch(card, /moreHref/);
+  // 카드 안에는 링크를 두지 않고, 주소만 대시보드에 넘긴다
   assert.doesNotMatch(card, /actions:\s*\[/);
-  assert.match(card, /el\('a',\s*'전체 보기',\s*'vault-all'\)/);
-  assert.match(card, /widget\.element\.append\(all\)/);
+  assert.doesNotMatch(card, /'vault-all'/);
+  assert.match(card, /moreHref:\s*popupHref/);
   const css = await read('vault.css');
   assert.match(css, /\.workspace-tile \.vault-widget\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/);
-  assert.match(css, /\.vault-widget \.vault-all\s*\{[^}]*align-self:\s*flex-start[^}]*margin-inline:\s*\.6rem/);
   // '비밀값' 라벨/배지/문구 없음
   for (const name of ['card.js', 'view.js', 'entry.js', 'categories.js']) {
     assert.doesNotMatch(await read(name), /비밀값/, name);

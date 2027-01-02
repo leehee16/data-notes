@@ -15,7 +15,6 @@
 }
 .workspace-tile .clipboard-card > .workspace-section-head { grid-template-columns:minmax(0,1fr) auto; gap:.45rem; }
 .workspace-tile .clipboard-saved { display:flex; flex:1; min-height:0; flex-direction:column; }
-.workspace-tile .clipboard-all { flex:none; }
 .workspace-tile .clipboard-scroll { flex:1; min-height:0; max-block-size:none; overflow:clip; }
 .workspace-tile .clipboard-row + .clipboard-row {
   border-top:1px solid var(--line);
@@ -51,8 +50,6 @@
 .clipboard-saved { min-width:0; }
 .clipboard-scroll { min-width:0; max-block-size:12rem; overflow:auto; scrollbar-width:thin; }
 .clipboard-quick .clipboard-scroll { max-block-size:none; overflow:visible; }
-.clipboard-all { display:inline-flex; align-items:center; min-height:44px; margin-inline:.6rem; font-size:var(--type-label); color:var(--quiet); }
-.clipboard-all:hover,.clipboard-all:focus-visible { color:var(--ink); }
 .clipboard-row .clipboard-open {
   display:grid; box-sizing:border-box; flex:1; min-width:0; min-height:44px;
   grid-template-columns:minmax(0,1fr); align-items:center;
