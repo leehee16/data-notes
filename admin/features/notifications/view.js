@@ -1,5 +1,5 @@
-// 알림센터(/notifications/): 계정 알림과 수신함 항목(안 연 글·주문)을 한 목록으로 보여 주는 화면.
-// 대시보드의 '알림센터' 카드(card:true)도 같은 것을 탭과 '보관됨' 없이 보인다(#356).
+// 알림센터(/notifications/, 팝업): 계정 알림과 수신함 항목(글·주문)을 한 목록으로 보여 주는 화면. 읽어도 남는다(#485).
+// 대시보드의 '알림센터' 카드(card:true)도 같은 것을 탭 없이 보인다(#356).
 // 줄은 읽음 점 → 어디서 상자 → 작성자 배지 → 내용 → 시각 → 동작 순서다(#353). 읽음 점은 글 목록과 같이 안 읽음은 채운 점, 읽음은 빈 고리.
 // DB는 바꾸지 않고 기존 list_notifications·mark_notifications_read·inbox_views·list_pending_comments·list_messages를 그대로 쓴다.
 // 답글이 아직 없는 코멘트(list_pending_comments)는 '새 코멘트' 탭에서 따로 보여 준다.
@@ -7,13 +7,13 @@ import {writerMark} from '../../design/badges.js';
 import {createNotice} from '../../design/notice.js';
 import {popup} from '../../design/popup.js';
 import {createRefreshButton} from '../../design/refresh-button.js';
-import {button, chips, el, empty, icon, iconButton, page, pageHead} from '../../design/ui.js';
+import {button, chips, el, empty, icon, iconButton} from '../../design/ui.js';
 import {createWidget} from '../../design/widget.js';
-import {readArchivedPosts, readInboxOrders, readInboxPhones} from '../../shared/inbox/inbox-data.js';
+import {readInboxOrders, readInboxPhones} from '../../shared/inbox/inbox-data.js';
 import {createOrderSheet} from '../../shared/inbox/inbox-order.js';
 import {markPostRead} from '../../shared/inbox/post-read.js';
 import {
-  archivedInboxRows, buildFeed, combinedUnread, filterFeed, pendingRows, rowContext, shortWhen, unreadHint, visibleRows,
+  buildFeed, combinedUnread, filterFeed, pendingRows, rowContext, shortWhen, unreadHint, visibleRows,
 } from './feed-logic.js';
 import {mergeNotification} from './inbox-change.js';
 
@@ -141,12 +141,11 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   const allRead = card
     ? iconButton('모두 읽음', 'M18 6 7 17l-5-5M22 10l-7 7-2-2', {onClick:() => void markAll()})
     : button('모두 읽음', {small:true, onClick:() => void markAll()});
-  const archiveButton = button('보관됨', {small:true, onClick:() => void openArchive()});
   const refreshButton = createRefreshButton('알림센터 새로고침');
   refreshButton.element.addEventListener('click', () => void load());
   const widget = createWidget({
     id:card ? 'inbox' : 'notifications', title:'알림센터', className:card ? 'notifications notifications-card' : 'notifications',
-    actions:card ? [allRead, refreshButton.element] : [allRead, archiveButton, refreshButton.element],
+    actions:[allRead, refreshButton.element],
     moreHref:card ? '/notifications/' : null, state:'loading',
   });
   if (card) {
@@ -159,8 +158,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     widget.actions.insertBefore(widget.more, refreshButton.element);
   }
   const {body, setCount, setState} = widget;
-  const element = card ? widget.element : page({className:'notifications-page'});
-  if (!card) element.append(pageHead('알림센터').element, widget.element);
+  const element = widget.element;
   const notice = createNotice(element);
 
   let tab = 'all';
@@ -176,7 +174,6 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   const stop = new AbortController();
   const signal = () => AbortSignal.any([stop.signal, AbortSignal.timeout(10000)]);
   const sheet = createOrderSheet({client, signal:stop.signal, notice, onClose() { notice.clear(); draw(); }});
-  const archive = popup({title:'보관됨'});
   const phoneDetail = popup({title:'아이폰 알림'});
   let phoneRequest = 0;
   async function openPhone(row) {
@@ -199,12 +196,8 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
       phoneDetail.body.append(button('다시 시도', {onClick:() => void openPhone(row)}));
     }
   }
-  const archiveList = el('div', null, 'notif-list');
-  archive.body.append(archiveList);
-
-  let notifications = [], posts = [], orders = [], phones = [], pending = [];
+  let notifications = [], orders = [], phones = [], pending = [];
   let commentInfo = new Map(), writers = new Map(), postTitles = new Map();
-  let archiveRead = false; // 보관한 글을 읽었는지(보관됨을 열 때 읽는다)
   const messageBodies = new Map();
   let notificationUnread = 0;
   let notesMore = false, notesCursor = null, pendingMore = false, pendingCursor = null;
@@ -236,7 +229,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     return mark;
   }
 
-  function rowNode(row, {extra = null} = {}) {
+  function rowNode(row) {
     const line = el('div', null, 'notif-line');
     if (row.unread) line.dataset.unread = '';
     if (row.kind === 'iphone') {
@@ -256,12 +249,10 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     if (context) text.append(el('small', context));
     const when = el('time', shortWhen(row.at), 'notif-when');
     const actions = el('div', null, 'notif-actions');
-    if (extra) actions.append(extra);
     if (row.href) {
       const open = el('a', null, 'notif-open');
       open.href = row.href;
       open.dataset.mark = 'open ' + row.key;
-      if (row.kind === 'post') open.addEventListener('click', event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey) archive.close(); });
       // 여는 순간 읽음으로 적는다: 계정 알림(메시지·코멘트)과, 글·코멘트 줄의 그 글. 새 탭(Ctrl·⌘·휠 누르기)으로 열어도 같다.
       const opened = () => {
         readPost(row);
@@ -281,22 +272,7 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
     return line;
   }
 
-  function archivedNode(row) {
-    const back = button('수신함으로', {small:true, className:'button-quiet notif-restore', onClick:() => void restoreInbox(row)});
-    back.dataset.mark = 'restore ' + row.key;
-    back.setAttribute('aria-label', row.title + ' 수신함으로');
-    return rowNode(row, {extra:back});
-  }
-
-  function drawArchive() {
-    const rows = archivedInboxRows(posts, orders, moves);
-    const mark = archive.element.contains(document.activeElement) && document.activeElement.dataset.mark;
-    archiveList.replaceChildren(...(rows.length ? rows.map(archivedNode) : loaded && archiveRead ? [empty('보관한 것이 없어요.')] : []));
-    if (mark) [...archive.element.querySelectorAll('[data-mark]')].find(node => node.dataset.mark === mark)?.focus({preventScroll:true});
-  }
-
   function draw() {
-    drawArchive();
     if (!loaded) return;
     const feed = buildFeed({notifications, orders, phones, moves, comments:commentInfo, messages:messageBodies, writers, titles:postTitles});
     const phoneUnread = feed.rows.filter(row => row.source === 'iphone' && row.unread).length;
@@ -411,42 +387,6 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
   function openOrder(row) {
     if (row.unread) void markInbox(row);
     sheet.open(row.title, row.order);
-  }
-
-  async function restoreInbox(row) {
-    const move = {at:null, saved:false};
-    moves.set(row.key, move);
-    drawArchive(); draw();
-    try {
-      const {error} = await client.schema('blog').from('inbox_views').delete().eq('kind', row.kind).eq('item_id', row.id);
-      if (error) throw error;
-      move.saved = true;
-      if (row.kind === 'post') posts = posts.filter(one => one.id !== row.id);
-      announceInbox([[row.key, move]]);
-      if (disposed) return;
-      notice.ok('수신함으로 옮겼어요.');
-    } catch {
-      if (disposed || moves.get(row.key) !== move) return;
-      moves.delete(row.key);
-      drawArchive(); draw();
-      notice.bad('수신함으로 옮기지 못했어요. 다시 눌러 주세요.');
-      return;
-    }
-    drawArchive(); draw();
-  }
-
-  async function openArchive() {
-    drawArchive();
-    archive.open();
-    try {
-      const archived = await readArchivedPosts(client, owner, signal);
-      if (disposed) return;
-      posts = archived;
-      archiveRead = true;
-      drawArchive();
-    } catch {
-      if (!disposed) notice.bad('보관한 글을 불러오지 못했어요. 다시 눌러 주세요.');
-    }
   }
 
   let loading = 0; // 전부 읽는 중인 수
@@ -608,13 +548,12 @@ export function mountNotifications({client, owner, setMenuHint, card = false}) {
 
   void load();
 
-  return {element, show:() => { void load({quiet:true}); }, dispose() {
+  return {element, followLinks:true, show:() => { void load({quiet:true}); }, dispose() {
     disposed = true;
     version++;
     stop.abort();
     phoneDetail.element.remove();
     sheet.dispose();
-    archive.element.remove();
     window.removeEventListener('account-inbox-changed', onInboxChanged);
   }};
 }

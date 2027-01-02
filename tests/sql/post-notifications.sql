@@ -35,6 +35,7 @@ insert into blog.drafts(id,writer,author_id,trashed_at,title,created_at) values
 insert into blog.inbox_views values ('post','10000000-0000-0000-0000-000000000002','2026-12-05');
 \ir ../../supabase/migrations/20261231010000_inbox_signal_kind.sql
 \ir ../../supabase/migrations/20261231020000_post_notifications.sql
+\ir ../../supabase/migrations/20270102000000_notifications_keep_read_posts.sql
 do $$ begin
  assert (select count(*) from account_inbox.notifications)=2;
  assert (select read_at is null and actor='claude' and recipient='hojin' from account_inbox.notifications where source_id='10000000-0000-0000-0000-000000000001');
@@ -56,14 +57,14 @@ set local role authenticated;
 set local test.uid='00000000-0000-0000-0000-000000000001';
 do $$ begin
  assert public.notification_unread_count()=3;
- -- 읽은 글 알림은 목록에 없다
- assert (select count(*) from public.list_notifications())=3;
+ -- 읽은 글 알림도 목록에 남는다
+ assert (select count(*) from public.list_notifications())=4;
 end $$;
 -- 글 화면에서 열면 알림도 읽음, 수신함으로 되돌리면 다시 안 읽음
 insert into blog.inbox_views(kind,item_id) values ('post','10000000-0000-0000-0000-000000000001');
 do $$ begin
  assert public.notification_unread_count()=2;
- assert (select count(*) from public.list_notifications())=2;
+ assert (select count(*) from public.list_notifications())=4;
 end $$;
 delete from blog.inbox_views where kind='post' and item_id='10000000-0000-0000-0000-000000000001';
 do $$ begin
@@ -76,7 +77,7 @@ do $$ begin
  assert public.mark_notifications_read(null,true)=2;
  assert (select count(*) from blog.inbox_views)=4;
  assert public.notification_unread_count()=0;
- assert (select count(*) from public.list_notifications())=0;
+ assert (select count(*) from public.list_notifications())=4;
 end $$;
 -- 휴지통에 간 글의 알림은 보이지 않고, 다른 계정에도 보이지 않는다
 reset role;

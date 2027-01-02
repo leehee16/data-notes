@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  archivedInboxRows, buildFeed, combinedUnread, commentUrl, excerpt, filterFeed, hintFor,
+  buildFeed, combinedUnread, commentUrl, excerpt, filterFeed, hintFor,
   inboxRows, messageUrl, notificationRows, pendingRows, postUrl, rowContext, shortWhen, unreadHint, visibleRows,
 } from '../admin/features/notifications/feed-logic.js';
 import { notificationsMenuHint } from '../admin/features/notifications/menu-hint.js';
@@ -43,9 +43,9 @@ test('수신함 항목과 계정 알림을 한 목록으로 합치고 새것부�
   ];
   const {rows, inbox, unread} = buildFeed({notifications, orders:[orderInbox], comments:commentInfo,
     writers:new Map([['claude', {name:'Claude', badge:'wave'}]]), titles:new Map([['p1', '글 하나']])});
-  // 읽은 글 알림(6)은 '보관됨'에서 보므로 목록에 없다
+  // 읽은 글 알림(6)도 남는다
   assert.deepEqual(rows.map(row => row.key), [
-    'order o1', 'notification 10', 'notification 11', 'notification 9', 'notification 8', 'notification 7',
+    'order o1', 'notification 10', 'notification 11', 'notification 9', 'notification 8', 'notification 7', 'notification 6',
   ]);
   assert.deepEqual(inbox.map(row => row.key), ['order o1']);
   assert.equal(unread, 5); // 안 연 주문 1 + 안 읽은 알림(11, 10, 8, 7) 4
@@ -116,16 +116,16 @@ test('안 읽은 수는 행마다 세고, 탭은 전체·안 읽음·수신함�
   assert.equal(filterFeed(rows, 'unread').every(row => row.unread), true);
 });
 
-test('방금 읽음으로 옮긴 수신함 항목은 목록에서 빠지고 보관됨으로 간다', () => {
-  const moves = new Map([['post p1', {at:'2026-12-30T11:00:00Z', saved:true}]]);
+test('방금 읽음으로 표시한 글·주문도 목록에 읽음으로 남는다', () => {
+  const moves = new Map([['order o1', {at:'2026-12-30T11:00:00Z', saved:true}], ['post p1', {at:'2026-12-30T11:00:00Z', saved:true}]]);
   const {rows, inbox} = buildFeed({notifications:[], orders:[orderInbox], moves});
-  assert.deepEqual(inbox.map(row => row.key), ['order o1']);
-  assert.deepEqual(rows.map(row => row.key), ['order o1']);
-  assert.deepEqual(inboxRows([postInbox], [orderInbox], moves).map(row => row.key), ['order o1']);
-  const archived = archivedInboxRows([postInbox], [orderInbox], moves);
-  assert.deepEqual(archived.map(row => [row.key, row.unread, row.action]), [['post p1', false, '글 보기']]);
-  assert.equal(archived[0].href, '/editor/?read=p1');
-  assert.equal(archived[0].readAt, '2026-12-30T11:00:00Z');
+  assert.deepEqual(inbox, []);
+  assert.deepEqual(rows.map(row => [row.key, row.unread]), [['order o1', false]]);
+  assert.deepEqual(filterFeed(rows, 'inbox'), []);
+  const read = inboxRows([postInbox], [orderInbox], moves);
+  assert.deepEqual(read.map(row => [row.key, row.unread]), [['order o1', false], ['post p1', false]]);
+  assert.equal(read[1].href, '/editor/?read=p1');
+  assert.equal(read[1].readAt, '2026-12-30T11:00:00Z');
 });
 
 test('미해결 코멘트는 같은 모양의 줄이 되고, 읽음 상태가 없다', () => {
@@ -239,7 +239,6 @@ test('아이폰 알림은 읽거나 24시간이 지나도 계정 알림처럼 �
   assert.equal(rows[0].note, '보낸 사람');
   assert.deepEqual(inbox, []);
   assert.deepEqual(filterFeed(rows, 'inbox'), []);
-  assert.deepEqual(archivedInboxRows([], [], new Map()), []);
   // 누른 순간에도 줄은 그 자리에 남고 읽음이 된다
   const moved = buildFeed({phones, moves:new Map([['iphone new', {at:'2026-12-30T12:00:00Z', saved:false}]])});
   assert.deepEqual(moved.rows.map(row => [row.id, row.unread]), [['new', false], ['pressed', false], ['old', false]]);
