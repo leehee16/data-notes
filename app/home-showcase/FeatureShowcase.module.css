@@ -1,0 +1,26 @@
+.showcase { color: var(--ink); }
+.caption { margin: 0; color: var(--quiet); font-size: var(--type-small); text-align: right; }
+.section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 7vw, 7rem); align-items: center; padding: clamp(5rem, 11vw, 10rem) 0; border-bottom: 1px solid var(--line); }
+.copy { max-width: 36rem; }
+.eyebrow { display: block; margin-bottom: 1.5rem; color: var(--tone-2); font-size: var(--type-small); font-weight: 700; letter-spacing: .04em; }
+.copy h2 { margin: 0; font-family: var(--display); font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.25; letter-spacing: -.04em; word-break: keep-all; }
+.copy p { max-width: 31rem; margin: 1.5rem 0 0; color: var(--quiet); font-size: var(--type-reading); line-height: var(--leading-reading); word-break: keep-all; }
+.collect, .model, .timeline { min-width: 0; padding: clamp(1.25rem, 4vw, 3rem); background: var(--panel); border-radius: var(--radius-card); }
+.collect { display: grid; gap: 1rem; }
+.card, .entity { display: flex; flex-direction: column; gap: .5rem; padding: 1.3rem; background: var(--field); border-radius: var(--radius); }
+.card:nth-child(2) { margin-left: clamp(0rem, 5vw, 3rem); }
+.card strong, .entity strong { font-size: 1.2rem; }
+.card > span:last-child, .entity small { color: var(--quiet); font-size: var(--type-small); }
+.label, .entity > span { color: var(--tone-2); font-size: var(--type-small); font-weight: 700; }
+.modelSection { direction: rtl; }
+.modelSection > * { direction: ltr; }
+.model { background: var(--field); }
+.model .entity { background: var(--panel); }
+.relation { padding: .8rem 0; color: var(--quiet); text-align: center; font-size: var(--type-small); }
+.entityPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.timelineHead { display: flex; justify-content: space-between; padding-bottom: 1.2rem; font-weight: 700; }
+.timelineHead span, .event time { color: var(--quiet); font-size: var(--type-small); font-weight: 400; }
+.event { display: grid; grid-template-columns: 4rem 1fr; gap: .75rem; padding: 1.15rem 0; border-top: 1px solid var(--line); line-height: 1.5; }
+.event b { display: block; color: var(--tone-2); font-size: var(--type-small); }
+@media (max-width: 48rem) { .section { grid-template-columns: 1fr; gap: 2rem; padding: 5rem 0; } .modelSection { direction: ltr; } .caption { text-align: left; } }
+@media (max-width: 23.5rem) { .entityPair { grid-template-columns: 1fr; } }
